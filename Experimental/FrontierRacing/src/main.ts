@@ -29,6 +29,7 @@ const BIOME_ORDER: BiomeId[] = [
   'GIANT_LOG',
   'GLACIAL_ICE',
   'HYDRAULIC_GAUNTLET',
+  'SHIFTING_MAZE',
 ];
 const LEVEL_PORTAL_Z = -860;
 
@@ -266,8 +267,8 @@ class FrontierSimulationApp {
 
     this.world.hydraulicGauntletBuilder.onPressSmash = (pressPos: THREE.Vector3) => {
       const gain = distAudioGain(pressPos);
-      this.particles.emitSteamBurst(pressPos, 1.45);
-      this.particles.emitMetalSparks(pressPos, 1.25);
+      this.particles.emitSteamBurst(pressPos, 3.2);
+      this.particles.emitMetalSparks(pressPos, 28);
       this.audio.playHydraulicPressSlamSound(gain);
     };
     this.world.hydraulicGauntletBuilder.onScissorGateWarn = (gatePos: THREE.Vector3) => {
@@ -278,14 +279,27 @@ class FrontierSimulationApp {
     };
     this.world.hydraulicGauntletBuilder.onScissorGateSlam = (gatePos: THREE.Vector3) => {
       const gain = distAudioGain(gatePos);
-      this.particles.emitMetalSparks(gatePos, 1.55);
-      this.particles.emitSteamBurst(gatePos, 1.05);
+      this.particles.emitMetalSparks(gatePos, 34);
+      this.particles.emitSteamBurst(gatePos, 2.4);
       this.audio.playScissorDoorSlamSound(gain);
     };
 
+    this.world.shiftingMazeBuilder.onWallShiftStart = (wallPos: THREE.Vector3) => {
+      const gain = distAudioGain(wallPos, 115);
+      this.particles.emitImpactDust(wallPos, 1.0);
+      if (gain > 0.2) {
+        this.audio.playScissorDoorKlaxonSound(gain * 0.55);
+      }
+    };
+    this.world.shiftingMazeBuilder.onWallLockImpact = (wallPos: THREE.Vector3) => {
+      const gain = distAudioGain(wallPos, 115);
+      this.particles.emitImpactDust(wallPos, 1.45);
+      this.audio.playHydraulicPressSlamSound(gain * 0.65);
+    };
+
     this.vehicle.onSteelImpact = (kind, impactPos, intensity) => {
-      this.particles.emitMetalSparks(impactPos, clamp(intensity, 0.65, 1.6));
-      if (kind === 'PRESS_RAM' && intensity > 1.1) {
+      this.particles.emitMetalSparks(impactPos, Math.round(clamp(intensity, 0.5, 1.6) * 24));
+      if (kind === 'PRESS_CRUSH' || (kind === 'PRESS_RAM' && intensity > 0.7)) {
         this.audio.playHydraulicPressSlamSound(1.2);
         this.showRateLimitedCallout('CRUSHED BY PISTON PRESS!');
       } else if (kind === 'SCISSOR_DOOR') {
@@ -293,14 +307,19 @@ class FrontierSimulationApp {
         if (intensity > 0.85) {
           this.showRateLimitedCallout('CLIPPED SCISSOR BULKHEAD DOOR!');
         }
+      } else if (kind === 'SLIDING_WALL') {
+        this.audio.playHydraulicPressSlamSound(clamp(intensity * 0.75, 0.4, 1.05));
+        if (intensity > 0.75) {
+          this.showRateLimitedCallout('SCRAPED SHIFTING QUARRY MONOLITH!');
+        }
       } else {
         this.audio.playScissorDoorSlamSound(clamp(intensity * 0.65, 0.35, 1.0));
       }
     };
 
     this.rivalPack.onRivalSmashedHazard = (racerName, hazardLabel, byPlayer, pos) => {
-      this.particles.emitMetalSparks(pos, 1.6);
-      this.particles.emitSteamBurst(pos, 1.1);
+      this.particles.emitMetalSparks(pos, 36);
+      this.particles.emitSteamBurst(pos, 2.8);
       this.audio.playScissorDoorSlamSound(distAudioGain(pos, 130));
       if (byPlayer) {
         this.showRateLimitedCallout(`NUDGED ${racerName} INTO ${hazardLabel}! (+1 KO)`);
@@ -310,12 +329,12 @@ class FrontierSimulationApp {
     };
 
     this.rivalPack.onCarToCarCrash = (pos, intensity) => {
-      this.particles.emitMetalSparks(pos, clamp(intensity, 0.5, 1.4));
+      this.particles.emitMetalSparks(pos, Math.round(clamp(intensity, 0.4, 1.3) * 20));
       this.audio.playScissorDoorSlamSound(clamp(intensity * 0.45, 0.25, 0.85));
     };
 
-    // Boot straight into The Hydraulic Gauntlet test tunnel!
-    this.loadBiomeLevel('HYDRAULIC_GAUNTLET', true);
+    // Boot straight into The Shifting Maze quarry labyrinth!
+    this.loadBiomeLevel('SHIFTING_MAZE', true);
 
     this.bindInputEvents();
     window.addEventListener('resize', () => this.onResize());
@@ -330,15 +349,21 @@ class FrontierSimulationApp {
   }
 
   private resetGauntletRun(): void {
-    if (this.world.currentBiome !== 'HYDRAULIC_GAUNTLET') {
-      this.loadBiomeLevel('HYDRAULIC_GAUNTLET');
+    const targetBiome: BiomeId =
+      this.world.currentBiome === 'SHIFTING_MAZE' ? 'SHIFTING_MAZE' : 'HYDRAULIC_GAUNTLET';
+    if (this.world.currentBiome !== 'HYDRAULIC_GAUNTLET' && this.world.currentBiome !== 'SHIFTING_MAZE') {
+      this.loadBiomeLevel('SHIFTING_MAZE');
       return;
     }
     this.vehicle.resetAt(this.world, -14);
     this.rivalPack.resetGrid(this.world, -14);
     this.gauntletPackEngaged = this.exploreMode === 'UNREAL_CAMERA';
     this.snapDriveCameraImmediate();
-    this.hud.showCallout('HYDRAULIC GAUNTLET GRID RESET · HIT [W] TO LAUNCH!');
+    this.hud.showCallout(
+      targetBiome === 'SHIFTING_MAZE'
+        ? 'SHIFTING MAZE PACK RESET · HIT [W] TO RACE THROUGH SHIFTING MONOLITHS!'
+        : 'PRESS FACILITY GRID RESET · HIT [W] TO LAUNCH!'
+    );
   }
 
   private applyBiomeAtmosphere(biome: BiomeId): void {
@@ -375,9 +400,9 @@ class FrontierSimulationApp {
     this.vehicle.linearVelocity.set(0, 0, 0);
     this.vehicle.angularVelocity.set(0, 0, 0);
 
-    const isGauntlet = biome === 'HYDRAULIC_GAUNTLET';
-    this.rivalPack.group.visible = isGauntlet;
-    if (isGauntlet) {
+    const isPackBiome = biome === 'HYDRAULIC_GAUNTLET' || biome === 'SHIFTING_MAZE';
+    this.rivalPack.group.visible = isPackBiome;
+    if (isPackBiome) {
       this.rivalPack.resetGrid(this.world, -14);
       this.gauntletPackEngaged = this.exploreMode === 'UNREAL_CAMERA';
     }
@@ -392,8 +417,12 @@ class FrontierSimulationApp {
       this.hud.flashPortalWarp();
       this.audio.playPortalWarpSound();
       this.hud.showCallout(`LOADED LEVEL: ${BIOME_SPECS[biome].title}`);
-    } else if (isGauntlet) {
-      this.hud.showCallout('THE HYDRAULIC GAUNTLET · HIT [W] TO LAUNCH · BUMP RIVALS INTO CLOSING GATES!');
+    } else if (biome === 'SHIFTING_MAZE') {
+      this.hud.showCallout(
+        'THE SHIFTING MAZE · HIT [W] TO RACE · READ RAIL SHUDDERS & TURNTABLES AHEAD!'
+      );
+    } else if (biome === 'HYDRAULIC_GAUNTLET') {
+      this.hud.showCallout('PRESS PROVING FACILITY · HIT [W] TO LAUNCH · THREAD CHICANE SCISSOR GATES!');
     }
   }
 
@@ -512,6 +541,8 @@ class FrontierSimulationApp {
         this.loadBiomeLevel('GLACIAL_ICE');
       } else if (code === 'Digit8') {
         this.loadBiomeLevel('HYDRAULIC_GAUNTLET');
+      } else if (code === 'Digit9') {
+        this.loadBiomeLevel('SHIFTING_MAZE');
       } else if (code === 'KeyP') {
         this.cycleNextBiomeLevel();
       } else if (code === 'KeyG') {
@@ -702,8 +733,10 @@ class FrontierSimulationApp {
       this.nearbySteelCollidersCache
     );
 
+    const isPackBiome =
+      this.world.currentBiome === 'HYDRAULIC_GAUNTLET' || this.world.currentBiome === 'SHIFTING_MAZE';
     if (
-      this.world.currentBiome === 'HYDRAULIC_GAUNTLET' &&
+      isPackBiome &&
       !this.gauntletPackEngaged &&
       (this.exploreMode === 'UNREAL_CAMERA' ||
         this.controls.throttle > 0.05 ||
@@ -739,7 +772,7 @@ class FrontierSimulationApp {
       this.physicsAccumulator -= fixedDt;
     }
 
-    if (this.world.currentBiome === 'HYDRAULIC_GAUNTLET') {
+    if (isPackBiome) {
       this.rivalPack.stepRivals(
         frameDt,
         this.world,

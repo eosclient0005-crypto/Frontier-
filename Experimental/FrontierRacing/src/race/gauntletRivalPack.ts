@@ -243,21 +243,22 @@ export class GauntletRivalPack {
         continue;
       }
 
-      // 2. Choose racing lane (weaves toward center/gaps, slightly imperfect lookahead so player can BAIT!)
+      // 2. Choose racing lane (follows shifting maze lanes or chicane scissor gaps, with slight imperfection so player can BAIT!)
       r.laneSwitchTimer -= safeDt;
       if (r.laneSwitchTimer <= 0) {
-        r.laneSwitchTimer = 1.1 + this.rng() * 1.9;
-        // Scan ahead ~24m for a door gap or gantry head
+        r.laneSwitchTimer = world.currentBiome === 'SHIFTING_MAZE' ? 0.42 + this.rng() * 0.45 : 0.85 + this.rng() * 1.4;
         let biasOffset = (this.rng() - 0.5) * spec.halfWidth * 1.15;
-        for (const col of steelColliders) {
-          const dz = r.position.z - col.centerZ;
-          if (dz > 2 && dz < 26 && col.kind === 'SCISSOR_DOOR') {
-            // Pulls slightly toward center gap unless already shoved wide!
-            biasOffset = lerp(biasOffset, 0, 0.55);
-            break;
+
+        const mazeOpenOffset = world.getMazeOpenLaneOffsetAtZ(r.position.z, r.laneOffset);
+        if (mazeOpenOffset !== null) {
+          biasOffset = mazeOpenOffset + (this.rng() - 0.5) * 2.2;
+        } else {
+          const chicaneOffset = world.getGauntletChicaneOffsetAtZ(r.position.z);
+          if (chicaneOffset !== null) {
+            biasOffset = lerp(biasOffset, chicaneOffset, 0.78);
           }
         }
-        r.desiredLaneOffset = clamp(biasOffset, -spec.halfWidth * 0.72, spec.halfWidth * 0.72);
+        r.desiredLaneOffset = clamp(biasOffset, -spec.halfWidth * 0.78, spec.halfWidth * 0.78);
       }
 
       // Rubber-banding competitive pack pacing relative to player
@@ -387,13 +388,14 @@ export class GauntletRivalPack {
           const wasHazardKill =
             col.kind === 'SCISSOR_DOOR' ||
             (col.kind === 'PRESS_RAM' && col.lethalClosing) ||
-            col.kind === 'GANTRY_HEAD';
+            col.kind === 'GANTRY_HEAD' ||
+            (col.kind === 'SLIDING_WALL' && col.lethalClosing);
 
           const pushSignR = diffR !== 0 ? Math.sign(diffR) : -Math.sign(locR) || 1;
           const pushSignF = diffF !== 0 ? Math.sign(diffF) : 1;
 
           if (wasHazardKill) {
-            // KNOCKED OUT BY GAUNTLET HAZARD!
+            // KNOCKED OUT BY GAUNTLET OR SHIFTING MAZE HAZARD!
             const wasPlayerAssist =
               r.lastNudgedByPlayerTimer > 0 ||
               (allowPlayerBumping &&
@@ -401,7 +403,7 @@ export class GauntletRivalPack {
             if (wasPlayerAssist) {
               this.playerKnockouts++;
             }
-            r.wreckTimer = 4.0;
+            r.wreckTimer = 3.8;
             r.velX = col.velX * 1.15 + col.rightX * pushSignR * 9.5;
             r.velY = 5.2;
             r.speedMps = Math.max(4, r.speedMps * 0.35);
@@ -412,9 +414,14 @@ export class GauntletRivalPack {
             }
             break;
           } else {
-            // Deflect off static blast barricade cleanly
-            r.position.x += col.rightX * pushSignR * 0.9;
-            r.velX = col.rightX * pushSignR * 8.0;
+            // Deflect cleanly off static blast barricade / stationary maze wall & steer out!
+            r.position.x += col.rightX * pushSignR * 1.05;
+            r.velX = col.rightX * pushSignR * 8.5;
+            r.speedMps = Math.max(12, r.speedMps * 0.78);
+            const openGuide = world.getMazeOpenLaneOffsetAtZ(r.position.z - 16.0, r.desiredLaneOffset + pushSignR * 6.0);
+            if (openGuide !== null) {
+              r.desiredLaneOffset = openGuide;
+            }
           }
         }
       }

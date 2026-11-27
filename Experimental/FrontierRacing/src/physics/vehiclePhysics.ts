@@ -825,14 +825,15 @@ export class VehicleRigidBody {
       this.accumTorque.addScaledVector(rightingAxis, (0.45 - this._upWorld.y) * 44000);
     }
 
-    const inConcreteTunnel = world.currentBiome === 'HYDRAULIC_GAUNTLET';
-    const maxExcursion = inConcreteTunnel
+    const inConcreteCorridor =
+      world.currentBiome === 'HYDRAULIC_GAUNTLET' || world.currentBiome === 'SHIFTING_MAZE';
+    const maxExcursion = inConcreteCorridor
       ? chassisTerrain.trailHalfWidth - 0.85
       : chassisTerrain.trailHalfWidth + 42.0;
     if (Math.abs(chassisTerrain.signedOffset) > maxExcursion) {
       const sign = Math.sign(chassisTerrain.signedOffset);
       const excess = Math.abs(chassisTerrain.signedOffset) - maxExcursion;
-      if (inConcreteTunnel) {
+      if (inConcreteCorridor) {
         this.position.x -= sign * excess * 0.88;
         if (this.linearVelocity.x * sign > 0) {
           this.linearVelocity.x *= -0.32;

@@ -103,8 +103,14 @@ export class ExpeditionHud {
       {
         id: 'HYDRAULIC_GAUNTLET',
         key: '8',
-        name: 'HYDRAULIC GAUNTLET',
-        sub: 'Piston Presses · Crush Ramps · 2s Scissor Doors',
+        name: 'PRESS FACILITY',
+        sub: 'Quarry Yard · Reactive Presses · Chicane Doors',
+      },
+      {
+        id: 'SHIFTING_MAZE',
+        key: '9',
+        name: 'SHIFTING MAZE',
+        sub: 'Quarry Canyon · Sliding Walls · Turntables',
       },
     ];
 
@@ -221,7 +227,7 @@ export class ExpeditionHud {
           <span><kbd>E</kbd>/<kbd>Q</kbd> Up / Down</span>
           <span><kbd>SHIFT</kbd> 3.2x Fast Fly</span>
           <span><kbd>SCROLL</kbd> Cam Speed</span>
-          <span><kbd>1</kbd>-<kbd>8</kbd> Switch Level</span>
+          <span><kbd>1</kbd>-<kbd>9</kbd> Switch Level</span>
           <span><kbd>T</kbd> Place Car Here</span>
           <span><kbd>V</kbd> Race / Drive</span>
         </div>
@@ -363,7 +369,7 @@ export class ExpeditionHud {
         <span><kbd>E</kbd>/<kbd>Q</kbd> Up / Down</span>
         <span><kbd>SHIFT</kbd> 3.2x Fast Fly</span>
         <span><kbd>SCROLL</kbd> Cam Speed</span>
-        <span><kbd>1</kbd>-<kbd>8</kbd> Switch Level</span>
+        <span><kbd>1</kbd>-<kbd>9</kbd> Switch Level</span>
         <span><kbd>T</kbd> Place Car Here</span>
         <span><kbd>V</kbd> Race / Drive</span>
       `;
@@ -375,7 +381,7 @@ export class ExpeditionHud {
         <span><kbd>SPACE</kbd> Handbrake</span>
         <span><kbd>R</kbd> Recover Car</span>
         <span><kbd>G</kbd> Reset Pack</span>
-        <span><kbd>1</kbd>-<kbd>8</kbd> Switch Level</span>
+        <span><kbd>1</kbd>-<kbd>9</kbd> Switch Level</span>
         <span><kbd>P</kbd> Next Pass</span>
         <span><kbd>V</kbd> Back to Unreal Camera</span>
       `;
@@ -423,20 +429,27 @@ export class ExpeditionHud {
     const remPortal = Math.max(0, Math.round(focusPos.z - portalZ));
     this.portalDistEl.textContent = `${remPortal} m`;
 
-    const isGauntlet = world.currentBiome === 'HYDRAULIC_GAUNTLET';
-    this.gauntletPackCell.style.display = isGauntlet ? 'flex' : 'none';
-    this.gauntletHazardCell.style.display = isGauntlet ? 'flex' : 'none';
-    if (isGauntlet && rivalPack) {
+    const isPackBiome =
+      world.currentBiome === 'HYDRAULIC_GAUNTLET' || world.currentBiome === 'SHIFTING_MAZE';
+    this.gauntletPackCell.style.display = isPackBiome ? 'flex' : 'none';
+    this.gauntletHazardCell.style.display = isPackBiome ? 'flex' : 'none';
+    if (isPackBiome && rivalPack) {
       this.gauntletPackValEl.textContent = rivalPack.raceFinished
         ? `FIN P${rivalPack.finishPlace} · ${rivalPack.playerKnockouts} KO`
         : `P${rivalPack.playerRank}/${rivalPack.totalRacers} · ${rivalPack.playerKnockouts} KO`;
       const haz = world.getNextGauntletHazard(focusPos.z, elapsedTime);
       if (haz) {
-        const tag = haz.kind === 'SCISSOR_DOOR' ? 'GATE' : 'PRESS';
+        const tag =
+          haz.kind === 'SCISSOR_DOOR'
+            ? 'GATE'
+            : haz.kind === 'MAZE_SECTOR'
+            ? 'MAZE'
+            : 'PRESS';
         this.gauntletHazardValEl.textContent = `${tag} ${haz.distM}m · ${haz.stateLabel}`;
         this.gauntletHazardValEl.style.color = haz.urgent ? 'var(--hud-crimson)' : 'var(--hud-cyan)';
       } else {
-        this.gauntletHazardValEl.textContent = 'TUNNEL CLEAR';
+        this.gauntletHazardValEl.textContent =
+          world.currentBiome === 'SHIFTING_MAZE' ? 'CANYON CLEAR' : 'YARD CLEAR';
         this.gauntletHazardValEl.style.color = 'var(--hud-sage)';
       }
     }
@@ -444,8 +457,10 @@ export class ExpeditionHud {
     const spec = world.getTrailSpec(focusPos.z);
     const sample = world.sampleHeightRaw(focusPos.x, focusPos.z);
     let zoneName =
-      world.currentBiome === 'HYDRAULIC_GAUNTLET'
-        ? 'PISTON PRESS TUNNEL'
+      world.currentBiome === 'SHIFTING_MAZE'
+        ? 'QUARRY CANYON MAZE'
+        : world.currentBiome === 'HYDRAULIC_GAUNTLET'
+        ? 'OPEN-PIT PRESS YARD'
         : world.currentBiome === 'GLACIAL_ICE'
         ? 'SLIPPERY ICE FLATS'
         : world.currentBiome === 'GIANT_LOG'
@@ -460,13 +475,18 @@ export class ExpeditionHud {
         ? 'ASHEN DEADWOOD ROAD'
         : 'GIANT FOREST';
 
-    if (world.currentBiome === 'HYDRAULIC_GAUNTLET') {
+    if (world.currentBiome === 'SHIFTING_MAZE') {
+      zoneName =
+        Math.abs(sample.signedOffset) < 6.0
+          ? 'CENTER TURNTABLE PLAZA'
+          : 'SHIFTING MONOLITH CORRIDOR';
+    } else if (world.currentBiome === 'HYDRAULIC_GAUNTLET') {
       if (sample.waterDepth > 0.03) {
         zoneName = 'COOLANT OIL SLICK';
       } else if (spec.halfWidth < 16.5) {
-        zoneName = 'SCISSOR DOOR CORNER';
+        zoneName = 'CHICANE SCISSOR GATE';
       } else {
-        zoneName = 'PISTON PRESS CORRIDOR';
+        zoneName = 'FOUNDRY PRESS BAY';
       }
     } else if (world.currentBiome === 'GLACIAL_ICE') {
       const chunkIdx = Math.floor(-focusPos.z / 112);

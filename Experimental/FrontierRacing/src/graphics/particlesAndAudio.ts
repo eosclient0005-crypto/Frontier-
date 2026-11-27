@@ -360,6 +360,7 @@ export class OffroadParticleSystem {
         const isMud = w.surface === 'WET_MUD' || w.mudiness > 0.35;
         const isVerge = w.surface === 'LOOSE_VERGE';
         const isIce = w.surface === 'GLACIAL_ICE';
+        const isQuarry = w.surface === 'QUARRY_GRAVEL';
 
         // Roostertail spray kicked backward & upward by spinning mud-terrain lugs / ice-drift shavings!
         const kickSpeed = clamp(wheelTangential * 0.36, 1.5, 9.5);
@@ -369,16 +370,16 @@ export class OffroadParticleSystem {
           y: w.contactPointWorld.y + 0.14,
           z: w.contactPointWorld.z + (Math.random() - 0.5) * 0.25,
           vx: this._backDir.x * kickSpeed + (Math.random() - 0.5) * 2.2 + vehicle.linearVelocity.x * 0.35,
-          vy: (isMud ? 2.4 : isIce ? 1.65 : 1.1) + Math.random() * 1.9,
+          vy: (isMud ? 2.4 : isIce ? 1.65 : isQuarry ? 1.45 : 1.1) + Math.random() * 1.9,
           vz: this._backDir.z * kickSpeed + (Math.random() - 0.5) * 2.2 + vehicle.linearVelocity.z * 0.35,
           gravity: isMud ? -12.5 : isIce ? -4.2 : -1.2,
           drag: isMud ? 0.97 : 0.93,
           sizeStart: isMud ? 0.28 : isIce ? 0.34 : 0.45,
           sizeEnd: isMud ? 0.52 : (isIce ? 1.75 : 2.35) + w.combinedSlip * 0.9,
-          r: isMud ? 0.24 : isIce ? 0.82 : isVerge ? 0.42 : 0.67,
-          g: isMud ? 0.17 : isIce ? 0.95 : isVerge ? 0.48 : 0.52,
-          b: isMud ? 0.11 : isIce ? 1.0 : isVerge ? 0.28 : 0.36,
-          alphaPeak: isMud ? 0.72 : clamp((isIce ? 0.28 : 0.18) + w.combinedSlip * 0.26, 0.16, 0.55),
+          r: isMud ? 0.24 : isIce ? 0.82 : isQuarry ? 0.76 : isVerge ? 0.42 : 0.67,
+          g: isMud ? 0.17 : isIce ? 0.95 : isQuarry ? 0.66 : isVerge ? 0.48 : 0.52,
+          b: isMud ? 0.11 : isIce ? 1.0 : isQuarry ? 0.50 : isVerge ? 0.28 : 0.36,
+          alphaPeak: isMud ? 0.72 : clamp((isIce ? 0.28 : isQuarry ? 0.25 : 0.18) + w.combinedSlip * 0.26, 0.16, 0.55),
         });
       }
     }

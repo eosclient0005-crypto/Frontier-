@@ -5,7 +5,13 @@ import { CrisscrossRootBridge } from './trailCorridor';
 
 export interface SteelBoxCollider {
   id: number;
-  kind: 'SCISSOR_DOOR' | 'PRESS_RAM' | 'GANTRY_HEAD' | 'BLAST_BARRIER';
+  kind:
+    | 'SCISSOR_DOOR'
+    | 'PRESS_RAM'
+    | 'GANTRY_HEAD'
+    | 'BLAST_BARRIER'
+    | 'SLIDING_WALL'
+    | 'MAZE_DIVIDER';
   centerX: number;
   centerY: number;
   centerZ: number;
@@ -55,6 +61,13 @@ export interface OverheadHydraulicPress {
   rampHoldTimer: number;
   currentRampAngle: number;
   currentRamClearance: number;
+  // Non-deterministic pneumatic press state machine
+  pressPhase: 'OPEN' | 'WARN' | 'SLAM' | 'DWELL' | 'RETRACT';
+  stateTimer: number;
+  openDuration: number;
+  dwellDuration: number;
+  reactiveArmed: boolean;
+  rngState: number;
 }
 
 export interface ScissorBulkheadGate {
@@ -69,10 +82,12 @@ export interface ScissorBulkheadGate {
   rightX: number;
   rightZ: number;
   gapOffsetX: number; // razor gap center offset in local right space
-  maxRazorGapHalf: number; // ~2.45m -> 4.9m total razor-thin gap!
+  maxRazorGapHalf: number; // ~1.85m -> tight 3.7m squeeze!
   cyclePeriod: number;
   phaseOffset: number;
-  openWindowSec: number; // strictly 2.0s open window!
+  openWindowSec: number;
+  closedWindowSec: number;
+  stateTimer: number;
   leafLeft: THREE.Group;
   leafRight: THREE.Group;
   scissorLinkL: THREE.Mesh;
@@ -83,6 +98,7 @@ export interface ScissorBulkheadGate {
   rightCollider: SteelBoxCollider;
   prevState: 'OPEN' | 'WARN' | 'SLAMMING' | 'CLOSED';
   currentGapWidth: number;
+  rngState: number;
 }
 
 export interface SwingingGantryArm {
@@ -111,20 +127,19 @@ export interface HydraulicGauntletChunkData {
 }
 
 export interface HazardTelemetrySnapshot {
-  kind: 'SCISSOR_DOOR' | 'PISTON_PRESS' | 'GANTRY';
+  kind: 'SCISSOR_DOOR' | 'PISTON_PRESS' | 'GANTRY' | 'MAZE_SECTOR';
   distM: number;
   stateLabel: string;
   urgent: boolean;
 }
-
-const TUNNEL_VAULT_HALF_X = 33.0;
-const TUNNEL_VAULT_HEIGHT_Y = 26.5;
 
 export class HydraulicGauntletBuilder {
   public readonly concreteWallMat: THREE.MeshStandardMaterial;
   public readonly concreteDarkRibMat: THREE.MeshStandardMaterial;
   public readonly heavySteelMat: THREE.MeshStandardMaterial;
   public readonly gunmetalGirderMat: THREE.MeshStandardMaterial;
+  public readonly galvanizedTinMat: THREE.MeshStandardMaterial;
+  public readonly rustedSheetMat: THREE.MeshStandardMaterial;
   public readonly chromePistonMat: THREE.MeshStandardMaterial;
   public readonly safetyYellowMat: THREE.MeshStandardMaterial;
   public readonly hazardOrangeMat: THREE.MeshStandardMaterial;
@@ -187,6 +202,26 @@ export class HydraulicGauntletBuilder {
       color: 0x677584,
       roughness: 0.34,
       metalness: 0.80,
+    });
+
+    this.galvanizedTinMat = new THREE.MeshStandardMaterial({
+      map: textures.rock.map,
+      normalMap: textures.rock.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      color: 0x8f979e,
+      roughness: 0.54,
+      metalness: 0.56,
+      side: THREE.DoubleSide,
+    });
+
+    this.rustedSheetMat = new THREE.MeshStandardMaterial({
+      map: textures.rock.map,
+      normalMap: textures.rock.normalMap,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      color: 0x7d452b,
+      roughness: 0.78,
+      metalness: 0.42,
+      side: THREE.DoubleSide,
     });
 
     // 3. Mirror-hard chrome hydraulic piston cylinders
@@ -347,16 +382,16 @@ export class HydraulicGauntletBuilder {
     const gantryArms: SwingingGantryArm[] = [];
     const staticColliders: SteelBoxCollider[] = [];
 
-    // 1. Cold Cavernous Concrete Test Tunnel Shell + Steel Ribs + Crane Rails + Overhead Floods
-    this.buildTunnelVaultShell(chunkGroup, zStart, chunkLength, getTrailSpec);
+    // 1. Open-Air Quarry-Cut Concrete Retaining Walls, Corrugated Steel Foundry Shed Bays, Pipe Racks & Crane Rails
+    this.buildFacilityYardArchitecture(chunkGroup, chunkIndex, zStart, chunkLength, rng, getTrailSpec, sampleHeight, staticColliders);
 
     if (chunkIndex < 0) {
       return { chunkIndex, zStart, presses, scissorGates, gantryArms, staticColliders };
     }
 
     // 2. HOUSE-SIZED OVERHEAD HYDRAULIC PRESSES + HINGED CRUSH-PLATE LAUNCH RAMPS
-    // Staggered across left / right / center lanes!
-    const pressFractions = chunkIndex === 0 ? [0.48, 0.84] : [0.22, 0.56, 0.86];
+    // Staggered across left / right / center lanes with non-deterministic hydraulic cycling!
+    const pressFractions = chunkIndex === 0 ? [0.46, 0.84] : [0.20, 0.56, 0.86];
     pressFractions.forEach((frac, idx) => {
       const pZ = zStart - frac * chunkLength;
       if (pZ > -36) return;
@@ -367,15 +402,15 @@ export class HydraulicGauntletBuilder {
       const rightX = Math.cos(yaw);
       const rightZ = -Math.sin(yaw);
 
-      // Pair presses side-by-side at press 1 so one lane slams while the neighboring lane is open/ramped!
-      const pairOffsets = idx === 1 ? [-6.8, 6.8] : [(idx % 2 === 0 ? -1 : 1) * 5.8];
+      const pairOffsets = idx === 1 ? [-6.2, 6.2] : [(idx % 2 === 0 ? -1 : 1) * 5.6];
 
       pairOffsets.forEach((latOff, pairIdx) => {
         const px = spec.centerX + rightX * latOff;
         const pz = pZ + rightZ * latOff;
         const fy = sampleHeight(px, pz);
 
-        const phaseOffset = (chunkIndex * 1.45 + idx * 1.9 + pairIdx * 2.2) % 4.6;
+        const seed = ((chunkIndex * 97 + idx * 41 + pairIdx * 23) * 1664525 + 1013904223) >>> 0;
+        const phaseOffset = lerp(0.2, 3.8, rng());
         const press = this.spawnHydraulicPress(
           chunkGroup,
           chunkIndex,
@@ -387,14 +422,15 @@ export class HydraulicGauntletBuilder {
           fwdZ,
           rightX,
           rightZ,
-          10.8,
-          4.6,
-          phaseOffset
+          10.6,
+          lerp(3.2, 4.9, rng()),
+          phaseOffset,
+          seed,
+          rng() > 0.32
         );
         presses.push(press);
         rootBridgesOut.push(press.rampBridge);
 
-        // Place low blast barrier ahead of ramp so launching off fallen crush-plate clears it cleanly!
         if (idx !== 1 || pairIdx === 0) {
           const barDist = 18.5;
           const bx = px + fwdX * barDist;
@@ -416,7 +452,7 @@ export class HydraulicGauntletBuilder {
       });
     });
 
-    // 3. VERTICAL SCISSOR-DOORS SNAPPING SIDEWAYS ACROSS CORNERS (2.0s RAZOR-THIN OPEN GAP!)
+    // 3. VERTICAL SCISSOR-DOORS SNAPPING SIDEWAYS ACROSS CORNERS (VARIABLE ~1.25-2.05s TIGHT SQUEEZE!)
     const gateFractions = chunkIndex === 0 ? [0.70] : [0.36, 0.74];
     gateFractions.forEach((frac, gIdx) => {
       const gZ = zStart - frac * chunkLength;
@@ -429,8 +465,11 @@ export class HydraulicGauntletBuilder {
       const rightZ = -Math.sin(yaw);
       const fy = sampleHeight(spec.centerX, gZ);
 
-      // Offset the razor gap slightly left/right on corners so drivers fight for the apex line!
-      const gapOff = ((chunkIndex + gIdx) % 2 === 0 ? 1 : -1) * clamp(spec.slopeX * 5.2, -3.4, 3.4);
+      // Offset razor gap strongly across chicanes (-5.8m to +5.8m) so corners require sharp line changes!
+      const gapOff =
+        ((chunkIndex + gIdx) % 2 === 0 ? 1 : -1) * lerp(2.2, 5.8, rng()) +
+        clamp(spec.slopeX * 3.8, -2.5, 2.5);
+      const gateSeed = ((chunkIndex * 113 + gIdx * 59) * 1664525 + 1013904223) >>> 0;
       const gate = this.spawnScissorBulkheadGate(
         chunkGroup,
         chunkIndex,
@@ -442,19 +481,20 @@ export class HydraulicGauntletBuilder {
         fwdZ,
         rightX,
         rightZ,
-        gapOff,
-        4.6,
-        (chunkIndex * 1.7 + gIdx * 2.3) % 4.6,
+        clamp(gapOff, -6.4, 6.4),
+        lerp(3.6, 4.8, rng()),
+        lerp(0.1, 3.2, rng()),
+        gateSeed,
         staticColliders
       );
       scissorGates.push(gate);
     });
 
-    // 4. SWINGING OVERHEAD BRIDGE GANTRY CRANE ARMS
-    const gantryFractions = chunkIndex === 0 ? [0.32] : [0.12, 0.64];
+    // 4. OPEN-AIR LATTICE A-FRAME BRIDGE GANTRY CRANE ARMS
+    const gantryFractions = chunkIndex === 0 ? [0.58] : [0.14, 0.64];
     gantryFractions.forEach((frac, gaIdx) => {
       const aZ = zStart - frac * chunkLength;
-      if (aZ > -28) return;
+      if (aZ > -42) return;
       const spec = getTrailSpec(aZ);
       const fy = sampleHeight(spec.centerX, aZ);
       const arm = this.spawnSwingingGantryArm(
@@ -463,7 +503,7 @@ export class HydraulicGauntletBuilder {
         spec.centerX,
         fy,
         aZ,
-        lerp(1.45, 2.15, rng()),
+        lerp(1.7, 2.6, rng()),
         (chunkIndex * 1.1 + gaIdx * 2.8) % (Math.PI * 2)
       );
       gantryArms.push(arm);
@@ -472,144 +512,194 @@ export class HydraulicGauntletBuilder {
     return { chunkIndex, zStart, presses, scissorGates, gantryArms, staticColliders };
   }
 
-  private buildTunnelVaultShell(
+  private buildFacilityYardArchitecture(
     chunkGroup: THREE.Group,
+    chunkIndex: number,
     zStart: number,
     chunkLength: number,
+    rng: () => number,
     getTrailSpec: (z: number) => {
       centerX: number;
       slopeX: number;
       baseY: number;
       halfWidth: number;
-    }
+    },
+    sampleHeight: (x: number, z: number) => number,
+    staticCollidersOut: SteelBoxCollider[]
   ): void {
-    const zSteps = 22;
-    const arcSteps = 20;
-    const positions: number[] = [];
-    const colors: number[] = [];
-    const uvs: number[] = [];
-    const indices: number[] = [];
-
-    for (let iz = 0; iz <= zSteps; iz++) {
-      const tz = iz / zSteps;
-      const z = zStart - tz * chunkLength;
-      const sp = getTrailSpec(z);
-      const wallReachX = Math.max(TUNNEL_VAULT_HALF_X, sp.halfWidth + 7.5);
-
-      for (let ia = 0; ia <= arcSteps; ia++) {
-        const ta = ia / arcSteps;
-        const theta = ta * Math.PI; // 0 (right wall) -> PI (left wall)
-        const cosT = Math.cos(theta);
-        const sinT = Math.sin(theta);
-
-        // Industrial octagonal/arched tunnel profile: straight lower bunker walls curving into massive ceiling
-        const rx = wallReachX * Math.sign(cosT) * Math.pow(Math.abs(cosT), 0.72);
-        const ry = TUNNEL_VAULT_HEIGHT_Y * Math.pow(sinT, 0.68);
-        const ribIndent = Math.sin(tz * Math.PI * 10.0) > 0.65 ? -0.65 : 0;
-
-        const wx = sp.centerX + rx * (1 + ribIndent * 0.02);
-        const wy = sp.baseY - 1.6 + ry;
-        positions.push(wx, wy, z);
-        uvs.push(ta * 6.0, tz * 10.0);
-
-        // Dark damp lower concrete walls -> slightly cooler grey steel-stained ceiling ribs
-        const height01 = clamp(sinT, 0, 1);
-        const baseShade = lerp(0.32, 0.56, height01);
-        const ribDark = ribIndent < 0 ? 0.72 : 1.0;
-        colors.push(baseShade * 0.92 * ribDark, baseShade * 0.97 * ribDark, baseShade * 1.05 * ribDark);
-      }
-    }
-
-    const stride = arcSteps + 1;
-    for (let iz = 0; iz < zSteps; iz++) {
-      const tzMid = (iz + 0.5) / zSteps;
-      for (let ia = 0; ia < arcSteps; ia++) {
-        const taMid = (ia + 0.5) / arcSteps;
-        // Vent shaft skylights cut into ceiling every chunk around tzMid 0.25 & 0.75!
-        const inRoof = taMid > 0.38 && taMid < 0.62;
-        if (inRoof && (Math.abs(tzMid - 0.26) < 0.075 || Math.abs(tzMid - 0.76) < 0.075)) {
-          continue;
-        }
-        const a = iz * stride + ia;
-        const b = a + 1;
-        const c = a + stride;
-        const d = c + 1;
-        indices.push(a, c, b, b, c, d);
-      }
-    }
-
-    const vaultGeo = new THREE.BufferGeometry();
-    vaultGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    vaultGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    vaultGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    vaultGeo.setIndex(indices);
-    vaultGeo.computeVertexNormals();
-
-    const vaultMesh = new THREE.Mesh(vaultGeo, this.concreteWallMat);
-    vaultMesh.receiveShadow = true;
-    vaultMesh.castShadow = false; // Keep overhead directional shadows active inside vault for presses/doors!
-    vaultMesh.userData.uniqueGeo = true;
-    chunkGroup.add(vaultMesh);
-
-    // Structural arched steel I-beam ribs, overhead crane rails, flood lamps & upper vent light shafts
-    const ribCount = 6;
-    const postGeo = new THREE.BoxGeometry(1.1, 14.5, 1.1);
-    const beamGeo = new THREE.BoxGeometry(1.0, 1.35, 1.1);
-    const tubeGeo = new THREE.BoxGeometry(0.45, 0.28, 4.6);
-    const curbGeo = new THREE.BoxGeometry(1.4, 0.95, 6.2);
-    const ventShaftGeo = new THREE.CylinderGeometry(3.2, 5.8, 12.0, 12, 1, true);
+    // 1. Poured concrete retaining walls & structural buttresses bordering the open-pit rock quarry cliffs
+    const ribCount = 8;
+    const retWallGeo = new THREE.BoxGeometry(2.2, 5.2, chunkLength / ribCount + 0.8);
+    const buttressGeo = new THREE.BoxGeometry(2.8, 6.8, 1.4);
+    const curbGeo = new THREE.BoxGeometry(1.1, 0.85, 6.4);
+    const colGeo = new THREE.BoxGeometry(0.85, 16.5, 0.85);
+    const pipeGeo = new THREE.CylinderGeometry(0.45, 0.45, 1, 10);
 
     for (let r = 0; r < ribCount; r++) {
       const zr = zStart - ((r + 0.5) / ribCount) * chunkLength;
       const sp = getTrailSpec(zr);
       const yaw = Math.atan2(sp.slopeX, 1.0);
-      const wallX = sp.halfWidth + 2.2;
+      const fwdX = -Math.sin(yaw);
+      const fwdZ = -Math.cos(yaw);
+      const rightX = Math.cos(yaw);
+      const rightZ = -Math.sin(yaw);
+      const wallX = sp.halfWidth + 1.8;
 
-      const ribGroup = new THREE.Group();
-      ribGroup.position.set(sp.centerX, sp.baseY, zr);
-      ribGroup.rotation.y = yaw;
+      const bayGroup = new THREE.Group();
+      bayGroup.position.set(sp.centerX, sp.baseY, zr);
+      bayGroup.rotation.y = yaw;
 
-      // Side Concrete Pilasters & Elevated Crane Girder Rail Ledges
       for (const sx of [-1, 1]) {
-        const post = new THREE.Mesh(postGeo, this.concreteDarkRibMat);
-        post.position.set(sx * (wallX + 0.4), 7.0, 0);
-        ribGroup.add(post);
+        // Low weathered concrete bunker retaining wall sitting against quarry rock embankment
+        const retWall = new THREE.Mesh(retWallGeo, this.concreteDarkRibMat);
+        retWall.position.set(sx * wallX, 2.3, 0);
+        retWall.castShadow = true;
+        retWall.receiveShadow = true;
+        bayGroup.add(retWall);
 
-        // Elevated Crane Girder Rail Ledge
-        const rail = new THREE.Mesh(
-          new THREE.BoxGeometry(1.6, 1.1, chunkLength / ribCount + 1.0),
-          this.gunmetalGirderMat
+        const buttress = new THREE.Mesh(buttressGeo, this.heavySteelMat);
+        buttress.position.set(sx * (wallX + 0.5), 3.1, 0);
+        buttress.castShadow = true;
+        bayGroup.add(buttress);
+      }
+
+      // Open-air steel pipe bridges & partial corrugated tin shop roofs ONLY over press bays,
+      // keeping scissor gate zones & intermediate yard clear to the open sky and quarry cliffs!
+      const isShedBay = chunkIndex === 0 ? r === 3 || r === 7 : r === 1 || r === 4 || r === 7;
+      const isPipeRack = chunkIndex === 0 ? r === 1 || r === 4 : r === 0 || r === 3;
+      if (isShedBay) {
+        const spanW = (wallX + 1.4) * 2.0;
+        for (const sx of [-1, 1]) {
+          const leg = new THREE.Mesh(colGeo, this.gunmetalGirderMat);
+          leg.position.set(sx * (wallX + 0.2), 8.2, 0);
+          leg.castShadow = true;
+          bayGroup.add(leg);
+        }
+
+        const truss = new THREE.Mesh(new THREE.BoxGeometry(spanW, 1.25, 1.1), this.gunmetalGirderMat);
+        truss.position.set(0, 16.4, 0);
+        truss.castShadow = true;
+        truss.userData.uniqueGeo = true;
+        bayGroup.add(truss);
+
+        // Corrugated galvanized & rusted industrial roof shelter over press bay
+        const roofMat = r % 2 === 1 ? this.galvanizedTinMat : this.rustedSheetMat;
+        const shedRoof = new THREE.Mesh(
+          new THREE.BoxGeometry(spanW + 1.8, 0.35, (chunkLength / ribCount) * 1.15),
+          roofMat
         );
-        rail.position.set(sx * (wallX - 0.6), 16.4, 0);
-        rail.userData.uniqueGeo = true;
-        ribGroup.add(rail);
+        shedRoof.position.set(0, 17.5, 0);
+        shedRoof.castShadow = true;
+        shedRoof.receiveShadow = true;
+        shedRoof.userData.uniqueGeo = true;
+        bayGroup.add(shedRoof);
+      } else if (isPipeRack) {
+        // Exposed industrial cooling pipe rack spanning overhead against open sky
+        const spanW = (wallX + 1.4) * 2.0;
+        for (const sx of [-1, 1]) {
+          const leg = new THREE.Mesh(colGeo, this.heavySteelMat);
+          leg.scale.y = 0.78;
+          leg.position.set(sx * (wallX + 0.3), 6.4, 0);
+          leg.castShadow = true;
+          bayGroup.add(leg);
+        }
+        const pipe = new THREE.Mesh(pipeGeo, this.rustedSheetMat);
+        pipe.scale.y = spanW;
+        pipe.rotation.z = Math.PI * 0.5;
+        pipe.position.set(0, 12.6, 0);
+        pipe.castShadow = true;
+        bayGroup.add(pipe);
       }
 
-      // Cross-Tunnel Steel Roof Truss
-      const roofBeam = new THREE.Mesh(beamGeo, this.gunmetalGirderMat);
-      roofBeam.scale.x = (wallX + 1.5) * 2.0;
-      roofBeam.position.set(0, TUNNEL_VAULT_HEIGHT_Y - 2.6, 0);
-      ribGroup.add(roofBeam);
+      chunkGroup.add(bayGroup);
 
-      // Cold Industrial Strip Floodlights along both roof hips
-      for (const lx of [-10.5, 10.5]) {
-        const lamp = new THREE.Mesh(tubeGeo, r % 2 === 0 ? this.floodTubeMat : this.sodiumBayMat);
-        lamp.position.set(lx, TUNNEL_VAULT_HEIGHT_Y - 4.2, 0);
-        ribGroup.add(lamp);
+      // Center K-Rail concrete divider on select straightaways (splits yard into narrow 1-car chutes!)
+      if (chunkIndex >= 0 && r === 2 && zr < -38) {
+        const kOff = (chunkIndex % 2 === 0 ? -1 : 1) * 1.6;
+        const kx = sp.centerX + rightX * kOff;
+        const kz = zr + rightZ * kOff;
+        const ky = sampleHeight(kx, kz);
+        const kMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 1.35, 11.5),
+          this.concreteDarkRibMat
+        );
+        kMesh.position.set(kx, ky + 0.65, kz);
+        kMesh.rotation.y = yaw;
+        kMesh.castShadow = true;
+        kMesh.receiveShadow = true;
+        kMesh.userData.uniqueGeo = true;
+        chunkGroup.add(kMesh);
+        staticCollidersOut.push({
+          id: this.nextColliderId++,
+          kind: 'BLAST_BARRIER',
+          centerX: kx,
+          centerY: ky + 0.65,
+          centerZ: kz,
+          fwdX,
+          fwdZ,
+          rightX,
+          rightZ,
+          halfWidth: 0.62,
+          halfDepth: 5.75,
+          minY: ky,
+          maxY: ky + 1.5,
+          velX: 0,
+          velZ: 0,
+          lethalClosing: false,
+          label: 'CONCRETE K-RAIL CHUTE',
+        });
       }
 
-      chunkGroup.add(ribGroup);
+      // Flanking corrugated yard tool sheds anchored with deep plinths on quarry ledges
+      if (r === 2 || r === 7) {
+        const side = rng() > 0.5 ? 1 : -1;
+        const sx = sp.centerX + side * (sp.halfWidth + 7.2);
+        const sy = sampleHeight(sx, zr);
+        const shedGroup = new THREE.Group();
+        shedGroup.position.set(sx, sy, zr);
+        shedGroup.rotation.y = yaw;
 
-      // Upper-ceiling skylight shafts (suspended cleanly high above vehicle/press heights!)
-      if (r === 1 || r === 4) {
-        const shaft = new THREE.Mesh(ventShaftGeo, this.coldVentShaftMat);
-        shaft.position.set(sp.centerX, sp.baseY + 20.8, zr);
-        shaft.rotation.z = 0.06 * (r === 1 ? 1 : -1);
-        chunkGroup.add(shaft);
+        const plinth = new THREE.Mesh(
+          new THREE.BoxGeometry(7.6, 4.5, 10.0),
+          this.concreteDarkRibMat
+        );
+        plinth.position.y = -1.8;
+        plinth.userData.uniqueGeo = true;
+        shedGroup.add(plinth);
+
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(6.8, 4.4, 9.2),
+          r === 2 ? this.galvanizedTinMat : this.concreteWallMat
+        );
+        body.position.y = 2.4;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        body.userData.uniqueGeo = true;
+        shedGroup.add(body);
+
+        const roof = new THREE.Mesh(
+          new THREE.BoxGeometry(8.2, 0.35, 10.6),
+          this.rustedSheetMat
+        );
+        roof.position.y = 4.95;
+        roof.rotation.z = side * -0.16;
+        roof.castShadow = true;
+        roof.userData.uniqueGeo = true;
+        shedGroup.add(roof);
+
+        const door = new THREE.Mesh(
+          new THREE.BoxGeometry(0.25, 3.0, 2.8),
+          this.heavySteelMat
+        );
+        door.position.set(-side * 3.35, 1.7, 0);
+        door.userData.uniqueGeo = true;
+        shedGroup.add(door);
+
+        chunkGroup.add(shedGroup);
       }
     }
 
-    // Smooth curve-hugging industrial Jersey barrier curbs along left/right apron edges
+    // Curve-hugging Jersey road curbs along left/right facility margins
     const curbCount = 16;
     for (let c = 0; c < curbCount; c++) {
       const zc = zStart - ((c + 0.5) / curbCount) * chunkLength;
@@ -617,7 +707,7 @@ export class HydraulicGauntletBuilder {
       const yaw = Math.atan2(sp.slopeX, 1.0);
       for (const sx of [-1, 1]) {
         const curb = new THREE.Mesh(curbGeo, c % 2 === 0 ? this.safetyYellowMat : this.concreteDarkRibMat);
-        curb.position.set(sp.centerX + sx * (sp.halfWidth + 0.9), sp.baseY + 0.35, zc);
+        curb.position.set(sp.centerX + sx * (sp.halfWidth + 0.7), sp.baseY + 0.35, zc);
         curb.rotation.y = yaw;
         chunkGroup.add(curb);
       }
@@ -637,7 +727,9 @@ export class HydraulicGauntletBuilder {
     rightZ: number,
     laneWidth: number,
     cyclePeriod: number,
-    phaseOffset: number
+    phaseOffset: number,
+    rngState: number,
+    reactiveArmed: boolean
   ): OverheadHydraulicPress {
     const pressGroup = new THREE.Group();
     pressGroup.position.set(centerX, floorY, centerZ);
@@ -823,6 +915,12 @@ export class HydraulicGauntletBuilder {
       rampHoldTimer: 0,
       currentRampAngle: 0,
       currentRamClearance: 9.4,
+      pressPhase: 'OPEN',
+      stateTimer: 0.9 + (rngState % 10) * 0.14,
+      openDuration: 1.5 + (rngState % 7) * 0.18,
+      dwellDuration: 0.45 + (rngState % 5) * 0.11,
+      reactiveArmed,
+      rngState,
     };
   }
 
@@ -883,6 +981,7 @@ export class HydraulicGauntletBuilder {
     gapOffsetX: number,
     cyclePeriod: number,
     phaseOffset: number,
+    rngState: number,
     staticCollidersOut?: SteelBoxCollider[]
   ): ScissorBulkheadGate {
     const gateGroup = new THREE.Group();
@@ -1033,10 +1132,12 @@ export class HydraulicGauntletBuilder {
       rightX,
       rightZ,
       gapOffsetX,
-      maxRazorGapHalf: 2.45, // 4.9m total razor-thin gap!
+      maxRazorGapHalf: 1.92, // Tight 3.84m squeeze across chicane!
       cyclePeriod,
       phaseOffset,
-      openWindowSec: 2.0, // Strict 2.0s window!
+      openWindowSec: 1.45 + (rngState % 6) * 0.12,
+      closedWindowSec: 1.65 + (rngState % 5) * 0.24,
+      stateTimer: 0.4 + (rngState % 7) * 0.3,
       leafLeft,
       leafRight,
       scissorLinkL,
@@ -1047,6 +1148,7 @@ export class HydraulicGauntletBuilder {
       rightCollider: makeDoorCollider('RIGHT SCISSOR BULKHEAD'),
       prevState: 'CLOSED',
       currentGapWidth: 0,
+      rngState,
     };
   }
 
@@ -1066,12 +1168,27 @@ export class HydraulicGauntletBuilder {
     const pivotY = 20.5;
     const armLength = 18.2;
 
-    // Overhead Yellow Bridge Crane Girder spanning tunnel
+    // Grounded Open-Air A-Frame Steel Crane Trestle Legs anchored to concrete footings
+    const legGeo = new THREE.BoxGeometry(0.95, pivotY + 1.0, 1.15);
+    const footGeo = new THREE.BoxGeometry(2.4, 1.2, 2.8);
+    for (const sx of [-1, 1]) {
+      const leg = new THREE.Mesh(legGeo, this.gunmetalGirderMat);
+      leg.position.set(sx * 20.5, (pivotY + 1.0) * 0.5, 0);
+      leg.castShadow = true;
+      bridgeGroup.add(leg);
+
+      const foot = new THREE.Mesh(footGeo, this.concreteDarkRibMat);
+      foot.position.set(sx * 20.5, 0.5, 0);
+      bridgeGroup.add(foot);
+    }
+
+    // Overhead Yellow Bridge Crane Girder spanning proving yard
     const craneGirder = new THREE.Mesh(
       new THREE.BoxGeometry(44.0, 1.65, 2.2),
       this.safetyYellowMat
     );
     craneGirder.position.set(0, pivotY + 0.6, 0);
+    craneGirder.castShadow = true;
     bridgeGroup.add(craneGirder);
 
     const trolley = new THREE.Mesh(
@@ -1147,6 +1264,11 @@ export class HydraulicGauntletBuilder {
     };
   }
 
+  private nextRand(state: number): { val: number; next: number } {
+    const next = (Math.imul(state ^ 0x9e3779b9, 1664525) + 1013904223) >>> 0;
+    return { val: (next >>> 0) / 4294967296, next };
+  }
+
   public stepChunkHazards(
     data: HydraulicGauntletChunkData,
     elapsedTime: number,
@@ -1155,45 +1277,74 @@ export class HydraulicGauntletBuilder {
   ): void {
     const safeDt = Math.max(dt, 1 / 240);
 
-    // 1. STEP HYDRAULIC PRESSES & TEMPORARY FALLEN-PLATE LAUNCH RAMPS
+    // 1. STEP NON-DETERMINISTIC HYDRAULIC PRESSES & TEMPORARY FALLEN-PLATE LAUNCH RAMPS
     for (const pr of data.presses) {
-      const cyc = ((elapsedTime + pr.phaseOffset) % pr.cyclePeriod) / pr.cyclePeriod;
+      pr.stateTimer += safeDt;
       let ramClearance = 9.4;
       let plateTriggered = false;
-      let lampHex = 0x22f59a; // green open
+      let lampHex = 0x52c48c;
 
-      if (cyc < 0.46) {
-        ramClearance = 9.4;
-        lampHex = 0x22f59a;
-      } else if (cyc < 0.60) {
-        // Pre-slam vibration & amber-red warning strobe
-        const u = (cyc - 0.46) / 0.14;
-        ramClearance = lerp(9.4, 6.9, u) + Math.sin(elapsedTime * 55.0) * 0.08;
-        lampHex = Math.floor(elapsedTime * 14) % 2 === 0 ? 0xffaa22 : 0xff2b1a;
-      } else if (cyc < 0.66) {
-        // High-force downward piston smash!
-        const u = (cyc - 0.60) / 0.06;
-        ramClearance = lerp(6.9, 0.12, u * u);
-        lampHex = 0xff2218;
-      } else if (cyc < 0.72) {
-        // Brief bottomed-out crush dwell
-        ramClearance = 0.12;
-        lampHex = 0xff2218;
-      } else if (cyc < 0.80) {
-        // Fast hydraulic retract upward; snapped crush-plate springs up into launch ramp right behind it!
-        const u = (cyc - 0.72) / 0.08;
-        ramClearance = lerp(0.12, 9.4, u);
-        plateTriggered = u > 0.38;
-        lampHex = 0xff9b28;
-      } else {
+      // Reactive pressure trip: when player/pack charges within 36m while OPEN, armed presses slam early!
+      if (pr.pressPhase === 'OPEN' && pr.reactiveArmed && pr.stateTimer > 0.45) {
+        const dz = focusPos.z - pr.centerZ;
+        if (dz > 12 && dz < 36) {
+          pr.pressPhase = 'WARN';
+          pr.stateTimer = 0;
+          pr.reactiveArmed = false;
+        }
+      }
+
+      if (pr.pressPhase === 'OPEN') {
         ramClearance = 9.4;
         plateTriggered = true;
-        lampHex = 0x22f59a;
+        lampHex = 0x52c48c;
+        if (pr.stateTimer >= pr.openDuration) {
+          pr.pressPhase = 'WARN';
+          pr.stateTimer = 0;
+        }
+      } else if (pr.pressPhase === 'WARN') {
+        const u = clamp(pr.stateTimer / 0.46, 0, 1);
+        ramClearance = lerp(9.4, 7.2, u) + Math.sin(elapsedTime * 58.0) * 0.09;
+        lampHex = Math.floor(elapsedTime * 16) % 2 === 0 ? 0xe09622 : 0xd93424;
+        if (pr.stateTimer >= 0.46) {
+          pr.pressPhase = 'SLAM';
+          pr.stateTimer = 0;
+        }
+      } else if (pr.pressPhase === 'SLAM') {
+        const u = clamp(pr.stateTimer / 0.24, 0, 1);
+        ramClearance = lerp(7.2, 0.12, u * u);
+        lampHex = 0xd93424;
+        if (pr.stateTimer >= 0.24) {
+          pr.pressPhase = 'DWELL';
+          pr.stateTimer = 0;
+        }
+      } else if (pr.pressPhase === 'DWELL') {
+        ramClearance = 0.12;
+        lampHex = 0xd93424;
+        if (pr.stateTimer >= pr.dwellDuration) {
+          pr.pressPhase = 'RETRACT';
+          pr.stateTimer = 0;
+        }
+      } else {
+        const u = clamp(pr.stateTimer / 0.42, 0, 1);
+        ramClearance = lerp(0.12, 9.4, u);
+        plateTriggered = u > 0.35;
+        lampHex = 0xe09622;
+        if (pr.stateTimer >= 0.42) {
+          pr.pressPhase = 'OPEN';
+          pr.stateTimer = 0;
+          const r1 = this.nextRand(pr.rngState);
+          const r2 = this.nextRand(r1.next);
+          pr.rngState = r2.next;
+          pr.openDuration = 1.2 + r1.val * 1.5;
+          pr.dwellDuration = 0.32 + r2.val * 0.65;
+          pr.reactiveArmed = r2.val > 0.35;
+        }
       }
 
       const isCrushedNow = ramClearance <= 0.35;
       if (isCrushedNow && !pr.wasCrushedLastFrame) {
-        pr.rampHoldTimer = 2.85; // Fallen plate holds pitched up as drivable launch ramp right after ram retracts!
+        pr.rampHoldTimer = 2.65;
         const dist = Math.hypot(pr.centerX - focusPos.x, pr.centerZ - focusPos.z);
         if (this.onPressSmash && dist < 130) {
           this.onPressSmash(
@@ -1207,18 +1358,15 @@ export class HydraulicGauntletBuilder {
         pr.rampHoldTimer = Math.max(0, pr.rampHoldTimer - dt);
       }
 
-      // Only pitch the steel launch ramp up once the hammer clears 3.8m so plate & platen never intersect!
       const rampAllowed = plateTriggered && ramClearance > 3.8 && pr.rampHoldTimer > 0;
-      const targetAngle = rampAllowed ? 0.215 : 0.0; // ~12.3 deg steel launch ramp!
+      const targetAngle = rampAllowed ? 0.215 : 0.0;
       pr.currentRampAngle = lerp(
         pr.currentRampAngle,
         targetAngle,
         clamp((targetAngle > pr.currentRampAngle ? 18.0 : 5.5) * dt, 0, 1)
       );
-      // In Three.js Rx(+theta), local -Z lifts UP (+Y), matching seg.by = floorY + tipRise!
       pr.platePivotGroup.rotation.x = pr.currentRampAngle;
 
-      // Update real drivable CrisscrossRootBridge deck elevation dynamically!
       const plateLen = 14.0;
       const tipRise = Math.sin(pr.currentRampAngle) * plateLen;
       const seg = pr.rampBridge.segments[0];
@@ -1233,7 +1381,7 @@ export class HydraulicGauntletBuilder {
         pr.propStrutR.scale.y = strutH;
         pr.propStrutL.position.y = strutH * 0.5;
         pr.propStrutR.position.y = strutH * 0.5;
-        pr.plateLipMat.emissiveIntensity = 1.2;
+        pr.plateLipMat.emissiveIntensity = 1.05;
       } else {
         pr.propStrutL.visible = false;
         pr.propStrutR.visible = false;
@@ -1244,7 +1392,6 @@ export class HydraulicGauntletBuilder {
       pr.statusLampMat.color.setHex(lampHex);
       pr.statusLampMat.emissive.setHex(lampHex);
 
-      // Stretch piston shafts between overhead crosshead (18.6) and platen top (ramClearance + 3.2)
       const topAnchor = 18.6;
       const platenTop = ramClearance + 3.0;
       const rodLen = Math.max(0.5, topAnchor - platenTop);
@@ -1257,54 +1404,60 @@ export class HydraulicGauntletBuilder {
       pr.pressCollider.minY = pr.floorY + ramClearance;
       pr.pressCollider.maxY = pr.floorY + ramClearance + 3.2;
       pr.pressCollider.centerY = pr.floorY + ramClearance + 1.6;
-      pr.pressCollider.lethalClosing = cyc >= 0.59 && cyc <= 0.72;
+      pr.pressCollider.lethalClosing = pr.pressPhase === 'SLAM' || pr.pressPhase === 'DWELL';
     }
 
-    // 2. STEP VERTICAL SCISSOR-DOORS SNAPPING SIDEWAYS ACROSS CORNERS (STRICT 2.0s WINDOW!)
+    // 2. STEP NON-DETERMINISTIC SCISSOR BULKHEAD GATES (VARIABLE 1.2s-2.05s TIGHT SQUEEZES!)
     for (const g of data.scissorGates) {
-      const period = g.cyclePeriod;
-      const tIn = (elapsedTime + g.phaseOffset) % period;
-      const openStart = 0.22;
-      const openEnd = openStart + g.openWindowSec; // 2.00s open!
-      const warnEnd = openEnd + 0.44;
+      g.stateTimer += safeDt;
+      const openStart = 0.20;
+      const openEnd = openStart + g.openWindowSec;
+      const warnEnd = openEnd + 0.36;
       const slamEnd = warnEnd + 0.22;
+      const fullCycle = slamEnd + g.closedWindowSec;
 
+      if (g.stateTimer >= fullCycle) {
+        g.stateTimer -= fullCycle;
+        const r1 = this.nextRand(g.rngState);
+        const r2 = this.nextRand(r1.next);
+        g.rngState = r2.next;
+        g.openWindowSec = 1.22 + r1.val * 0.85;
+        g.closedWindowSec = 1.35 + r2.val * 1.45;
+      }
+
+      const tIn = g.stateTimer;
       let gapHalf = 0;
       let doorState: ScissorBulkheadGate['prevState'] = 'CLOSED';
       let barFrac = 0;
-      let barHex = 0xff281c;
+      let barHex = 0xc93524;
 
       if (tIn < openStart) {
-        // Rapid snap open sideways!
         const u = tIn / openStart;
         gapHalf = lerp(0, g.maxRazorGapHalf, clamp(u * u, 0, 1));
         doorState = 'OPEN';
         barFrac = 1.0;
-        barHex = 0x22f59a;
+        barHex = 0x52c48c;
       } else if (tIn < openEnd) {
-        // 2.0s Razor-Thin Open Gap!
         gapHalf = g.maxRazorGapHalf;
-        doorState = tIn > openEnd - 0.55 ? 'WARN' : 'OPEN';
+        doorState = tIn > openEnd - 0.45 ? 'WARN' : 'OPEN';
         barFrac = 1.0 - (tIn - openStart) / g.openWindowSec;
-        barHex = tIn > openEnd - 0.55 ? 0xffb020 : 0x22f59a;
+        barHex = tIn > openEnd - 0.45 ? 0xd99220 : 0x52c48c;
       } else if (tIn < warnEnd) {
-        // Rapid pre-slam warning shudder
-        gapHalf = g.maxRazorGapHalf * 0.92;
+        gapHalf = g.maxRazorGapHalf * 0.90;
         doorState = 'WARN';
         barFrac = 0.08;
-        barHex = Math.floor(elapsedTime * 18) % 2 === 0 ? 0xff281c : 0xffaa22;
+        barHex = Math.floor(elapsedTime * 18) % 2 === 0 ? 0xc93524 : 0xd99220;
       } else if (tIn < slamEnd) {
-        // Snap sideways shut!
         const u = (tIn - warnEnd) / (slamEnd - warnEnd);
-        gapHalf = lerp(g.maxRazorGapHalf * 0.92, 0, u * u);
+        gapHalf = lerp(g.maxRazorGapHalf * 0.90, 0, u * u);
         doorState = 'SLAMMING';
         barFrac = 0;
-        barHex = 0xff2218;
+        barHex = 0xc93524;
       } else {
         gapHalf = 0;
         doorState = 'CLOSED';
         barFrac = 0;
-        barHex = 0xff2218;
+        barHex = 0xc93524;
       }
 
       if (doorState === 'WARN' && g.prevState === 'OPEN') {
@@ -1337,7 +1490,6 @@ export class HydraulicGauntletBuilder {
       const vxLocalL = (localLeftX - prevLX) / safeDt;
       const vxLocalR = (localRightX - prevRX) / safeDt;
 
-      // Update scissor truss visual angles as leaves open/shut
       const scissorTilt = clamp(gapHalf / g.maxRazorGapHalf, 0, 1) * 0.42;
       g.scissorLinkL.rotation.z = scissorTilt;
       g.scissorLinkR.rotation.z = -scissorTilt;
@@ -1346,7 +1498,6 @@ export class HydraulicGauntletBuilder {
       g.statusBarMat.emissive.setHex(barHex);
       g.timerBarMesh.scale.x = Math.max(0.03, barFrac);
 
-      // Update World-Space OBB Colliders for Left & Right Door Leaves!
       g.leftCollider.centerX = g.centerX + g.rightX * localLeftX;
       g.leftCollider.centerZ = g.centerZ + g.rightZ * localLeftX;
       g.leftCollider.velX = g.rightX * vxLocalL;
@@ -1360,9 +1511,12 @@ export class HydraulicGauntletBuilder {
       g.rightCollider.lethalClosing = doorState === 'SLAMMING';
     }
 
-    // 3. STEP SWINGING OVERHEAD GANTRY CRANE ARMS
+    // 3. STEP SWINGING OVERHEAD GANTRY CRANE ARMS (ERRATIC DUAL-HARMONIC SWAY)
     for (const arm of data.gantryArms) {
-      const ang = Math.sin(elapsedTime * arm.swingSpeed + arm.phaseOffset) * arm.maxAngleRad;
+      const ang =
+        (Math.sin(elapsedTime * arm.swingSpeed + arm.phaseOffset) * 0.72 +
+          Math.sin(elapsedTime * arm.swingSpeed * 2.27 + arm.phaseOffset * 1.6) * 0.28) *
+        arm.maxAngleRad;
       arm.armPivotGroup.rotation.z = ang;
 
       const headX = arm.centerX + Math.sin(ang) * arm.armLength;
@@ -1424,27 +1578,46 @@ export class HydraulicGauntletBuilder {
     return out;
   }
 
+  public getChicaneGuidanceOffsetAtZ(
+    chunks: Iterable<HydraulicGauntletChunkData>,
+    zPos: number
+  ): number | null {
+    let bestDz = 42;
+    let bestOffset: number | null = null;
+    for (const ch of chunks) {
+      for (const g of ch.scissorGates) {
+        const dz = zPos - g.centerZ;
+        if (dz > -2 && dz < bestDz) {
+          bestDz = dz;
+          bestOffset = g.gapOffsetX;
+        }
+      }
+    }
+    return bestOffset;
+  }
+
   public getNextHazardAhead(
     chunks: Iterable<HydraulicGauntletChunkData>,
     zPos: number,
-    elapsedTime: number
+    _elapsedTime: number
   ): HazardTelemetrySnapshot | null {
     let best: HazardTelemetrySnapshot | null = null;
     for (const ch of chunks) {
       for (const g of ch.scissorGates) {
         const dz = zPos - g.centerZ;
         if (dz > -4 && dz < 180 && (!best || dz < best.distM)) {
-          const period = g.cyclePeriod;
-          const tIn = (elapsedTime + g.phaseOffset) % period;
-          const openEnd = 0.22 + g.openWindowSec;
+          const openEnd = 0.20 + g.openWindowSec;
+          const slamEnd = openEnd + 0.58;
+          const fullCycle = slamEnd + g.closedWindowSec;
+          const tIn = g.stateTimer;
           let stateLabel = 'SEALED';
           let urgent = true;
           if (tIn < openEnd) {
             const rem = Math.max(0, openEnd - tIn);
-            stateLabel = `2s GAP OPEN · ${rem.toFixed(1)}s`;
+            stateLabel = `GAP OPEN · ${rem.toFixed(1)}s`;
             urgent = rem < 0.65;
           } else {
-            const remOpen = Math.max(0, period - tIn);
+            const remOpen = Math.max(0, fullCycle - tIn);
             stateLabel = `CLOSED · OPENS ${remOpen.toFixed(1)}s`;
           }
           best = { kind: 'SCISSOR_DOOR', distM: Math.max(0, Math.round(dz)), stateLabel, urgent };

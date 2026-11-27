@@ -11,6 +11,7 @@ import {
   HydraulicGauntletChunkData,
   SteelBoxCollider,
 } from './hydraulicGauntletSystem';
+import { ShiftingMazeBuilder, ShiftingMazeChunkData } from './shiftingMazeSystem';
 import { SingularityChunkData, SingularityDesertBuilder } from './singularityDesertSystem';
 
 export type BiomeId =
@@ -21,7 +22,8 @@ export type BiomeId =
   | 'SINGULARITY'
   | 'GIANT_LOG'
   | 'GLACIAL_ICE'
-  | 'HYDRAULIC_GAUNTLET';
+  | 'HYDRAULIC_GAUNTLET'
+  | 'SHIFTING_MAZE';
 
 export type SurfaceType =
   | 'PACKED_DIRT'
@@ -34,7 +36,8 @@ export type SurfaceType =
   | 'CRISSCROSS_ROOT'
   | 'DESERT_SAND'
   | 'GLACIAL_ICE'
-  | 'TEST_TRACK_CONCRETE';
+  | 'TEST_TRACK_CONCRETE'
+  | 'QUARRY_GRAVEL';
 
 export interface BiomeAtmosphereSpec {
   id: BiomeId;
@@ -144,16 +147,29 @@ export const BIOME_SPECS: Record<BiomeId, BiomeAtmosphereSpec> = {
   },
   HYDRAULIC_GAUNTLET: {
     id: 'HYDRAULIC_GAUNTLET',
-    title: 'THE HYDRAULIC GAUNTLET',
-    subtitle: 'PISTON PRESSES · CRUSH-PLATE LAUNCH RAMPS · 2s SCISSOR DOORS',
-    fogColorHex: 0x19232d,
-    fogDensity: 0.0045,
-    skyHorizonRGB: [0.16, 0.23, 0.30],
-    skyZenithRGB: [0.06, 0.10, 0.15],
-    sunColorHex: 0xdbeeff,
-    sunIntensity: 2.95,
-    hemiSkyHex: 0xa4c4df,
-    hemiGroundHex: 0x313b45,
+    title: 'HEAVY PRESS PROVING FACILITY',
+    subtitle: 'QUARRY PROVING YARD · REACTIVE PRESSES · CHICANE SCISSOR GATES',
+    fogColorHex: 0x7e8e9d,
+    fogDensity: 0.0026,
+    skyHorizonRGB: [0.58, 0.68, 0.76],
+    skyZenithRGB: [0.24, 0.37, 0.50],
+    sunColorHex: 0xfff3de,
+    sunIntensity: 2.85,
+    hemiSkyHex: 0xb6cadb,
+    hemiGroundHex: 0x3b4045,
+  },
+  SHIFTING_MAZE: {
+    id: 'SHIFTING_MAZE',
+    title: 'THE SHIFTING MAZE',
+    subtitle: 'QUARRY CANYON LABYRINTH · RAIL-SLIDING MONOLITHS · TURNTABLES',
+    fogColorHex: 0xc2b093,
+    fogDensity: 0.0025,
+    skyHorizonRGB: [0.86, 0.78, 0.64],
+    skyZenithRGB: [0.28, 0.50, 0.70],
+    sunColorHex: 0xffe9c2,
+    sunIntensity: 3.15,
+    hemiSkyHex: 0xd0e2ee,
+    hemiGroundHex: 0x4b4032,
   },
 };
 
@@ -339,6 +355,7 @@ interface ChunkRecord {
   giantLogData?: GiantHollowLogChunkData;
   glacialIceData?: GlacialIceChunkData;
   hydraulicData?: HydraulicGauntletChunkData;
+  shiftingMazeData?: ShiftingMazeChunkData;
 }
 
 // SPACIOUS OPEN-WORLD EXPEDITION DIMENSIONS (320m total width, 72m-108m wide open driving corridor!)
@@ -375,6 +392,7 @@ export class TrailCorridorWorld {
   public readonly giantLogBuilder: GiantHollowLogBuilder;
   public readonly glacialIceBuilder: GlacialIceBuilder;
   public readonly hydraulicGauntletBuilder: HydraulicGauntletBuilder;
+  public readonly shiftingMazeBuilder: ShiftingMazeBuilder;
 
   private terrainMat: THREE.MeshStandardMaterial;
   private rockMat: THREE.MeshStandardMaterial;
@@ -427,6 +445,7 @@ export class TrailCorridorWorld {
     this.giantLogBuilder = new GiantHollowLogBuilder(textures);
     this.glacialIceBuilder = new GlacialIceBuilder(textures);
     this.hydraulicGauntletBuilder = new HydraulicGauntletBuilder(textures);
+    this.shiftingMazeBuilder = new ShiftingMazeBuilder(textures);
 
     this.terrainMat = new THREE.MeshStandardMaterial({
       map: textures.terrainDetail.map,
@@ -712,6 +731,8 @@ export class TrailCorridorWorld {
     this.group.add(this.glacialIceBuilder.atmosphereFxGroup);
     this.hydraulicGauntletBuilder.atmosphereFxGroup.visible = false;
     this.group.add(this.hydraulicGauntletBuilder.atmosphereFxGroup);
+    this.shiftingMazeBuilder.atmosphereFxGroup.visible = false;
+    this.group.add(this.shiftingMazeBuilder.atmosphereFxGroup);
   }
 
   public onChunkSpawned(
@@ -734,6 +755,7 @@ export class TrailCorridorWorld {
     this.giantLogBuilder.atmosphereFxGroup.visible = biome === 'GIANT_LOG';
     this.glacialIceBuilder.atmosphereFxGroup.visible = biome === 'GLACIAL_ICE';
     this.hydraulicGauntletBuilder.atmosphereFxGroup.visible = biome === 'HYDRAULIC_GAUNTLET';
+    this.shiftingMazeBuilder.atmosphereFxGroup.visible = biome === 'SHIFTING_MAZE';
     this.resetAround(startZ);
   }
 
@@ -1780,7 +1802,9 @@ export class TrailCorridorWorld {
       this.currentBiome === 'GLACIAL_ICE'
         ? 0 // True flat frozen glacial lake / ice sheet plane!
         : this.currentBiome === 'HYDRAULIC_GAUNTLET'
-        ? (Math.sin(z * 0.015) * 2.1 + Math.cos(z * 0.032) * 0.85) * elevFade
+        ? (Math.sin(z * 0.017) * 2.5 + Math.cos(z * 0.036) * 0.95) * elevFade
+        : this.currentBiome === 'SHIFTING_MAZE'
+        ? (Math.sin(z * 0.015) * 2.2 + Math.cos(z * 0.028) * 0.7) * elevFade
         : this.currentBiome === 'SINGULARITY'
         ? 38.0 +
           (Math.sin(z * 0.017) * 14.5 +
@@ -1829,7 +1853,9 @@ export class TrailCorridorWorld {
       this.currentBiome === 'GLACIAL_ICE'
         ? 32.0
         : this.currentBiome === 'HYDRAULIC_GAUNTLET'
-        ? lerp(19.5, 14.8, Math.pow(Math.sin(z * 0.046) * 0.5 + 0.5, 1.4) * introFade)
+        ? lerp(18.5, 13.8, Math.pow(Math.sin(z * 0.048) * 0.5 + 0.5, 1.35) * introFade)
+        : this.currentBiome === 'SHIFTING_MAZE'
+        ? 21.5
         : this.currentBiome === 'GIANT_LOG'
         ? 26.5
         : this.currentBiome === 'SINGULARITY'
@@ -1851,7 +1877,8 @@ export class TrailCorridorWorld {
         : this.currentBiome === 'DESERT' ||
           this.currentBiome === 'SINGULARITY' ||
           this.currentBiome === 'GLACIAL_ICE' ||
-          this.currentBiome === 'HYDRAULIC_GAUNTLET'
+          this.currentBiome === 'HYDRAULIC_GAUNTLET' ||
+          this.currentBiome === 'SHIFTING_MAZE'
         ? 0
         : smoothstep(0.54, 0.82, mudNoise)) * introFade;
 
@@ -1949,7 +1976,9 @@ export class TrailCorridorWorld {
       this.currentBiome === 'GLACIAL_ICE'
         ? fbm2D(x * 0.15, z * 0.15, 2) * 0.015 // Mirror-smooth flat glacial ice sheet!
         : this.currentBiome === 'HYDRAULIC_GAUNTLET'
-        ? noise2D(x * 0.65, z * 0.65) * 0.008 // Crisp poured industrial test-track concrete!
+        ? noise2D(x * 0.55, z * 0.55) * 0.012 // Weathered industrial concrete proving slab
+        : this.currentBiome === 'SHIFTING_MAZE'
+        ? fbm2D(x * 0.25, z * 0.25, 2) * 0.038 // Crushed quarry gravel & cobble floor
         : fbm2D(x * 0.22, z * 0.22, 3) * (this.currentBiome === 'SWAMP' ? 0.1 : 0.14) +
           noise2D(x * 1.0, z * 1.0) * 0.025;
 
@@ -1964,8 +1993,16 @@ export class TrailCorridorWorld {
       forestFlankBlend = 0;
       outerHill = 0;
       rootMounds = 0;
-      // Flat tunnel apron rising smoothly at outer curb walls beneath the concrete tunnel shell
-      cliffRelief = smoothstep(hw + 0.5, hw + 5.5, absD) * 4.2;
+      // Open-pit quarry rock cliffs rising naturally beside concrete retaining walls!
+      const quarryWall = smoothstep(hw + 2.2, hw + 28.0, absD);
+      cliffRelief = quarryWall * (24.0 + ridge2D(x * 0.055, z * 0.055, 3) * 8.5);
+    } else if (this.currentBiome === 'SHIFTING_MAZE') {
+      forestFlankBlend = 0;
+      outerHill = 0;
+      rootMounds = 0;
+      // Towering sunlit limestone & basalt canyon quarry walls flanking the labyrinth floor!
+      const canyonWall = smoothstep(hw + 1.4, hw + 23.0, absD);
+      cliffRelief = canyonWall * (31.0 + ridge2D(x * 0.062, z * 0.062, 3) * 10.5);
     } else if (this.currentBiome === 'GLACIAL_ICE') {
       forestFlankBlend = 0;
       outerHill = 0;
@@ -2060,6 +2097,8 @@ export class TrailCorridorWorld {
     let surface: SurfaceType =
       this.currentBiome === 'HYDRAULIC_GAUNTLET'
         ? 'TEST_TRACK_CONCRETE'
+        : this.currentBiome === 'SHIFTING_MAZE'
+        ? 'QUARRY_GRAVEL'
         : this.currentBiome === 'GLACIAL_ICE'
         ? 'GLACIAL_ICE'
         : this.currentBiome === 'GIANT_LOG'
@@ -2075,6 +2114,7 @@ export class TrailCorridorWorld {
       this.currentBiome !== 'GIANT_LOG' &&
       this.currentBiome !== 'GLACIAL_ICE' &&
       this.currentBiome !== 'HYDRAULIC_GAUNTLET' &&
+      this.currentBiome !== 'SHIFTING_MAZE' &&
       (absD > hw + 18.0 || medianIslandBump > 0.8)
     ) {
       surface = 'MOSS_ROCK';
@@ -2084,6 +2124,7 @@ export class TrailCorridorWorld {
       this.currentBiome !== 'GIANT_LOG' &&
       this.currentBiome !== 'GLACIAL_ICE' &&
       this.currentBiome !== 'HYDRAULIC_GAUNTLET' &&
+      this.currentBiome !== 'SHIFTING_MAZE' &&
       localMud > 0.36
     ) {
       surface = 'WET_MUD';
@@ -2092,6 +2133,7 @@ export class TrailCorridorWorld {
       this.currentBiome !== 'GIANT_LOG' &&
       this.currentBiome !== 'GLACIAL_ICE' &&
       this.currentBiome !== 'HYDRAULIC_GAUNTLET' &&
+      this.currentBiome !== 'SHIFTING_MAZE' &&
       distFromBranch > branchHalfWidth * 0.78
     ) {
       surface = 'LOOSE_VERGE';
@@ -2163,8 +2205,12 @@ export class TrailCorridorWorld {
         rollingResistance = 0.008; // Ultra-fast glide across the flat frozen lake!
         break;
       case 'TEST_TRACK_CONCRETE':
-        friction = 1.09; // High-grip cold industrial poured concrete
-        rollingResistance = 0.013;
+        friction = 1.07; // Weathered concrete & oil-dusted proving yard
+        rollingResistance = 0.014;
+        break;
+      case 'QUARRY_GRAVEL':
+        friction = 0.96; // Crushed quarry limestone gravel — responsive drift & grip!
+        rollingResistance = 0.019;
         break;
     }
 
@@ -2454,11 +2500,20 @@ export class TrailCorridorWorld {
         );
       }
 
-      // 10. THE HYDRAULIC GAUNTLET: Overhead Presses, Fallen-Plate Launch Ramps, 2s Scissor Doors & Gantries!
+      // 10. HEAVY PRESS PROVING FACILITY: Reactive Presses, Crush-Plate Ramps & Chicane Scissor Gates!
       if (rec.hydraulicData) {
         this.hydraulicGauntletBuilder.stepChunkHazards(
           rec.hydraulicData,
           elapsedTime,
+          dt,
+          playerPos
+        );
+      }
+
+      // 11. THE SHIFTING MAZE: Non-Deterministic Sliding Monoliths, Turntables & Jump Sills!
+      if (rec.shiftingMazeData) {
+        this.shiftingMazeBuilder.stepChunkHazards(
+          rec.shiftingMazeData,
           dt,
           playerPos
         );
@@ -2489,6 +2544,11 @@ export class TrailCorridorWorld {
     );
     this.hydraulicGauntletBuilder.stepGlobalTunnelMist(
       this.currentBiome === 'HYDRAULIC_GAUNTLET',
+      playerPos,
+      dt
+    );
+    this.shiftingMazeBuilder.stepGlobalDust(
+      this.currentBiome === 'SHIFTING_MAZE',
       playerPos,
       dt
     );
@@ -2631,24 +2691,58 @@ export class TrailCorridorWorld {
     zMax: number,
     out: SteelBoxCollider[] = []
   ): SteelBoxCollider[] {
-    if (this.currentBiome !== 'HYDRAULIC_GAUNTLET') {
-      out.length = 0;
-      return out;
+    if (this.currentBiome === 'HYDRAULIC_GAUNTLET') {
+      const hd: HydraulicGauntletChunkData[] = [];
+      for (const rec of this.activeChunks.values()) {
+        if (rec.hydraulicData) hd.push(rec.hydraulicData);
+      }
+      return this.hydraulicGauntletBuilder.collectColliders(hd, zMin, zMax, out);
     }
-    const hd: HydraulicGauntletChunkData[] = [];
-    for (const rec of this.activeChunks.values()) {
-      if (rec.hydraulicData) hd.push(rec.hydraulicData);
+    if (this.currentBiome === 'SHIFTING_MAZE') {
+      const md: ShiftingMazeChunkData[] = [];
+      for (const rec of this.activeChunks.values()) {
+        if (rec.shiftingMazeData) md.push(rec.shiftingMazeData);
+      }
+      return this.shiftingMazeBuilder.collectColliders(md, zMin, zMax, out);
     }
-    return this.hydraulicGauntletBuilder.collectColliders(hd, zMin, zMax, out);
+    out.length = 0;
+    return out;
   }
 
-  public getNextGauntletHazard(zPos: number, elapsedTime: number): HazardTelemetrySnapshot | null {
+  public getGauntletChicaneOffsetAtZ(zPos: number): number | null {
     if (this.currentBiome !== 'HYDRAULIC_GAUNTLET') return null;
     const hd: HydraulicGauntletChunkData[] = [];
     for (const rec of this.activeChunks.values()) {
       if (rec.hydraulicData) hd.push(rec.hydraulicData);
     }
-    return this.hydraulicGauntletBuilder.getNextHazardAhead(hd, zPos, elapsedTime);
+    return this.hydraulicGauntletBuilder.getChicaneGuidanceOffsetAtZ(hd, zPos);
+  }
+
+  public getNextGauntletHazard(zPos: number, elapsedTime: number): HazardTelemetrySnapshot | null {
+    if (this.currentBiome === 'HYDRAULIC_GAUNTLET') {
+      const hd: HydraulicGauntletChunkData[] = [];
+      for (const rec of this.activeChunks.values()) {
+        if (rec.hydraulicData) hd.push(rec.hydraulicData);
+      }
+      return this.hydraulicGauntletBuilder.getNextHazardAhead(hd, zPos, elapsedTime);
+    }
+    if (this.currentBiome === 'SHIFTING_MAZE') {
+      const md: ShiftingMazeChunkData[] = [];
+      for (const rec of this.activeChunks.values()) {
+        if (rec.shiftingMazeData) md.push(rec.shiftingMazeData);
+      }
+      return this.shiftingMazeBuilder.getNextHazardAhead(md, zPos);
+    }
+    return null;
+  }
+
+  public getMazeOpenLaneOffsetAtZ(zPos: number, preferredOffsetX = 0): number | null {
+    if (this.currentBiome !== 'SHIFTING_MAZE') return null;
+    const md: ShiftingMazeChunkData[] = [];
+    for (const rec of this.activeChunks.values()) {
+      if (rec.shiftingMazeData) md.push(rec.shiftingMazeData);
+    }
+    return this.shiftingMazeBuilder.getOpenLaneOffsetAtZ(md, zPos, preferredOffsetX);
   }
 
   private buildChunk(chunkIndex: number): void {
@@ -2681,6 +2775,8 @@ export class TrailCorridorWorld {
         ? 63913
         : biome === 'HYDRAULIC_GAUNTLET'
         ? 91457
+        : biome === 'SHIFTING_MAZE'
+        ? 77213
         : 0;
     const rng = mulberry32(((chunkIndex + 4096 + biomeSalt) * 2654435761) >>> 0);
     const isSafeZone = (z: number) => Math.abs(z) < 28;
@@ -2923,14 +3019,35 @@ export class TrailCorridorWorld {
           const laneStripe = Math.abs(s.signedOffset) < 0.36 && Math.sin(z * 0.42) > 0.1;
           const laneTrack = Math.abs(Math.abs(s.signedOffset) - 6.0) < 2.2;
           const curbStripe = absD > hw - 1.1 && absD < hw + 1.2;
-          const slabGrid = Math.abs(Math.sin(z * 0.22)) < 0.06 || Math.abs(Math.sin(s.signedOffset * 0.28)) < 0.05;
-          tmpColor.setHex(0x525d69);
-          if (laneTrack) tmpColor.setHex(0x3f4852);
-          if (slabGrid) tmpColor.multiplyScalar(0.84);
+          const slabGrid =
+            Math.abs(Math.sin(z * 0.22)) < 0.06 || Math.abs(Math.sin(s.signedOffset * 0.28)) < 0.05;
+          tmpColor.setHex(0x636b73);
+          if (laneTrack) tmpColor.setHex(0x4c535b);
+          if (slabGrid) tmpColor.multiplyScalar(0.86);
           if (laneStripe) tmpColor.setHex(0xd4a12a);
-          if (curbStripe) tmpColor.setHex(Math.sin(z * 0.9) > 0 ? 0xd4a12a : 0x272d34);
-          if (absD >= hw + 1.2) tmpColor.setHex(0x283039);
-          tmpColor.offsetHSL(0, 0, patchVar * 0.25);
+          if (curbStripe) tmpColor.setHex(Math.sin(z * 0.9) > 0 ? 0xd4a12a : 0x2d3339);
+          if (absD >= hw + 1.2) {
+            // Exposed open-pit slate & iron-stained quarry rock walls outside the yard retaining walls
+            const rockStrata = Math.sin(s.height * 0.6 + z * 0.07) * 0.5 + 0.5;
+            tmpColor.setHex(0x5b5852).lerp(colSaltFloor.clone().setHex(0x3a3733), rockStrata * 0.55);
+          }
+          tmpColor.offsetHSL(0, 0, patchVar * 0.32);
+        } else if (biome === 'SHIFTING_MAZE') {
+          const laneGroove =
+            Math.abs(Math.abs(s.signedOffset) - 14.2) < 2.2 ||
+            Math.abs(s.signedOffset) < 2.4;
+          const railBed =
+            Math.abs(Math.abs(s.signedOffset) - 9.0) < 0.95;
+          const canyonRock = smoothstep(hw - 0.8, hw + 14.0, absD);
+          const strata = Math.sin(s.height * 0.65 + z * 0.06) * 0.5 + 0.5;
+
+          // Sunlit quarry gravel floor + tire-packed canyon tracks + stratified sandstone/basalt cliffs!
+          tmpColor.setHex(0xb89a72);
+          if (laneGroove) tmpColor.setHex(0x9a7b55);
+          if (railBed) tmpColor.setHex(0x6b6052);
+          const cliffCol = new THREE.Color(0x7d654d).lerp(new THREE.Color(0x4e4338), strata * 0.6);
+          tmpColor.lerp(cliffCol, canyonRock);
+          tmpColor.offsetHSL(0, 0, patchVar * 0.55);
         } else if (biome === 'SINGULARITY') {
           const elevDiff = s.height - centerSpec.baseY;
           const cliffWallMask = smoothstep(2.4, 9.5, Math.abs(elevDiff));
@@ -3284,6 +3401,24 @@ export class TrailCorridorWorld {
         (x, z) => this.sampleHeightRaw(x, z).height,
         rootBridges
       );
+    } else if (biome === 'SHIFTING_MAZE') {
+      chunkRecord.shiftingMazeData = this.shiftingMazeBuilder.populateChunk(
+        chunkGroup,
+        chunkIndex,
+        zStart,
+        CHUNK_LENGTH,
+        (z) => {
+          const sp = this.getTrailSpec(z);
+          return {
+            centerX: sp.centerX,
+            slopeX: sp.slopeX,
+            baseY: sp.baseY,
+            halfWidth: sp.halfWidth,
+          };
+        },
+        (x, z) => this.sampleHeightRaw(x, z).height,
+        rootBridges
+      );
     }
 
     // F. GIANT DRIVE-THROUGH HOLLOW FALLEN LOG TUNNEL (Forest!)
@@ -3398,7 +3533,8 @@ export class TrailCorridorWorld {
       biome === 'SINGULARITY' ||
       biome === 'GIANT_LOG' ||
       biome === 'GLACIAL_ICE' ||
-      biome === 'HYDRAULIC_GAUNTLET'
+      biome === 'HYDRAULIC_GAUNTLET' ||
+      biome === 'SHIFTING_MAZE'
         ? 0
         : biome === 'DESERT'
         ? 22
@@ -3481,7 +3617,10 @@ export class TrailCorridorWorld {
 
     // I. WELL-SPACED ROADSIDE BOULDERS & SLATE ROCKS
     const sparseCount =
-      biome === 'GIANT_LOG' || biome === 'GLACIAL_ICE' || biome === 'HYDRAULIC_GAUNTLET'
+      biome === 'GIANT_LOG' ||
+      biome === 'GLACIAL_ICE' ||
+      biome === 'HYDRAULIC_GAUNTLET' ||
+      biome === 'SHIFTING_MAZE'
         ? 0
         : biome === 'SINGULARITY'
         ? 2
@@ -3635,7 +3774,8 @@ export class TrailCorridorWorld {
         : biome === 'DEADWOOD' ||
           biome === 'SINGULARITY' ||
           biome === 'GLACIAL_ICE' ||
-          biome === 'HYDRAULIC_GAUNTLET'
+          biome === 'HYDRAULIC_GAUNTLET' ||
+          biome === 'SHIFTING_MAZE'
         ? 0
         : biome === 'SWAMP'
         ? 110
