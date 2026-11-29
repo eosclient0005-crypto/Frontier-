@@ -123,17 +123,18 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
   let enableRefl       = (flagsMask & 2u) != 0u;
   let enableContactRay = (flagsMask & 4u) != 0u;
 
-  let needDiscVis = (renderModeUniform == 4u) || (renderModeUniform == 7u);
+  let needDiscVis = (renderModeUniform == 4u) || (renderModeUniform == 7u) || (renderModeUniform == 8u);
   let stbnPhase = frameIdx & 15u;
   let bnContact = SampleBlueNoise2D(gid.xy, stbnPhase);
   let bnStatic  = SampleBlueNoise2D(gid.xy, 0u);
 
-  // 1. Primary 3D World Surfel SH1 Cloud Gather (100% deterministic in 3D world space — zero cell-edge flicker!)
+  // 1. Primary 3D World Surfel SH1 Cloud Gather via 4-Ring Toroidal Clipmap + Nanite LOD Cut!
   let surfelGather = EvaluateWorldSurfelGi(worldPos, shadeN, geomN, instIdx, vec2f(0.0), needDiscVis);
   var indirectIrradiance = surfelGather.irradiance * uFrame.QualityKnobs.x;
 
-  // 2. Short-Range Sub-Surfel Crevice & Contact BVH4 -> Surfel Ray (gentle bounded blend so flat floors never grain!)
-  let contactRange = uFrame.Cascade1Min.w;
+  // 2. Short-Range Sub-Surfel Crevice & Contact BVH4 -> Surfel Ray (scales tightly near close-up subdivided micro-surfels!)
+  let adaptiveScale = select(1.0, mix(0.42, 1.12, clamp(camDist / 8.5, 0.0, 1.0)), uFrame.AdaptiveMeta.z != 0u);
+  let contactRange = uFrame.Cascade1Min.w * adaptiveScale;
   var contactAo : f32 = 1.0;
   if (enableContactRay && contactRange > 0.02 && (mat.flags & MAT_FLAG_THIN_GLASS) == 0u) {
     let cDir = SampleCosineHemisphere(bnContact, shadeN);
@@ -341,6 +342,14 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
         let heat = HeatmapTurbo(covNorm);
         outColor = select(heat * (0.45 + 0.55 * scalarShadowVis), vec3f(4.0, 0.0, 4.0), surfelGather.activeCount == 0u);
       }
+    }
+    case 8u: {
+      // Mode 8: Nanite Adaptive Surfel Subdivision Tiers (L3 Gold / L2 Emerald / L1 Cyan / L0 Violet) + Toroidal Clipmap Rings
+      outColor = select(
+        surfelGather.lodVisColor * resolvedAo,
+        glassTransmitted * 0.50 + resolvedRefl * 0.18,
+        isThinGlass
+      );
     }
     default: {
       outColor = fullPbr;

@@ -18,15 +18,16 @@ const MAT_FLAG_THIN_GLASS : u32 = 1u;
 const MAT_FLAG_EMISSIVE   : u32 = 2u;
 const MAT_FLAG_SKYDOME    : u32 = 4u;
 
-const CASCADE0_NX : i32 = 64;
-const CASCADE0_NY : i32 = 24;
-const CASCADE0_NZ : i32 = 64;
-const CASCADE0_CELLS : u32 = 98304u;
+const CLIP_NX : i32 = 32;
+const CLIP_NY : i32 = 16;
+const CLIP_NZ : i32 = 32;
+const CLIP_RING_CELLS : u32 = 16384u;
+const ANCHOR_BASE_CELL : u32 = 65536u;
 
 const CASCADE1_NX : i32 = 48;
 const CASCADE1_NY : i32 = 16;
 const CASCADE1_NZ : i32 = 64;
-const TOTAL_GRID_CELLS : u32 = 147456u;
+const TOTAL_GRID_CELLS : u32 = 114688u;
 
 struct FrameUniforms {
   ViewProj          : mat4x4f,
@@ -35,15 +36,25 @@ struct FrameUniforms {
   CameraPosAndTime  : vec4f,   // xyz = CameraPos, w = TimeSec
   ViewportAndFrame  : vec4u,   // x = Width, y = Height, z = FrameIndex, w = RenderMode
   BvhAndLightMeta   : vec4u,   // x = TlasRootNode, y = InstanceTableVec4Offset, z = LuminaireCount, w = LuminaireBaseVec4
-  TreeAndIesMeta    : vec4u,   // x = LightTreeBaseVec4, y = LightTreeNodeCount, z = IesBaseVec4, w = SurfelCount
+  TreeAndIesMeta    : vec4u,   // x = LightTreeBaseVec4, y = LightTreeNodeCount, z = IesBaseVec4, w = HighWaterSurfelSlot
   Cascade0Min       : vec4f,   // xyz = c0Min, w = f32(GridHeaderWordCount)
   Cascade0InvCell   : vec4f,   // xyz = 1 / c0CellSize, w = HistoryValidFlag (0 or 1)
-  Cascade1Min       : vec4f,   // xyz = c1Min, w = SubSurfelContactRange
-  Cascade1InvCell   : vec4f,   // xyz = 1 / c1CellSize, w = SurfelWarmupBurstFlag
+  Cascade1Min       : vec4f,   // xyz = AnchorMin, w = SubSurfelContactRange
+  Cascade1InvCell   : vec4f,   // xyz = 1 / AnchorCellSize, w = SurfelWarmupBurstFlag
   SkyTopAndExposure : vec4f,   // xyz = SkyTopAmbient, w = ExposureScale
   SkyGroundAndFlags : vec4f,   // xyz = SkyGroundAmbient, w = FlagsBitmaskF (bit0=DustMotes, bit1=EnableReflections, bit2=EnableContactRay)
   QualityKnobs      : vec4f,   // x = GiMultiplier, y = ShadowSoftness, z = SpecularMultiplier, w = SplitScreenNormX
   GiTraceKnobs      : vec4f,   // x = GiRaysPerSurfel, y = GiMaxTraceDist, z = SurfelDiffusionStrength, w = ReflMaxTraceDist
+  ClipRing0Origin   : vec4i,   // xyz = Toroidal Ring 0 integer voxel origin, w = Ring 0 base cell (0)
+  ClipRing1Origin   : vec4i,   // xyz = Toroidal Ring 1 integer voxel origin, w = Ring 1 base cell (16384)
+  ClipRing2Origin   : vec4i,   // xyz = Toroidal Ring 2 integer voxel origin, w = Ring 2 base cell (32768)
+  ClipRing3Origin   : vec4i,   // xyz = Toroidal Ring 3 integer voxel origin, w = Ring 3 base cell (49152)
+  ClipRing0InvCell  : vec4f,   // xyz = 1 / Ring0CellSize, w = Ring 0 radiusInflate
+  ClipRing1InvCell  : vec4f,   // xyz = 1 / Ring1CellSize, w = Ring 1 radiusInflate
+  ClipRing2InvCell  : vec4f,   // xyz = 1 / Ring2CellSize, w = Ring 2 radiusInflate
+  ClipRing3InvCell  : vec4f,   // xyz = 1 / Ring3CellSize, w = Ring 3 radiusInflate
+  AdaptiveMeta      : vec4u,   // x = SpawnCmdCount, y = LatestIrrSlot (0=A, 1=B), z = AdaptiveEnabledFlag, w = AnchorBaseCell
+  AdaptiveKnobs     : vec4f,   // x = AdaptiveDetailScale, y = ActiveSurfelCount, z = HighWaterSlot, w = Reserved
 };
 
 @group(0) @binding(0) var<uniform> uFrame : FrameUniforms;

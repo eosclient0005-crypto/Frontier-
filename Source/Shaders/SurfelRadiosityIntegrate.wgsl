@@ -5,17 +5,27 @@
 // Expects CommonMathBvh4.wgsl + CommonSurfelCloud.wgsl prepended (@binding(0..6)).
 //
 // uFrame.Cascade1InvCell.w encoding:
-//   >  0.5 : Warmup bounce burst (runs all surfels, 8 stratified R2 rays/bounce + coplanar spatial diffusion)
-//   < -0.5 : Dynamic scene change (WASD car drive / live luminaire edit — caps sampleCount at 10 for responsive GI!)
-//   == 0.0 : Static steady-state (1/4 staggered update, progressive 1/N convergence up to 240 samples -> 0.00% flicker!)
+//   >  0.5 : Warmup bounce burst (runs all active surfels, >=8 stratified R2 rays/bounce + coplanar spatial diffusion)
+//   < -0.5 : Dynamic scene change (WASD car drive / live luminaire edit — caps sampleCount at 8 for responsive GI!)
+//   == 0.0 : Static steady-state (1/4 staggered update, plus every-frame fast warmup for newly subdivided Nanite micro-surfels!)
 
 @group(0) @binding(7) var<storage, read_write> sSurfelIrradianceWrite : array<vec4f>;
 
 @compute @workgroup_size(64, 1, 1)
 fn csMain(@builtin(global_invocation_id) gid: vec3u) {
   let surfelIdx = gid.x;
-  let surfelCount = uFrame.TreeAndIesMeta.w;
-  if (surfelIdx >= surfelCount) {
+  let highWaterCount = uFrame.TreeAndIesMeta.w;
+  if (surfelIdx >= highWaterCount) {
+    return;
+  }
+
+  let gBase = surfelIdx * 3u;
+  let g0 = sSurfelGeometry[gBase + 0u];
+  let sRad = g0.w;
+  let iBase = surfelIdx * 4u;
+
+  // Inactive / quarantined pool slot -> skip in O(1) without tracing BVH4 rays!
+  if (sRad <= 0.0) {
     return;
   }
 
@@ -24,36 +34,35 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
   let isWarmup = modeFlag > 0.5;
   let isDynamicChange = modeFlag < -0.5;
   let resetSurfelCloud = isWarmup && (frameIdx == 0u);
-  let iBase = surfelIdx * 4u;
 
-  // Steady-state 1/4th staggered surfel update (never reset by 2D camera cuts — 3D Surfel Cloud lives in world space!)
-  if (!isWarmup && ((surfelIdx & 3u) != (frameIdx & 3u))) {
-    sSurfelIrradianceWrite[iBase + 0u] = sSurfelIrradianceRead[iBase + 0u];
+  let prev0 = sSurfelIrradianceRead[iBase + 0u];
+  let needsFastSubdivConvergence = prev0.w < 6.0;
+
+  // Steady-state 1/4th staggered surfel update (newly subdivided micro-surfels with <6 samples update every frame for rapid detail!)
+  if (!isWarmup && !needsFastSubdivConvergence && ((surfelIdx & 3u) != (frameIdx & 3u))) {
+    sSurfelIrradianceWrite[iBase + 0u] = prev0;
     sSurfelIrradianceWrite[iBase + 1u] = sSurfelIrradianceRead[iBase + 1u];
     sSurfelIrradianceWrite[iBase + 2u] = sSurfelIrradianceRead[iBase + 2u];
     sSurfelIrradianceWrite[iBase + 3u] = sSurfelIrradianceRead[iBase + 3u];
     return;
   }
 
-  let gBase = surfelIdx * 3u;
-  let g0 = sSurfelGeometry[gBase + 0u];
   let g1 = sSurfelGeometry[gBase + 1u];
   let g2 = sSurfelGeometry[gBase + 2u];
 
   let sPos   = g0.xyz;
-  let sRad   = g0.w;
   let sNorm  = normalize(g1.xyz);
   let diffReflectance = g2.xyz;
   let metaWord = bitcast<u32>(g2.w);
   let matSlot  = metaWord & 0xffffu;
-  let sInst    = metaWord >> 16u;
+  let sInst    = (metaWord >> 16u) & 0x0fffu;
   let sMat     = LoadMaterial(matSlot);
 
-  let stepCounter = select(frameIdx >> 2u, frameIdx, isWarmup);
+  let stepCounter = select(frameIdx >> 2u, frameIdx, isWarmup || needsFastSubdivConvergence);
   let seedBase = PcgHash(surfelIdx * 9781u + 31u);
   let jitter2D = vec2f(HashToUnitFloat(seedBase), HashToUnitFloat(seedBase ^ 0x9e3779b9u));
 
-  let rayOrigin = sPos + sNorm * max(0.008, sRad * 0.030);
+  let rayOrigin = sPos + sNorm * max(0.005, sRad * 0.028);
 
   // 1. Direct & Emissive Next-Event Estimation (NEE) over Unified Luminaires + Emissive Surfaces!
   let lumCount = uFrame.BvhAndLightMeta.z;
@@ -101,7 +110,6 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
       continue;
     }
     let lum = LoadLuminaire(li);
-    // Bounded 32-point low-discrepancy R2 cycle so stationary emitters converge smoothly without random jumps
     let xi = SampleR2Sequence((stepCounter & 31u) * 3u + k, jitter2D);
     let sp = SampleLuminairePhysicalPoint(lum, xi, uFrame.QualityKnobs.y);
     let toL = sp.worldPos - rayOrigin;
@@ -109,7 +117,7 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
     if (dist > 1e-3) {
       let lDir = toL / dist;
       if (dot(lDir, sNorm) > -0.05) {
-        let sh = TraceShadowTransmittance(rayOrigin, lDir, 0.006, max(0.02, dist - 0.035));
+        let sh = TraceShadowTransmittance(rayOrigin, lDir, 0.005, max(0.02, dist - 0.035));
         directNeeIrradiance += topDiff[k] * sh.transmittance;
       }
     }
@@ -121,7 +129,6 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
   var indL1y = vec3f(0.0);
   var indL1z = vec3f(0.0);
 
-  // Configurable Hemisphere GI Rays/Surfel + Max BVH4 Bounce Trace Distance + 3D Coplanar Diffusion
   let cfgRays   = clamp(u32(uFrame.GiTraceKnobs.x + 0.5), 1u, 24u);
   let rayCount  = select(cfgRays, max(8u, cfgRays), isWarmup);
   let maxGiDist = clamp(uFrame.GiTraceKnobs.y, 4.0, 120.0);
@@ -133,7 +140,7 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
     for (var r = 0u; r < rayCount; r += 1u) {
       let u = SampleR2Sequence((stepCounter & 63u) * rayCount + r, jitter2D);
       let rayDir = SampleCosineHemisphere(u, sNorm);
-      let hit = TraceClosestHit(rayOrigin, rayDir, 0.012, maxGiDist, true);
+      let hit = TraceClosestHit(rayOrigin, rayDir, 0.008, maxGiDist, true);
 
       var incomingLi = vec3f(0.0);
       if (hit.hit) {
@@ -159,14 +166,14 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
     // 3. 3D Coplanar Neighbor Surfel Diffusion (user-controllable via uFrame.GiTraceKnobs.z!)
     if (diffKnob > 0.005 && (!isWarmup || (frameIdx >= 3u && (frameIdx & 1u) == 0u))) {
       let neigh = EvaluateWorldSurfelGi(sPos, sNorm, sNorm, sInst, vec2f(0.0), false);
-      if (neigh.activeCount >= 2u && neigh.coverage > 0.35) {
+      if (neigh.activeCount >= 2u && neigh.coverage > 0.30) {
         let diffBlend = select(diffKnob * 0.75, min(0.55, diffKnob * 1.25), isWarmup);
         indL0 = mix(indL0, neigh.irradiance, diffBlend);
       }
     }
   }
 
-  // Compute this surfel's Outgoing Total Diffuse Radiosity = SelfEmission + (DiffuseReflectance / PI) * (DirectNEE + Indirect_L0)
+  // Outgoing Total Diffuse Radiosity = SelfEmission + (DiffuseReflectance / PI) * (DirectNEE + Indirect_L0)
   let clampedEmit = min(sMat.emission * 0.35, vec3f(3.2));
   let sampleTotalRadiosity = min(vec3f(22.0), clampedEmit + (diffReflectance * INV_PI) * (directNeeIrradiance + indL0));
 
@@ -177,7 +184,6 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
     sSurfelIrradianceWrite[iBase + 2u] = vec4f(vec3f(0.0), sampleTotalRadiosity.y);
     sSurfelIrradianceWrite[iBase + 3u] = vec4f(vec3f(0.0), sampleTotalRadiosity.z);
   } else {
-    let prev0 = sSurfelIrradianceRead[iBase + 0u];
     let prev1 = sSurfelIrradianceRead[iBase + 1u];
     let prev2 = sSurfelIrradianceRead[iBase + 2u];
     let prev3 = sSurfelIrradianceRead[iBase + 3u];
@@ -185,7 +191,6 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
 
     var prevSamples = prev0.w;
     if (isDynamicChange) {
-      // When hero car drives (WASD) or lights change, lower sample history cap so GI responds smoothly in real time!
       prevSamples = min(prevSamples, 8.0);
     }
     let nextSamples = min(240.0, prevSamples + 1.0);

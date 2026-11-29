@@ -14,6 +14,7 @@ const RenderModes = [
   { id: 5, label: "6 · BVH4 Reflections" },
   { id: 6, label: "7 · Coverage Audit" },
   { id: 7, label: "8 · Split A/B Wipe" },
+  { id: 8, label: "9 · Nanite LOD & Toroidal Rings", spanFull: true },
 ];
 
 const HeroPaintSwatches = [
@@ -64,7 +65,7 @@ export async function bootSurfelStudioApp() {
     const [tx, ty, tz] = engine.camera.target;
     orbit.target = [tx, ty, tz];
     const dx = cx - tx, dy = cy - ty, dz = cz - tz;
-    orbit.distance = Math.max(1.2, Math.hypot(dx, dy, dz));
+    orbit.distance = Math.max(0.55, Math.hypot(dx, dy, dz));
     orbit.pitch = Math.asin(Math.max(-0.98, Math.min(0.98, dy / orbit.distance)));
     orbit.yaw = Math.atan2(dx, dz);
   }
@@ -90,15 +91,32 @@ export async function bootSurfelStudioApp() {
   const splitRowEl         = document.getElementById("split-wipe-row");
   const objDensityListEl   = document.getElementById("object-density-list");
   const surfelBudgetPillEl = document.getElementById("surfel-budget-pill");
+  const lodBreakdownEl     = document.getElementById("lod-breakdown-note");
   const bakeStatusNoteEl   = document.getElementById("bake-status-note");
   const bakeHqBtn          = document.getElementById("bake-hq-btn");
   const resetObjDensityBtn = document.getElementById("reset-obj-density-btn");
   const globalDensityInput = document.getElementById("global-density-slider");
   const globalDensityVal   = document.getElementById("global-density-val");
+  const adaptiveDetailInput = document.getElementById("adaptive-detail-slider");
+  const adaptiveDetailVal   = document.getElementById("adaptive-detail-val");
+
+  function syncLodBreakdownLabel() {
+    const total = engine.metrics.totalSurfels || 0;
+    surfelBudgetPillEl.textContent = `${(total / 1000).toFixed(1)}k / 65.5k`;
+    if (lodBreakdownEl) {
+      const lc = engine.metrics.lodCounts || [0, 0, 0, 0];
+      const fmtK = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : `${n}`);
+      lodBreakdownEl.innerHTML =
+        `<span class="lod-l3">L3 ${fmtK(lc[3])}</span> · ` +
+        `<span class="lod-l2">L2 ${fmtK(lc[2])}</span> · ` +
+        `<span class="lod-l1">L1 ${fmtK(lc[1])}</span> · ` +
+        `<span class="lod-l0">L0 ${fmtK(lc[0])}</span>`;
+    }
+  }
 
   function updateBakeAndBudgetIndicators(customNote = null) {
     const total = engine.metrics.totalSurfels || 0;
-    surfelBudgetPillEl.textContent = `${(total / 1000).toFixed(1)}k / 49.2k`;
+    syncLodBreakdownLabel();
     if (customNote) {
       bakeStatusNoteEl.textContent = customNote;
     } else if (engine.settings.freezeBakedSurfels) {
@@ -246,7 +264,7 @@ export async function bootSurfelStudioApp() {
 
   RenderModes.forEach((m) => {
     const btn = document.createElement("button");
-    btn.className = "mode-btn";
+    btn.className = "mode-btn" + (m.spanFull ? " span-full" : "");
     btn.dataset.mode = String(m.id);
     btn.textContent = m.label;
     btn.addEventListener("click", () => {
@@ -304,6 +322,16 @@ export async function bootSurfelStudioApp() {
     engine.settings.enableSubSurfelContact = e.target.checked;
   });
 
+  // Adaptive Nanite Subdivision + Toroidal Clipmap Controls
+  document.getElementById("toggle-adaptive-surfels").addEventListener("change", (e) => {
+    engine.settings.enableAdaptiveSurfels = e.target.checked;
+  });
+  adaptiveDetailInput.addEventListener("input", () => {
+    const v = parseFloat(adaptiveDetailInput.value);
+    adaptiveDetailVal.textContent = `${v.toFixed(2)}x`;
+    engine.settings.adaptiveDetailScale = v;
+  });
+
   // Global Surfel Density, Multi-Bounce Baking & Freeze Toggle
   globalDensityInput.addEventListener("input", () => {
     const v = parseFloat(globalDensityInput.value);
@@ -334,9 +362,12 @@ export async function bootSurfelStudioApp() {
 
   resetObjDensityBtn.addEventListener("click", async () => {
     engine.settings.globalSurfelDensity = 1.0;
+    engine.settings.adaptiveDetailScale = 1.0;
     engine.settings.objectSurfelDensity = {};
     globalDensityInput.value = "1.00";
     globalDensityVal.textContent = "1.00x";
+    adaptiveDetailInput.value = "1.00";
+    adaptiveDetailVal.textContent = "1.00x";
     await triggerSurfelRecompile("Reset 1.00x");
   });
 
@@ -400,16 +431,16 @@ export async function bootSurfelStudioApp() {
   });
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    orbit.distance = Math.max(1.5, Math.min(48.0, orbit.distance * Math.exp(e.deltaY * 0.001)));
+    orbit.distance = Math.max(0.55, Math.min(55.0, orbit.distance * Math.exp(e.deltaY * 0.001)));
     applyOrbitToEngineCamera();
   }, { passive: false });
 
-  // Keyboard WASD Hero Car Driving + 1..8 Render Mode Shortcuts
+  // Keyboard WASD Hero Car Driving + 1..9 Render Mode Shortcuts
   const keysDown = new Set();
   window.addEventListener("keydown", (e) => {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
     keysDown.add(e.code);
-    if (e.code >= "Digit1" && e.code <= "Digit8") {
+    if (e.code >= "Digit1" && e.code <= "Digit9") {
       engine.settings.renderMode = Number(e.code.slice(5)) - 1;
       updateModeButtons();
     }
@@ -440,6 +471,7 @@ export async function bootSurfelStudioApp() {
     elSurfels.textContent = `${engine.metrics.totalSurfels.toLocaleString()}`;
     elLights.textContent  = `${engine.metrics.activeLuminaires}`;
     elTris.textContent    = `${(engine.metrics.totalTriangles / 1000).toFixed(1)}k`;
+    syncLodBreakdownLabel();
   }
 
   window.addEventListener("resize", handleResize);

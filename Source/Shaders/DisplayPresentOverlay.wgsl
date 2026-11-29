@@ -19,6 +19,16 @@ struct FrameUniforms {
   SkyGroundAndFlags : vec4f,
   QualityKnobs      : vec4f,
   GiTraceKnobs      : vec4f,
+  ClipRing0Origin   : vec4i,
+  ClipRing1Origin   : vec4i,
+  ClipRing2Origin   : vec4i,
+  ClipRing3Origin   : vec4i,
+  ClipRing0InvCell  : vec4f,
+  ClipRing1InvCell  : vec4f,
+  ClipRing2InvCell  : vec4f,
+  ClipRing3InvCell  : vec4f,
+  AdaptiveMeta      : vec4u,
+  AdaptiveKnobs     : vec4f,
 };
 
 @group(0) @binding(0) var<uniform> uFrame : FrameUniforms;

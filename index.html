@@ -13,9 +13,9 @@
     <!-- Top Header & 3 Demonstration Lobby Tabs -->
     <header class="top-bar">
       <div class="brand-block">
-        <span class="arch-badge">3D SURFEL GI · BVH4 · WEBGPU</span>
+        <span class="arch-badge">NANITE SURFEL GI · TOROIDAL CLIPMAP · WEBGPU</span>
         <div class="brand-titles">
-          <h1>World-Complete 3D Surfel Global Illumination &amp; Emissive Shadows</h1>
+          <h1>World-Complete Adaptive 3D Surfel GI &amp; Emissive Shadows</h1>
           <p id="lobby-subtitle">Loading studio architecture, photometry &amp; 3D surfel manifold...</p>
         </div>
       </div>
@@ -43,7 +43,7 @@
       <section class="panel-section">
         <div class="section-header">
           <span>Surfel GI &amp; Shadow Modes</span>
-          <span>Keys 1–8</span>
+          <span>Keys 1–9</span>
         </div>
         <div class="mode-grid" id="mode-grid"></div>
         <div class="control-row" id="split-wipe-row" style="display:none; margin-top:4px;">
@@ -92,8 +92,22 @@
 
       <section class="panel-section">
         <div class="section-header">
-          <span>3D Surfel Density &amp; Baking</span>
-          <span id="surfel-budget-pill" class="header-pill">-- / 49.2k</span>
+          <span>Adaptive Surfels &amp; Clipmap</span>
+          <span id="surfel-budget-pill" class="header-pill">-- / 65.5k</span>
+        </div>
+        <label class="toggle-row">
+          <span>Nanite Camera Subdivision + Toroidal Clipmap</span>
+          <input type="checkbox" id="toggle-adaptive-surfels" checked />
+        </label>
+        <div class="control-row">
+          <div class="control-label">
+            <span>Camera Subdivision Detail</span>
+            <span id="adaptive-detail-val">1.00x</span>
+          </div>
+          <input type="range" id="adaptive-detail-slider" min="0.40" max="2.40" step="0.05" value="1.00" />
+        </div>
+        <div class="lod-breakdown-bar" id="lod-breakdown-note">
+          L3 Micro: -- · L2 Fine: -- · L1 Mid: -- · L0 Coarse: --
         </div>
         <div class="control-row">
           <div class="control-label">

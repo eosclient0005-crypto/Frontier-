@@ -1,8 +1,13 @@
 /*====================================================================================================================================
                                                         COMMONSURFELCLOUD.WGSL
 ====================================================================================================================================*/
-// Two-Cascade Collision-Free 3D Surfel SH1 Cloud Evaluator + Oriented 3D Surfel Disc Visualizer.
+// 4-Ring Power-of-Two Toroidal 3D Clipmap + Global Anchor Surfel SH1 Cloud Evaluator & Nanite Subdivision Visualizer.
 // Pure 3D Surfel GI — zero Radiance Cascades, zero SDFGI.
+//
+// sSurfelGeometry layout (3 x vec4f = 48 bytes per surfel):
+//   [0] : (WorldPos.xyz,          SupportRadius)           [SupportRadius <= 0.0 => inactive pool slot]
+//   [1] : (WorldNormal.xyz,       ContinuousLodBlendWeight) [C1 crossfade weight in (0..1] across Nanite split band]
+//   [2] : (DiffuseReflectance.rgb, bitcast<f32>(MatSlot | (InstanceIdx << 16) | (LodLevel << 28)))
 //
 // sSurfelIrradianceRead layout (4 x vec4f = 64 bytes per surfel):
 //   [0] : (Indirect_L0.rgb,  AccumulatedSampleCount)
@@ -19,7 +24,8 @@ struct SurfelGatherResult {
   totalRadiosity : vec3f,   // Pre-integrated Shadowed Direct + Multi-Bounce Outgoing Radiance (for secondary rays!)
   coverage       : f32,
   activeCount    : u32,
-  discVisColor   : vec3f,
+  discVisColor   : vec3f,   // Mode 4 (5 · 3D Surfel Discs)
+  lodVisColor    : vec3f,   // Mode 8 (9 · Nanite LOD & Toroidal Clipmap Rings)
 };
 
 fn ReconstructGeomericsSh1Channel(l0: f32, l1: vec3f, n: vec3f) -> f32 {
@@ -57,6 +63,15 @@ fn SurfelPaletteColor(id: u32) -> vec3f {
   return clamp(vec3f(r, g, b), vec3f(0.18), vec3f(1.0));
 }
 
+fn NaniteLodTierColor(lodLevel: u32) -> vec3f {
+  switch (lodLevel) {
+    case 3u: { return vec3f(1.00, 0.72, 0.14); } // LOD 3: Ultra-Fine Micro (0.25x spacing, ~6-13 cm) -> Warm Gold
+    case 2u: { return vec3f(0.16, 0.92, 0.52); } // LOD 2: Fine Detail (0.50x spacing) -> Emerald
+    case 1u: { return vec3f(0.20, 0.70, 1.00); } // LOD 1: Standard Mid (1.00x spacing) -> Studio Cyan
+    default: { return vec3f(0.58, 0.38, 1.00); } // LOD 0: Coarse Macro Root (2.00x spacing) -> Deep Violet
+  }
+}
+
 fn AccumulateSurfelCell(
   headerWordCount : u32,
   cellIdx         : u32,
@@ -71,7 +86,8 @@ fn AccumulateSurfelCell(
   accWeight       : ptr<function, f32>,
   hitSurfels      : ptr<function, u32>,
   bestDiscDist    : ptr<function, f32>,
-  bestDiscColor   : ptr<function, vec3f>
+  bestDiscColor   : ptr<function, vec3f>,
+  bestLodColor    : ptr<function, vec3f>
 ) {
   let start = sSurfelGrid[cellIdx * 2u];
   let count = min(sSurfelGrid[cellIdx * 2u + 1u], 768u);
@@ -83,14 +99,24 @@ fn AccumulateSurfelCell(
     let sIdx = sSurfelGrid[headerWordCount + start + i];
     let gBase = sIdx * 3u;
     let g0 = sSurfelGeometry[gBase + 0u];
-    let g1 = sSurfelGeometry[gBase + 1u];
-    let g2 = sSurfelGeometry[gBase + 2u];
-
-    let sPos = g0.xyz;
     let rawRad = g0.w;
+    if (rawRad <= 0.0) {
+      continue;
+    }
+
+    let g1 = sSurfelGeometry[gBase + 1u];
+    let sBlend = clamp(g1.w, 0.0, 1.0);
+    if (sBlend <= 1e-4) {
+      continue;
+    }
+
+    let g2 = sSurfelGeometry[gBase + 2u];
+    let sPos = g0.xyz;
     let sRad = rawRad * radiusInflate;
     let sNorm = g1.xyz;
-    let sInst = bitcast<u32>(g2.w) >> 16u;
+    let metaWord = bitcast<u32>(g2.w);
+    let sInst = (metaWord >> 16u) & 0x0fffu;
+    let sLod  = (metaWord >> 28u) & 0x7u;
 
     let delta = p - sPos;
     let distSq = dot(delta, delta);
@@ -106,7 +132,6 @@ fn AccumulateSurfelCell(
 
     let dNormalReceiver = dot(delta, geomN);
     let dNormalSurfel   = dot(delta, sNorm);
-    // Reject surfels strictly behind thin opposing walls while allowing smooth convex/concave panel curvature
     if (dNormalSurfel < -0.36 * sRad || dNormalReceiver > 0.38 * sRad) {
       continue;
     }
@@ -114,7 +139,7 @@ fn AccumulateSurfelCell(
     let normalDist = max(abs(dNormalReceiver), abs(dNormalSurfel));
     let tangentDistSq = max(0.0, distSq - dNormalSurfel * dNormalSurfel);
 
-    // 100% C2-smooth compactly-supported anisotropic ellipsoid kernel (reaches exact 0.0 at uEllip == 1.0 -> zero step cliffs!)
+    // 100% C2-smooth compactly-supported anisotropic ellipsoid kernel modulated by continuous Nanite crossfade sBlend!
     let normScaled = normalDist * 2.55;
     let uEllipSq = (tangentDistSq + normScaled * normScaled) / max(1e-5, sRad * sRad);
     if (uEllipSq >= 1.0) {
@@ -126,7 +151,7 @@ fn AccumulateSurfelCell(
     let wNormal = smoothstep(-0.32, 0.42, nAlign);
     let wInst = select(0.20, 1.0, sInst == receiverInst);
 
-    let w = wEllip * wNormal * wInst;
+    let w = wEllip * wNormal * wInst * sBlend;
     if (w <= 1e-5) {
       continue;
     }
@@ -140,25 +165,82 @@ fn AccumulateSurfelCell(
     let dirIrr = ReconstructSurfelDirectionalIrradiance(row0.xyz, row1.xyz, row2.xyz, row3.xyz, shadingN);
     let totRad = vec3f(row1.w, row2.w, row3.w);
 
-    *accIrr    += dirIrr * w;
-    *accTotRad += totRad * w;
-    *accWeight += w;
+    *accIrr     += dirIrr * w;
+    *accTotRad  += totRad * w;
+    *accWeight  += w;
     *hitSurfels += 1u;
 
     if (computeDiscVis) {
       let tangentDist = sqrt(tangentDistSq);
-      let discR = rawRad * 0.52;
-      let normMetric = tangentDist / max(0.03, discR) + normalDist * 5.0;
+      let discR = max(0.012, rawRad * 0.52);
+      let normMetric = tangentDist / discR + normalDist * 5.0 + (1.0 - sBlend) * 0.65;
       if (normMetric < *bestDiscDist) {
         *bestDiscDist = normMetric;
-        let ring = smoothstep(0.80, 0.94, tangentDist / max(0.03, discR)) * (1.0 - smoothstep(0.95, 1.06, tangentDist / max(0.03, discR)));
-        let tint = SurfelPaletteColor(sIdx);
-        let radLevel = max(vec3f(0.14), totRad * 1.15 + row0.xyz * 0.38);
-        let litDisc = radLevel * mix(vec3f(1.0), tint, 0.48);
-        *bestDiscColor = mix(litDisc, tint * 1.55, ring * 0.88);
+        let uDisc = tangentDist / discR;
+        let ring = smoothstep(0.78, 0.93, uDisc) * (1.0 - smoothstep(0.94, 1.06, uDisc));
+        let radLevel = max(vec3f(0.15), totRad * 1.15 + row0.xyz * 0.38);
+
+        let idTint = SurfelPaletteColor(sIdx);
+        let litDisc = radLevel * mix(vec3f(1.0), idTint, 0.48);
+        *bestDiscColor = mix(litDisc, idTint * 1.55, ring * 0.88);
+
+        let lodTint = NaniteLodTierColor(sLod);
+        let litLod  = radLevel * mix(vec3f(0.45), lodTint, 0.78);
+        *bestLodColor = mix(litLod, lodTint * 1.75, ring * 0.90);
       }
     }
   }
+}
+
+fn SampleToroidalClipRing(
+  headerWords    : u32,
+  originAndBase  : vec4i,
+  invCellAndInf  : vec4f,
+  queryP         : vec3f,
+  p              : vec3f,
+  shadingN       : vec3f,
+  geomN          : vec3f,
+  receiverInst   : u32,
+  computeDiscVis : bool,
+  ringIrr        : ptr<function, vec3f>,
+  ringTot        : ptr<function, vec3f>,
+  ringW          : ptr<function, f32>,
+  ringHits       : ptr<function, u32>,
+  bestDiscDist   : ptr<function, f32>,
+  bestDiscColor  : ptr<function, vec3f>,
+  bestLodColor   : ptr<function, vec3f>,
+  ringBorderGlow : ptr<function, f32>
+) -> f32 {
+  let scaled = queryP * invCellAndInf.xyz;
+  let vWorld = vec3i(floor(scaled));
+  let localVox = vWorld - originAndBase.xyz;
+  if (any(localVox < vec3i(0)) || any(localVox >= vec3i(CLIP_NX, CLIP_NY, CLIP_NZ))) {
+    return 0.0;
+  }
+
+  // Smooth C1 core-to-margin fade across outer 13% shell (strictly inside CPU's 14% dual-ring overlap margin!)
+  let dimsF = vec3f(f32(CLIP_NX), f32(CLIP_NY), f32(CLIP_NZ));
+  let normBox = clamp((scaled - vec3f(originAndBase.xyz)) / dimsF, vec3f(0.0), vec3f(1.0));
+  let edgeDist = min(min(normBox.x, 1.0 - normBox.x), min(min(normBox.y, 1.0 - normBox.y), min(normBox.z, 1.0 - normBox.z)));
+  let ringCoreFade = smoothstep(0.0, 0.13, edgeDist);
+
+  if (computeDiscVis) {
+    // Subtle toroidal clipmap boundary contour line for Mode 8
+    let xzEdge = min(min(normBox.x, 1.0 - normBox.x), min(normBox.z, 1.0 - normBox.z));
+    *ringBorderGlow = max(*ringBorderGlow, 1.0 - smoothstep(0.002, 0.014, xzEdge));
+  }
+
+  // Power-of-two bitwise toroidal wrap (32 x 16 x 32)
+  let tx = bitcast<u32>(vWorld.x) & 31u;
+  let ty = bitcast<u32>(vWorld.y) & 15u;
+  let tz = bitcast<u32>(vWorld.z) & 31u;
+  let cellIdx = u32(originAndBase.w) + ((tz << 4u) + ty) * 32u + tx;
+
+  AccumulateSurfelCell(
+    headerWords, cellIdx, p, shadingN, geomN, receiverInst, invCellAndInf.w, computeDiscVis,
+    ringIrr, ringTot, ringW, ringHits, bestDiscDist, bestDiscColor, bestLodColor
+  );
+  return ringCoreFade;
 }
 
 fn EvaluateWorldSurfelGi(
@@ -170,63 +252,86 @@ fn EvaluateWorldSurfelGi(
   computeDiscVis : bool
 ) -> SurfelGatherResult {
   let headerWords = u32(uFrame.Cascade0Min.w + 0.5);
-  // Deterministic query point (zero temporal cell-boundary jumping -> 0.00% cell-edge flicker!)
   let _unusedJitter = tangentJitter;
   let queryP = p + geomN * 0.010;
 
-  var accIrr      = vec3f(0.0);
-  var accTotRad   = vec3f(0.0);
-  var accWeight   : f32 = 0.0;
+  var finalIrr    = vec3f(0.0);
+  var finalTotRad = vec3f(0.0);
+  var blendRemain : f32 = 1.0;
+  var maxCov      : f32 = 0.0;
   var hitCount    : u32 = 0u;
   var bestDiscD   : f32 = 1e9;
   var bestDiscCol = vec3f(0.0);
+  var bestLodCol  = vec3f(0.0);
+  var borderGlow  : f32 = 0.0;
 
-  let rel0 = (queryP - uFrame.Cascade0Min.xyz) * uFrame.Cascade0InvCell.xyz;
-  if (all(rel0 >= vec3f(0.0)) && all(rel0 < vec3f(f32(CASCADE0_NX), f32(CASCADE0_NY), f32(CASCADE0_NZ)))) {
-    let c0 = vec3i(floor(rel0));
-    let cellIdx0 = u32((c0.z * CASCADE0_NY + c0.y) * CASCADE0_NX + c0.x);
-    AccumulateSurfelCell(
-      headerWords, cellIdx0, p, shadingN, geomN, receiverInst, 1.08, computeDiscVis,
-      &accIrr, &accTotRad, &accWeight, &hitCount, &bestDiscD, &bestDiscCol
+  let origins  = array<vec4i, 4>(uFrame.ClipRing0Origin, uFrame.ClipRing1Origin, uFrame.ClipRing2Origin, uFrame.ClipRing3Origin);
+  let invCells = array<vec4f, 4>(uFrame.ClipRing0InvCell, uFrame.ClipRing1InvCell, uFrame.ClipRing2InvCell, uFrame.ClipRing3InvCell);
+
+  // 1. Concentric Camera-Centered Toroidal 3D Clipmap Rings 0..3 (terminates in O(1) after Ring 0 when inside core!)
+  for (var r = 0u; r < 4u; r += 1u) {
+    if (blendRemain <= 0.002) {
+      break;
+    }
+    var rIrr  = vec3f(0.0);
+    var rTot  = vec3f(0.0);
+    var rW    : f32 = 0.0;
+    var rHits : u32 = 0u;
+    let fade = SampleToroidalClipRing(
+      headerWords, origins[r], invCells[r], queryP, p, shadingN, geomN, receiverInst, computeDiscVis,
+      &rIrr, &rTot, &rW, &rHits, &bestDiscD, &bestDiscCol, &bestLodCol, &borderGlow
     );
-  }
-
-  if (accWeight < 0.65) {
-    let rel1 = (queryP - uFrame.Cascade1Min.xyz) * uFrame.Cascade1InvCell.xyz;
-    if (all(rel1 >= vec3f(0.0)) && all(rel1 < vec3f(f32(CASCADE1_NX), f32(CASCADE1_NY), f32(CASCADE1_NZ)))) {
-      let c1 = vec3i(floor(rel1));
-      let cellIdx1 = CASCADE0_CELLS + u32((c1.z * CASCADE1_NY + c1.y) * CASCADE1_NX + c1.x);
-      var c1Irr = vec3f(0.0);
-      var c1Tot = vec3f(0.0);
-      var c1W   : f32 = 0.0;
-      var c1Cnt : u32 = 0u;
-      AccumulateSurfelCell(
-        headerWords, cellIdx1, p, shadingN, geomN, receiverInst, 1.22, computeDiscVis,
-        &c1Irr, &c1Tot, &c1W, &c1Cnt, &bestDiscD, &bestDiscCol
-      );
-      let blendScale = clamp(1.0 - accWeight / 0.65, 0.0, 1.0);
-      accIrr    += c1Irr * blendScale;
-      accTotRad += c1Tot * blendScale;
-      accWeight += c1W * blendScale;
-      hitCount  += c1Cnt;
+    if (rW > 1e-4 && fade > 0.0) {
+      let conf = fade * clamp(rW / 0.28, 0.0, 1.0);
+      let take = blendRemain * conf;
+      finalIrr    += (rIrr / rW) * take;
+      finalTotRad += (rTot / rW) * take;
+      blendRemain -= take;
+      maxCov       = max(maxCov, rW * fade);
+      hitCount    += rHits;
     }
   }
 
-  var res : SurfelGatherResult;
+  // 2. Global Exterior Anchor Grid (Ring 4) for perimeter fallback & 150m exterior circuit rays
+  if (blendRemain > 0.002) {
+    let rel4 = (queryP - uFrame.Cascade1Min.xyz) * uFrame.Cascade1InvCell.xyz;
+    if (all(rel4 >= vec3f(0.0)) && all(rel4 < vec3f(f32(CASCADE1_NX), f32(CASCADE1_NY), f32(CASCADE1_NZ)))) {
+      let c4 = vec3i(floor(rel4));
+      let cellIdx4 = ANCHOR_BASE_CELL + u32((c4.z * CASCADE1_NY + c4.y) * CASCADE1_NX + c4.x);
+      var c4Irr = vec3f(0.0);
+      var c4Tot = vec3f(0.0);
+      var c4W   : f32 = 0.0;
+      var c4Cnt : u32 = 0u;
+      AccumulateSurfelCell(
+        headerWords, cellIdx4, p, shadingN, geomN, receiverInst, 1.22, computeDiscVis,
+        &c4Irr, &c4Tot, &c4W, &c4Cnt, &bestDiscD, &bestDiscCol, &bestLodCol
+      );
+      if (c4W > 1e-4) {
+        let conf4 = clamp(c4W / 0.03, 0.0, 1.0);
+        let take4 = blendRemain * conf4;
+        finalIrr    += (c4Irr / c4W) * take4;
+        finalTotRad += (c4Tot / c4W) * take4;
+        blendRemain -= take4;
+        maxCov       = max(maxCov, c4W);
+        hitCount    += c4Cnt;
+      }
+    }
+  }
+
   let skyRad = EvaluateSkyEnvironment(shadingN);
   let skyFallback = skyRad * PI;
-  if (accWeight > 1e-4) {
-    let surfIrr = accIrr / accWeight;
-    let surfTot = accTotRad / accWeight;
-    let conf = clamp(accWeight / 0.03, 0.0, 1.0);
-    res.irradiance     = mix(skyFallback, surfIrr, conf);
-    res.totalRadiosity = mix(skyRad, surfTot, conf);
-  } else {
-    res.irradiance     = skyFallback;
-    res.totalRadiosity = skyRad;
+  if (blendRemain > 0.0) {
+    finalIrr    += skyFallback * blendRemain;
+    finalTotRad += skyRad * blendRemain;
   }
-  res.coverage     = accWeight;
-  res.activeCount  = hitCount;
-  res.discVisColor = select(res.totalRadiosity * 0.45, bestDiscCol, bestDiscD < 1.15);
+
+  var res : SurfelGatherResult;
+  res.irradiance     = finalIrr;
+  res.totalRadiosity = finalTotRad;
+  res.coverage       = maxCov;
+  res.activeCount    = hitCount;
+  res.discVisColor   = select(res.totalRadiosity * 0.45, bestDiscCol, bestDiscD < 1.35);
+  let baseLodVis     = select(res.totalRadiosity * 0.45, bestLodCol,  bestDiscD < 1.35);
+  res.lodVisColor    = mix(baseLodVis, vec3f(0.95, 0.98, 1.00), borderGlow * 0.52);
   return res;
 }
