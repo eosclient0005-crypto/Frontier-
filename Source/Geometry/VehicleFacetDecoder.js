@@ -206,9 +206,13 @@ export function assembleControlVehicleTemplate(bodyBytes, rimBytes, tyreBytes) {
     if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
   }
 
-  // Extract exact local lamp anchor centroids for headlamps (left/right) and taillights
+  // Extract exact local lamp anchor centroids + full-width V-swept outer/apex chevron endpoints for continuous light bars
   const headL = [0, 0, 0, 0], headR = [0, 0, 0, 0];
+  const headOuterL = [0, 0, 0, 0], headApex = [0, 0, 0, 0], headOuterR = [0, 0, 0, 0];
   const tailL = [0, 0, 0, 0], tailR = [0, 0, 0, 0];
+  const tailOuterL = [0, 0, 0, 0], tailApex = [0, 0, 0, 0], tailOuterR = [0, 0, 0, 0];
+  const addPt = (acc, x, y, z) => { acc[0] += x; acc[1] += y; acc[2] += z; acc[3] += 1; };
+
   const triCount = slotArray.length;
   for (let t = 0; t < triCount; t++) {
     const s = slotArray[t];
@@ -217,10 +221,17 @@ export function assembleControlVehicleTemplate(bodyBytes, rimBytes, tyreBytes) {
     const cx = (posArray[b] + posArray[b + 3] + posArray[b + 6]) / 3.0;
     const cy = (posArray[b + 1] + posArray[b + 4] + posArray[b + 7]) / 3.0;
     const cz = (posArray[b + 2] + posArray[b + 5] + posArray[b + 8]) / 3.0;
-    const bucket = s === StudioMaterialCode.VehicleHeadlightOptic
-      ? (cz < 0 ? headL : headR)
-      : (cz < 0 ? tailL : tailR);
-    bucket[0] += cx; bucket[1] += cy; bucket[2] += cz; bucket[3] += 1;
+    if (s === StudioMaterialCode.VehicleHeadlightOptic) {
+      addPt(cz < 0 ? headL : headR, cx, cy, cz);
+      if (Math.abs(cz) < 0.25) addPt(headApex, cx, cy, cz);
+      if (cz < -0.95) addPt(headOuterL, cx, cy, cz);
+      if (cz >  0.95) addPt(headOuterR, cx, cy, cz);
+    } else {
+      addPt(cz < 0 ? tailL : tailR, cx, cy, cz);
+      if (Math.abs(cz) < 0.25) addPt(tailApex, cx, cy, cz);
+      if (cz < -0.95) addPt(tailOuterL, cx, cy, cz);
+      if (cz >  0.95) addPt(tailOuterR, cx, cy, cz);
+    }
   }
   const avg = (b, fallback) => b[3] > 0 ? [b[0] / b[3], b[1] / b[3], b[2] / b[3]] : fallback;
 
@@ -231,10 +242,16 @@ export function assembleControlVehicleTemplate(bodyBytes, rimBytes, tyreBytes) {
     materialSlots: slotArray,
     bounds: { min: [minX, 0.0, minZ], max: [maxX, maxY, maxZ] },
     lampSockets: {
-      headLeft:  avg(headL, [ 2.28, 0.66, -0.78]),
-      headRight: avg(headR, [ 2.28, 0.66,  0.78]),
-      tailLeft:  avg(tailL, [-2.28, 0.78, -0.74]),
-      tailRight: avg(tailR, [-2.28, 0.78,  0.74]),
+      headLeft:       avg(headL,      [ 2.98, 0.95, -0.58]),
+      headRight:      avg(headR,      [ 2.98, 0.95,  0.58]),
+      headOuterLeft:  avg(headOuterL, [ 2.91, 1.06, -1.10]),
+      headCenterApex: avg(headApex,   [ 3.07, 0.91,  0.00]),
+      headOuterRight: avg(headOuterR, [ 2.91, 1.06,  1.10]),
+      tailLeft:       avg(tailL,      [-3.03, 1.08, -0.80]),
+      tailRight:      avg(tailR,      [-3.03, 1.08,  0.80]),
+      tailOuterLeft:  avg(tailOuterL, [-3.01, 1.08, -1.10]),
+      tailCenterApex: avg(tailApex,   [-3.09, 1.09,  0.00]),
+      tailOuterRight: avg(tailOuterR, [-3.01, 1.08,  1.10]),
     },
   };
 }

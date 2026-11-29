@@ -772,41 +772,70 @@ fn EvaluateLuminaireUnoccluded(lum: LuminaireData, p: vec3f, n: vec3f, v: vec3f,
       specAngularRadius = clamp(sqrt(solidAngle * INV_PI), 0.02, 0.85);
     }
   } else if (lum.category == 2u) {
+    // Exact Horizon-Clipped Closed-Form Analytic Line-Segment Integration (zero discrete quadrature hotspots!)
     let range = lum.paramV;
-    let toC = lum.center - p;
-    let dCenter = length(toC);
-    if (dCenter < range) {
-      let a = lum.center - lum.axisU;
-      let b = lum.center + lum.axisU;
-      let ab = b - a;
-      let abLenSq = max(1e-5, dot(ab, ab));
-      let abLen = sqrt(abLenSq);
+    let cVec  = lum.center - p;
+    let uVec  = lum.axisU;
+    let A     = max(1e-5, dot(uVec, uVec));
+    let halfL = sqrt(A);
+    let abLen = 2.0 * halfL;
+    let B     = dot(cVec, uVec);
+    let sNear = clamp(-B / A, -1.0, 1.0);
+    let nearV = cVec + uVec * sNear;
+    let dSeg  = length(nearV);
 
-      var tubeIrr = vec3f(0.0);
-      let weights = vec3f(0.2777778, 0.4444444, 0.2777778);
-      let nodes   = vec3f(-0.7745967, 0.0, 0.7745967);
-      for (var g = 0u; g < 3u; g += 1u) {
-        let gp = lum.center + lum.axisU * nodes[g];
-        let gv = gp - p;
-        let gdSq = max(0.04, dot(gv, gv));
-        let gDir = gv * inverseSqrt(gdSq);
-        let nDotL = max(0.0, dot(n, gDir));
-        let emitFace = clamp(0.35 + 0.65 * max(0.0, dot(-gDir, lum.axisV)), 0.0, 1.0);
-        tubeIrr += lum.radiance * (weights[g] * nDotL * emitFace * (2.0 * abLen * lum.paramU * 2.2) / gdSq);
+    if (dSeg < range) {
+      let win = pow(clamp(1.0 - pow(dSeg / range, 4.0), 0.0, 1.0), 2.0);
+
+      // Clip segment parameter s in [-1, 1] against receiver tangent plane dot(n, cVec + s * uVec) >= 0
+      var s0 : f32 = -1.0;
+      var s1 : f32 =  1.0;
+      let h0 = dot(n, cVec);
+      let h1 = dot(n, uVec);
+      var visValid = true;
+      if (abs(h1) > 1e-6) {
+        let sRoot = -h0 / h1;
+        if (h1 > 0.0) {
+          s0 = max(-1.0, sRoot);
+        } else {
+          s1 = min(1.0, sRoot);
+        }
+      } else if (h0 <= 0.0) {
+        visValid = false;
       }
-      let win = pow(clamp(1.0 - pow(dCenter / range, 4.0), 0.0, 1.0), 2.0);
-      out.diffuseIrradiance = tubeIrr * win;
+
+      if (visValid && s1 > s0 + 1e-4) {
+        let rEff  = max(0.042, lum.paramU * 1.35);
+        let C     = dot(cVec, cVec) + rEff * rEff;
+        let delta = max(1e-6, A * C - B * B);
+        let q0    = sqrt(max(1e-6, (A * s0 + 2.0 * B) * s0 + C));
+        let q1    = sqrt(max(1e-6, (A * s1 + 2.0 * B) * s1 + C));
+
+        // Exact antiderivatives of 1 / Q(s)^(3/2) and s / Q(s)^(3/2) on [s0, s1]
+        let int0 = ((A * s1 + B) / q1 - (A * s0 + B) / q0) / delta;
+        let int1 = (-(B * s1 + C) / q1 + (B * s0 + C) / q0) / delta;
+        let geomIntegral = max(0.0, h0 * int0 + h1 * int1);
+
+        let sVisMid = clamp(-B / A, s0, s1);
+        let midDir  = normalize(cVec + uVec * sVisMid);
+        let emitFace = clamp(0.35 + 0.65 * max(0.0, dot(-midDir, lum.axisV)), 0.0, 1.0);
+        let ribbonScale = 2.2 * abLen * lum.paramU * emitFace;
+        out.diffuseIrradiance = lum.radiance * (geomIntegral * ribbonScale * win);
+      }
 
       if (computeSpec) {
+        let a = lum.center - uVec;
+        let b = lum.center + uVec;
+        let ab = b - a;
+        let abLenSq = max(1e-5, dot(ab, ab));
         let l0 = a - p;
-        let ld = ab;
-        let rDotLd = dot(reflDir, ld);
+        let rDotLd = dot(reflDir, ab);
         let denomT = abLenSq - rDotLd * rDotLd;
-        let numT = dot(l0, reflDir) * rDotLd - dot(l0, ld);
+        let numT = dot(l0, reflDir) * rDotLd - dot(l0, ab);
         let tSpec = clamp(numT / max(1e-5, denomT), 0.0, 1.0);
-        let qSpec = a + ld * tSpec;
+        let qSpec = a + ab * tSpec;
         let sv = qSpec - p;
-        let sdSq = max(0.04, dot(sv, sv));
+        let sdSq = max(0.025, dot(sv, sv));
         specDir = sv * inverseSqrt(sdSq);
         let emitFace = clamp(0.35 + 0.65 * max(0.0, dot(-specDir, lum.axisV)), 0.0, 1.0);
         let tubeSolid = clamp((2.0 * abLen * lum.paramU * 2.0 * emitFace) / sdSq, 0.0, 1.4);
@@ -888,20 +917,86 @@ struct EmitterSamplePoint {
   sourceRadius : f32,
 };
 
-fn SampleLuminairePhysicalPoint(lum: LuminaireData, xi: vec2f, softnessScale: f32) -> EmitterSamplePoint {
+fn SampleLuminairePhysicalPoint(lum: LuminaireData, recvPos: vec3f, recvNorm: vec3f, xi: vec2f, softnessScale: f32) -> EmitterSamplePoint {
   var out : EmitterSamplePoint;
   let s = clamp(softnessScale, 0.1, 2.0);
+  let spread = min(1.0, s);
+
   if (lum.category == 0u) {
-    let su = (xi.x * 2.0 - 1.0) * min(1.0, s);
-    let sv = (xi.y * 2.0 - 1.0) * min(1.0, s);
-    out.worldPos = lum.center + lum.axisU * su + lum.axisV * sv;
+    // Clip AreaQuad to receiver's visible positive hemisphere so shadow rays never waste samples below the tangent horizon!
+    var poly : array<vec3f, 4>;
+    poly[0] = (lum.center - lum.axisU * spread - lum.axisV * spread) - recvPos;
+    poly[1] = (lum.center + lum.axisU * spread - lum.axisV * spread) - recvPos;
+    poly[2] = (lum.center + lum.axisU * spread + lum.axisV * spread) - recvPos;
+    poly[3] = (lum.center - lum.axisU * spread + lum.axisV * spread) - recvPos;
+
+    var clipped : array<vec3f, 8>;
+    var outCount : u32 = 0u;
+    let epsH : f32 = 0.005;
+    for (var i = 0u; i < 4u; i += 1u) {
+      let cur = poly[i];
+      let nxt = poly[(i + 1u) & 3u];
+      let dCur = dot(cur, recvNorm) - epsH;
+      let dNxt = dot(nxt, recvNorm) - epsH;
+      if (dCur >= 0.0) {
+        clipped[outCount] = cur;
+        outCount += 1u;
+      }
+      if ((dCur >= 0.0) != (dNxt >= 0.0)) {
+        let t = dCur / (dCur - dNxt);
+        clipped[outCount] = mix(cur, nxt, t);
+        outCount += 1u;
+      }
+    }
+
+    if (outCount >= 3u) {
+      let triCount = outCount - 2u;
+      let scaledX  = clamp(xi.x, 0.0, 0.999999) * f32(triCount);
+      let triIdx   = min(triCount - 1u, u32(floor(scaledX)));
+      let uLocal   = scaledX - f32(triIdx);
+      let su       = sqrt(uLocal);
+      let b0       = 1.0 - su;
+      let b1       = su * (1.0 - xi.y);
+      let b2       = su * xi.y;
+      let relSample = clipped[0] * b0 + clipped[triIdx + 1u] * b1 + clipped[triIdx + 2u] * b2;
+      out.worldPos = recvPos + relSample;
+    } else {
+      out.worldPos = lum.center;
+    }
     out.sourceRadius = length(vec2f(lum.paramU, lum.paramV)) * 0.5 * s;
   } else if (lum.category == 2u) {
-    let su = (xi.x * 2.0 - 1.0) * min(1.0, s);
-    let perp = normalize(cross(lum.axisU, lum.axisV) + vec3f(1e-5, 0.0, 0.0));
-    let sv = (xi.y * 2.0 - 1.0) * lum.paramU * s;
-    out.worldPos = lum.center + lum.axisU * su + perp * sv;
-    out.sourceRadius = max(lum.paramU, length(lum.axisU) * 0.45) * s;
+    // Horizon-clipped + inverse-square Cauchy/Arctan importance-sampled LinearTube point!
+    let cVec = lum.center - recvPos;
+    let uVec = lum.axisU;
+    let A    = max(1e-5, dot(uVec, uVec));
+    let B    = dot(cVec, uVec);
+    var s0 : f32 = -spread;
+    var s1 : f32 =  spread;
+    let h0 = dot(recvNorm, cVec) - 0.005;
+    let h1 = dot(recvNorm, uVec);
+    if (abs(h1) > 1e-5) {
+      let sr = -h0 / h1;
+      if (h1 > 0.0) {
+        s0 = max(s0, sr);
+      } else {
+        s1 = min(s1, sr);
+      }
+    }
+    var su : f32 = clamp(-B / A, -spread, spread);
+    if (s1 > s0 + 1e-4) {
+      let sClosest = -B / A;
+      let perpSq   = max(lum.paramU * lum.paramU + 0.0016, dot(cVec, cVec) - (B * B) / A);
+      let dNorm    = sqrt(perpSq / A);
+      let th0      = atan((s0 - sClosest) / dNorm);
+      let th1      = atan((s1 - sClosest) / dNorm);
+      su           = clamp(sClosest + dNorm * tan(mix(th0, th1, xi.x)), s0, s1);
+    }
+    let crossUV = cross(uVec, lum.axisV);
+    let perpLen = length(crossUV);
+    let perp    = select(vec3f(0.0, 1.0, 0.0), crossUV / max(1e-6, perpLen), perpLen > 1e-5);
+    let sv      = (xi.y * 2.0 - 1.0) * lum.paramU * min(1.0, s);
+    out.worldPos = lum.center + uVec * su + perp * sv;
+    out.sourceRadius = max(lum.paramU, sqrt(A) * 0.35) * s;
   } else {
     let r = sqrt(xi.x) * lum.paramU * s;
     let phi = TAU * xi.y;

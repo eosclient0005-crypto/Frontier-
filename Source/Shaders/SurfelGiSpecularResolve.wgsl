@@ -227,7 +227,7 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
             if (pnd.w > 0.0 && pnd.w < 1e5) {
               let depthErr = abs(pnd.w - prevClip.w) / max(0.20, prevClip.w);
               let normSim  = dot(normalize(pnd.xyz), shadeN);
-              if (depthErr < 0.05 && normSim > 0.86) {
+              if (depthErr < 0.015 && normSim > 0.93) {
                 let bw = select(1.0 - fracUv.x, fracUv.x, ox == 1) * select(1.0 - fracUv.y, fracUv.y, oy == 1);
                 accGi   += textureLoad(tHistGi,   hp, 0) * bw;
                 accRefl += textureLoad(tHistRefl, hp, 0) * bw;
@@ -238,22 +238,31 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
         }
 
         if (accW > 0.15) {
-          let hGi    = accGi.xyz / accW;
           let hAo    = accGi.w / accW;
           let hRefl  = accRefl.xyz / accW;
           let prevRA = max(1.0, accRefl.w / accW);
 
-          let subpixelMove = length(prevF - vec2f(px));
-          let maxRA = select(28.0, 8.0, subpixelMove > 0.35 || uFrame.Cascade1InvCell.w < -0.5);
-          reflAge = min(maxRA, prevRA + 1.0);
+          let isDynamicScene = uFrame.Cascade1InvCell.w < -0.5;
+          let subpixelMove   = length(prevF - vec2f(px));
+          let isMoving       = subpixelMove > 0.20 || isDynamicScene;
+          let maxRA          = select(8.0, 3.0, isMoving);
+          reflAge            = min(maxRA, prevRA + 1.0);
 
-          let giAlpha = max(0.045, 1.0 / reflAge);
-          resolvedGi = mix(hGi, indirectIrradiance, giAlpha);
-          resolvedAo = mix(hAo, contactAo,          giAlpha);
+          // 3D World Surfel SH1 GI (`indirectIrradiance`) is already 100% deterministic in world space -> zero screen-space history lag!
+          resolvedGi = indirectIrradiance;
 
-          // Mirror reflections respond crisply under camera motion (0.32) so parallax never ghosts, and lock at 0.06 when still!
-          let reflAlpha = select(max(0.06, 1.0 / reflAge), 0.30, subpixelMove > 0.25);
-          resolvedRefl = mix(hRefl, rawReflRadiance, reflAlpha);
+          // Tight bounded stabilization for short-range crevice contact AO only
+          let clampedHAo = clamp(hAo, max(0.0, contactAo - 0.18), min(1.0, contactAo + 0.18));
+          let aoAlpha    = select(max(0.16, 1.0 / reflAge), 0.45, isMoving);
+          resolvedAo     = mix(clampedHAo, contactAo, aoAlpha);
+
+          // Parallax-aware reflection blend: crisp instant response under camera/car motion so virtual reflected images never ghost!
+          let lumaCurr  = dot(rawReflRadiance, vec3f(0.2126, 0.7152, 0.0722));
+          let lumaHist  = dot(hRefl,           vec3f(0.2126, 0.7152, 0.0722));
+          let lumaJump  = clamp(abs(lumaCurr - lumaHist) / max(0.20, max(lumaCurr, lumaHist)), 0.0, 1.0);
+          let baseReflA = select(max(0.16, 1.0 / reflAge), 0.65, isMoving || effRough < 0.12);
+          let reflAlpha = clamp(mix(baseReflA, 0.85, lumaJump), 0.16, 1.0);
+          resolvedRefl  = mix(hRefl, rawReflRadiance, reflAlpha);
         }
       }
     }

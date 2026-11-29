@@ -69,24 +69,30 @@ export function buildVehicleOpticLuminaires(vehicleSpec, vehicleIdx, lampSockets
 
   const { translation: T, yawRad, scale } = vehicleSpec;
   const fwd = rotateYaw3([1, 0, 0], 1.0, yawRad);
-  const right = rotateYaw3([0, 0, 1], 1.0, yawRad);
+  const up  = [0, 1, 0];
   const worldPt = (lp) => add3(T, rotateYaw3(lp, scale, yawRad));
 
-  const hlLeft  = worldPt(lampSockets.headLeft);
-  const hlRight = worldPt(lampSockets.headRight);
-  const tlLeft  = worldPt(lampSockets.tailLeft);
-  const tlRight = worldPt(lampSockets.tailRight);
+  const hlLeft       = worldPt(lampSockets.headLeft);
+  const hlRight      = worldPt(lampSockets.headRight);
+  const hlOuterLeft  = worldPt(lampSockets.headOuterLeft  || [lampSockets.headLeft[0],  lampSockets.headLeft[1],  -1.10]);
+  const hlCenterApex = worldPt(lampSockets.headCenterApex || [lampSockets.headLeft[0] + 0.08, lampSockets.headLeft[1], 0.0]);
+  const hlOuterRight = worldPt(lampSockets.headOuterRight || [lampSockets.headRight[0], lampSockets.headRight[1],  1.10]);
+
+  const tlOuterLeft  = worldPt(lampSockets.tailOuterLeft  || [lampSockets.tailLeft[0],  lampSockets.tailLeft[1],  -1.10]);
+  const tlCenterApex = worldPt(lampSockets.tailCenterApex || [lampSockets.tailLeft[0] - 0.06, lampSockets.tailLeft[1], 0.0]);
+  const tlOuterRight = worldPt(lampSockets.tailOuterRight || [lampSockets.tailRight[0], lampSockets.tailRight[1],  1.10]);
 
   const aimDist = 8.5;
   const dropY = -0.34;
-  const hlColor = scaleRgb(BlackbodyKelvinToLinearRgb(6000.0), 32.0);
+  const hlColor = scaleRgb(BlackbodyKelvinToLinearRgb(6000.0), 30.0);
+  const hlOutOffset = add3(scaleRgb(fwd, 0.095), scaleRgb(up, 0.02));
 
   out.push(
     makeAimedPhotometricLight({
       id: `veh_${vehicleIdx}_hl_l`,
       name: `${vehicleSpec.name} · Left ECE Headlamp`,
       group: "vehicle",
-      position: add3(hlLeft, scaleRgb(fwd, 0.08)),
+      position: add3(hlLeft, hlOutOffset),
       aimTarget: [hlLeft[0] + fwd[0] * aimDist, hlLeft[1] + dropY, hlLeft[2] + fwd[2] * aimDist],
       intensityRgb: hlColor,
       range: 20.0,
@@ -97,7 +103,7 @@ export function buildVehicleOpticLuminaires(vehicleSpec, vehicleIdx, lampSockets
       id: `veh_${vehicleIdx}_hl_r`,
       name: `${vehicleSpec.name} · Right ECE Headlamp`,
       group: "vehicle",
-      position: add3(hlRight, scaleRgb(fwd, 0.08)),
+      position: add3(hlRight, hlOutOffset),
       aimTarget: [hlRight[0] + fwd[0] * aimDist, hlRight[1] + dropY, hlRight[2] + fwd[2] * aimDist],
       intensityRgb: hlColor,
       range: 20.0,
@@ -106,57 +112,59 @@ export function buildVehicleOpticLuminaires(vehicleSpec, vehicleIdx, lampSockets
     })
   );
 
-  // Crisp LED DRL linear signature bars
-  const drlHalf = scaleRgb(right, 0.13);
-  const drlRad = scaleRgb(BlackbodyKelvinToLinearRgb(6400.0), 16.0);
+  // Full-width continuous V-swept front LED DRL visor bar (two chevron halves meeting seamlessly at center apex z=0!)
+  const drlOffset = add3(scaleRgb(fwd, 0.072), scaleRgb(up, 0.022));
+  const drlEmitN  = normalize3([fwd[0] * 0.94, 0.30, fwd[2] * 0.94], fwd);
+  const drlRad    = scaleRgb(BlackbodyKelvinToLinearRgb(6400.0), 13.5);
   out.push(
     makeLinearTubeLight({
       id: `veh_${vehicleIdx}_drl_l`,
-      name: `${vehicleSpec.name} · Left DRL Bar`,
+      name: `${vehicleSpec.name} · Front DRL Visor (Left-to-Center)`,
       group: "vehicle",
-      pointA: add3(add3(hlLeft, scaleRgb(fwd, 0.07)), scaleRgb(drlHalf, -1.0)),
-      pointB: add3(add3(hlLeft, scaleRgb(fwd, 0.07)), drlHalf),
-      emitNormal: fwd,
-      tubeRadius: 0.022,
-      range: 8.5,
+      pointA: add3(hlOuterLeft,  drlOffset),
+      pointB: add3(hlCenterApex, drlOffset),
+      emitNormal: drlEmitN,
+      tubeRadius: 0.026,
+      range: 9.0,
       radiance: drlRad,
     }),
     makeLinearTubeLight({
       id: `veh_${vehicleIdx}_drl_r`,
-      name: `${vehicleSpec.name} · Right DRL Bar`,
+      name: `${vehicleSpec.name} · Front DRL Visor (Center-to-Right)`,
       group: "vehicle",
-      pointA: add3(add3(hlRight, scaleRgb(fwd, 0.07)), scaleRgb(drlHalf, -1.0)),
-      pointB: add3(add3(hlRight, scaleRgb(fwd, 0.07)), drlHalf),
-      emitNormal: fwd,
-      tubeRadius: 0.022,
-      range: 8.5,
+      pointA: add3(hlCenterApex, drlOffset),
+      pointB: add3(hlOuterRight, drlOffset),
+      emitNormal: drlEmitN,
+      tubeRadius: 0.026,
+      range: 9.0,
       radiance: drlRad,
     })
   );
 
-  // Ruby LED rear light bars casting deep crimson emissive floor & wall GI + shadows
-  const bwd = [-fwd[0], -fwd[1], -fwd[2]];
-  const tailHalf = scaleRgb(right, 0.21);
-  const rubyRadiance = [30.0, 1.10, 0.52];
+  // Full-width continuous V-swept rear ruby LED taillight bar (two chevron halves meeting seamlessly at center apex z=0!)
+  const bwd        = [-fwd[0], -fwd[1], -fwd[2]];
+  const tailOffset = add3(scaleRgb(bwd, 0.070), scaleRgb(up, 0.015));
+  const tailEmitN  = normalize3([bwd[0] * 0.95, 0.24, bwd[2] * 0.95], bwd);
+  const rubyRadiance = [22.0, 0.82, 0.38];
   out.push(
     makeLinearTubeLight({
       id: `veh_${vehicleIdx}_tail_l`,
-      name: `${vehicleSpec.name} · Left Ruby Tail Bar`,
+      name: `${vehicleSpec.name} · Ruby Tail Strip (Left-to-Center)`,
       group: "vehicle",
-      pointA: add3(add3(tlLeft, scaleRgb(bwd, 0.07)), scaleRgb(tailHalf, -1.0)),
-      pointB: add3(add3(tlLeft, scaleRgb(bwd, 0.07)), tailHalf),
-      emitNormal: bwd,
+      pointA: add3(tlOuterLeft,  tailOffset),
+      pointB: add3(tlCenterApex, tailOffset),
+      emitNormal: tailEmitN,
       tubeRadius: 0.028,
       range: 9.5,
       radiance: rubyRadiance,
     }),
     makeLinearTubeLight({
       id: `veh_${vehicleIdx}_tail_r`,
-      name: `${vehicleSpec.name} · Right Ruby Tail Bar`,
+      name: `${vehicleSpec.name} · Ruby Tail Strip (Center-to-Right)`,
       group: "vehicle",
-      pointA: add3(add3(tlRight, scaleRgb(bwd, 0.07)), scaleRgb(tailHalf, -1.0)),
-      pointB: add3(add3(tlRight, scaleRgb(bwd, 0.07)), tailHalf),
-      emitNormal: bwd,
+      pointA: add3(tlCenterApex, tailOffset),
+      pointB: add3(tlOuterRight, tailOffset),
+      emitNormal: tailEmitN,
       tubeRadius: 0.028,
       range: 9.5,
       radiance: rubyRadiance,

@@ -111,12 +111,12 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
     }
     let lum = LoadLuminaire(li);
     let xi = SampleR2Sequence((stepCounter & 31u) * 3u + k, jitter2D);
-    let sp = SampleLuminairePhysicalPoint(lum, xi, uFrame.QualityKnobs.y);
+    let sp = SampleLuminairePhysicalPoint(lum, rayOrigin, sNorm, xi, uFrame.QualityKnobs.y);
     let toL = sp.worldPos - rayOrigin;
     let dist = length(toL);
     if (dist > 1e-3) {
       let lDir = toL / dist;
-      if (dot(lDir, sNorm) > -0.05) {
+      if (dot(lDir, sNorm) > -0.04) {
         let sh = TraceShadowTransmittance(rayOrigin, lDir, 0.005, max(0.02, dist - 0.035));
         directNeeIrradiance += topDiff[k] * sh.transmittance;
       }
@@ -174,7 +174,7 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
   }
 
   // Outgoing Total Diffuse Radiosity = SelfEmission + (DiffuseReflectance / PI) * (DirectNEE + Indirect_L0)
-  let clampedEmit = min(sMat.emission * 0.35, vec3f(3.2));
+  let clampedEmit = min(sMat.emission * 0.85, vec3f(6.5));
   let sampleTotalRadiosity = min(vec3f(22.0), clampedEmit + (diffReflectance * INV_PI) * (directNeeIrradiance + indL0));
 
   // 4. Variance-Contracting Progressive Accumulation (0.00% Steady-State Flicker!)

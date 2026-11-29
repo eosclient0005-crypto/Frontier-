@@ -183,10 +183,10 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
             let hp = p0 + vec2i(ox, oy);
             let pnd = textureLoad(tPrevNormDep, hp, 0);
             if (pnd.w > 0.0 && pnd.w < 1e5) {
-              // Exact prevClip.w vs stored clipW comparison -> 0% false rejection during camera orbit/zoom!
+              // Tight clip-W depth + shading normal disocclusion gate prevents silhouette ghosting!
               let depthErr = abs(pnd.w - prevClip.w) / max(0.20, prevClip.w);
               let normSim  = dot(normalize(pnd.xyz), shadeN);
-              if (depthErr < 0.05 && normSim > 0.86) {
+              if (depthErr < 0.015 && normSim > 0.92) {
                 let bw = select(1.0 - fracUv.x, fracUv.x, ox == 1) * select(1.0 - fracUv.y, fracUv.y, oy == 1);
                 let hd = textureLoad(tHistDiff, hp, 0);
                 let hs = textureLoad(tHistSpec, hp, 0);
@@ -206,18 +206,21 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
           let histV = accHistV / accBilin;
           let prevAge = max(1.0, accAge / accBilin);
 
+          let isDynamicScene = uFrame.Cascade1InvCell.w < -0.5;
           let subpixelMove = length(prevF - vec2f(px));
-          let maxAge = select(28.0, 12.0, subpixelMove > 0.35 || uFrame.Cascade1InvCell.w < -0.5);
+          let maxAge = select(select(8.0, 4.0, subpixelMove > 0.25), 2.5, isDynamicScene);
           histAge = min(maxAge, prevAge + 1.0);
-          let alpha = max(0.04, 1.0 / histAge);
+          let alpha = max(0.14, 1.0 / histAge);
 
-          let gammaD = mix(3.2, 2.0, clamp(subpixelMove, 0.0, 1.0));
+          // Tight Salvi neighborhood variance + visibility clamp eliminates moving-light & camera-orbit shadow ghosting!
+          let gammaD = select(mix(1.30, 0.95, clamp(subpixelMove, 0.0, 1.0)), 0.75, isDynamicScene);
           let clampedHD = clamp(histD, max(vec3f(0.0), meanDiff - stdDiff * gammaD), meanDiff + stdDiff * gammaD);
-          let clampedHS = clamp(histS, max(vec3f(0.0), meanSpec - stdSpec * 3.0),    meanSpec + stdSpec * 3.0);
+          let clampedHS = clamp(histS, max(vec3f(0.0), meanSpec - stdSpec * 1.25),   meanSpec + stdSpec * 1.25);
+          let clampedHV = clamp(histV, max(0.0, minVis3x3 - 0.04),                   min(1.0, maxVis3x3 + 0.04));
 
           finalDiff = mix(clampedHD, spatialDiff, alpha);
-          finalSpec = mix(clampedHS, spatialSpec, max(0.06, alpha * 1.15));
-          finalVis  = mix(histV,     spatialVis,  alpha);
+          finalSpec = mix(clampedHS, spatialSpec, max(0.20, alpha * 1.25));
+          finalVis  = mix(clampedHV, spatialVis,  alpha);
         }
       }
     }

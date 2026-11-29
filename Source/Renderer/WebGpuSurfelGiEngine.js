@@ -764,6 +764,7 @@ export class WebGpuSurfelGiEngine {
       this.device.queue.writeBuffer(this.matLightBuffer, 0, nextPack.packed);
     }
     this.metrics.activeLuminaires = nextPack.activeCount;
+    this.historyValid = false;
     if (warmBounces > 0) {
       this.dynamicSceneFramesRemaining = Math.max(this.dynamicSceneFramesRemaining || 0, 20);
     }

@@ -480,7 +480,9 @@ export function buildMeshBlas4(mesh, materialsList, castShadowsFlags = null) {
     const mat = slot < materialsList.length ? materialsList[slot] : null;
     const isThinGlass = mat && (mat.flags & MaterialFlag.ThinDielectric) ? 1 : 0;
     const isSkyDome   = mat && (mat.flags & MaterialFlag.SkyDome) ? 1 : 0;
-    const castShadow  = (!isSkyDome && (!castShadowsFlags || castShadowsFlags[srcTri] !== 0)) ? 1 : 0;
+    const isEmissive  = mat && (mat.flags & MaterialFlag.EmissiveSurface) ? 1 : 0;
+    // Emissive lenses/diffusers/screens transmit their own luminaire rays rather than casting opaque self-shadows!
+    const castShadow  = (!isSkyDome && !isEmissive && (!castShadowsFlags || castShadowsFlags[srcTri] !== 0)) ? 1 : 0;
     const metaBits = (slot & 0xffff) | (isThinGlass << 16) | (castShadow << 17);
 
     const octA = packOctahedralNormalF32(nrm[p],     nrm[p + 1], nrm[p + 2]);

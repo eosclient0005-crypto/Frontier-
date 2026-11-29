@@ -110,74 +110,71 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
   var penumbraWidthSum  : f32 = 0.0;
   var blockerWeightSum  : f32 = 0.0;
 
-  // Ray 1 (Deterministic Key Emitter): Bounded 16-frame blue-noise cycle for rapid zero-flicker penumbra convergence!
+  // Rays 1 & 2 (Deterministic Top-2 Key Emitters): Both primary emitters at each pixel receive exact deterministic shadow rays!
   let stbnPhase = frameIdx & 15u;
-  if (topIdx.x != 0xffffffffu) {
-    let lum0 = LoadLuminaire(topIdx.x);
-    let xi0  = SampleBlueNoise2D(gid.xy, stbnPhase * 2u);
-    let sp0  = SampleLuminairePhysicalPoint(lum0, xi0, softnessScale);
-    let toS0 = sp0.worldPos - shadowOrig;
-    let dist0 = length(toS0);
-    var vis0 = vec3f(1.0);
-    if (dist0 > 1e-3) {
-      let lDir0 = toS0 / dist0;
-      if (dot(lDir0, geomN) <= -0.08) {
-        vis0 = vec3f(0.0);
+  for (var detSlot = 0u; detSlot < 2u; detSlot += 1u) {
+    let liDet = topIdx[detSlot];
+    if (liDet == 0xffffffffu) {
+      continue;
+    }
+    let lumD  = LoadLuminaire(liDet);
+    let xiD   = SampleBlueNoise2D(gid.xy, stbnPhase * 3u + detSlot);
+    let spD   = SampleLuminairePhysicalPoint(lumD, shadowOrig, geomN, xiD, softnessScale);
+    let toSD  = spD.worldPos - shadowOrig;
+    let distD = length(toSD);
+    var visD  = vec3f(1.0);
+    if (distD > 1e-3) {
+      let lDirD = toSD / distD;
+      if (dot(lDirD, geomN) <= -0.04) {
+        visD = vec3f(0.0);
       } else {
-        let tr0 = TraceShadowTransmittance(shadowOrig, lDir0, 0.004, max(0.015, dist0 - 0.025));
-        vis0 = tr0.transmittance;
-        if (tr0.firstBlockerT >= 0.0) {
-          let wp0 = clamp(((dist0 - max(0.04, tr0.firstBlockerT)) / max(0.25, dist0)) * sp0.sourceRadius * 2.5, 0.0, 1.5);
-          penumbraWidthSum += wp0 * topImp.x;
-          blockerWeightSum += topImp.x;
+        let trD = TraceShadowTransmittance(shadowOrig, lDirD, 0.004, max(0.015, distD - 0.028));
+        visD = trD.transmittance;
+        if (trD.firstBlockerT >= 0.0) {
+          let wpD = clamp(((distD - max(0.04, trD.firstBlockerT)) / max(0.25, distD)) * spD.sourceRadius * 2.5, 0.0, 1.5);
+          penumbraWidthSum += wpD * topImp[detSlot];
+          blockerWeightSum += topImp[detSlot];
         }
       }
     }
-    let d0 = topDiff[0] * vis0;
-    shadowedDiff += d0;
-    shadowedSpec += topSpec[0] * vis0;
-    unoccludedLumaSum += dot(topDiff[0], vec3f(0.2126, 0.7152, 0.0722));
-    shadowedLumaSum   += dot(d0,         vec3f(0.2126, 0.7152, 0.0722));
+    let dDet = topDiff[detSlot] * visD;
+    shadowedDiff += dDet;
+    shadowedSpec += topSpec[detSlot] * visD;
+    unoccludedLumaSum += dot(topDiff[detSlot], vec3f(0.2126, 0.7152, 0.0722));
+    shadowedLumaSum   += dot(dDet,             vec3f(0.2126, 0.7152, 0.0722));
   }
 
-  // Ray 2 (Unbiased Importance-Weighted Reservoir over Secondary Emitters #2..#4):
-  // Samples across all secondary area/tube/automotive emitters in 1 ray/pixel with exact unbiased expectation!
-  let imp1 = select(0.0, topImp.y, topIdx.y != 0xffffffffu);
+  // Ray 3 (Exact Unbiased Importance-Weighted Sample over Emitters #3..#4 — zero cross-emitter color/shadow bleeding!):
   let imp2 = select(0.0, topImp.z, topIdx.z != 0xffffffffu);
   let imp3 = select(0.0, topImp.w, topIdx.w != 0xffffffffu);
-  let sumSecImp = imp1 + imp2 + imp3;
+  let sumSecImp = imp2 + imp3;
 
   if (sumSecImp > 1e-4) {
-    let xiSec = SampleBlueNoise2D(gid.xy, stbnPhase * 2u + 1u);
+    let xiSec = SampleBlueNoise2D(gid.xy, stbnPhase * 3u + 2u);
     let pickTarget = fract(xiSec.x + xiSec.y * 0.6180339887) * sumSecImp;
-    var chosenSlot : u32 = 1u;
-    var chosenProb : f32 = imp1 / sumSecImp;
-    if (pickTarget >= imp1 && imp2 > 0.0) {
-      if (pickTarget < imp1 + imp2 || imp3 <= 0.0) {
-        chosenSlot = 2u;
-        chosenProb = imp2 / sumSecImp;
-      } else {
-        chosenSlot = 3u;
-        chosenProb = imp3 / sumSecImp;
-      }
-    } else if (imp1 <= 0.0) {
-      chosenSlot = select(3u, 2u, imp2 > 0.0);
-      chosenProb = select(imp3, imp2, imp2 > 0.0) / sumSecImp;
+    var chosenSlot : u32 = 2u;
+    var chosenProb : f32 = imp2 / sumSecImp;
+    if (pickTarget >= imp2 && imp3 > 0.0) {
+      chosenSlot = 3u;
+      chosenProb = imp3 / sumSecImp;
+    } else if (imp2 <= 0.0) {
+      chosenSlot = 3u;
+      chosenProb = 1.0;
     }
 
     let liSec = topIdx[chosenSlot];
     if (liSec != 0xffffffffu && chosenProb > 1e-3) {
       let lumS = LoadLuminaire(liSec);
-      let spS  = SampleLuminairePhysicalPoint(lumS, xiSec, softnessScale);
+      let spS  = SampleLuminairePhysicalPoint(lumS, shadowOrig, geomN, xiSec, softnessScale);
       let toSS = spS.worldPos - shadowOrig;
       let distS = length(toSS);
       var visS = vec3f(1.0);
       if (distS > 1e-3) {
         let lDirS = toSS / distS;
-        if (dot(lDirS, geomN) <= -0.08) {
+        if (dot(lDirS, geomN) <= -0.04) {
           visS = vec3f(0.0);
         } else {
-          let trS = TraceShadowTransmittance(shadowOrig, lDirS, 0.004, max(0.015, distS - 0.025));
+          let trS = TraceShadowTransmittance(shadowOrig, lDirS, 0.004, max(0.015, distS - 0.028));
           visS = trS.transmittance;
           if (trS.firstBlockerT >= 0.0) {
             let wpS = clamp(((distS - max(0.04, trS.firstBlockerT)) / max(0.25, distS)) * spS.sourceRadius * 2.5, 0.0, 1.5);
@@ -186,14 +183,14 @@ fn csMain(@builtin(global_invocation_id) gid: vec3u) {
           }
         }
       }
-      let secDiffSum = topDiff[1] + topDiff[2] + topDiff[3];
-      let secSpecSum = topSpec[1] + topSpec[2] + topSpec[3];
-      let dSec = secDiffSum * visS;
-      let sSec = secSpecSum * visS;
+      let invP = min(4.0, 1.0 / chosenProb);
+      let dSec = topDiff[chosenSlot] * (visS * invP);
+      let sSec = topSpec[chosenSlot] * (visS * invP);
+      let unoccSec = topDiff[2] + topDiff[3];
       shadowedDiff += dSec;
       shadowedSpec += sSec;
-      unoccludedLumaSum += dot(secDiffSum, vec3f(0.2126, 0.7152, 0.0722));
-      shadowedLumaSum   += dot(dSec,       vec3f(0.2126, 0.7152, 0.0722));
+      unoccludedLumaSum += dot(unoccSec, vec3f(0.2126, 0.7152, 0.0722));
+      shadowedLumaSum   += dot(dSec,     vec3f(0.2126, 0.7152, 0.0722));
     }
   }
 
