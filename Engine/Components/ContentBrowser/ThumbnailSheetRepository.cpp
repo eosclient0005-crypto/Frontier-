@@ -260,10 +260,21 @@ void SynthesizePrebakedTileRgba(
 
                 case ContentCategory::Simulations:
                 {
-                    // Concentric force-field / turbulent curl rings
-                    if (R <= 0.74f && (std::fabs(R - 0.24f) < 0.045f || std::fabs(R - 0.46f) < 0.045f || std::fabs(R - 0.68f) < 0.045f))
+                    // 3-arm glowing vortex force streamlines + central core
+                    const float Ang    = std::atan2(Ny, Nx);
+                    const float Spiral = std::pow(std::max(0.0f, std::cos(Ang * 3.0f - R * 13.0f)), 3.0f);
+                    const float Ring   = std::exp(-std::pow((R - 0.46f) / 0.26f, 2.0f)) * Spiral;
+                    const float Core   = std::exp(-R * R * 16.0f) * 0.90f;
+                    const float Glow   = std::clamp(Ring + Core, 0.0f, 1.0f);
+                    if (Glow > 0.03f)
                     {
-                        WriteTilePixel(OutTileRgba, X, Y, Tint.Red, Tint.Green, Tint.Blue);
+                        WriteTilePixel(
+                            OutTileRgba,
+                            X,
+                            Y,
+                            ClampChannel(24.0f + (Tint.Red - 24.0f) * Glow + 45.0f * Core),
+                            ClampChannel(26.0f + (Tint.Green - 26.0f) * Glow + 60.0f * Core),
+                            ClampChannel(31.0f + (Tint.Blue - 31.0f) * Glow + 75.0f * Core));
                     }
                     break;
                 }
@@ -272,17 +283,20 @@ void SynthesizePrebakedTileRgba(
                 {
                     const float D1 = std::hypot(Nx + 0.20f, Ny - 0.06f);
                     const float D2 = std::hypot(Nx - 0.18f, Ny - 0.08f);
-                    const float D3 = std::hypot(Nx, Ny + 0.14f);
-                    const float Density = std::clamp(1.1f - std::min({ D1 / 0.38f, D2 / 0.36f, D3 / 0.42f }), 0.0f, 1.0f);
-                    if (Density > 0.05f)
+                    const float D3 = std::hypot(Nx, Ny + 0.16f);
+                    const float D4 = std::hypot(Nx * 1.15f, Ny - 0.34f);
+                    const float Density = std::clamp(1.12f - std::min({ D1 / 0.36f, D2 / 0.34f, D3 / 0.42f }), 0.0f, 1.0f);
+                    const float Ember   = std::exp(-D4 * D4 * 12.0f);
+                    const float Shade   = std::clamp(0.78f - Nx * 0.42f - Ny * 0.28f, 0.25f, 1.15f);
+                    if (Density > 0.04f || Ember > 0.04f)
                     {
                         WriteTilePixel(
                             OutTileRgba,
                             X,
                             Y,
-                            ClampChannel(28.0f + (Tint.Red - 28.0f) * Density),
-                            ClampChannel(28.0f + (Tint.Green - 28.0f) * Density),
-                            ClampChannel(31.0f + (Tint.Blue - 31.0f) * Density));
+                            ClampChannel(26.0f + (Tint.Red * Shade - 26.0f) * Density + 235.0f * Ember),
+                            ClampChannel(26.0f + (Tint.Green * Shade - 26.0f) * Density + 145.0f * Ember),
+                            ClampChannel(30.0f + (Tint.Blue * Shade - 30.0f) * Density + 36.0f * Ember));
                     }
                     break;
                 }
@@ -818,8 +832,12 @@ void ThumbnailSheetRepository::BakeProceduralTileIntoPage(ContentRepositoryEntry
     const ContentCategory Category = static_cast<ContentCategory>(Entry.IndexHeader.CategoryCode);
     const ColorRgba Tint{ Entry.IndexHeader.TintRed, Entry.IndexHeader.TintGreen, Entry.IndexHeader.TintBlue, 255u };
 
-    // Pure-GPU Vulkan compute specimen path first (Materials, Geometry, Photometry) — zero CPU raytracing when GPU is active!
-    if (Category == ContentCategory::Geometry || Category == ContentCategory::Photometry || Category == ContentCategory::Materials)
+    // Pure-GPU Vulkan compute specimen path first (Materials, Geometry, Photometry, Simulations, Volumetrics) — zero CPU raytracing when GPU is active!
+    if (Category == ContentCategory::Geometry ||
+        Category == ContentCategory::Photometry ||
+        Category == ContentCategory::Materials ||
+        Category == ContentCategory::Simulations ||
+        Category == ContentCategory::Volumetrics)
     {
         GpuThumbnailBakerFn GpuBaker {};
         {
@@ -836,7 +854,33 @@ void ThumbnailSheetRepository::BakeProceduralTileIntoPage(ContentRepositoryEntry
             {
                 Ch = static_cast<char>(std::tolower(static_cast<unsigned char>(Ch)));
             }
-            if (Category == ContentCategory::Geometry || Category == ContentCategory::Photometry)
+            if (Category == ContentCategory::Simulations || Category == ContentCategory::Volumetrics)
+            {
+                if (Category == ContentCategory::Volumetrics ||
+                    Lower.find("fluid") != std::string::npos ||
+                    Lower.find("smoke") != std::string::npos ||
+                    Lower.find("fire") != std::string::npos ||
+                    Lower.find("plume") != std::string::npos)
+                {
+                    Desc.SubMode  = 11u;
+                    Desc.Emission = (Lower.find("fire") != std::string::npos) ? 1.5f : 0.45f;
+                }
+                else if (Lower.find("particle") != std::string::npos ||
+                         Lower.find("spark") != std::string::npos ||
+                         Lower.find("cloth") != std::string::npos ||
+                         Lower.find("xpbd") != std::string::npos)
+                {
+                    Desc.SubMode  = 12u;
+                    Desc.Emission = 1.25f;
+                }
+                else
+                {
+                    Desc.SubMode  = 10u;
+                    Desc.Emission = 0.85f;
+                }
+                Desc.Roughness = 0.28f;
+            }
+            else if (Category == ContentCategory::Geometry || Category == ContentCategory::Photometry)
             {
                 if (Lower.find("cube") != std::string::npos || Lower.find("box") != std::string::npos || Lower.find("crate") != std::string::npos)
                     Desc.SubMode = 1u;

@@ -12,6 +12,7 @@
 
 #include "Engine/SimulationSpace/AsyncGpuReadbackRing.h"
 #include "Engine/SimulationSpace/Fluid/FluidRegionTypes.h"
+#include "Engine/SimulationSpace/Fluid/FluidToroidalWindow.h"
 #include "Engine/SimulationSpace/Fluid/SparseTileBank.h"
 #include "Engine/SimulationSpace/ForceFields/ForceFieldSampler.h"
 #include "Engine/SimulationSpace/ForceFields/ForceModelTypes.h"
@@ -358,21 +359,29 @@ struct FluidGpuExecutorTelemetry
     bool                RealGpuDispatched       = false;
     bool                MacCormackPipelineReady = false;
     bool                TracerDebrisReady       = false;
+    bool                ToroidalPipelineReady   = false;
+    bool                ToroidalDormant         = false;
 };
 
 /// Read-only 3D GPU volume feed consumed by SimulationGpuRenderFeed for zero-copy FluidVolumeRaymarch.slang.
 struct FluidGpuVolumeFeedHandle
 {
-    FluidExecutionRoute     Route                 = FluidExecutionRoute::HeadlessCpuMirror;
-    std::array<uint32_t, 3> GridCells             { 0u, 0u, 0u };
-    std::array<float, 3>    CentreMeters          { 0.0f, 0.0f, 0.0f };
-    float                   CellSizeMeters        = 0.22f;
-    uint64_t                LastSubmittedTimeline = 0ull;
-    uint64_t                VelocityViewHandle    = 0ull; // VkImageView cast to uint64_t (0 when headless)
-    uint64_t                StateViewHandle       = 0ull; // VkImageView cast to uint64_t (0 when headless)
-    uint64_t                PressureViewHandle    = 0ull; // VkImageView cast to uint64_t (0 when headless)
-    uint64_t                TracerBufferHandle    = 0ull; // VkBuffer cast to uint64_t (0 when headless)
-    bool                    GpuResident           = false;
+    FluidExecutionRoute      Route                 = FluidExecutionRoute::HeadlessCpuMirror;
+    FluidGridTopologyOrdinal Topology              = FluidGridTopologyOrdinal::Fixed;
+    FluidQualityGradeOrdinal QualityGrade          = FluidQualityGradeOrdinal::Medium;
+    std::array<uint32_t, 3>  GridCells             { 0u, 0u, 0u };
+    std::array<float, 3>     CentreMeters          { 0.0f, 0.0f, 0.0f };
+    std::array<int32_t, 2>   ToroidalOrigin        { 0, 0 };
+    float                    CellSizeMeters        = 0.22f;
+    float                    FloorHeightMeters     = -0.25f;
+    uint64_t                 LastSubmittedTimeline = 0ull;
+    uint64_t                 VelocityViewHandle    = 0ull; // VkImageView cast to uint64_t (0 when headless)
+    uint64_t                 StateViewHandle       = 0ull; // VkImageView cast to uint64_t (0 when headless)
+    uint64_t                 PressureViewHandle    = 0ull; // VkImageView cast to uint64_t (0 when headless)
+    uint64_t                 LightViewHandle       = 0ull; // VkImageView cast to uint64_t (toroidal transmittance)
+    uint64_t                 TracerBufferHandle    = 0ull; // VkBuffer cast to uint64_t (0 when headless)
+    bool                     UpAxisZ               = false;
+    bool                     GpuResident           = false;
 };
 
 /// Real Async Vulkan 1.2 3D Eulerian + Sparse Fluid GPU executor using VulkanInterchange::AllocateImage3D +
@@ -436,6 +445,17 @@ public:
     void SetUseMacCormackAdvection(bool enabled) noexcept { UseMacCormack_ = enabled; }
     [[nodiscard]] bool QueryUseMacCormackAdvection() const noexcept { return UseMacCormack_; }
 
+    void ConfigureToroidal(
+        FluidGridTopologyOrdinal topology,
+        FluidQualityGradeOrdinal grade = FluidQualityGradeOrdinal::Medium,
+        float floorHeightMeters = -0.25f) noexcept;
+    void SetToroidalAnchor(const std::array<float, 3>& anchorMeters) noexcept { ToroidalAnchor_ = anchorMeters; }
+    void SetToroidalOptics(const FluidToroidalOpticsSettings& optics) noexcept { ToroidalOptics_ = optics; }
+    void SetUpAxisZ(bool upAxisZ) noexcept { UpAxisZ_ = upAxisZ; }
+    [[nodiscard]] FluidGridTopologyOrdinal QueryTopology() const noexcept { return Topology_; }
+    [[nodiscard]] FluidToroidalWindow& AccessToroidalWindow() noexcept { return ToroidalWindow_; }
+    [[nodiscard]] const FluidToroidalWindow& InspectToroidalWindow() const noexcept { return ToroidalWindow_; }
+
 private:
     std::array<uint32_t, 3> GridCells_       { 16u, 16u, 16u };
     float                   CellSizeMeters_  = 0.22f;
@@ -444,6 +464,12 @@ private:
     FluidGpuExecutorTelemetry Telemetry_     {};
     AsyncGpuReadbackRing<std::array<float, 4>, kTripleBufferSlots> OccupancyReadbackRing_ {};
     std::vector<std::array<float, 4>> ScratchOccupancy_ {};
+    FluidGridTopologyOrdinal    Topology_       = FluidGridTopologyOrdinal::Fixed;
+    FluidQualityGradeOrdinal    QualityGrade_   = FluidQualityGradeOrdinal::Medium;
+    FluidToroidalWindow         ToroidalWindow_ {};
+    FluidToroidalOpticsSettings ToroidalOptics_ {};
+    std::array<float, 3>        ToroidalAnchor_ { 0.0f, 0.0f, 0.0f };
+    bool                    UpAxisZ_         = false;
     bool                    UseMacCormack_   = true;
     bool                    Initialized_     = false;
     bool                    GpuLiveReady_    = false;
@@ -464,11 +490,19 @@ private:
         std::span<const Frontier::SimulationSpace::ForceFields::ForceModelGpuRecord> forceRecords,
         std::span<const FluidColliderSphere> colliders,
         float deltaTimeSeconds) noexcept;
+    void DispatchToroidalGpuAsync(
+        const FluidStepSettings& settings,
+        std::span<const FluidReleaseSourceParameters> sources,
+        std::span<const Frontier::SimulationSpace::ForceFields::ForceModelGpuRecord> forceRecords,
+        std::span<const FluidColliderSphere> colliders,
+        float deltaTimeSeconds) noexcept;
 
     GeometricRaster::VulkanInterchange*                   Interchange_       = nullptr;
     GeometricRaster::ComputeDispatchEncoder               Encoder_           {};
     VkSampler                                             LinearSampler_     = VK_NULL_HANDLE;
+    VkSampler                                             LinearRepeatSampler_ = VK_NULL_HANDLE;
     uint32_t                                              ActivePong_        = 0u;
+    uint32_t                                              ActiveVelPong_     = 0u;
     uint32_t                                              ProgInject_        = UINT32_MAX;
     uint32_t                                              ProgAdvect_        = UINT32_MAX;
     uint32_t                                              ProgMacCormack_    = UINT32_MAX;
@@ -482,9 +516,20 @@ private:
     uint32_t                                              ProgOccupancy_     = UINT32_MAX;
     uint32_t                                              ProgTracerUpdate_  = UINT32_MAX;
     uint32_t                                              ProgDebrisUpdate_  = UINT32_MAX;
+    uint32_t                                              ProgToroidalAdvectVel_ = UINT32_MAX;
+    uint32_t                                              ProgToroidalDiv_       = UINT32_MAX;
+    uint32_t                                              ProgToroidalRelax_     = UINT32_MAX;
+    uint32_t                                              ProgToroidalProj_      = UINT32_MAX;
+    uint32_t                                              ProgToroidalThermo_    = UINT32_MAX;
+    uint32_t                                              ProgToroidalLight_     = UINT32_MAX;
     std::array<GeometricRaster::DeviceImageResource, 2>   ImgVelocity_       {};
     std::array<GeometricRaster::DeviceImageResource, 2>   ImgState_          {};
     std::array<GeometricRaster::DeviceImageResource, 2>   ImgPressure_       {};
+    std::array<GeometricRaster::DeviceImageResource, 2>   ImgToroidalCoarseVel_   {};
+    std::array<GeometricRaster::DeviceImageResource, 2>   ImgToroidalCoarsePress_ {};
+    std::array<GeometricRaster::DeviceImageResource, 2>   ImgToroidalFineThermo_  {};
+    GeometricRaster::DeviceImageResource                  ImgToroidalCoarseDiv_   {};
+    GeometricRaster::DeviceImageResource                  ImgToroidalCoarseLight_ {};
     GeometricRaster::DeviceImageResource                  ImgCurl_           {};
     GeometricRaster::DeviceImageResource                  ImgDivergence_     {};
     GeometricRaster::DeviceImageResource                  ImgScratchA_       {};
@@ -493,6 +538,9 @@ private:
     GeometricRaster::DeviceImageResource                  ImgDummy2DInt_     {};
     GeometricRaster::DeviceBufferResource                 BufForceRecords_   {};
     GeometricRaster::DeviceBufferResource                 BufOccupancy_      {};
+    GeometricRaster::DeviceBufferResource                 BufToroidalSources_   {};
+    GeometricRaster::DeviceBufferResource                 BufToroidalColliders_ {};
+    GeometricRaster::DeviceBufferResource                 BufToroidalBounds_    {};
     std::array<GeometricRaster::DeviceBufferResource, 2>  BufTracers_        {};
     std::array<GeometricRaster::DeviceBufferResource, 2>  BufDebrisPos_      {};
     std::array<GeometricRaster::DeviceBufferResource, 2>  BufDebrisVel_      {};
@@ -509,6 +557,7 @@ private:
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufGradUbo_      {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufTracerUbo_    {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufDebrisUbo_    {};
+    std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufToroidalUbo_  {};
     std::array<PendingCmd, kTripleBufferSlots>            InFlightCommands_  {};
     PendingCmd                                            InitCommand_       {};
 #endif

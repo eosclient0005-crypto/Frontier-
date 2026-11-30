@@ -558,7 +558,36 @@ std::vector<FF::ForceModelNode> ParseForceNodesFromToml(const EL::TomlTable& roo
         if (const auto* du = tbl->Find("Duration"))  node.DurationSec  = static_cast<float>(du->AsDouble(node.DurationSec));
         if (const auto* fa = tbl->Find("Fade"))      node.FadeSec      = static_cast<float>(fa->AsDouble(node.FadeSec));
         if (const auto* rp = tbl->Find("Repeat"))    node.RepeatSec    = static_cast<float>(rp->AsDouble(node.RepeatSec));
-        if (const auto* ch = tbl->Find("TargetChannels")) node.TargetChannels = static_cast<uint32_t>(ch->AsInt64(node.TargetChannels));
+        if (const auto* ch = tbl->Find("TargetChannels"))
+        {
+            if (ch->IsArray())
+            {
+                uint32_t mask = 0u;
+                for (const auto& item : ch->AsArray()->Entries)
+                {
+                    if (!item) continue;
+                    const std::string_view tok = item->AsString();
+                    if (tok == "All")             mask = static_cast<uint32_t>(FF::ForceTargetChannelBits::All);
+                    else if (tok == "Gas")        mask |= static_cast<uint32_t>(FF::ForceTargetChannelBits::Gas);
+                    else if (tok == "Particle")   mask |= static_cast<uint32_t>(FF::ForceTargetChannelBits::Particle);
+                    else if (tok == "Rigid")      mask |= static_cast<uint32_t>(FF::ForceTargetChannelBits::Rigid);
+                    else if (tok == "Deformable") mask |= static_cast<uint32_t>(FF::ForceTargetChannelBits::Deformable);
+                    else if (tok == "Atmosphere") mask |= static_cast<uint32_t>(FF::ForceTargetChannelBits::Atmosphere);
+                    else if (tok == "Foliage")    mask |= static_cast<uint32_t>(FF::ForceTargetChannelBits::Foliage);
+                    else if (tok == "Acoustics")  mask |= static_cast<uint32_t>(FF::ForceTargetChannelBits::Acoustics);
+                }
+                node.TargetChannels = mask;
+            }
+            else if (ch->IsString())
+            {
+                const std::string_view tok = ch->AsString();
+                if (tok == "All") node.TargetChannels = static_cast<uint32_t>(FF::ForceTargetChannelBits::All);
+            }
+            else
+            {
+                node.TargetChannels = static_cast<uint32_t>(ch->AsInt64(node.TargetChannels));
+            }
+        }
 
         forces.push_back(std::move(node));
     }

@@ -52,6 +52,9 @@ enum class ResolvedInspectorTarget : uint8_t
     NativeGeometry     = 29u,
     ImportedGeometry   = 30u,
     ProceduralGeometry = 31u,
+    ForceField         = 32u,
+    FluidVolume        = 33u,
+    ParticleCloud      = 34u,
 };
 
 [[nodiscard]] bool ContainsCaseFold(std::string_view Haystack, std::string_view Needle) noexcept
@@ -168,6 +171,9 @@ enum class ResolvedInspectorTarget : uint8_t
     if (Tag == "env:post-process")      return ResolvedInspectorTarget::PostProcess;
     if (Tag == "env:exposure")          return ResolvedInspectorTarget::Exposure;
     if (Tag == "camera:perspective")    return ResolvedInspectorTarget::Camera;
+    if (Tag == "sim:forcefield")        return ResolvedInspectorTarget::ForceField;
+    if (Tag == "sim:fluid")             return ResolvedInspectorTarget::FluidVolume;
+    if (Tag == "fx:particle")           return ResolvedInspectorTarget::ParticleCloud;
     if (Tag.rfind("light:", 0u) == 0u)  return ClassifyLuminaireEntry(Entry);
     if (Tag.rfind("geom:", 0u) == 0u)   return ClassifyGeometryEntry(Entry);
 
@@ -176,6 +182,9 @@ enum class ResolvedInspectorTarget : uint8_t
     {
         return ContainsCaseFold(Entry.Title, Needle) || ContainsCaseFold(Entry.CategoryLabel, Needle);
     };
+    if (MatchAny("force field") || MatchAny("forcefield"))        return ResolvedInspectorTarget::ForceField;
+    if (MatchAny("fluid volume") || MatchAny("fluid grid") || MatchAny("toroidal")) return ResolvedInspectorTarget::FluidVolume;
+    if (MatchAny("particle cloud") || MatchAny("particle"))       return ResolvedInspectorTarget::ParticleCloud;
     if (MatchAny("camera settings") || MatchAny("render engine")) return ResolvedInspectorTarget::CameraSettings;
     if (MatchAny("atmosphere"))                                   return ResolvedInspectorTarget::Atmosphere;
     if (MatchAny("lens flare"))                                   return ResolvedInspectorTarget::LensFlare;
@@ -239,6 +248,9 @@ enum class ResolvedInspectorTarget : uint8_t
         case ResolvedInspectorTarget::AnalyticPrimitive:  return AnalyticPrimitiveInspector::QuerySubtitle();
         case ResolvedInspectorTarget::ImportedGeometry:   return ImportedGeometryInspector::QuerySubtitle();
         case ResolvedInspectorTarget::ProceduralGeometry: return ProceduralGeometryInspector::QuerySubtitle();
+        case ResolvedInspectorTarget::ForceField:         return ForceFieldInspector::QuerySubtitle();
+        case ResolvedInspectorTarget::FluidVolume:        return FluidVolumeInspector::QuerySubtitle();
+        case ResolvedInspectorTarget::ParticleCloud:      return ParticleCloudInspector::QuerySubtitle();
         default:                                          return NativeGeometryInspector::QuerySubtitle();
     }
 }
@@ -289,6 +301,8 @@ bool InspectorRegistry::ConstructActiveInspector(
         Entry->DomainTag.rfind("env:", 0u) == 0u ||
         Entry->DomainTag.rfind("light:", 0u) == 0u ||
         Entry->DomainTag.rfind("geom:", 0u) == 0u ||
+        Entry->DomainTag.rfind("sim:", 0u) == 0u ||
+        Entry->DomainTag.rfind("fx:", 0u) == 0u ||
         Entry->DomainTag == "camera:settings" ||
         Entry->DomainTag == "render:settings";
     const bool UseProjectBlueprint = (ProjectBp != nullptr) && (ProjectBp->OverrideNative || !ExplicitNativeTag);
@@ -438,6 +452,15 @@ bool InspectorRegistry::ConstructActiveInspector(
             break;
         case ResolvedInspectorTarget::ProceduralGeometry:
             CursorY = ProceduralGeometry.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessProceduralGeometry(Entry->Token, *Entry, Scene), Scene, Input, LocalMutated, PageSwitched);
+            break;
+        case ResolvedInspectorTarget::ForceField:
+            CursorY = ForceField.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessForceField(Entry->Token, *Entry), Input, LocalMutated, PageSwitched);
+            break;
+        case ResolvedInspectorTarget::FluidVolume:
+            CursorY = FluidVolume.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessFluidVolume(Entry->Token, *Entry), Input, LocalMutated, PageSwitched);
+            break;
+        case ResolvedInspectorTarget::ParticleCloud:
+            CursorY = ParticleCloud.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessParticleCloud(Entry->Token, *Entry), Input, LocalMutated, PageSwitched);
             break;
     }
 

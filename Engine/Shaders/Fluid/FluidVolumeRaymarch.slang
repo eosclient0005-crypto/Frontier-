@@ -119,14 +119,45 @@ float3 AcesFilm(float3 x)
     return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
 }
 
-float GroundGrid(float3 world)
+float GroundGrid(float3 world, bool zUp)
 {
-    float2 coordinate = world.xz;
+    float2 coordinate = zUp ? world.xy : world.xz;
     float2 minor = abs(frac(coordinate - 0.5) - 0.5) / max(fwidth(coordinate), float2(1.0e-5, 1.0e-5));
     float2 major = abs(frac(coordinate * 0.2 - 0.5) - 0.5) / max(fwidth(coordinate * 0.2), float2(1.0e-5, 1.0e-5));
     float minorLine = 1.0 - min(min(minor.x, minor.y), 1.0);
     float majorLine = 1.0 - min(min(major.x, major.y), 1.0);
     return max(minorLine * 0.35, majorLine * 0.7);
+}
+
+float4 SampleFluidStateAtWorld(float3 worldPos, bool toroidal, int voxelPreview)
+{
+    if (toroidal)
+    {
+        float3 uvw = ProjectToroidalUvw(
+            worldPos,
+            uParams.ViewportGroundExposure.z,
+            uParams.Volume.GridCentreCellSize.w,
+            uint3(uParams.Volume.GridBoundary.xyz));
+        return gState.SampleLevel(gLinearClamp, uvw, 0.0);
+    }
+    float3 coordinate = CellFromWorld(uParams.Volume, worldPos);
+    return (voxelPreview == 1)
+        ? FetchCellDense(gState, uParams.Volume, int3(floor(coordinate)))
+        : SampleVolumeDense(gState, gLinearClamp, uParams.Volume, coordinate);
+}
+
+float3 SampleFluidLightAtWorld(float3 worldPos, bool toroidal)
+{
+    if (toroidal)
+    {
+        float3 uvw = ProjectToroidalUvw(
+            worldPos,
+            uParams.ViewportGroundExposure.z,
+            uParams.Volume.GridCentreCellSize.w * 2.0,
+            uint3(uParams.Volume.GridBoundary.xyz / 2));
+        return gPressure.SampleLevel(gLinearClamp, uvw, 0.0).xyz;
+    }
+    return float3(1.0, 1.0, SampleVolumeDense(gPressure, gLinearClamp, uParams.Volume, CellFromWorld(uParams.Volume, worldPos)).y);
 }
 
 float SunOpticalDepth(float3 world, float3 boxMin, float3 boxMax)
@@ -172,8 +203,10 @@ float4 FragmentEntry(FullscreenVertexOutput input) : SV_Target0
     int voxelPreview = uParams.FlagsSelection.y;
     int selectedCollider = uParams.FlagsSelection.w;
     int showVolume = int(uParams.FireOpacitySteps.w);
+    bool toroidal = (uParams.Volume.CellOriginSparse.w == 2);
+    bool zUp      = (uParams.Volume.AtlasTilesTexSize.w == 1 || toroidal);
 
-    float horizon = clamp(direction.y * 0.5 + 0.5, 0.0, 1.0);
+    float horizon = clamp((zUp ? direction.z : direction.y) * 0.5 + 0.5, 0.0, 1.0);
     float3 colour = (transparent == 1)
         ? float3(0.0, 0.0, 0.0)
         : lerp(float3(0.055, 0.058, 0.068), float3(0.028, 0.029, 0.034), pow(horizon, 0.6));
@@ -185,25 +218,33 @@ float4 FragmentEntry(FullscreenVertexOutput input) : SV_Target0
     float  groundHeight  = uParams.ViewportGroundExposure.z;
 
     float sceneDepth = 1.0e9;
-    if (direction.y < -1.0e-4 && transparent == 0)
+    float dirUp = zUp ? direction.z : direction.y;
+    float orgUp = zUp ? origin.z : origin.y;
+    if (dirUp < -1.0e-4 && transparent == 0)
     {
-        float t = (groundHeight - origin.y) / direction.y;
+        float t = (groundHeight - orgUp) / dirUp;
         float3 hit = origin + direction * t;
-        float fade = exp(-length(hit.xz) * 0.09);
+        float2 planar = zUp ? hit.xy : hit.xz;
+        float fade = exp(-length(planar) * 0.09);
         float3 ground = float3(0.075, 0.078, 0.088);
-        float grid = GroundGrid(hit) * fade;
+        float grid = GroundGrid(hit, zUp) * fade;
         colour = lerp(ground * fade + colour * (1.0 - fade), float3(0.32, 0.34, 0.40), grid);
         if (showVolume == 1)
         {
             float3 floorHalf = GridHalf(uParams.Volume);
-            float shade = exp(-SunOpticalDepth(hit, gridCentre - floorHalf, gridCentre + floorHalf));
+            float shade = toroidal
+                ? SampleFluidLightAtWorld(hit + float3(0.0, 0.0, cellSize), true).x
+                : exp(-SunOpticalDepth(hit, gridCentre - floorHalf, gridCentre + floorHalf));
             colour *= lerp(0.4, 1.0, shade);
-            float3 nearCell = CellFromWorld(uParams.Volume, hit + float3(0.0, cellSize * 1.5, 0.0));
+            float3 upStep = zUp ? float3(0.0, 0.0, cellSize * 1.5) : float3(0.0, cellSize * 1.5, 0.0);
+            float3 nearCell = CellFromWorld(uParams.Volume, hit + upStep);
             float3 gridF = float3(uParams.Volume.GridBoundary.xyz);
-            if (all(nearCell >= float3(0.0, 0.0, 0.0)) && all(nearCell <= gridF))
+            if (toroidal || (all(nearCell >= float3(0.0, 0.0, 0.0)) && all(nearCell <= gridF)))
             {
-                colour += FireGlowColour() * SampleVolumeDense(gPressure, gLinearClamp, uParams.Volume, nearCell).y
-                        * fireLight * fireIntensity * 0.08 * fade;
+                float glowVal = toroidal
+                    ? SampleFluidLightAtWorld(hit + upStep, true).z
+                    : SampleVolumeDense(gPressure, gLinearClamp, uParams.Volume, nearCell).y;
+                colour += FireGlowColour() * glowVal * fireLight * fireIntensity * 0.08 * fade;
             }
         }
         sceneDepth = t;
@@ -260,9 +301,7 @@ float4 FragmentEntry(FullscreenVertexOutput input) : SV_Target0
                 if (i >= steps || transmittance < 0.005) break;
                 float3 p = origin + direction * (entry + (float(i) + jitter) * stepLen);
                 float3 coordinate = CellFromWorld(uParams.Volume, p);
-                float4 state = (voxelPreview == 1)
-                    ? FetchCellDense(gState, uParams.Volume, int3(floor(coordinate)))
-                    : SampleVolumeDense(gState, gLinearClamp, uParams.Volume, coordinate);
+                float4 state = SampleFluidStateAtWorld(p, toroidal, voxelPreview);
 
                 float density = state.x * densityScale;
                 float temperature = state.y;
@@ -277,17 +316,32 @@ float4 FragmentEntry(FullscreenVertexOutput input) : SV_Target0
                 float3 scattering = float3(0.0, 0.0, 0.0);
                 if (sigmaSmoke > 0.0)
                 {
-                    float tau = SunOpticalDepth(p, gridCentre - halfExt, gridCentre + halfExt);
-                    float sun = (octavePhase.x * exp(-tau)
-                               + 0.5 * octavePhase.y * exp(-tau * 0.5)
-                               + 0.25 * octavePhase.z * exp(-tau * 0.25)) / 1.75;
+                    float sunT = 1.0;
+                    float sky  = 1.0;
+                    float glowSample = 0.0;
+                    if (toroidal)
+                    {
+                        float3 preLight = SampleFluidLightAtWorld(p, true);
+                        sunT       = preLight.x;
+                        sky        = preLight.y;
+                        glowSample = preLight.z;
+                    }
+                    else
+                    {
+                        float tau = SunOpticalDepth(p, gridCentre - halfExt, gridCentre + halfExt);
+                        sunT = exp(-tau);
+                        float3 skyStep2 = zUp ? float3(0.0, 0.0, 2.0) : float3(0.0, 2.0, 0.0);
+                        float3 skyStep6 = zUp ? float3(0.0, 0.0, 6.0) : float3(0.0, 6.0, 0.0);
+                        float above = SampleVolumeDense(gState, gLinearClamp, uParams.Volume, coordinate + skyStep2).x * 2.0
+                                    + SampleVolumeDense(gState, gLinearClamp, uParams.Volume, coordinate + skyStep6).x * 4.0;
+                        sky = exp(-0.6 * above * cellSize * densityScale * absorption);
+                        glowSample = SampleVolumeDense(gPressure, gLinearClamp, uParams.Volume, coordinate).y;
+                    }
+                    float sun = (octavePhase.x * sunT
+                               + 0.5 * octavePhase.y * sqrt(max(sunT, 0.0))
+                               + 0.25 * octavePhase.z * pow(max(sunT, 1.0e-5), 0.25)) / 1.75;
                     float powder = 1.0 - 0.45 * exp(-sigmaSmoke * 2.2);
-                    float above = SampleVolumeDense(gState, gLinearClamp, uParams.Volume, coordinate + float3(0.0, 2.0, 0.0)).x * 2.0
-                                + SampleVolumeDense(gState, gLinearClamp, uParams.Volume, coordinate + float3(0.0, 6.0, 0.0)).x * 4.0;
-                    float sky = exp(-0.6 * above * cellSize * densityScale * absorption);
-                    float3 glowLight = FireGlowColour()
-                                     * SampleVolumeDense(gPressure, gLinearClamp, uParams.Volume, coordinate).y
-                                     * fireLight * fireIntensity * 0.35;
+                    float3 glowLight = FireGlowColour() * glowSample * fireLight * fireIntensity * 0.35;
                     scattering = albedo * (ambientCol * sky + sunLight * sun * powder + glowLight);
                 }
 

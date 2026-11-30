@@ -28,7 +28,9 @@ struct DeformableExternalCoupling
 {
     std::span<const ForceFields::ForceModelGpuRecord>  ForceRecords {};
     std::span<const PhysicsSpace::RigidColliderProxy>  RigidProxies {};
-    uint32_t                                           ForceChannelMask = 0xFFFFFFFFu;
+    uint32_t                                           ForceChannelMask =
+        static_cast<uint32_t>(ForceFields::ForceTargetChannelBits::Deformable) |
+        static_cast<uint32_t>(ForceFields::ForceTargetChannelBits::Particle);
 };
 
 struct DeformableCouplingFeedback

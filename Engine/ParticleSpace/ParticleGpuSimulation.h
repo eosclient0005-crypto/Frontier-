@@ -325,6 +325,10 @@ struct ParticleXpbdGpuNetworkUpload
     std::span<const float>    PositionsInvMass4   {}; // PointCount * 4 floats
     std::span<const uint32_t> TopologyWords       {}; // Packed U32Topology
     std::span<const float>    RestTables          {}; // Packed F32Rest
+    std::span<const uint32_t> DistanceBatchOffsets{}; // Optional conflict-color offsets [0..DistanceCount]
+    std::span<const uint32_t> SeamBatchOffsets    {}; // Optional conflict-color offsets [0..SeamCount]
+    std::span<const uint32_t> FaceBatchOffsets    {}; // Optional conflict-color offsets [0..FaceCount]
+    std::span<const uint32_t> HingeBatchOffsets   {}; // Optional conflict-color offsets [0..HingeCount]
 };
 
 /// Read-only GPU buffer feed snapshot consumed by SimulationGpuRenderFeed with zero CPU readback.
@@ -445,6 +449,10 @@ private:
     uint32_t                         XpbdSeamCount_             = 0u;
     uint32_t                         XpbdHingeCount_            = 0u;
     uint32_t                         XpbdDualFloatCount_        = 0u;
+    std::vector<uint32_t>            XpbdDistanceOffsets_       {};
+    std::vector<uint32_t>            XpbdSeamOffsets_           {};
+    std::vector<uint32_t>            XpbdFaceOffsets_           {};
+    std::vector<uint32_t>            XpbdHingeOffsets_          {};
     ParticleAdditiveGpuPhysicsConfig AdditiveConfig_            {};
     ParticleGpuExecutorTelemetry     Telemetry_           {};
     SimulationSpace::AsyncGpuReadbackRing<ParticleRigidImpulseEntry, kTripleBufferSlots> ImpulseReadbackRing_ {};

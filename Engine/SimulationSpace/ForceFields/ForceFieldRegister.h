@@ -114,4 +114,18 @@ private:
     uint32_t                       NextAutoSequence = 1u; // [-] - Monotonic ID sequence for auto-named entries
 };
 
+//------------------------------------------------------------------------------------------------------------------------
+//                                           GLOBAL ENGINE FORCEFIELD ACCESSOR
+//------------------------------------------------------------------------------------------------------------------------
+
+/// Returns the process-wide global ForceFieldRegister shared across Fluid, Particles, RigidBodies, Deformables & Atmosphere.
+[[nodiscard]] ForceFieldRegister& AccessGlobalForceFieldRegister() noexcept;
+
+/// Evaluates the currently published global ForceField reading directly (wait-free, zero allocation).
+[[nodiscard]] std::array<float, 3> SampleGlobalForceField(
+    const std::array<float, 3>& worldPositionMeters,
+    const std::array<float, 3>& velocityMetersPerSec,
+    float simulationTimeSeconds,
+    uint32_t channelMaskBits = static_cast<uint32_t>(ForceTargetChannelBits::All)) noexcept;
+
 } // namespace Frontier::SimulationSpace::ForceFields

@@ -1488,6 +1488,16 @@ bool ParticleVulkanGpuExecutor::UploadXpbdNetwork(const ParticleXpbdGpuNetworkUp
     XpbdSeamCount_      = networkUpload.SeamCount;
     XpbdHingeCount_     = networkUpload.HingeCount;
     XpbdDualFloatCount_ = std::max(1u, networkUpload.DualFloatCount);
+    auto assignOffsets = [](std::vector<uint32_t>& dst, std::span<const uint32_t> src, const uint32_t count)
+    {
+        if (src.size() >= 2u) dst.assign(src.begin(), src.end());
+        else if (count > 0u)  dst = { 0u, count };
+        else                  dst.clear();
+    };
+    assignOffsets(XpbdDistanceOffsets_, networkUpload.DistanceBatchOffsets, XpbdDistanceCount_);
+    assignOffsets(XpbdSeamOffsets_,     networkUpload.SeamBatchOffsets,     XpbdSeamCount_);
+    assignOffsets(XpbdFaceOffsets_,     networkUpload.FaceBatchOffsets,     XpbdFaceCount_);
+    assignOffsets(XpbdHingeOffsets_,    networkUpload.HingeBatchOffsets,    XpbdHingeCount_);
 
 #if FRONTIER_PARTICLE_HAS_VULKAN
     if (GpuLiveReady_ && Interchange_ != nullptr && Interchange_->Ready())
@@ -1693,12 +1703,16 @@ bool ParticleVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::pa
         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
         VK_IMAGE_ASPECT_COLOR_BIT);
 
+    static constexpr uint64_t kMultiCloudUboStride = 512ull;
+    static constexpr uint64_t kMaxMultiCloudSlots  = 8ull;
+    static constexpr uint64_t kXpbdBatchUboStride  = 256ull;
+    static constexpr uint64_t kMaxXpbdBatchSlots   = 64ull;
     for (uint32_t s = 0u; s < kTripleBufferSlots; ++s)
     {
-        BufUpdateUbo_[s]    = Encoder_.AllocateHostWritableBuffer(sizeof(ParticleUpdateUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+        BufUpdateUbo_[s]    = Encoder_.AllocateHostWritableBuffer(kMultiCloudUboStride * kMaxMultiCloudSlots, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufCollisionUbo_[s] = Encoder_.AllocateHostWritableBuffer(64ull, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufHashUbo_[s]      = Encoder_.AllocateHostWritableBuffer(64ull, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
-        BufXpbdUbo_[s]      = Encoder_.AllocateHostWritableBuffer(128ull, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+        BufXpbdUbo_[s]      = Encoder_.AllocateHostWritableBuffer(kXpbdBatchUboStride * kMaxXpbdBatchSlots, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
     }
 
     if (BufStates_[0].BufferHandle == VK_NULL_HANDLE || BufStates_[1].BufferHandle == VK_NULL_HANDLE ||
@@ -1871,17 +1885,6 @@ void ParticleVulkanGpuExecutor::DispatchGpuAsync(
         std::memcpy(BufRigidProxies_.HostAddress, rigidProxyBytes, static_cast<size_t>(uploadedProxies) * 80u);
     }
 
-    const auto& primaryCloud = clouds[0];
-    const uint32_t side = ComputeParticleTextureSide(primaryCloud.Evaluated.Count);
-    const uint32_t cap  = std::min(side * side, MaxParticleCapacity_);
-    const ParticleUpdateUniformBlock uniforms = BuildParticleUpdateUniforms(
-        primaryCloud, side, 1u, 0u, region, simulationTimeSeconds, deltaTimeSeconds,
-        Telemetry_.CompletedTicks == 0ull, static_cast<uint32_t>(std::min<size_t>(forceRecords.size(), 64u)), false);
-    if (BufUpdateUbo_[slot].HostAddress != nullptr)
-    {
-        std::memcpy(BufUpdateUbo_[slot].HostAddress, &uniforms, sizeof(uniforms));
-    }
-
     VkCommandBuffer cmd = Interchange_->BeginSingleTimeCommands();
     if (cmd == VK_NULL_HANDLE) return;
 
@@ -1904,29 +1907,51 @@ void ParticleVulkanGpuExecutor::DispatchGpuAsync(
         ? reinterpret_cast<VkImageView>(ExternalFluidVelocityView_)
         : ImgFallbackGas_.ViewHandle;
     const bool hasLiveGasVol = (ExternalFluidVelocityView_ != 0ull);
-    const ParticleUpdateUniformBlock updatedUniforms = BuildParticleUpdateUniforms(
-        primaryCloud, side, 1u, 0u, region, simulationTimeSeconds, deltaTimeSeconds,
-        Telemetry_.CompletedTicks == 0ull, static_cast<uint32_t>(std::min<size_t>(forceRecords.size(), 64u)), hasLiveGasVol);
-    if (BufUpdateUbo_[slot].HostAddress != nullptr)
-    {
-        std::memcpy(BufUpdateUbo_[slot].HostAddress, &updatedUniforms, sizeof(updatedUniforms));
-    }
-    const std::array<ComputeSlotDescriptor, 8> slots {{
-        { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufUpdateUbo_[slot].BufferHandle, sizeof(updatedUniforms) },
-        { 1u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufStates_[readIdx].BufferHandle,  VK_WHOLE_SIZE },
-        { 2u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufStates_[writeIdx].BufferHandle, VK_WHOLE_SIZE },
-        { 3u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufPrevPos_.BufferHandle,          VK_WHOLE_SIZE },
-        { 4u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufAnchors_.BufferHandle,          VK_WHOLE_SIZE },
-        { 5u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufForces_.BufferHandle,           VK_WHOLE_SIZE },
-        { 6u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, gasVelView, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
-        { 7u, VK_DESCRIPTOR_TYPE_SAMPLER,        VK_NULL_HANDLE, 0ull, 0ull, VK_NULL_HANDLE, LinearSampler_, VK_IMAGE_LAYOUT_GENERAL }
-    }};
+    const uint32_t forceCount = static_cast<uint32_t>(std::min<size_t>(forceRecords.size(), 64u));
 
-    const uint32_t groupsX = (cap + 63u) / 64u;
-    if (Encoder_.EncodeComputeDispatch(cmd, ProgUpdate_, slots, groupsX))
+    uint32_t cap = 0u;
+    constexpr uint64_t kMultiCloudUboStride = 512ull;
+    const size_t cloudDispatchCount = std::min<size_t>(clouds.size(), 8u);
+    for (size_t ci = 0u; ci < cloudDispatchCount; ++ci)
     {
-        Telemetry_.TotalDispatches += 1ull;
+        const auto& cloud = clouds[ci];
+        if (!cloud.Visible || cloud.Evaluated.Count == 0u) continue;
+        const uint32_t cloudSide = ComputeParticleTextureSide(cloud.Evaluated.Count);
+        const uint32_t remaining = (MaxParticleCapacity_ > cap) ? (MaxParticleCapacity_ - cap) : 0u;
+        const uint32_t cloudCap  = std::min(cloudSide * cloudSide, remaining);
+        if (cloudCap == 0u) break;
+
+        ParticleUpdateUniformBlock cloudUniforms = BuildParticleUpdateUniforms(
+            cloud, cloudSide, 1u, 0u, region, simulationTimeSeconds, deltaTimeSeconds,
+            Telemetry_.CompletedTicks == 0ull, forceCount, hasLiveGasVol);
+        cloudUniforms.Shape.AnchorLayout[3] = static_cast<float>(cap);
+
+        const uint64_t uboOffset = static_cast<uint64_t>(ci) * kMultiCloudUboStride;
+        if (BufUpdateUbo_[slot].HostAddress != nullptr)
+        {
+            std::memcpy(static_cast<uint8_t*>(BufUpdateUbo_[slot].HostAddress) + uboOffset, &cloudUniforms, sizeof(cloudUniforms));
+        }
+
+        const std::array<ComputeSlotDescriptor, 8> slots {{
+            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufUpdateUbo_[slot].BufferHandle, sizeof(cloudUniforms), uboOffset },
+            { 1u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufStates_[readIdx].BufferHandle,  VK_WHOLE_SIZE },
+            { 2u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufStates_[writeIdx].BufferHandle, VK_WHOLE_SIZE },
+            { 3u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufPrevPos_.BufferHandle,          VK_WHOLE_SIZE },
+            { 4u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufAnchors_.BufferHandle,          VK_WHOLE_SIZE },
+            { 5u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufForces_.BufferHandle,           VK_WHOLE_SIZE },
+            { 6u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, gasVelView, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 7u, VK_DESCRIPTOR_TYPE_SAMPLER,        VK_NULL_HANDLE, 0ull, 0ull, VK_NULL_HANDLE, LinearSampler_, VK_IMAGE_LAYOUT_GENERAL }
+        }};
+
+        const uint32_t cloudGroupsX = (cloudCap + 63u) / 64u;
+        if (Encoder_.EncodeComputeDispatch(cmd, ProgUpdate_, slots, cloudGroupsX))
+        {
+            Telemetry_.TotalDispatches += 1ull;
+        }
+        cap += cloudCap;
     }
+
+    const uint32_t groupsX = (std::max(1u, cap) + 63u) / 64u;
 
     uint32_t liveStateIdx = writeIdx;
 
@@ -2065,24 +2090,65 @@ void ParticleVulkanGpuExecutor::DispatchGpuAsync(
         }};
         const uint32_t ptGroups   = (XpbdPointCount_ + 63u) / 64u;
         const uint32_t dualGroups = (XpbdDualFloatCount_ + 63u) / 64u;
-        auto runXpbd = [&](uint32_t prog, uint32_t gx)
+        constexpr uint64_t kXpbdBatchStride = 256ull;
+        constexpr uint32_t kMaxXpbdBatchUbos = 64u;
+        uint32_t batchUboCursor = 0u;
+
+        auto runXpbdRange = [&](uint32_t prog, uint32_t bStart, uint32_t bEnd, uint32_t gx)
         {
-            if (prog != UINT32_MAX && gx > 0u && Encoder_.EncodeComputeDispatch(cmd, prog, xSlots, gx))
+            if (prog == UINT32_MAX || gx == 0u || batchUboCursor >= kMaxXpbdBatchUbos) return;
+            xUbo.CountsBatch[1] = bStart;
+            xUbo.CountsBatch[2] = bEnd;
+            const uint64_t offset = static_cast<uint64_t>(batchUboCursor++) * kXpbdBatchStride;
+            if (BufXpbdUbo_[slot].HostAddress != nullptr)
+            {
+                std::memcpy(static_cast<uint8_t*>(BufXpbdUbo_[slot].HostAddress) + offset, &xUbo, sizeof(xUbo));
+            }
+            const std::array<ComputeSlotDescriptor, 8> batchSlots {{
+                { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufXpbdUbo_[slot].BufferHandle,    sizeof(xUbo), offset },
+                { 1u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdPosInvMass_.BufferHandle,   VK_WHOLE_SIZE },
+                { 2u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdPrevPos_.BufferHandle,      VK_WHOLE_SIZE },
+                { 3u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdVelocities_.BufferHandle,   VK_WHOLE_SIZE },
+                { 4u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdTopology_.BufferHandle,     VK_WHOLE_SIZE },
+                { 5u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdRestTables_.BufferHandle,   VK_WHOLE_SIZE },
+                { 6u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdDuals_.BufferHandle,        VK_WHOLE_SIZE },
+                { 7u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufRigidProxies_.BufferHandle,     VK_WHOLE_SIZE }
+            }};
+            if (Encoder_.EncodeComputeDispatch(cmd, prog, batchSlots, gx))
             {
                 Telemetry_.TotalDispatches           += 1ull;
                 Telemetry_.AdditivePhysicsDispatches += 1ull;
                 emitBarrier();
             }
         };
+        auto runColoredBatches = [&](uint32_t prog, const std::vector<uint32_t>& offsets, uint32_t totalCount)
+        {
+            if (totalCount == 0u) return;
+            if (offsets.size() >= 2u)
+            {
+                for (size_t c = 0u; c + 1u < offsets.size(); ++c)
+                {
+                    const uint32_t b0 = offsets[c];
+                    const uint32_t b1 = offsets[c + 1u];
+                    if (b1 > b0) runXpbdRange(prog, b0, b1, (b1 - b0 + 63u) / 64u);
+                }
+            }
+            else
+            {
+                runXpbdRange(prog, 0u, totalCount, (totalCount + 63u) / 64u);
+            }
+        };
+
         for (uint32_t s = 0u; s < substeps; ++s)
         {
-            runXpbd(ProgXpbdPredict_,   ptGroups);
-            runXpbd(ProgXpbdResetDual_, dualGroups);
-            if (XpbdDistanceCount_ > 0u) runXpbd(ProgXpbdDistance_, (XpbdDistanceCount_ + 63u) / 64u);
-            if (XpbdSeamCount_ > 0u)     runXpbd(ProgXpbdSeam_,     (XpbdSeamCount_ + 63u) / 64u);
-            if (XpbdFaceCount_ > 0u)     runXpbd(ProgXpbdFace_,     (XpbdFaceCount_ + 63u) / 64u);
-            if (XpbdHingeCount_ > 0u)    runXpbd(ProgXpbdHinge_,    (XpbdHingeCount_ + 63u) / 64u);
-            runXpbd(ProgXpbdFinalize_,  ptGroups);
+            batchUboCursor = 0u;
+            runXpbdRange(ProgXpbdPredict_,   0u, XpbdPointCount_,     ptGroups);
+            runXpbdRange(ProgXpbdResetDual_, 0u, XpbdDualFloatCount_, dualGroups);
+            runColoredBatches(ProgXpbdDistance_, XpbdDistanceOffsets_, XpbdDistanceCount_);
+            runColoredBatches(ProgXpbdSeam_,     XpbdSeamOffsets_,     XpbdSeamCount_);
+            runColoredBatches(ProgXpbdFace_,     XpbdFaceOffsets_,     XpbdFaceCount_);
+            runColoredBatches(ProgXpbdHinge_,    XpbdHingeOffsets_,    XpbdHingeCount_);
+            runXpbdRange(ProgXpbdFinalize_,  0u, XpbdPointCount_,     ptGroups);
         }
     }
 

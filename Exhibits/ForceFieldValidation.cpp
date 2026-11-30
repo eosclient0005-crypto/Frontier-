@@ -175,11 +175,13 @@ void ValidateRegisterWaitFreeConcurrency()
 
     // Concurrent multi-reader / single-writer stress test across 2 reader threads
     std::atomic<bool> stopReaders { false };
+    std::atomic<uint32_t> readersReady { 0u };
     std::atomic<uint64_t> readsCompleted { 0ull };
     std::atomic<bool> observedCorrupt { false };
 
     auto readerWorker = [&]()
     {
+        readersReady.fetch_add(1u, std::memory_order_release);
         while (!stopReaders.load(std::memory_order_acquire))
         {
             auto lease = reg.AcquirePublishedReading();
@@ -193,10 +195,18 @@ void ValidateRegisterWaitFreeConcurrency()
 
     std::thread r1(readerWorker);
     std::thread r2(readerWorker);
+    while (readersReady.load(std::memory_order_acquire) < 2u)
+    {
+        std::this_thread::yield();
+    }
     for (uint64_t step = 0ull; step < 500ull; ++step)
     {
         const double t = static_cast<double>(step % 200ull) * 0.01;
         (void)reg.PublishEvaluatedReading(t, step + 2ull);
+    }
+    while (readsCompleted.load(std::memory_order_relaxed) <= 100ull)
+    {
+        std::this_thread::yield();
     }
     stopReaders.store(true, std::memory_order_release);
     r1.join();

@@ -10,6 +10,7 @@
 #include "Engine/Editor/Inspectors/InspectorInstanceRegister.h"
 
 #include "Engine/GeometricRaster/Atmosphere/CelestialEphemerisSolver.h"
+#include "Engine/SimulationSpace/ForceFields/ForceFieldRegister.h"
 #include "Engine/Constants/MathConstants.h"
 
 #include <algorithm>
@@ -57,6 +58,9 @@ void InspectorInstanceRegister::Clear() noexcept
     NativeGeometries.clear();
     ImportedGeometries.clear();
     ProceduralGeometries.clear();
+    ForceFields.clear();
+    FluidVolumes.clear();
+    ParticleClouds.clear();
 }
 
 void InspectorInstanceRegister::EraseEntry(OutlinerSlotToken Token) noexcept
@@ -93,6 +97,16 @@ void InspectorInstanceRegister::EraseEntry(OutlinerSlotToken Token) noexcept
     NativeGeometries.erase(Key);
     ImportedGeometries.erase(Key);
     ProceduralGeometries.erase(Key);
+    if (ForceFields.erase(Key) > 0u)
+    {
+        auto& GlobalReg = SimulationSpace::ForceFields::AccessGlobalForceFieldRegister();
+        if (GlobalReg.RemoveForceNode("inspector-" + std::to_string(Key)))
+        {
+            (void)GlobalReg.PublishEvaluatedReading(0.0, 0ull);
+        }
+    }
+    FluidVolumes.erase(Key);
+    ParticleClouds.erase(Key);
 }
 
 AtmosphereInstanceData& InspectorInstanceRegister::AccessAtmosphere(
@@ -189,6 +203,9 @@ uint32_t InspectorInstanceRegister::PruneOrphanedEntries(const OutlinerPanel& Ou
     PruneMap(NativeGeometries);
     PruneMap(ImportedGeometries);
     PruneMap(ProceduralGeometries);
+    PruneMap(ForceFields);
+    PruneMap(FluidVolumes);
+    PruneMap(ParticleClouds);
     return Pruned;
 }
 
@@ -202,7 +219,8 @@ uint32_t InspectorInstanceRegister::QueryTrackedEntryCount() const noexcept
         Exposures.size() + PointLights.size() + SpotLights.size() + IesLights.size() +
         AreaLights.size() + TubeLights.size() + LedLights.size() + LedStrips.size() +
         EnvironmentLights.size() + PostProcesses.size() + AnalyticPrimitives.size() +
-        NativeGeometries.size() + ImportedGeometries.size() + ProceduralGeometries.size());
+        NativeGeometries.size() + ImportedGeometries.size() + ProceduralGeometries.size() +
+        ForceFields.size() + FluidVolumes.size() + ParticleClouds.size());
 }
 
 StarfieldInstanceData& InspectorInstanceRegister::AccessStarfield(
@@ -533,9 +551,52 @@ ProceduralGeometryData& InspectorInstanceRegister::AccessProceduralGeometry(
         const std::string Combined = Entry.DomainTag + " " + Entry.Title + " " + Entry.Subtitle;
         if (ContainsLower(Combined, "terrain") || ContainsLower(Combined, "height")) It->second.GeneratorIndex = 1u;
         else if (ContainsLower(Combined, "boolean") || ContainsLower(Combined, "csg")) It->second.GeneratorIndex = 2u;
-        else if (ContainsLower(Combined, "spline") || ContainsLower(Combined, "loft")) It->second.GeneratorIndex = 3u;
+    else if (ContainsLower(Combined, "spline") || ContainsLower(Combined, "loft")) It->second.GeneratorIndex = 3u;
         else if (ContainsLower(Combined, "fracture") || ContainsLower(Combined, "voronoi")) It->second.GeneratorIndex = 4u;
         else It->second.GeneratorIndex = 0u;
+    }
+    return It->second;
+}
+
+ForceFieldInstanceData& InspectorInstanceRegister::AccessForceField(
+    OutlinerSlotToken Token, const OutlinerRecordEntry& Entry)
+{
+    auto [It, Inserted] = ForceFields.try_emplace(Token.Identifier);
+    if (Inserted)
+    {
+        It->second.Node.NodeId         = "inspector-" + std::to_string(Token.Identifier);
+        It->second.Node.Name           = Entry.Title.empty() ? "Force Field" : Entry.Title;
+        It->second.Node.Enabled        = Entry.VisibilityEnabled;
+        It->second.Node.PositionMeters = { Entry.PositionX, Entry.PositionY, Entry.PositionZ };
+        It->second.Node.Direction      = { 0.0f, 0.0f, 1.0f };
+        It->second.Node.TargetChannels = static_cast<uint32_t>(SimulationSpace::ForceFields::ForceTargetChannelBits::All);
+    }
+    return It->second;
+}
+
+FluidVolumeInstanceData& InspectorInstanceRegister::AccessFluidVolume(
+    OutlinerSlotToken Token, const OutlinerRecordEntry& Entry)
+{
+    auto [It, Inserted] = FluidVolumes.try_emplace(Token.Identifier);
+    if (Inserted)
+    {
+        It->second.Region.GridTopology = SimulationSpace::Fluid::FluidGridTopologyOrdinal::ToroidalWindow;
+        It->second.Region.QualityGrade = SimulationSpace::Fluid::FluidQualityGradeOrdinal::Medium;
+        SimulationSpace::Fluid::ResolveFluidRegionGrid(It->second.Region);
+        It->second.Enabled = Entry.VisibilityEnabled;
+    }
+    return It->second;
+}
+
+ParticleCloudInstanceData& InspectorInstanceRegister::AccessParticleCloud(
+    OutlinerSlotToken Token, const OutlinerRecordEntry& Entry)
+{
+    auto [It, Inserted] = ParticleClouds.try_emplace(Token.Identifier);
+    if (Inserted)
+    {
+        It->second.Parameters.Count   = 4096u;
+        It->second.Parameters.Rate    = 240.0f;
+        It->second.Enabled            = Entry.VisibilityEnabled;
     }
     return It->second;
 }
@@ -575,6 +636,7 @@ void InspectorInstanceRegister::CombineIntoScene(
     bool     FoundAnyMoon      = false;
     bool     FoundAnyStar      = false;
     bool     FoundAnyWind      = false;
+    bool     FoundAnyForceField = false;
 
     float    CombinedSunGain   = 0.0f;
     Mathematics::LinearRGB CombinedSunIrradiance { 0.0f, 0.0f, 0.0f };
@@ -870,6 +932,33 @@ void InspectorInstanceRegister::CombineIntoScene(
                 }
             }
         }
+        else if (Tag == "sim:forcefield")
+        {
+            FoundAnyForceField = true;
+            auto& GlobalReg = SimulationSpace::ForceFields::AccessGlobalForceFieldRegister();
+            const std::string NodeId = "inspector-" + std::to_string(Key);
+            const auto It = ForceFields.find(Key);
+            SimulationSpace::ForceFields::ForceModelNode SyncNode = (It != ForceFields.end()) ? It->second.Node : SimulationSpace::ForceFields::ForceModelNode{};
+            SyncNode.NodeId         = NodeId;
+            SyncNode.PositionMeters = { Entry.PositionX, Entry.PositionY, Entry.PositionZ };
+            SyncNode.Enabled        = Visible && SyncNode.Enabled;
+            SyncNode.Visible        = Visible && SyncNode.Visible;
+            if (auto* Existing = GlobalReg.FindForceEntry(NodeId))
+            {
+                Existing->Node = SyncNode;
+            }
+            else
+            {
+                SimulationSpace::ForceFields::ManagedForceEntry Managed {};
+                Managed.Node = SyncNode;
+                (void)GlobalReg.AddForceEntry(std::move(Managed));
+            }
+        }
+    }
+
+    if (FoundAnyForceField)
+    {
+        (void)SimulationSpace::ForceFields::AccessGlobalForceFieldRegister().PublishEvaluatedReading(0.0, 0ull);
     }
 
     // Sync active multi-instance luminaires into WorldSceneSpecification (PointLights & Heitz LTC AreaLights)

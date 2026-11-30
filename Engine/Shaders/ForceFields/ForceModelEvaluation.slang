@@ -12,9 +12,14 @@ import ForceFieldNoise;
 //                                                       CONSTANTS
 //------------------------------------------------------------------------------------------------------------------------
 
-public static const uint kForceChannelGas      = 1u;
-public static const uint kForceChannelParticle = 2u;
-public static const uint kForceChannelRigid    = 4u;
+public static const uint kForceChannelGas        = 1u;
+public static const uint kForceChannelParticle   = 2u;
+public static const uint kForceChannelRigid      = 4u;
+public static const uint kForceChannelDeformable = 8u;
+public static const uint kForceChannelAtmosphere = 16u;
+public static const uint kForceChannelFoliage    = 32u;
+public static const uint kForceChannelAcoustics  = 64u;
+public static const uint kForceChannelAll        = 0x000FFFFFu;
 
 //------------------------------------------------------------------------------------------------------------------------
 //                                                       STRUCTURES
@@ -81,7 +86,7 @@ public float EvaluatePulseEnvelope(float simulationTime, float period, float wid
 public float3 SafeNormalizeVector(float3 v)
 {
     float len = length(v);
-    return (len > 1.0e-5) ? (v / len) : float3(0.0, 1.0, 0.0);
+    return (len > 1.0e-5) ? (v / len) : float3(0.0, 0.0, 1.0);
 }
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -201,7 +206,7 @@ public float3 EvaluateSingleForceModel(ForceModelGpuRecord record, float3 worldP
     {
         float w = EvaluateForceFalloff(falloffMode, distance / radius);
         float height = clamp(dot(r, axis) / radius, -1.0, 1.0);
-        float3 refUp = (abs(axis.y) < 0.9) ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0);
+        float3 refUp = (abs(axis.z) < 0.9) ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
         float3 u = SafeNormalizeVector(cross(axis, refUp));
         float3 v = cross(axis, u);
         float angle = height * secondary * 3.14159265;

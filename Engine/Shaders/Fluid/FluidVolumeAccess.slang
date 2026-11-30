@@ -205,8 +205,42 @@ public bool SolidAtCell(FluidVolumeUniformBlock vol, int3 cell)
 public bool OpenFace(FluidVolumeUniformBlock vol, int3 neighbour)
 {
     int mode = vol.GridBoundary.w;
+    int zUpFlag = vol.AtlasTilesTexSize.w; // 0 = legacy Y-up oracle, 1 = Frontier +Z Up RHR
+    if (zUpFlag == 1 || vol.CellOriginSparse.w == 2)
+    {
+        if (mode == 3) return (neighbour.z + vol.CellOriginSparse.z) >= 0;
+        if (mode == 2) return true;
+        if (mode == 1 && neighbour.z >= vol.GridBoundary.z) return true;
+        return false;
+    }
     if (mode == 3) return (neighbour.y + vol.CellOriginSparse.y) >= 0;
     if (mode == 2) return true;
     if (mode == 1 && neighbour.y >= vol.GridBoundary.y) return true;
     return false;
+}
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                      TOROIDAL XY WORLD-WINDOW ADDRESSING (+Z UP RHR)
+//------------------------------------------------------------------------------------------------------------------------
+
+public int WrapLatticeCoord(int value, int period)
+{
+    int m = value % period;
+    return (m < 0) ? (m + period) : m;
+}
+
+public int3 WrapLatticeXY(int3 cell, uint3 extent)
+{
+    return int3(
+        WrapLatticeCoord(cell.x, int(extent.x)),
+        WrapLatticeCoord(cell.y, int(extent.y)),
+        clamp(cell.z, 0, int(extent.z) - 1));
+}
+
+public float3 ProjectToroidalUvw(float3 worldPos, float floorZ, float cellMeters, uint3 extent)
+{
+    return float3(
+        worldPos.x / (float(extent.x) * cellMeters),
+        worldPos.y / (float(extent.y) * cellMeters),
+        clamp((worldPos.z - floorZ) / (float(extent.z) * cellMeters), 0.0, 1.0));
 }

@@ -95,6 +95,17 @@ public:
         float                            AltitudeMeters,
         float                            TimeSeconds) noexcept;
 
+    // Resolves wind velocity + curl combined with global ForceFields targeting ForceTargetChannelBits::Atmosphere
+    [[nodiscard]] static ResolvedWindSample ResolveWindWithGlobalForceFields(
+        const AtmosphericWindParameters& GlobalWind,
+        float                            DeckWindSpeedMps,
+        float                            DeckWindBearingDeg,
+        WindCouplingSource               Source,
+        const Mathematics::Axis3D&       WorldPoint,
+        float                            AltitudeMeters,
+        float                            TimeSeconds,
+        float                            FieldResponseGain = 1.0f) noexcept;
+
     // 4-step RK2 Semi-Lagrangian backward streamline advection through Wind + Ekman veer
     [[nodiscard]] static Mathematics::Axis3D AdvectWorldPointBackward(
         const AtmosphericWindParameters& GlobalWind,

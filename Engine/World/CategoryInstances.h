@@ -100,6 +100,16 @@ struct ParticleInstanceParameters
     bool     SimulationActive       = true;  // [-]     - Step during ExecuteParticleLoop
 };
 
+// Creation parameters for FluidInstance
+struct FluidInstanceParameters
+{
+    uint64_t FluidDocumentHash64 = 0ull;   // [hash] - FNV-1a hash of .FluidGrid / .VolumetricSpace
+    uint8_t  TopologyOrdinal     = 2u;     // [idx]  - 0=Fixed, 1=Infinite, 2=ToroidalWindow
+    uint8_t  QualityGradeOrdinal = 1u;     // [idx]  - 0=Low, 1=Medium, 2=High, 3=Ultra
+    float    CellSizeMeters      = 0.30f;  // [m]    - Fine cell pitch
+    bool     SimulationActive    = true;   // [-]    - Step during ExecuteFluidLoop
+};
+
 // Creation parameters for ForceFieldInstance
 struct ForceFieldInstanceParameters
 {
@@ -314,6 +324,24 @@ public:
         std::string_view                  DisplayTitle,
         const ParticleInstanceParameters& Parameters     = {},
         InstanceToken                     EnclosingToken = {});
+#endif
+};
+
+class FluidInstance final : public CategoryInstanceHandle
+{
+public:
+    FluidInstance() = default;
+
+    FluidInstance(
+        WorldInstanceRegister&         TargetRegister,
+        const FluidInstanceParameters& Parameters = {});
+
+#if FRONTIER_PROFILE_EDITOR
+    FluidInstance(
+        WorldInstanceRegister&         TargetRegister,
+        std::string_view               DisplayTitle,
+        const FluidInstanceParameters& Parameters     = {},
+        InstanceToken                  EnclosingToken = {});
 #endif
 };
 

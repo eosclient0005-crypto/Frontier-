@@ -828,6 +828,12 @@ frontier_compile_fluid_slang_shader(FluidDivergencePressureCompute.slang  Pressu
 frontier_compile_fluid_slang_shader(FluidGradientShiftCompute.slang       GradientComputeEntry   compute FluidGradientCompute.comp.spv)
 frontier_compile_fluid_slang_shader(FluidGradientShiftCompute.slang       ShiftComputeEntry      compute FluidShiftCompute.comp.spv)
 frontier_compile_fluid_slang_shader(FluidGradientShiftCompute.slang       OccupancyComputeEntry  compute FluidOccupancyCompute.comp.spv)
+frontier_compile_fluid_slang_shader(FluidToroidalStepCompute.slang        AdvectVelocityEntry             compute FluidToroidalAdvectVel.comp.spv)
+frontier_compile_fluid_slang_shader(FluidToroidalStepCompute.slang        DivergenceToroidalEntry         compute FluidToroidalDiv.comp.spv)
+frontier_compile_fluid_slang_shader(FluidToroidalStepCompute.slang        RelaxPressureToroidalEntry      compute FluidToroidalRelax.comp.spv)
+frontier_compile_fluid_slang_shader(FluidToroidalStepCompute.slang        ProjectVelocityToroidalEntry    compute FluidToroidalProj.comp.spv)
+frontier_compile_fluid_slang_shader(FluidToroidalStepCompute.slang        AdvectThermoEntry               compute FluidToroidalThermo.comp.spv)
+frontier_compile_fluid_slang_shader(FluidToroidalStepCompute.slang        ResolveLightTransmittanceEntry  compute FluidToroidalLight.comp.spv)
 frontier_compile_fluid_slang_shader(FluidVolumeRaymarch.slang             FullscreenVertexEntry  vertex   FluidVolumeRaymarch.vert.spv)
 frontier_compile_fluid_slang_shader(FluidVolumeRaymarch.slang             FragmentEntry          fragment FluidVolumeRaymarch.frag.spv)
 frontier_compile_fluid_slang_shader(SimulationPostOverlay.slang           FullscreenVertexEntry  vertex   SimulationPostOverlay.vert.spv)
@@ -1317,6 +1323,7 @@ set(FRONTIER_ENGINE_SOURCES
     Engine/ParticleSpace/ParticleXpbdNetworkBuilder.cpp
     Engine/SimulationSpace/Fluid/SparseTileBank.cpp
     Engine/SimulationSpace/Fluid/FluidGpuSolver.cpp
+    Engine/SimulationSpace/Fluid/FluidToroidalWindow.cpp
     Engine/SimulationSpace/Fluid/FluidVolumeRenderer.cpp
     Engine/SimulationSpace/Fluid/FluidSimulationPostOverlay.cpp
     Engine/SimulationSpace/Fluid/FluidPresetRegistry.cpp
@@ -1447,6 +1454,9 @@ if(FRONTIER_PROFILE STREQUAL "Editor")
         Engine/Editor/Inspectors/NativeGeometryInspector.cpp
         Engine/Editor/Inspectors/ImportedGeometryInspector.cpp
         Engine/Editor/Inspectors/ProceduralGeometryInspector.cpp
+        Engine/Editor/Inspectors/ForceFieldInspector.cpp
+        Engine/Editor/Inspectors/FluidVolumeInspector.cpp
+        Engine/Editor/Inspectors/ParticleCloudInspector.cpp
         Engine/Editor/Inspectors/ProjectInspectorFoundation.cpp
         Engine/Editor/Inspectors/FolderInspector.cpp
         Engine/Editor/Inspectors/InspectorGpuBaker.cpp

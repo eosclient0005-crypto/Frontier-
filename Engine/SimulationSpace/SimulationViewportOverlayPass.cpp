@@ -726,6 +726,16 @@ bool SimulationViewportOverlayPass::InitializeOverlay(
         return false;
     }
 
+    VkSamplerCreateInfo repeatSampCi = sampCi;
+    repeatSampCi.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    repeatSampCi.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    repeatSampCi.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    if (vkCreateSampler(dev, &repeatSampCi, nullptr, &LinearRepeatSampler_) != VK_SUCCESS)
+    {
+        TeardownOverlay();
+        return false;
+    }
+
     const std::array<VkDescriptorPoolSize, 5> poolSizes {{
         { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         kCommandRingSlots * 8u },
         { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,         kCommandRingSlots * 12u },
@@ -881,6 +891,11 @@ void SimulationViewportOverlayPass::TeardownOverlay() noexcept
         {
             vkDestroySampler(dev, LinearSampler_, nullptr);
             LinearSampler_ = VK_NULL_HANDLE;
+        }
+        if (LinearRepeatSampler_ != VK_NULL_HANDLE)
+        {
+            vkDestroySampler(dev, LinearRepeatSampler_, nullptr);
+            LinearRepeatSampler_ = VK_NULL_HANDLE;
         }
         if (RenderPass_ != VK_NULL_HANDLE)
         {
@@ -1067,22 +1082,49 @@ bool SimulationViewportOverlayPass::CompositeOntoGpuViewport(
     // 2. Update Fluid UBO + descriptors
     if (drawFluid)
     {
+        const auto& fFeed = request.RenderFeed.FluidVolume;
+        const bool isToroidal = (fFeed.Topology == SimulationSpace::Fluid::FluidGridTopologyOrdinal::ToroidalWindow);
         FluidVolumeRaymarchUniformPod fu {};
         fu.Volume.GridBoundary = {
-            static_cast<int32_t>(request.RenderFeed.FluidVolume.GridCells[0]),
-            static_cast<int32_t>(request.RenderFeed.FluidVolume.GridCells[1]),
-            static_cast<int32_t>(request.RenderFeed.FluidVolume.GridCells[2]),
-            0
+            static_cast<int32_t>(fFeed.GridCells[0]),
+            static_cast<int32_t>(fFeed.GridCells[1]),
+            static_cast<int32_t>(fFeed.GridCells[2]),
+            isToroidal ? 1 : 0
         };
         fu.Volume.GridCentreCellSize = {
-            request.RenderFeed.FluidVolume.CentreMeters[0],
-            request.RenderFeed.FluidVolume.CentreMeters[1],
-            request.RenderFeed.FluidVolume.CentreMeters[2],
-            request.RenderFeed.FluidVolume.CellSizeMeters
+            fFeed.CentreMeters[0],
+            fFeed.CentreMeters[1],
+            fFeed.CentreMeters[2],
+            fFeed.CellSizeMeters
         };
+        fu.Volume.CellOriginSparse = { 0, 0, 0, isToroidal ? 2 : 0 };
+        fu.Volume.AtlasTilesTexSize = {
+            fFeed.ToroidalOrigin[0],
+            fFeed.ToroidalOrigin[1],
+            0,
+            (isToroidal || fFeed.UpAxisZ) ? 1 : 0
+        };
+        if (isToroidal)
+        {
+            const float hx = 0.5f * static_cast<float>(fFeed.GridCells[0]) * fFeed.CellSizeMeters;
+            const float hy = 0.5f * static_cast<float>(fFeed.GridCells[1]) * fFeed.CellSizeMeters;
+            const float dz = static_cast<float>(fFeed.GridCells[2]) * fFeed.CellSizeMeters;
+            fu.Volume.BoundingMinStep = {
+                fFeed.CentreMeters[0] - hx,
+                fFeed.CentreMeters[1] - hy,
+                fFeed.FloorHeightMeters,
+                fFeed.CellSizeMeters
+            };
+            fu.Volume.BoundingMaxPad = {
+                fFeed.CentreMeters[0] + hx,
+                fFeed.CentreMeters[1] + hy,
+                fFeed.FloorHeightMeters + dz,
+                0.0f
+            };
+        }
         fu.InverseViewProjection   = invViewProj;
         fu.CameraPositionFireLight = { request.Camera.EyeMeters[0], request.Camera.EyeMeters[1], request.Camera.EyeMeters[2], 1.6f };
-        fu.ViewportGroundExposure  = { wF, hF, request.GroundHeightMeters, request.Exposure };
+        fu.ViewportGroundExposure  = { wF, hF, isToroidal ? fFeed.FloorHeightMeters : request.GroundHeightMeters, request.Exposure };
         fu.LightDirectionIntensity = { 0.48f, 0.78f, 0.40f, 3.2f };
         fu.LightColourAnisotropy   = { 1.00f, 0.96f, 0.90f, 0.52f };
         fu.AlbedoDensityScale      = { 0.78f, 0.80f, 0.84f, 2.2f };
@@ -1090,7 +1132,11 @@ bool SimulationViewportOverlayPass::CompositeOntoGpuViewport(
         fu.FireEmberIntensity      = { 0.95f, 0.22f, 0.03f, 2.6f };
         fu.FireFlameThreshold      = { 1.00f, 0.56f, 0.12f, 0.45f };
         fu.FireCoreSoftness        = { 1.00f, 0.94f, 0.76f, 0.42f };
-        fu.FireOpacitySteps        = { 1.4f, 72.0f, 12.0f, 1.0f };
+        const float marchSteps = isToroidal
+            ? static_cast<float>(SimulationSpace::Fluid::QueryFluidGradeSpec(fFeed.QualityGrade).MarchSamples)
+            : 72.0f;
+        const float shadowSteps = isToroidal ? 0.0f : 12.0f;
+        fu.FireOpacitySteps        = { 1.4f, marchSteps, shadowSteps, 1.0f };
         fu.FlagsSelection          = { hasWorldSource ? 1 : 0, 0, static_cast<int32_t>(request.RenderFeed.CoordinatorTickIndex), -1 };
 
         if (FluidUbo_[slot].HostAddress != nullptr) std::memcpy(FluidUbo_[slot].HostAddress, &fu, sizeof(fu));
@@ -1098,7 +1144,7 @@ bool SimulationViewportOverlayPass::CompositeOntoGpuViewport(
         VkDescriptorBufferInfo uboInfo { FluidUbo_[slot].BufferHandle, 0ull, sizeof(fu) };
         VkDescriptorImageInfo stateInfo { VK_NULL_HANDLE, reinterpret_cast<VkImageView>(request.RenderFeed.FluidVolume.StateViewHandle), VK_IMAGE_LAYOUT_GENERAL };
         VkDescriptorImageInfo pressInfo { VK_NULL_HANDLE, reinterpret_cast<VkImageView>(request.RenderFeed.FluidVolume.PressureViewHandle), VK_IMAGE_LAYOUT_GENERAL };
-        VkDescriptorImageInfo sampInfo  { LinearSampler_, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
+        VkDescriptorImageInfo sampInfo  { (isToroidal && LinearRepeatSampler_ != VK_NULL_HANDLE) ? LinearRepeatSampler_ : LinearSampler_, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
 
         std::array<VkWriteDescriptorSet, 4> ws {};
         ws[0] = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, nullptr, FluidDescSets_[slot], 0u, 0u, 1u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, nullptr, &uboInfo, nullptr };

@@ -20,7 +20,9 @@
 #include "Engine/Editor/Inspectors/CameraSettingsInspector.h"
 #include "Engine/Editor/Inspectors/CloudInspector.h"
 #include "Engine/Editor/Inspectors/EnvironmentLightInspector.h"
+#include "Engine/Editor/Inspectors/FluidVolumeInspector.h"
 #include "Engine/Editor/Inspectors/FolderInspector.h"
+#include "Engine/Editor/Inspectors/ForceFieldInspector.h"
 #include "Engine/Editor/Inspectors/GodRaysInspector.h"
 #include "Engine/Editor/Inspectors/HeightFogInspector.h"
 #include "Engine/Editor/Inspectors/IesLightInspector.h"
@@ -35,6 +37,7 @@
 #include "Engine/Editor/Inspectors/LunarInspector.h"
 #include "Engine/Editor/Inspectors/MotionBlurInspector.h"
 #include "Engine/Editor/Inspectors/NativeGeometryInspector.h"
+#include "Engine/Editor/Inspectors/ParticleCloudInspector.h"
 #include "Engine/Editor/Inspectors/PointLightInspector.h"
 #include "Engine/Editor/Inspectors/PostProcessInspector.h"
 #include "Engine/Editor/Inspectors/ExposureInspector.h"
@@ -119,6 +122,9 @@ public:
     [[nodiscard]] ProceduralGeometryInspector& QueryProceduralGeometry() noexcept { return ProceduralGeometry; }
     [[nodiscard]] InspectorInstanceRegister&   AccessInstances() noexcept { return Instances; }
     [[nodiscard]] FolderInspector&             QueryFolder() noexcept { return Folder; }
+    [[nodiscard]] ForceFieldInspector&         QueryForceField() noexcept { return ForceField; }
+    [[nodiscard]] FluidVolumeInspector&        QueryFluidVolume() noexcept { return FluidVolume; }
+    [[nodiscard]] ParticleCloudInspector&      QueryParticleCloud() noexcept { return ParticleCloud; }
 
 private:
     InspectorInstanceRegister   Instances          {};
@@ -154,6 +160,9 @@ private:
     ImportedGeometryInspector   ImportedGeometry   {};
     ProceduralGeometryInspector ProceduralGeometry {};
     FolderInspector             Folder             {};
+    ForceFieldInspector         ForceField         {};
+    FluidVolumeInspector        FluidVolume        {};
+    ParticleCloudInspector      ParticleCloud      {};
     ProjectInspectorHost        ProjectHost        {};
 
     uint32_t         LastEntryId            = 0u;

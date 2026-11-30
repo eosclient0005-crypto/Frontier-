@@ -73,9 +73,12 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
     int index = int(dispatchThreadId.x);
     if (index >= capacity) return;
 
+    int baseOffset = max(0, int(uParams.Shape.AnchorLayout.w + 0.5));
+    int stateSlot  = baseOffset + index;
+
     float2 pixel = float2(float(index % side), float(index / side));
-    ParticleStateRecord prevState = gReadStates[index];
-    gPreviousPositions[index] = prevState.PositionAge;
+    ParticleStateRecord prevState = gReadStates[stateSlot];
+    gPreviousPositions[stateSlot] = prevState.PositionAge;
 
     float seed = Hash31(float3(pixel, 4.2));
     float simTime = uParams.GridHalfYZTimeDt.z;
@@ -155,8 +158,8 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
             outReset.PositionAge  = float4(0.0, -1.0e4, 0.0, lifetime + 1.0);
             outReset.VelocitySeed = float4(0.0, 0.0, 0.0, seed);
         }
-        gWriteStates[index] = outReset;
-        gPreviousPositions[index] = outReset.PositionAge;
+        gWriteStates[stateSlot] = outReset;
+        gPreviousPositions[stateSlot] = outReset.PositionAge;
         return;
     }
 
@@ -165,7 +168,7 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
         ParticleStateRecord parked;
         parked.PositionAge  = float4(0.0, -1.0e4, 0.0, lifetime + 1.0);
         parked.VelocitySeed = float4(0.0, 0.0, 0.0, seed);
-        gWriteStates[index] = parked;
+        gWriteStates[stateSlot] = parked;
         return;
     }
 
@@ -265,7 +268,7 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
             ParticleStateRecord outDerez;
             outDerez.PositionAge = float4(position, age);
             outDerez.VelocitySeed = float4(velocity, vSeed);
-            gWriteStates[index] = outDerez;
+            gWriteStates[stateSlot] = outDerez;
             return;
         }
 
@@ -332,5 +335,5 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
     ParticleStateRecord outFinal;
     outFinal.PositionAge  = float4(position, age);
     outFinal.VelocitySeed = float4(velocity, vSeed);
-    gWriteStates[index] = outFinal;
+    gWriteStates[stateSlot] = outFinal;
 }

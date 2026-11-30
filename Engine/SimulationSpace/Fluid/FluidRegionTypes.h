@@ -44,9 +44,59 @@ inline constexpr uint32_t kMaximumReleaseSources = 6u;        // [-] - ReleaseSo
 
 enum class FluidGridTopologyOrdinal : uint32_t
 {
-    Fixed    = 0u, // Fixed box or sliding WorldGrid (1^3..5^3 tiles)
-    Infinite = 1u, // Unbounded sparse T^3 tile lattice backed by SparseTileBank
+    Fixed          = 0u, // Fixed box or sliding WorldGrid (1^3..5^3 tiles)
+    Infinite       = 1u, // Unbounded sparse T^3 tile lattice backed by SparseTileBank
+    ToroidalWindow = 2u, // Dual-resolution XY-toroidal sliding world window (zero-copy drift/vehicle plume)
 };
+
+enum class FluidQualityGradeOrdinal : uint32_t
+{
+    Low    = 0u, // GTX fast:   64x64x20  fine / 32x32x10 coarse, h=0.40m,  8 sweeps, 32 march samples
+    Medium = 1u, // Balanced:   96x96x24  fine / 48x48x12 coarse, h=0.30m, 12 sweeps, 40 march samples
+    High   = 2u, // Crisp:     128x128x32 fine / 64x64x16 coarse, h=0.25m, 16 sweeps, 48 march samples
+    Ultra  = 3u, // Hero:      160x160x48 fine / 80x80x24 coarse, h=0.20m, 20 sweeps, 64 march samples
+};
+
+struct FluidQualityGradeSpec
+{
+    std::array<uint32_t, 3> ThermoExtent       { 128u, 128u, 32u };
+    std::array<uint32_t, 3> VelocityExtent     { 64u, 64u, 16u };
+    float                   FineCellMeters     = 0.25f;
+    uint32_t                PressureSweeps     = 16u;
+    uint32_t                MarchSamples       = 48u;
+    float                   TraceScreenScale   = 0.50f;
+};
+
+[[nodiscard]] constexpr FluidQualityGradeSpec QueryFluidGradeSpec(const FluidQualityGradeOrdinal grade) noexcept
+{
+    switch (grade)
+    {
+        case FluidQualityGradeOrdinal::Low:
+            return { { 64u, 64u, 20u },   { 32u, 32u, 10u }, 0.40f,  8u, 32u, 0.50f };
+        case FluidQualityGradeOrdinal::Medium:
+            return { { 96u, 96u, 24u },   { 48u, 48u, 12u }, 0.30f, 12u, 40u, 0.50f };
+        case FluidQualityGradeOrdinal::Ultra:
+            return { { 160u, 160u, 48u }, { 80u, 80u, 24u }, 0.20f, 20u, 64u, 0.75f };
+        case FluidQualityGradeOrdinal::High:
+        default:
+            return { { 128u, 128u, 32u }, { 64u, 64u, 16u }, 0.25f, 16u, 48u, 0.50f };
+    }
+}
+
+struct alignas(16) FluidFireLightRecord
+{
+    std::array<uint32_t, 4>             CountPad       { 0u, 0u, 0u, 0u }; // x = active fire lights (0..4)
+    std::array<std::array<float, 4>, 4> PositionRadius {};                 // xyz = world pos (m), w = soft radius (m)
+    std::array<std::array<float, 4>, 4> Radiance       {};                 // rgb = linear flux radiance, w = 0
+};
+static_assert(sizeof(FluidFireLightRecord) == 144u, "FluidFireLightRecord must be 144 bytes");
+
+struct alignas(16) FluidActiveBoundsAtomicPod
+{
+    std::array<int32_t, 4> MinCell { 0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF, 0 };
+    std::array<int32_t, 4> MaxCell { -0x7FFFFFFF, -0x7FFFFFFF, -0x7FFFFFFF, 0 };
+};
+static_assert(sizeof(FluidActiveBoundsAtomicPod) == 32u, "FluidActiveBoundsAtomicPod must be 32 bytes");
 
 enum class FluidBoundaryOrdinal : uint32_t
 {
@@ -133,6 +183,8 @@ struct FluidRegionParameters
     std::array<int32_t, 3>   GridOrigin          { 0, 0, 0 };
     FluidFollowTargetOrdinal FollowTarget        = FluidFollowTargetOrdinal::None;
     bool                     FollowHeight        = false;
+    FluidQualityGradeOrdinal QualityGrade        = FluidQualityGradeOrdinal::Medium;
+    float                    FloorHeightMeters   = -0.25f;
     float                    TileSizeMeters      = 2.0f;
     uint32_t                 TileResolution      = 24u;
     uint32_t                 TileBankSlots       = 48u;
@@ -240,8 +292,28 @@ inline void ResolveFixedFluidRegion(FluidRegionParameters& region) noexcept
 
 inline void ResolveFluidRegionGrid(FluidRegionParameters& region) noexcept
 {
-    if (region.GridTopology == FluidGridTopologyOrdinal::Infinite) ResolveInfiniteFluidRegion(region);
-    else ResolveFixedFluidRegion(region);
+    if (region.GridTopology == FluidGridTopologyOrdinal::Infinite)
+    {
+        ResolveInfiniteFluidRegion(region);
+    }
+    else if (region.GridTopology == FluidGridTopologyOrdinal::ToroidalWindow)
+    {
+        const FluidQualityGradeSpec spec = QueryFluidGradeSpec(region.QualityGrade);
+        region.Resolution          = spec.ThermoExtent;
+        region.TileCells           = spec.VelocityExtent;
+        region.Tiles               = { 1u, 1u, 1u };
+        region.CellSizeMeters      = spec.FineCellMeters;
+        region.PressureIterations  = spec.PressureSweeps;
+        region.SizeMeters          = {
+            static_cast<float>(spec.ThermoExtent[0]) * spec.FineCellMeters,
+            static_cast<float>(spec.ThermoExtent[1]) * spec.FineCellMeters,
+            static_cast<float>(spec.ThermoExtent[2]) * spec.FineCellMeters
+        };
+    }
+    else
+    {
+        ResolveFixedFluidRegion(region);
+    }
 }
 
 /// World-space centre of the Fixed/WorldGrid simulated window (ForceGeneratorCatalog.js L393-L397).

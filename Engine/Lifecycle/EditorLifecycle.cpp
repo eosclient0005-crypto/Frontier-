@@ -173,7 +173,7 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
     {
         std::vector<OutlinerConstructTemplate> Templates;
-        Templates.reserve(15u);
+        Templates.reserve(18u);
         Templates.push_back({ "Add Box Geometry",      "Box Specimen",      "Geometry",    "Box · OpenPBR Surface",      ConstructSlotCategory::GeometryVolume, "geom:primitive"     });
         Templates.push_back({ "Add Sphere Geometry",   "Sphere Specimen",   "Geometry",    "Sphere · OpenPBR Surface",   ConstructSlotCategory::GeometryVolume, "geom:primitive"     });
         Templates.push_back({ "Add Cylinder Geometry", "Cylinder Specimen", "Geometry",    "Cylinder · OpenPBR Surface", ConstructSlotCategory::GeometryVolume, "geom:primitive"     });
@@ -187,6 +187,9 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
         Templates.push_back({ "Add Sun",               "Sun",               "Environment", "Solar Ephemeris & Direct",   ConstructSlotCategory::PointLuminaire, "env:sun"            });
         Templates.push_back({ "Add Moon",              "Moon",              "Environment", "Celestial Lunar Body",       ConstructSlotCategory::LayerGroup,     "env:moon"           });
         Templates.push_back({ "Add Clouds",            "Volumetric Clouds", "Weather",     "Volumetric Cloud Deck",      ConstructSlotCategory::LayerGroup,     "env:clouds"         });
+        Templates.push_back({ "Add Force Field",       "Force Field",       "Simulation",  "Global Analytical Field",    ConstructSlotCategory::LayerGroup,     "sim:forcefield"     });
+        Templates.push_back({ "Add Fluid Volume",      "Fluid Volume",      "Simulation",  "Toroidal / Eulerian Smoke",  ConstructSlotCategory::LayerGroup,     "sim:fluid"          });
+        Templates.push_back({ "Add Particle Cloud",    "Particle Cloud",    "Simulation",  "GPU Particle / XPBD Cloud",  ConstructSlotCategory::LayerGroup,     "fx:particle"        });
         Templates.push_back({ "Generate Apocalyptic City Level", "Apocalyptic City Level", "WorldGenerator", "Procedural Ruined Warzone Racing Level", ConstructSlotCategory::LayerGroup, "" });
         Panes->Outliner.ConfigureConstructTemplates(std::move(Templates));
 

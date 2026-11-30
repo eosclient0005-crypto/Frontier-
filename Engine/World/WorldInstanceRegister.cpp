@@ -91,6 +91,7 @@ void WorldInstanceRegister::ClearAll() noexcept
     LuminaireRegister = LuminaireInstanceRegister{};
     SurfaceRegister = SurfaceInstanceRegister{};
     ParticleRegister = ParticleInstanceRegister{};
+    FluidRegister = FluidInstanceRegister{};
     ForceFieldRegister = ForceFieldInstanceRegister{};
     TriggerRegister = TriggerInstanceRegister{};
     AcousticRegister = AcousticInstanceRegister{};
@@ -413,6 +414,10 @@ bool WorldInstanceRegister::AssignVisibility(InstanceToken Token, bool Visibilit
                 ParticleRegister.SimulationActive[CategorySlot] = ByteValue;
                 ParticleRegister.RequireRebuild = true;
                 break;
+            case InstanceCategory::FluidVolume:
+                FluidRegister.SimulationActive[CategorySlot] = ByteValue;
+                FluidRegister.RequireRebuild = true;
+                break;
             case InstanceCategory::ForceFieldVolume:
                 ForceFieldRegister.FieldActive[CategorySlot] = ByteValue;
                 ForceFieldRegister.RequireRebuild = true;
@@ -613,6 +618,18 @@ void WorldInstanceRegister::ReclaimCategorySlot(InstanceCategory Category, uint3
             SwapEraseElement(ParticleRegister.AccumulatedClockSeconds, CategorySlot);
             SwapEraseElement(ParticleRegister.SimulationActive, CategorySlot);
             ParticleRegister.RequireRebuild = true;
+            break;
+
+        case InstanceCategory::FluidVolume:
+            RelocateLastOwner(FluidRegister.OwnerTokens, CategorySlot);
+            SwapEraseElement(FluidRegister.OwnerTokens, CategorySlot);
+            SwapEraseElement(FluidRegister.FluidDocumentHash64, CategorySlot);
+            SwapEraseElement(FluidRegister.TopologyOrdinal, CategorySlot);
+            SwapEraseElement(FluidRegister.QualityGradeOrdinal, CategorySlot);
+            SwapEraseElement(FluidRegister.CellSizeMeters, CategorySlot);
+            SwapEraseElement(FluidRegister.AccumulatedClockSeconds, CategorySlot);
+            SwapEraseElement(FluidRegister.SimulationActive, CategorySlot);
+            FluidRegister.RequireRebuild = true;
             break;
 
         case InstanceCategory::ForceFieldVolume:

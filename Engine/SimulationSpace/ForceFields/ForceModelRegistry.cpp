@@ -398,7 +398,7 @@ ForceModelGpuRecord PackForceModelGpuRecord(const ForceModelNode& node, const fl
 
     record.TimingChannelMask[0] = node.Tertiary;
     record.TimingChannelMask[1] = 0.0f;
-    record.TimingChannelMask[2] = static_cast<float>(node.TargetChannels);
+    record.TimingChannelMask[2] = static_cast<float>(node.TargetChannels & 0x000FFFFFu);
     record.TimingChannelMask[3] = node.Enabled ? 1.0f : 0.0f;
     return record;
 }

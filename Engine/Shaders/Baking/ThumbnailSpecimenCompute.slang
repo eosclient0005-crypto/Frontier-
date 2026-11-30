@@ -156,6 +156,45 @@ float2 EvaluateSpecimenField(float3 P, uint ShapeKind)
         float Cove      = SmoothMin(FloorSlab, BackWall, 0.22);
         return float2(Cove, 0.0);
     }
+    if (ShapeKind == 10u) // ForceField Vortex Rings + Field Core
+    {
+        float3 Q = RotateYawPitch(P, 0.42, 0.48);
+        float Core = length(Q) - 0.18;
+        float RingA = length(float2(length(Q.xy) - 0.42, Q.z)) - 0.055;
+        float3 R = RotateYawPitch(Q, 0.95, 0.72);
+        float RingB = length(float2(length(R.xy) - 0.50, R.z)) - 0.042;
+        float Rings = min(RingA, RingB);
+        return (Core < Rings) ? float2(Core, 2.0) : float2(Rings, 0.0);
+    }
+    if (ShapeKind == 11u) // Volumetric Smoke / Fire Plume Cluster
+    {
+        float3 Q = RotateYawPitch(P + float3(0.0, 0.08, 0.0), 0.35, 0.12);
+        float BasePuff = length(Q - float3(0.0, -0.26, 0.0)) - 0.24;
+        float MidL     = length(Q - float3(-0.16, 0.02, 0.06)) - 0.26;
+        float MidR     = length(Q - float3(0.18, 0.08, -0.05)) - 0.24;
+        float TopPuff  = length(Q - float3(-0.02, 0.32, 0.02)) - 0.28;
+        float Plume    = SmoothMin(SmoothMin(MidL, MidR, 0.18), TopPuff, 0.20);
+        Plume = SmoothMin(BasePuff, Plume, 0.16);
+        return (BasePuff < Plume + 0.05) ? float2(Plume, 2.0) : float2(Plume, 0.0);
+    }
+    if (ShapeKind == 12u) // Particle Burst / XPBD Cluster
+    {
+        float3 Q = RotateYawPitch(P, 0.48, 0.24);
+        float D = length(Q) - 0.15;
+        float Tag = 2.0;
+        for (int idx = 0; idx < 6; ++idx)
+        {
+            float A = float(idx) * 1.0471975;
+            float3 Off = float3(cos(A) * 0.42, sin(A * 1.7) * 0.24, sin(A) * 0.42);
+            float Sat = length(Q - Off) - 0.11;
+            if (Sat < D)
+            {
+                D = Sat;
+                Tag = (idx % 2 == 0) ? 2.0 : 0.0;
+            }
+        }
+        return float2(D, Tag);
+    }
     return float2(length(P) - 0.62, 0.0); // Default studio shader-ball / emissive orb sphere
 }
 

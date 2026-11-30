@@ -46,16 +46,38 @@ namespace FL = Frontier::SimulationSpace::Fluid;
 {
     switch (t)
     {
-        case FL::FluidGridTopologyOrdinal::Fixed:    return "Fixed";
-        case FL::FluidGridTopologyOrdinal::Infinite: return "Infinite";
+        case FL::FluidGridTopologyOrdinal::Fixed:          return "Fixed";
+        case FL::FluidGridTopologyOrdinal::Infinite:       return "Infinite";
+        case FL::FluidGridTopologyOrdinal::ToroidalWindow: return "ToroidalWindow";
     }
     return "Fixed";
 }
 
 [[nodiscard]] FL::FluidGridTopologyOrdinal ParseTopologyToken(const std::string_view s) noexcept
 {
-    if (s == "Infinite") return FL::FluidGridTopologyOrdinal::Infinite;
+    if (s == "Infinite")       return FL::FluidGridTopologyOrdinal::Infinite;
+    if (s == "ToroidalWindow") return FL::FluidGridTopologyOrdinal::ToroidalWindow;
     return FL::FluidGridTopologyOrdinal::Fixed;
+}
+
+[[nodiscard]] std::string_view FormatQualityGradeToken(const FL::FluidQualityGradeOrdinal g) noexcept
+{
+    switch (g)
+    {
+        case FL::FluidQualityGradeOrdinal::Low:    return "Low";
+        case FL::FluidQualityGradeOrdinal::Medium: return "Medium";
+        case FL::FluidQualityGradeOrdinal::High:   return "High";
+        case FL::FluidQualityGradeOrdinal::Ultra:  return "Ultra";
+    }
+    return "Medium";
+}
+
+[[nodiscard]] FL::FluidQualityGradeOrdinal ParseQualityGradeToken(const std::string_view s) noexcept
+{
+    if (s == "Low")   return FL::FluidQualityGradeOrdinal::Low;
+    if (s == "High")  return FL::FluidQualityGradeOrdinal::High;
+    if (s == "Ultra") return FL::FluidQualityGradeOrdinal::Ultra;
+    return FL::FluidQualityGradeOrdinal::Medium;
 }
 
 [[nodiscard]] std::string_view FormatSourceShapeToken(const FL::ReleaseSourceShapeOrdinal s) noexcept
@@ -342,6 +364,11 @@ bool FluidGridCodec::EncodeToBytes(
 
     toml += "\n[Grid]\n";
     toml += "Topology = " + EscapeTomlQuotedString(FormatTopologyToken(model.Grid.Topology)) + "\n";
+    if (model.Grid.Topology == FL::FluidGridTopologyOrdinal::ToroidalWindow)
+    {
+        toml += "QualityGrade = " + EscapeTomlQuotedString(FormatQualityGradeToken(model.Grid.QualityGrade)) + "\n";
+        toml += "FloorHeightMeters = " + FormatCanonicalFloat(model.Grid.FloorHeightMeters) + "\n";
+    }
     toml += "Resolution = [ " + std::to_string(model.Grid.Resolution[0]) + ", "
           + std::to_string(model.Grid.Resolution[1]) + ", " + std::to_string(model.Grid.Resolution[2]) + " ]\n";
     toml += "SizeMeters = [ " + FormatCanonicalFloat(model.Grid.SizeMeters[0]) + ", "
@@ -425,7 +452,9 @@ bool FluidGridCodec::DecodeFromBytes(
     if (const auto* gVal = parsed->Find("Grid"); gVal != nullptr && gVal->IsTable())
     {
         const auto& g = *gVal->AsTable();
-        if (const auto* tp = g.Find("Topology"))       outModel.Grid.Topology = ParseTopologyToken(tp->AsString());
+        if (const auto* tp = g.Find("Topology"))          outModel.Grid.Topology = ParseTopologyToken(tp->AsString());
+        if (const auto* qg = g.Find("QualityGrade"))      outModel.Grid.QualityGrade = ParseQualityGradeToken(qg->AsString());
+        if (const auto* fh = g.Find("FloorHeightMeters")) outModel.Grid.FloorHeightMeters = static_cast<float>(fh->AsDouble(-0.25));
         outModel.Grid.Resolution = ReadArrayUInt3(g, "Resolution", outModel.Grid.Resolution);
         outModel.Grid.SizeMeters = ReadArrayFloat3(g, "SizeMeters", outModel.Grid.SizeMeters);
         if (const auto* mc = g.Find("MaxCells"))       outModel.Grid.MaxCells = static_cast<uint32_t>(mc->AsInt64(96));

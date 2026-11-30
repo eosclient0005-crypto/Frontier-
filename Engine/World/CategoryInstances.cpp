@@ -489,6 +489,60 @@ ParticleInstance::ParticleInstance(
 #endif
 
 //------------------------------------------------------------------------------------------------------------------------
+//                                                   FLUID INSTANCE
+//------------------------------------------------------------------------------------------------------------------------
+
+FluidInstance::FluidInstance(
+    WorldInstanceRegister&         TargetRegister,
+    const FluidInstanceParameters& Parameters)
+{
+    Register = &TargetRegister;
+    Token    = TargetRegister.IssueInstanceSlot(
+        InstanceCategory::FluidVolume,
+        BuildBaseDirectiveMask(Parameters.SimulationActive, Parameters.SimulationActive, false),
+        Parameters.FluidDocumentHash64);
+
+    FluidInstanceRegister& Fluid = TargetRegister.AccessFluidRegister();
+    const uint32_t CategorySlot  = Fluid.QueryActiveCount();
+    Fluid.OwnerTokens.push_back(Token);
+    Fluid.FluidDocumentHash64.push_back(Parameters.FluidDocumentHash64);
+    Fluid.TopologyOrdinal.push_back(Parameters.TopologyOrdinal);
+    Fluid.QualityGradeOrdinal.push_back(Parameters.QualityGradeOrdinal);
+    Fluid.CellSizeMeters.push_back(Parameters.CellSizeMeters);
+    Fluid.AccumulatedClockSeconds.push_back(0.0f);
+    Fluid.SimulationActive.push_back(Parameters.SimulationActive ? 1u : 0u);
+    Fluid.RequireRebuild = true;
+
+    TargetRegister.BindCategorySlot(Token, CategorySlot);
+}
+
+#if FRONTIER_PROFILE_EDITOR
+FluidInstance::FluidInstance(
+    WorldInstanceRegister&         TargetRegister,
+    std::string_view               DisplayTitle,
+    const FluidInstanceParameters& Parameters,
+    InstanceToken                  EnclosingToken)
+    : FluidInstance(TargetRegister, Parameters)
+{
+    if (InstanceRecordEntry* Entry = TargetRegister.AccessRecordEntry(Token))
+    {
+        Entry->DirectiveMask |= static_cast<uint32_t>(InstanceDirectiveMask::EnableEditorRegistration);
+    }
+
+    RegisterCategoryInEditor(
+        TargetRegister,
+        Token,
+        EnclosingToken,
+        DisplayTitle,
+        "Fluid Volume",
+        "World-space Eulerian / Toroidal smoke & fire volume",
+        Parameters.SimulationActive,
+        false,
+        false);
+}
+#endif
+
+//------------------------------------------------------------------------------------------------------------------------
 //                                                 FORCE FIELD INSTANCE
 //------------------------------------------------------------------------------------------------------------------------
 

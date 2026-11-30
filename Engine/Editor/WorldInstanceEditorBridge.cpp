@@ -372,6 +372,15 @@ World::InstanceToken WorldInstanceEditorBridge::SpawnInstanceFromDocument(
             Spawned = std::move(Instance);
             break;
         }
+        case World::InstanceCategory::FluidVolume:
+        {
+            World::FluidInstanceParameters Params{};
+            Params.FluidDocumentHash64 = ParticleHash;
+            Params.SimulationActive    = Visible && TickEnabled;
+            World::FluidInstance Instance(TargetRegister, DisplayTitle, Params, EnclosingToken);
+            Spawned = std::move(Instance);
+            break;
+        }
         case World::InstanceCategory::ForceFieldVolume:
         {
             World::ForceFieldInstanceParameters Params{};

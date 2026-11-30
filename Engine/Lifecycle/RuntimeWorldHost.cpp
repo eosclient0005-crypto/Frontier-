@@ -252,6 +252,15 @@ World::InstanceToken RuntimeWorldHost::MountCookedInstanceModel(
             Mounted = std::move(Instance);
             break;
         }
+        case World::InstanceCategory::FluidVolume:
+        {
+            World::FluidInstanceParameters Params{};
+            Params.FluidDocumentHash64 = ParticleHash;
+            Params.SimulationActive    = Visible && TickEnabled;
+            World::FluidInstance Instance(WorldRegister, Params);
+            Mounted = std::move(Instance);
+            break;
+        }
         case World::InstanceCategory::ForceFieldVolume:
         {
             World::ForceFieldInstanceParameters Params{};

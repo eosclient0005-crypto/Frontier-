@@ -168,6 +168,7 @@ private:
     VkRenderPass                          RenderPass_      = VK_NULL_HANDLE;
     VkDescriptorPool                      DescriptorPool_  = VK_NULL_HANDLE;
     VkSampler                             LinearSampler_   = VK_NULL_HANDLE;
+    VkSampler                             LinearRepeatSampler_ = VK_NULL_HANDLE;
 
     GraphicsPipelineUnit                  BlitPipe_        {};
     GraphicsPipelineUnit                  FluidPipe_       {};

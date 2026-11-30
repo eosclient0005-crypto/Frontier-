@@ -56,7 +56,9 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
     uint  forceCount    = uint(max(0, int(uParams.ForceControl.z + 0.5)));
 
     float temperature   = state.y - ambientTemp;
-    float3 acceleration = float3(0.0, buoyancy * temperature - gravity * state.x, 0.0);
+    bool  zUp           = (uParams.Volume.AtlasTilesTexSize.w == 1 || uParams.Volume.CellOriginSparse.w == 2);
+    float buoyAccel     = buoyancy * temperature - gravity * state.x;
+    float3 acceleration = zUp ? float3(0.0, 0.0, buoyAccel) : float3(0.0, buoyAccel, 0.0);
     if (forceCount > 0u)
     {
         acceleration += EvaluateSaturatedGasForceField(

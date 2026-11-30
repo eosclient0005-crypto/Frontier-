@@ -42,7 +42,8 @@ enum class InstanceCategory : uint16_t
     TriggerZone       = 10u, // [-] - Spatial overlap sensor volume (.TriggerZone)
     AcousticSource    = 11u, // [-] - Spatial acoustic propagation source (.Acoustic)
     CameraOptics      = 12u, // [-] - Optical camera lens, sensor & projection basis
-    ContainmentFolder = 13u  // [-] - Organizational containment group (Editor-authored)
+    ContainmentFolder = 13u, // [-] - Organizational containment group (Editor-authored)
+    FluidVolume       = 14u  // [-] - Eulerian / Toroidal fluid & fire volume (.FluidGrid / .VolumetricSpace)
 };
 
 enum class InstanceDirectiveMask : uint32_t
@@ -146,6 +147,7 @@ static_assert(std::is_trivially_copyable_v<InstanceRecordEntry>, "InstanceRecord
         case InstanceCategory::AcousticSource:    return "audio:source";
         case InstanceCategory::CameraOptics:      return "camera:perspective";
         case InstanceCategory::ContainmentFolder: return "env:folder";
+        case InstanceCategory::FluidVolume:       return "sim:fluid";
         default:                                  return "geom:native";
     }
 }
@@ -167,6 +169,7 @@ static_assert(std::is_trivially_copyable_v<InstanceRecordEntry>, "InstanceRecord
         case InstanceCategory::AcousticSource:    return "AcousticSource";
         case InstanceCategory::CameraOptics:      return "CameraOptics";
         case InstanceCategory::ContainmentFolder: return "ContainmentFolder";
+        case InstanceCategory::FluidVolume:       return "FluidVolume";
         default:                                  return "Unassigned";
     }
 }
@@ -188,6 +191,7 @@ static_assert(std::is_trivially_copyable_v<InstanceRecordEntry>, "InstanceRecord
         case InstanceCategory::AcousticSource:    return "EngineContent/Icons/Editor/slate-lantern.svg";
         case InstanceCategory::CameraOptics:      return "EngineContent/Icons/Editor/camera.svg";
         case InstanceCategory::ContainmentFolder: return "EngineContent/Icons/Editor/folder-generic.svg";
+        case InstanceCategory::FluidVolume:       return "EngineContent/Icons/Editor/smoke.svg";
         default:                                  return "EngineContent/Icons/Editor/editor-mesh.svg";
     }
 }
@@ -207,6 +211,7 @@ static_assert(std::is_trivially_copyable_v<InstanceRecordEntry>, "InstanceRecord
     if (NameText == "AcousticSource")    return InstanceCategory::AcousticSource;
     if (NameText == "CameraOptics")      return InstanceCategory::CameraOptics;
     if (NameText == "ContainmentFolder") return InstanceCategory::ContainmentFolder;
+    if (NameText == "FluidVolume")       return InstanceCategory::FluidVolume;
     return InstanceCategory::Unassigned;
 }
 

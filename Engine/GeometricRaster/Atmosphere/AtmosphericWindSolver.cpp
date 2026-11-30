@@ -4,6 +4,8 @@
 // 🧩 Implementation of AtmosphericWindSolver computing procedural wind advection, Ekman veer/gusts, and eddy curl
 
 #include "Engine/GeometricRaster/Atmosphere/AtmosphericWindSolver.h"
+#include "Engine/SimulationSpace/ForceFields/ForceFieldRegister.h"
+#include "Engine/SimulationSpace/ForceFields/ForceModelTypes.h"
 
 #include <algorithm>
 #include <cmath>
@@ -207,6 +209,31 @@ Mathematics::Axis3D AtmosphericWindSolver::AdvectWorldPointBackward(
         *OutCurlScalar = CurlAcc;
     }
     return Pos;
+}
+
+ResolvedWindSample AtmosphericWindSolver::ResolveWindWithGlobalForceFields(
+    const AtmosphericWindParameters& GlobalWind,
+    float                            DeckWindSpeedMps,
+    float                            DeckWindBearingDeg,
+    WindCouplingSource               Source,
+    const Mathematics::Axis3D&       WorldPoint,
+    float                            AltitudeMeters,
+    float                            TimeSeconds,
+    float                            FieldResponseGain) noexcept
+{
+    ResolvedWindSample Sample = ResolveWindSample(
+        GlobalWind, DeckWindSpeedMps, DeckWindBearingDeg, Source, WorldPoint, AltitudeMeters, TimeSeconds);
+
+    const auto GlobalFieldForce = SimulationSpace::ForceFields::SampleGlobalForceField(
+        { WorldPoint.X, WorldPoint.Y, WorldPoint.Z },
+        { Sample.VelocityMetersPerSec.X, Sample.VelocityMetersPerSec.Y, Sample.VelocityMetersPerSec.Z },
+        TimeSeconds,
+        static_cast<uint32_t>(SimulationSpace::ForceFields::ForceTargetChannelBits::Atmosphere));
+
+    Sample.VelocityMetersPerSec.X += GlobalFieldForce[0] * FieldResponseGain;
+    Sample.VelocityMetersPerSec.Y += GlobalFieldForce[1] * FieldResponseGain;
+    Sample.VelocityMetersPerSec.Z += GlobalFieldForce[2] * FieldResponseGain;
+    return Sample;
 }
 
 } // namespace Frontier::GeometricRaster

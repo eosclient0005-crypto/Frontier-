@@ -1222,7 +1222,13 @@ bool FluidVulkanGpuExecutor::Initialize(
     const std::array<float, 3>& centreMeters,
     const std::filesystem::path& compiledShaderDirectory)
 {
+    const FluidGridTopologyOrdinal savedTopology = Topology_;
+    const FluidQualityGradeOrdinal savedGrade = QualityGrade_;
+    const float savedFloorZ = ToroidalWindow_.QueryFloorHeightMeters();
     Teardown();
+    Topology_     = savedTopology;
+    QualityGrade_ = savedGrade;
+    ToroidalWindow_.Configure(QualityGrade_, savedFloorZ);
     GridCells_      = { std::max(4u, gridCells[0]), std::max(4u, gridCells[1]), std::max(4u, gridCells[2]) };
     CellSizeMeters_ = std::max(0.01f, cellSizeMeters);
     CentreMeters_   = centreMeters;
@@ -1248,6 +1254,20 @@ bool FluidVulkanGpuExecutor::Initialize(
 
     Initialized_ = true;
     return true;
+}
+
+void FluidVulkanGpuExecutor::ConfigureToroidal(
+    const FluidGridTopologyOrdinal topology,
+    const FluidQualityGradeOrdinal grade,
+    const float floorHeightMeters) noexcept
+{
+    Topology_     = topology;
+    QualityGrade_ = grade;
+    ToroidalWindow_.Configure(grade, floorHeightMeters);
+    if (topology == FluidGridTopologyOrdinal::ToroidalWindow)
+    {
+        UpAxisZ_ = true;
+    }
 }
 
 void FluidVulkanGpuExecutor::Teardown() noexcept
@@ -1279,8 +1299,15 @@ void FluidVulkanGpuExecutor::ExecuteStep(
 #if FRONTIER_FLUID_HAS_VULKAN
     if (GpuLiveReady_ && Interchange_ != nullptr && Interchange_->Ready())
     {
-        // Real Async Vulkan 1.2 3D texture compute path: ZERO StepFluidSimulationCpu call, ZERO mid-frame stall!
-        DispatchGpuAsync(settings, sources, forceRecords, colliders, deltaTimeSeconds);
+        if (Topology_ == FluidGridTopologyOrdinal::ToroidalWindow && Telemetry_.ToroidalPipelineReady)
+        {
+            DispatchToroidalGpuAsync(settings, sources, forceRecords, colliders, deltaTimeSeconds);
+        }
+        else
+        {
+            // Real Async Vulkan 1.2 3D texture compute path: ZERO StepFluidSimulationCpu call, ZERO mid-frame stall!
+            DispatchGpuAsync(settings, sources, forceRecords, colliders, deltaTimeSeconds);
+        }
         (void)OccupancyReadbackRing_.PollNonBlocking();
         Telemetry_.Route             = FluidExecutionRoute::VulkanComputeGpu;
         Telemetry_.RealGpuDispatched = true;
@@ -1288,6 +1315,31 @@ void FluidVulkanGpuExecutor::ExecuteStep(
         return;
     }
 #endif
+
+    // Headless ToroidalWindow tracking & dormancy short-circuit (0 GPU / CPU cost when idle past kToroidalFadeCeilingSec)
+    if (Topology_ == FluidGridTopologyOrdinal::ToroidalWindow)
+    {
+        std::array<FluidToroidalSourceGpu, 8u> torSources {};
+        const size_t srcCount = std::min<size_t>(sources.size(), torSources.size());
+        for (size_t i = 0u; i < srcCount; ++i)
+        {
+            torSources[i].PositionRadius = { sources[i].PositionMeters[0], sources[i].PositionMeters[1], sources[i].PositionMeters[2], sources[i].RadiusMeters };
+            torSources[i].VelocityPad    = { sources[i].VelocityMps[0], sources[i].VelocityMps[1], sources[i].VelocityMps[2], 0.0f };
+            torSources[i].Rates          = { sources[i].Density, sources[i].Temperature, sources[i].Fuel, 0.25f * sources[i].Fuel };
+        }
+        const bool active = ToroidalWindow_.PrepareStep(
+            deltaTimeSeconds,
+            ToroidalAnchor_,
+            std::span<const FluidToroidalSourceGpu>(torSources.data(), srcCount));
+        Telemetry_.ToroidalDormant = !active;
+        if (!active)
+        {
+            Telemetry_.Route             = FluidExecutionRoute::HeadlessCpuMirror;
+            Telemetry_.RealGpuDispatched = false;
+            Telemetry_.CompletedTicks   += 1ull;
+            return;
+        }
+    }
 
     // Strict headless CPU fallback ONLY when VulkanInterchange is unavailable/unready
     StepFluidSimulationCpu(headlessFallbackState, settings, sources, forceRecords, colliders, deltaTimeSeconds);
@@ -1423,6 +1475,30 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
     Telemetry_.MacCormackPipelineReady = (ProgMacCormack_ != UINT32_MAX);
     Telemetry_.TracerDebrisReady       = (ProgTracerUpdate_ != UINT32_MAX && ProgDebrisUpdate_ != UINT32_MAX);
 
+    const std::array<VkDescriptorType, 10> toroidalSlots {
+        VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+        VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_DESCRIPTOR_TYPE_SAMPLER,        VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+        VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+        VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+    };
+    const auto spvTorAdvVel = shaderDir / "FluidToroidalAdvectVel.comp.spv";
+    const auto spvTorDiv    = shaderDir / "FluidToroidalDiv.comp.spv";
+    const auto spvTorRelax  = shaderDir / "FluidToroidalRelax.comp.spv";
+    const auto spvTorProj   = shaderDir / "FluidToroidalProj.comp.spv";
+    const auto spvTorThermo = shaderDir / "FluidToroidalThermo.comp.spv";
+    const auto spvTorLight  = shaderDir / "FluidToroidalLight.comp.spv";
+    if (std::filesystem::exists(spvTorAdvVel) && std::filesystem::exists(spvTorDiv) &&
+        std::filesystem::exists(spvTorRelax) && std::filesystem::exists(spvTorProj) &&
+        std::filesystem::exists(spvTorThermo) && std::filesystem::exists(spvTorLight))
+    {
+        ProgToroidalAdvectVel_ = Encoder_.RegisterProgram(spvTorAdvVel, toroidalSlots, "AdvectVelocityEntry");
+        ProgToroidalDiv_       = Encoder_.RegisterProgram(spvTorDiv,    toroidalSlots, "DivergenceEntry");
+        ProgToroidalRelax_     = Encoder_.RegisterProgram(spvTorRelax,  toroidalSlots, "RelaxPressureEntry");
+        ProgToroidalProj_      = Encoder_.RegisterProgram(spvTorProj,   toroidalSlots, "ProjectVelocityEntry");
+        ProgToroidalThermo_    = Encoder_.RegisterProgram(spvTorThermo, toroidalSlots, "AdvectThermoEntry");
+        ProgToroidalLight_     = Encoder_.RegisterProgram(spvTorLight,  toroidalSlots, "ResolveLightTransmittanceEntry");
+    }
+
     if (ProgInject_ == UINT32_MAX || ProgAdvect_ == UINT32_MAX || ProgGradient_ == UINT32_MAX)
     {
         ReleaseGpuResources();
@@ -1437,6 +1513,16 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
     samplerCi.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     samplerCi.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     if (vkCreateSampler(Interchange_->AccessDevice(), &samplerCi, nullptr, &LinearSampler_) != VK_SUCCESS)
+    {
+        ReleaseGpuResources();
+        return false;
+    }
+
+    VkSamplerCreateInfo repeatCi = samplerCi;
+    repeatCi.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    repeatCi.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    repeatCi.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    if (vkCreateSampler(Interchange_->AccessDevice(), &repeatCi, nullptr, &LinearRepeatSampler_) != VK_SUCCESS)
     {
         ReleaseGpuResources();
         return false;
@@ -1569,6 +1655,77 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
     const uint64_t singleVolBytes =
         static_cast<uint64_t>(GridCells_[0]) * GridCells_[1] * GridCells_[2] * 8ull; // RGBA16F = 8B/voxel
     Telemetry_.AllocatedImageBytes = singleVolBytes * 10ull;
+
+    // Allocate dual-resolution (+Z Up) XY-toroidal 3D textures and buffers when toroidal shaders exist
+    const bool hasAllToroidalPrograms =
+        (ProgToroidalAdvectVel_ != UINT32_MAX && ProgToroidalDiv_ != UINT32_MAX &&
+         ProgToroidalRelax_     != UINT32_MAX && ProgToroidalProj_ != UINT32_MAX &&
+         ProgToroidalThermo_    != UINT32_MAX && ProgToroidalLight_ != UINT32_MAX);
+    if (hasAllToroidalPrograms)
+    {
+        const auto& spec = ToroidalWindow_.QueryGradeSpec();
+        auto allocTor = [&](const std::array<uint32_t, 3>& ext) -> DeviceImageResource
+        {
+            return Interchange_->AllocateImage3D(
+                ext[0], ext[1], ext[2],
+                VK_FORMAT_R16G16B16A16_SFLOAT, volUsage, VK_IMAGE_ASPECT_COLOR_BIT);
+        };
+        ImgToroidalCoarseVel_[0]   = allocTor(spec.VelocityExtent);
+        ImgToroidalCoarseVel_[1]   = allocTor(spec.VelocityExtent);
+        ImgToroidalCoarsePress_[0] = allocTor(spec.VelocityExtent);
+        ImgToroidalCoarsePress_[1] = allocTor(spec.VelocityExtent);
+        ImgToroidalCoarseDiv_      = allocTor(spec.VelocityExtent);
+        ImgToroidalCoarseLight_    = allocTor(spec.VelocityExtent);
+        ImgToroidalFineThermo_[0]  = allocTor(spec.ThermoExtent);
+        ImgToroidalFineThermo_[1]  = allocTor(spec.ThermoExtent);
+
+        BufToroidalSources_   = Encoder_.AllocateHostWritableBuffer(8ull * sizeof(FluidToroidalSourceGpu), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        BufToroidalColliders_ = Encoder_.AllocateHostWritableBuffer(4ull * 16ull, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        BufToroidalBounds_    = Encoder_.AllocateHostWritableBuffer(sizeof(FluidActiveBoundsAtomicPod), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        for (uint32_t s = 0u; s < kTripleBufferSlots; ++s)
+        {
+            BufToroidalUbo_[s] = Encoder_.AllocateHostWritableBuffer(sizeof(FluidToroidalUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+        }
+
+        if (VkCommandBuffer torInitCmd = Interchange_->BeginSingleTimeCommands(); torInitCmd != VK_NULL_HANDLE)
+        {
+            const std::array<VkImage, 8> torImgs {
+                ImgToroidalCoarseVel_[0].ImageHandle,   ImgToroidalCoarseVel_[1].ImageHandle,
+                ImgToroidalCoarsePress_[0].ImageHandle, ImgToroidalCoarsePress_[1].ImageHandle,
+                ImgToroidalCoarseDiv_.ImageHandle,      ImgToroidalCoarseLight_.ImageHandle,
+                ImgToroidalFineThermo_[0].ImageHandle,  ImgToroidalFineThermo_[1].ImageHandle
+            };
+            VkImageSubresourceRange torRange { VK_IMAGE_ASPECT_COLOR_BIT, 0u, 1u, 0u, 1u };
+            std::array<VkImageMemoryBarrier, 8> torBarriers {};
+            for (size_t i = 0u; i < torImgs.size(); ++i)
+            {
+                torBarriers[i].sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+                torBarriers[i].dstAccessMask       = VK_ACCESS_TRANSFER_WRITE_BIT;
+                torBarriers[i].oldLayout           = VK_IMAGE_LAYOUT_UNDEFINED;
+                torBarriers[i].newLayout           = VK_IMAGE_LAYOUT_GENERAL;
+                torBarriers[i].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                torBarriers[i].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                torBarriers[i].image               = torImgs[i];
+                torBarriers[i].subresourceRange    = torRange;
+            }
+            vkCmdPipelineBarrier(torInitCmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                 0u, 0u, nullptr, 0u, nullptr, static_cast<uint32_t>(torBarriers.size()), torBarriers.data());
+            VkClearColorValue zeroCol {};
+            for (VkImage img : torImgs)
+            {
+                vkCmdClearColorImage(torInitCmd, img, VK_IMAGE_LAYOUT_GENERAL, &zeroCol, 1u, &torRange);
+            }
+            VkMemoryBarrier postTor { VK_STRUCTURE_TYPE_MEMORY_BARRIER, nullptr, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT };
+            vkCmdPipelineBarrier(torInitCmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                 0u, 1u, &postTor, 0u, nullptr, 0u, nullptr);
+            const uint64_t torSignal = Interchange_->DispatchCommandBufferAsync(torInitCmd);
+            (void)Interchange_->AwaitTimelineTick(torSignal);
+            Interchange_->FreeCommandBuffer(torInitCmd);
+        }
+
+        Telemetry_.ToroidalPipelineReady = (ImgToroidalFineThermo_[0].ImageHandle != VK_NULL_HANDLE &&
+                                            ImgToroidalCoarseVel_[0].ImageHandle != VK_NULL_HANDLE);
+    }
     return true;
 }
 
@@ -1610,6 +1767,10 @@ void FluidVulkanGpuExecutor::ReleaseGpuResources() noexcept
         relImg(ImgVelocity_[0]); relImg(ImgVelocity_[1]);
         relImg(ImgState_[0]);    relImg(ImgState_[1]);
         relImg(ImgPressure_[0]); relImg(ImgPressure_[1]);
+        relImg(ImgToroidalCoarseVel_[0]);   relImg(ImgToroidalCoarseVel_[1]);
+        relImg(ImgToroidalCoarsePress_[0]); relImg(ImgToroidalCoarsePress_[1]);
+        relImg(ImgToroidalFineThermo_[0]);  relImg(ImgToroidalFineThermo_[1]);
+        relImg(ImgToroidalCoarseDiv_);      relImg(ImgToroidalCoarseLight_);
         relImg(ImgCurl_); relImg(ImgDivergence_); relImg(ImgScratchA_); relImg(ImgScratchB_);
         relImg(ImgDummy2DFloat_); relImg(ImgDummy2DInt_);
 
@@ -1619,6 +1780,9 @@ void FluidVulkanGpuExecutor::ReleaseGpuResources() noexcept
         };
         relBuf(BufForceRecords_);
         relBuf(BufOccupancy_);
+        relBuf(BufToroidalSources_);
+        relBuf(BufToroidalColliders_);
+        relBuf(BufToroidalBounds_);
         relBuf(BufTracers_[0]);   relBuf(BufTracers_[1]);
         relBuf(BufDebrisPos_[0]); relBuf(BufDebrisPos_[1]);
         relBuf(BufDebrisVel_[0]); relBuf(BufDebrisVel_[1]);
@@ -1628,18 +1792,25 @@ void FluidVulkanGpuExecutor::ReleaseGpuResources() noexcept
             relBuf(BufAdvectUbo_[s]); relBuf(BufAdvectBwdUbo_[s]); relBuf(BufMacCormackUbo_[s]);
             relBuf(BufThermoUbo_[s]); relBuf(BufForcesUbo_[s]); relBuf(BufVortUbo_[s]);
             relBuf(BufDivUbo_[s]);    relBuf(BufPressUbo_[s]);  relBuf(BufGradUbo_[s]);
-            relBuf(BufTracerUbo_[s]); relBuf(BufDebrisUbo_[s]);
+            relBuf(BufTracerUbo_[s]); relBuf(BufDebrisUbo_[s]); relBuf(BufToroidalUbo_[s]);
         }
         if (LinearSampler_ != VK_NULL_HANDLE)
         {
             vkDestroySampler(Interchange_->AccessDevice(), LinearSampler_, nullptr);
             LinearSampler_ = VK_NULL_HANDLE;
         }
+        if (LinearRepeatSampler_ != VK_NULL_HANDLE)
+        {
+            vkDestroySampler(Interchange_->AccessDevice(), LinearRepeatSampler_, nullptr);
+            LinearRepeatSampler_ = VK_NULL_HANDLE;
+        }
     }
     Encoder_.TeardownEncoder();
     ProgInject_ = ProgAdvect_ = ProgMacCormack_ = ProgThermo_ = ProgForces_ = UINT32_MAX;
     ProgCurl_ = ProgVorticity_ = ProgDivergence_ = ProgPressure_ = ProgGradient_ = UINT32_MAX;
     ProgOccupancy_ = ProgTracerUpdate_ = ProgDebrisUpdate_ = UINT32_MAX;
+    ProgToroidalAdvectVel_ = ProgToroidalDiv_ = ProgToroidalRelax_ = UINT32_MAX;
+    ProgToroidalProj_ = ProgToroidalThermo_ = ProgToroidalLight_ = UINT32_MAX;
     GpuLiveReady_ = false;
 }
 
@@ -1937,17 +2108,221 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
     InFlightCommands_[slot].CmdBuffer      = cmd;
     InFlightCommands_[slot].TimelineSignal = submittedSignal;
 }
+
+void FluidVulkanGpuExecutor::DispatchToroidalGpuAsync(
+    const FluidStepSettings& settings,
+    std::span<const FluidReleaseSourceParameters> sources,
+    std::span<const Frontier::SimulationSpace::ForceFields::ForceModelGpuRecord> forceRecords,
+    std::span<const FluidColliderSphere> colliders,
+    float deltaTimeSeconds) noexcept
+{
+    using namespace GeometricRaster;
+    RetireCompletedCommandBuffersNonBlocking();
+
+    std::array<FluidToroidalSourceGpu, 8u> torSources {};
+    const size_t srcCount = std::min<size_t>(sources.size(), torSources.size());
+    for (size_t i = 0u; i < srcCount; ++i)
+    {
+        torSources[i].PositionRadius = { sources[i].PositionMeters[0], sources[i].PositionMeters[1], sources[i].PositionMeters[2], sources[i].RadiusMeters };
+        torSources[i].VelocityPad    = { sources[i].VelocityMps[0], sources[i].VelocityMps[1], sources[i].VelocityMps[2], 0.0f };
+        torSources[i].Rates          = { sources[i].Density, sources[i].Temperature, sources[i].Fuel, 0.25f * sources[i].Fuel };
+    }
+
+    const std::span<const FluidToroidalSourceGpu> activeSpan(torSources.data(), srcCount);
+    if (!ToroidalWindow_.PrepareStep(deltaTimeSeconds, ToroidalAnchor_, activeSpan))
+    {
+        Telemetry_.ToroidalDormant = true;
+        return; // Dormant past kToroidalFadeCeilingSec: 0 GPU dispatches!
+    }
+    Telemetry_.ToroidalDormant = false;
+
+    const uint32_t slot = Telemetry_.ActiveRingSlot;
+    if (InFlightCommands_[slot].CmdBuffer != VK_NULL_HANDLE)
+    {
+        if (InFlightCommands_[slot].TimelineSignal > 0ull)
+        {
+            (void)Interchange_->AwaitTimelineTick(InFlightCommands_[slot].TimelineSignal);
+        }
+        Interchange_->FreeCommandBuffer(InFlightCommands_[slot].CmdBuffer);
+        InFlightCommands_[slot] = {};
+    }
+
+    const size_t forceCount = std::min<size_t>(forceRecords.size(), 64u);
+    const size_t colCount   = std::min<size_t>(colliders.size(), 4u);
+    if (srcCount > 0u && BufToroidalSources_.HostAddress != nullptr)
+    {
+        std::memcpy(BufToroidalSources_.HostAddress, torSources.data(), srcCount * sizeof(FluidToroidalSourceGpu));
+    }
+    if (forceCount > 0u && BufForceRecords_.HostAddress != nullptr)
+    {
+        std::memcpy(BufForceRecords_.HostAddress, forceRecords.data(), forceCount * sizeof(ForceFields::ForceModelGpuRecord));
+    }
+    if (colCount > 0u && BufToroidalColliders_.HostAddress != nullptr)
+    {
+        std::array<std::array<float, 4>, 4> cols {};
+        for (size_t i = 0u; i < colCount; ++i)
+        {
+            cols[i] = { colliders[i].CentreMeters[0], colliders[i].CentreMeters[1], colliders[i].CentreMeters[2], colliders[i].RadiusMeters };
+        }
+        std::memcpy(BufToroidalColliders_.HostAddress, cols.data(), colCount * 16ull);
+    }
+    if (BufToroidalBounds_.HostAddress != nullptr)
+    {
+        FluidActiveBoundsAtomicPod resetBounds {};
+        std::memcpy(BufToroidalBounds_.HostAddress, &resetBounds, sizeof(resetBounds));
+    }
+
+    FluidToroidalOpticsSettings optics = ToroidalOptics_;
+    optics.Buoyancy = settings.Buoyancy;
+    optics.Vorticity = settings.Vorticity;
+    optics.ForceResponseSeconds = std::max(0.05f, settings.ForceResponse);
+    const FluidToroidalUniformBlock torU = ToroidalWindow_.BuildUniformBlock(
+        deltaTimeSeconds,
+        optics,
+        activeSpan,
+        static_cast<uint32_t>(forceCount),
+        static_cast<uint32_t>(colCount));
+    if (BufToroidalUbo_[slot].HostAddress != nullptr)
+    {
+        std::memcpy(BufToroidalUbo_[slot].HostAddress, &torU, sizeof(torU));
+    }
+
+    VkCommandBuffer cmd = Interchange_->BeginSingleTimeCommands();
+    if (cmd == VK_NULL_HANDLE) return;
+
+    auto emitBarrier = [&]()
+    {
+        VkMemoryBarrier mb {};
+        mb.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        mb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        mb.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             0u, 1u, &mb, 0u, nullptr, 0u, nullptr);
+    };
+
+    const auto& spec = ToroidalWindow_.QueryGradeSpec();
+    const uint32_t cgx = (spec.VelocityExtent[0] + 7u) / 8u;
+    const uint32_t cgy = (spec.VelocityExtent[1] + 7u) / 8u;
+    const uint32_t cgz = (spec.VelocityExtent[2] + 3u) / 4u;
+    const uint32_t fgx = (spec.ThermoExtent[0] + 7u) / 8u;
+    const uint32_t fgy = (spec.ThermoExtent[1] + 7u) / 8u;
+    const uint32_t fgz = (spec.ThermoExtent[2] + 3u) / 4u;
+
+    const uint32_t thSrc  = ActivePong_;
+    const uint32_t thDst  = 1u - ActivePong_;
+    const uint32_t velSrc = ActiveVelPong_;
+    const uint32_t velDst = 1u - ActiveVelPong_;
+    uint64_t dispatches   = 0ull;
+
+    auto makeSlots = [&](VkImageView velIn, VkImageView thIn, VkImageView pIn, VkImageView outImg)
+    {
+        return std::array<ComputeSlotDescriptor, 10> {{
+            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufToroidalUbo_[slot].BufferHandle, sizeof(torU) },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, velIn, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, thIn,  VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 3u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, pIn,   VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 4u, VK_DESCRIPTOR_TYPE_SAMPLER,        VK_NULL_HANDLE, 0ull, 0ull, VK_NULL_HANDLE, LinearRepeatSampler_, VK_IMAGE_LAYOUT_GENERAL },
+            { 5u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufToroidalSources_.BufferHandle,   VK_WHOLE_SIZE },
+            { 6u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufForceRecords_.BufferHandle,      VK_WHOLE_SIZE },
+            { 7u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufToroidalColliders_.BufferHandle, VK_WHOLE_SIZE },
+            { 8u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, outImg, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 9u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufToroidalBounds_.BufferHandle,    VK_WHOLE_SIZE }
+        }};
+    };
+
+    // 1. Coarse velocity advection: velSrc -> velDst
+    if (Encoder_.EncodeComputeDispatch(cmd, ProgToroidalAdvectVel_,
+        makeSlots(ImgToroidalCoarseVel_[velSrc].ViewHandle, ImgToroidalFineThermo_[thSrc].ViewHandle, ImgToroidalCoarsePress_[0].ViewHandle, ImgToroidalCoarseVel_[velDst].ViewHandle),
+        cgx, cgy, cgz)) ++dispatches;
+    emitBarrier();
+
+    // 2. Coarse divergence: velDst -> CoarseDiv
+    if (Encoder_.EncodeComputeDispatch(cmd, ProgToroidalDiv_,
+        makeSlots(ImgToroidalCoarseVel_[velDst].ViewHandle, ImgToroidalFineThermo_[thSrc].ViewHandle, ImgToroidalCoarsePress_[0].ViewHandle, ImgToroidalCoarseDiv_.ViewHandle),
+        cgx, cgy, cgz)) ++dispatches;
+    emitBarrier();
+
+    // 3. Coarse Jacobi pressure relaxation
+    uint32_t pSrc = 0u;
+    const uint32_t sweeps = std::clamp(spec.PressureSweeps, 4u, 32u);
+    for (uint32_t iter = 0u; iter < sweeps; ++iter)
+    {
+        const uint32_t pDst = 1u - pSrc;
+        if (Encoder_.EncodeComputeDispatch(cmd, ProgToroidalRelax_,
+            makeSlots(ImgToroidalCoarseVel_[velDst].ViewHandle, ImgToroidalFineThermo_[thSrc].ViewHandle, ImgToroidalCoarsePress_[pSrc].ViewHandle, ImgToroidalCoarsePress_[pDst].ViewHandle),
+            cgx, cgy, cgz)) ++dispatches;
+        emitBarrier();
+        pSrc = pDst;
+    }
+
+    // 4. Coarse velocity projection: velDst -> velSrc (so ActiveVelPong_ holds divergence-free velocity)
+    if (Encoder_.EncodeComputeDispatch(cmd, ProgToroidalProj_,
+        makeSlots(ImgToroidalCoarseVel_[velDst].ViewHandle, ImgToroidalFineThermo_[thSrc].ViewHandle, ImgToroidalCoarsePress_[pSrc].ViewHandle, ImgToroidalCoarseVel_[velSrc].ViewHandle),
+        cgx, cgy, cgz)) ++dispatches;
+    emitBarrier();
+
+    // 5. Fine thermo advection + source injection + ActiveBounds tightening: thSrc -> thDst
+    if (Encoder_.EncodeComputeDispatch(cmd, ProgToroidalThermo_,
+        makeSlots(ImgToroidalCoarseVel_[velSrc].ViewHandle, ImgToroidalFineThermo_[thSrc].ViewHandle, ImgToroidalCoarsePress_[pSrc].ViewHandle, ImgToroidalFineThermo_[thDst].ViewHandle),
+        fgx, fgy, fgz)) ++dispatches;
+    emitBarrier();
+
+    // 6. Coarse light transmittance bake: thDst -> CoarseLight
+    if (Encoder_.EncodeComputeDispatch(cmd, ProgToroidalLight_,
+        makeSlots(ImgToroidalCoarseVel_[velSrc].ViewHandle, ImgToroidalFineThermo_[thDst].ViewHandle, ImgToroidalCoarsePress_[pSrc].ViewHandle, ImgToroidalCoarseLight_.ViewHandle),
+        cgx, cgy, cgz)) ++dispatches;
+
+    ActivePong_ = thDst;
+
+    const uint64_t submittedSignal = Interchange_->DispatchCommandBufferAsync(cmd);
+    Telemetry_.LastSubmittedTimeline = submittedSignal;
+    Telemetry_.TotalDispatches      += dispatches;
+
+    InFlightCommands_[slot].CmdBuffer      = cmd;
+    InFlightCommands_[slot].TimelineSignal = submittedSignal;
+}
 #endif
 
 FluidGpuVolumeFeedHandle FluidVulkanGpuExecutor::InspectVolumeGpuFeed() const noexcept
 {
     FluidGpuVolumeFeedHandle feed {};
     feed.Route                 = Telemetry_.Route;
-    feed.GridCells             = GridCells_;
-    feed.CentreMeters          = CentreMeters_;
-    feed.CellSizeMeters        = CellSizeMeters_;
+    feed.Topology              = Topology_;
+    feed.QualityGrade          = QualityGrade_;
+    feed.FloorHeightMeters     = ToroidalWindow_.QueryFloorHeightMeters();
+    feed.UpAxisZ               = UpAxisZ_;
     feed.LastSubmittedTimeline = Telemetry_.LastSubmittedTimeline;
     feed.GpuResident           = GpuLiveReady_ && Telemetry_.RealGpuDispatched;
+
+    if (Topology_ == FluidGridTopologyOrdinal::ToroidalWindow)
+    {
+        const auto& spec   = ToroidalWindow_.QueryGradeSpec();
+        const auto  origin = ToroidalWindow_.QueryOrigin();
+        const float ch     = spec.FineCellMeters * 2.0f;
+        feed.GridCells      = spec.ThermoExtent;
+        feed.CellSizeMeters = spec.FineCellMeters;
+        feed.ToroidalOrigin = origin;
+        feed.UpAxisZ        = true;
+        feed.CentreMeters   = {
+            (static_cast<float>(origin[0]) + 0.5f * static_cast<float>(spec.VelocityExtent[0])) * ch,
+            (static_cast<float>(origin[1]) + 0.5f * static_cast<float>(spec.VelocityExtent[1])) * ch,
+            feed.FloorHeightMeters + 0.5f * static_cast<float>(spec.ThermoExtent[2]) * spec.FineCellMeters
+        };
+#if FRONTIER_FLUID_HAS_VULKAN
+        if (GpuLiveReady_ && Telemetry_.ToroidalPipelineReady)
+        {
+            feed.VelocityViewHandle = reinterpret_cast<uint64_t>(ImgToroidalCoarseVel_[ActiveVelPong_].ViewHandle);
+            feed.StateViewHandle    = reinterpret_cast<uint64_t>(ImgToroidalFineThermo_[ActivePong_].ViewHandle);
+            feed.PressureViewHandle = reinterpret_cast<uint64_t>(ImgToroidalCoarseLight_.ViewHandle);
+            feed.LightViewHandle    = reinterpret_cast<uint64_t>(ImgToroidalCoarseLight_.ViewHandle);
+        }
+#endif
+        return feed;
+    }
+
+    feed.GridCells      = GridCells_;
+    feed.CentreMeters   = CentreMeters_;
+    feed.CellSizeMeters = CellSizeMeters_;
 #if FRONTIER_FLUID_HAS_VULKAN
     if (GpuLiveReady_)
     {

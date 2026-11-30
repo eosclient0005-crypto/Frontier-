@@ -88,11 +88,15 @@ enum class ForceCategoryOrdinal : uint8_t
 
 enum class ForceTargetChannelBits : uint32_t
 {
-    None     = 0u,      // [-] - Disabled across all consumers
-    Gas      = 1u << 0, // [-] - Evaluated by Eulerian fluid gas solver
-    Particle = 1u << 1, // [-] - Evaluated by GPU particle & XPBD solvers
-    Rigid    = 1u << 2, // [-] - Evaluated by JoltPhysics dynamic bodies & vehicles
-    All      = Gas | Particle | Rigid,
+    None       = 0u,         // [-] - Disabled across all consumers
+    Gas        = 1u << 0u,   // [-] - Evaluated by Eulerian fluid gas solver
+    Particle   = 1u << 1u,   // [-] - Evaluated by GPU particle & XPBD solvers
+    Rigid      = 1u << 2u,   // [-] - Evaluated by JoltPhysics dynamic bodies & vehicles
+    Deformable = 1u << 3u,   // [-] - Evaluated by Neo-Hookean FEM & cloth/tire deformables
+    Atmosphere = 1u << 4u,   // [-] - Evaluated by global clouds, volumetric fog & precipitation wind
+    Foliage    = 1u << 5u,   // [-] - Evaluated by botanical canopy & grass sway solvers
+    Acoustics  = 1u << 6u,   // [-] - Evaluated by spatial wind-noise & Doppler mediums
+    All        = 0x000FFFFFu // [-] - Active across every global engine domain (exact in IEEE-754 float32 even with +0.5f round)
 };
 
 enum class ReleaseSourceShapeOrdinal : uint8_t
@@ -185,7 +189,7 @@ struct ForceModelDefaults
 {
     float                Strength     = 0.0f;                                   // [m/s^2] - Default acceleration / speed scale
     float                RadiusMeters = 1.0f;                                   // [m]     - Default influence radius
-    std::array<float, 3> Direction    = { 0.0f, 1.0f, 0.0f };                   // [-]     - Default axis direction
+    std::array<float, 3> Direction    = { 0.0f, 0.0f, 1.0f };                   // [-]     - Default axis direction (+Z Up RHR)
     ForceFalloffOrdinal  Falloff      = ForceFalloffOrdinal::SmoothStep;        // [-]     - Default radial falloff curve
     float                Frequency    = 0.0f;                                   // [-]     - Primary model-specific parameter
     float                Secondary    = 0.0f;                                   // [-]     - Secondary model-specific parameter
@@ -222,7 +226,7 @@ struct ForceModelNode
     bool                 Enabled         = true;                                // [-]     - Active in simulation evaluation
     bool                 Visible         = true;                                // [-]     - Gizmo visibility toggle
     std::array<float, 3> PositionMeters  = { 0.0f, 0.0f, 0.0f };                // [m]     - World-space centre
-    std::array<float, 3> Direction       = { 0.0f, 1.0f, 0.0f };                // [-]     - Axis / heading vector
+    std::array<float, 3> Direction       = { 0.0f, 0.0f, 1.0f };                // [-]     - Axis / heading vector (+Z Up RHR)
     float                Strength        = 6.0f;                                // [m/s^2] - Base force strength
     float                RadiusMeters    = 2.0f;                                // [m]     - Influence radius
     ForceFalloffOrdinal  Falloff         = ForceFalloffOrdinal::Constant;       // [-]     - Radial falloff curve

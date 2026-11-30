@@ -178,6 +178,24 @@ struct ParticleInstanceRegister
     }
 };
 
+// Contiguous SoA fluid simulation volume register
+struct FluidInstanceRegister
+{
+    std::vector<InstanceToken> OwnerTokens             {}; // [-]   - Owning InstanceToken
+    std::vector<uint64_t>      FluidDocumentHash64     {}; // [hash]- Source .FluidGrid / .VolumetricSpace hash
+    std::vector<uint8_t>       TopologyOrdinal         {}; // [idx] - 0=Fixed, 1=Infinite, 2=ToroidalWindow
+    std::vector<uint8_t>       QualityGradeOrdinal     {}; // [idx] - 0=Low, 1=Medium, 2=High, 3=Ultra
+    std::vector<float>         CellSizeMeters          {}; // [m]   - Fine cell pitch
+    std::vector<float>         AccumulatedClockSeconds {}; // [s]   - Integrated fluid simulation clock
+    std::vector<uint8_t>       SimulationActive        {}; // [-]   - Active fluid simulation toggle
+    bool                       RequireRebuild          = false; // [-] - True when GPU volume descriptors need rebuild
+
+    [[nodiscard]] uint32_t QueryActiveCount() const noexcept
+    {
+        return static_cast<uint32_t>(OwnerTokens.size());
+    }
+};
+
 // Contiguous SoA force field register
 struct ForceFieldInstanceRegister
 {
@@ -333,6 +351,7 @@ public:
     [[nodiscard]] LuminaireInstanceRegister&  AccessLuminaireRegister() noexcept  { return LuminaireRegister; }
     [[nodiscard]] SurfaceInstanceRegister&    AccessSurfaceRegister() noexcept    { return SurfaceRegister; }
     [[nodiscard]] ParticleInstanceRegister&   AccessParticleRegister() noexcept   { return ParticleRegister; }
+    [[nodiscard]] FluidInstanceRegister&      AccessFluidRegister() noexcept      { return FluidRegister; }
     [[nodiscard]] ForceFieldInstanceRegister& AccessForceFieldRegister() noexcept { return ForceFieldRegister; }
     [[nodiscard]] TriggerInstanceRegister&    AccessTriggerRegister() noexcept    { return TriggerRegister; }
     [[nodiscard]] AcousticInstanceRegister&   AccessAcousticRegister() noexcept   { return AcousticRegister; }
@@ -345,6 +364,7 @@ public:
     [[nodiscard]] const LuminaireInstanceRegister&  InspectLuminaireRegister() const noexcept  { return LuminaireRegister; }
     [[nodiscard]] const SurfaceInstanceRegister&    InspectSurfaceRegister() const noexcept    { return SurfaceRegister; }
     [[nodiscard]] const ParticleInstanceRegister&   InspectParticleRegister() const noexcept   { return ParticleRegister; }
+    [[nodiscard]] const FluidInstanceRegister&      InspectFluidRegister() const noexcept      { return FluidRegister; }
     [[nodiscard]] const ForceFieldInstanceRegister& InspectForceFieldRegister() const noexcept { return ForceFieldRegister; }
     [[nodiscard]] const TriggerInstanceRegister&    InspectTriggerRegister() const noexcept    { return TriggerRegister; }
     [[nodiscard]] const AcousticInstanceRegister&   InspectAcousticRegister() const noexcept   { return AcousticRegister; }
@@ -377,6 +397,7 @@ private:
     LuminaireInstanceRegister        LuminaireRegister   {}; // [-] - Contiguous luminaire register
     SurfaceInstanceRegister          SurfaceRegister     {}; // [-] - Contiguous surface geometry register
     ParticleInstanceRegister         ParticleRegister    {}; // [-] - Contiguous particle cloud register
+    FluidInstanceRegister            FluidRegister       {}; // [-] - Contiguous fluid simulation volume register
     ForceFieldInstanceRegister       ForceFieldRegister  {}; // [-] - Contiguous force field register
     TriggerInstanceRegister          TriggerRegister     {}; // [-] - Contiguous trigger zone register
     AcousticInstanceRegister         AcousticRegister    {}; // [-] - Contiguous acoustic source register

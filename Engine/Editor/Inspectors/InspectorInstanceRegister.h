@@ -13,6 +13,10 @@
 #include "Engine/Components/Panes/OutlinerPanel.h"
 #include "Engine/Components/Panes/ViewportPanel.h"
 #include "Engine/GeometricRaster/GlobalIllumination/TieredWorldRenderSequence.h"
+#include "Engine/ParticleSpace/ParticleCloudTypes.h"
+#include "Engine/SimulationSpace/Fluid/FluidRegionTypes.h"
+#include "Engine/SimulationSpace/Fluid/FluidToroidalWindow.h"
+#include "Engine/SimulationSpace/ForceFields/ForceModelTypes.h"
 
 #include <cstdint>
 #include <string>
@@ -369,6 +373,30 @@ struct ImportedGeometryData
     uint32_t               ImportRevision      = 1u;
 };
 
+struct ForceFieldInstanceData
+{
+    SimulationSpace::ForceFields::ForceModelNode Node {};
+};
+
+struct FluidVolumeInstanceData
+{
+    SimulationSpace::Fluid::FluidRegionParameters      Region {};
+    SimulationSpace::Fluid::FluidToroidalOpticsSettings Optics {};
+    bool                                               Enabled = true;
+};
+
+struct ParticleCloudInstanceData
+{
+    ParticleSpace::ParticleCloudParameters Parameters {};
+    bool EnableRigidCollisions          = false;
+    bool EnableSpatialHashSelfCollision = false;
+    bool EnableXpbdConstraints          = false;
+    uint32_t XpbdSubsteps               = 4u;
+    float Restitution                   = 0.35f;
+    float Friction                      = 0.45f;
+    bool Enabled                        = true;
+};
+
 // Category 4: Procedural Geometry (Parametric Sweep, Terrain Field, Boolean Solid, Spline Surface, Voronoi Partition)
 struct ProceduralGeometryData
 {
@@ -427,6 +455,9 @@ public:
     NativeGeometryData&           AccessNativeGeometry(OutlinerSlotToken Token, const OutlinerRecordEntry& Entry, const GeometricRaster::WorldSceneSpecification& Scene);
     ImportedGeometryData&         AccessImportedGeometry(OutlinerSlotToken Token, const OutlinerRecordEntry& Entry, const GeometricRaster::WorldSceneSpecification& Scene);
     ProceduralGeometryData&       AccessProceduralGeometry(OutlinerSlotToken Token, const OutlinerRecordEntry& Entry, const GeometricRaster::WorldSceneSpecification& Scene);
+    ForceFieldInstanceData&       AccessForceField(OutlinerSlotToken Token, const OutlinerRecordEntry& Entry);
+    FluidVolumeInstanceData&      AccessFluidVolume(OutlinerSlotToken Token, const OutlinerRecordEntry& Entry);
+    ParticleCloudInstanceData&    AccessParticleCloud(OutlinerSlotToken Token, const OutlinerRecordEntry& Entry);
 
     // Removes any Inspector instance state whose OutlinerSlotToken no longer exists in Outliner (prevents ghost Inspector entries)
     uint32_t PruneOrphanedEntries(const OutlinerPanel& Outliner) noexcept;
@@ -482,6 +513,9 @@ private:
     std::unordered_map<uint64_t, NativeGeometryData>           NativeGeometries  {};
     std::unordered_map<uint64_t, ImportedGeometryData>         ImportedGeometries{};
     std::unordered_map<uint64_t, ProceduralGeometryData>       ProceduralGeometries{};
+    std::unordered_map<uint64_t, ForceFieldInstanceData>       ForceFields       {};
+    std::unordered_map<uint64_t, FluidVolumeInstanceData>      FluidVolumes      {};
+    std::unordered_map<uint64_t, ParticleCloudInstanceData>    ParticleClouds    {};
 };
 
 } // namespace Frontier

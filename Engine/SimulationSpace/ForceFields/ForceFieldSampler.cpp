@@ -193,7 +193,7 @@ float EvaluatePulseEnvelope(const float simulationTimeSeconds, const float perio
 std::array<float, 3> SafeNormalizeVector(const std::array<float, 3>& v) noexcept
 {
     const float len = Frontier::Mathematics::EvaluateLength3(v);
-    return (len > 1.0e-5f) ? Scale3(v, 1.0f / len) : std::array<float, 3> { 0.0f, 1.0f, 0.0f };
+    return (len > 1.0e-5f) ? Scale3(v, 1.0f / len) : std::array<float, 3> { 0.0f, 0.0f, 1.0f };
 }
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -331,7 +331,7 @@ std::array<float, 3> EvaluateSingleForceModel(
     {
         const float w = EvaluateForceFalloff(falloff, distance / radius);
         const float height = std::clamp(Frontier::Mathematics::EvaluateDot3(r, axis) / radius, -1.0f, 1.0f);
-        const std::array<float, 3> refUp = (std::fabs(axis[1]) < 0.9f) ? std::array<float, 3> { 0.0f, 1.0f, 0.0f } : std::array<float, 3> { 1.0f, 0.0f, 0.0f };
+        const std::array<float, 3> refUp = (std::fabs(axis[2]) < 0.9f) ? std::array<float, 3> { 0.0f, 0.0f, 1.0f } : std::array<float, 3> { 1.0f, 0.0f, 0.0f };
         const std::array<float, 3> u = SafeNormalizeVector(Frontier::Mathematics::EvaluateCross3(axis, refUp));
         const std::array<float, 3> v = Frontier::Mathematics::EvaluateCross3(axis, u);
         const float angle = height * secondary * Frontier::Constants::PiFloat;

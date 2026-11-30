@@ -64,14 +64,16 @@ struct FluidPresetParticleRef
 
 struct FluidPresetGridDescriptor
 {
-    FluidGridTopologyOrdinal Topology       = FluidGridTopologyOrdinal::Fixed;
-    std::array<uint32_t, 3>  Resolution     { 48u, 48u, 48u };
-    std::array<float, 3>     SizeMeters     { 4.0f, 4.0f, 4.0f };
-    uint32_t                 MaxCells       = 96u;
-    float                    TileSizeMeters = 2.0f;
-    uint32_t                 TileResolution = 24u;
-    uint32_t                 TileSlotBudget = 48u;
-    uint32_t                 WorldTiles     = 0u; // 1..5 for WorldGrid
+    FluidGridTopologyOrdinal Topology          = FluidGridTopologyOrdinal::Fixed;
+    FluidQualityGradeOrdinal QualityGrade      = FluidQualityGradeOrdinal::Medium;
+    float                    FloorHeightMeters = -0.25f;
+    std::array<uint32_t, 3>  Resolution        { 48u, 48u, 48u };
+    std::array<float, 3>     SizeMeters        { 4.0f, 4.0f, 4.0f };
+    uint32_t                 MaxCells          = 96u;
+    float                    TileSizeMeters    = 2.0f;
+    uint32_t                 TileResolution    = 24u;
+    uint32_t                 TileSlotBudget    = 48u;
+    uint32_t                 WorldTiles        = 0u; // 1..5 for WorldGrid
 };
 
 struct FluidPresetRecord

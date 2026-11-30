@@ -9,6 +9,7 @@
 //------------------------------------------------------------------------------------------------------------------------
 
 #include "Engine/SimulationSpace/ForceFields/ForceFieldRegister.h"
+#include "Engine/SimulationSpace/ForceFields/ForceFieldSampler.h"
 
 #include <algorithm>
 #include <cmath>
@@ -525,6 +526,31 @@ ForceFieldRegister::ReadingLeaseType ForceFieldRegister::AcquirePublishedReading
 uint64_t ForceFieldRegister::QueryPublishedGeneration() const noexcept
 {
     return Exchange.QueryPublishedGeneration();
+}
+
+ForceFieldRegister& AccessGlobalForceFieldRegister() noexcept
+{
+    static ForceFieldRegister GlobalRegister {};
+    return GlobalRegister;
+}
+
+std::array<float, 3> SampleGlobalForceField(
+    const std::array<float, 3>& worldPositionMeters,
+    const std::array<float, 3>& velocityMetersPerSec,
+    const float simulationTimeSeconds,
+    const uint32_t channelMaskBits) noexcept
+{
+    const auto lease = AccessGlobalForceFieldRegister().AcquirePublishedReading();
+    if (!lease.Valid())
+    {
+        return { 0.0f, 0.0f, 0.0f };
+    }
+    return EvaluateTotalForceField(
+        lease.InspectPayload().ActiveSpan(),
+        worldPositionMeters,
+        velocityMetersPerSec,
+        simulationTimeSeconds,
+        channelMaskBits);
 }
 
 } // namespace Frontier::SimulationSpace::ForceFields
