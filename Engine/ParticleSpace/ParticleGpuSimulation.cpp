@@ -2078,16 +2078,6 @@ void ParticleVulkanGpuExecutor::DispatchGpuAsync(
         {
             std::memcpy(BufXpbdUbo_[slot].HostAddress, &xUbo, sizeof(xUbo));
         }
-        const std::array<ComputeSlotDescriptor, 8> xSlots {{
-            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufXpbdUbo_[slot].BufferHandle,    sizeof(xUbo) },
-            { 1u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdPosInvMass_.BufferHandle,   VK_WHOLE_SIZE },
-            { 2u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdPrevPos_.BufferHandle,      VK_WHOLE_SIZE },
-            { 3u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdVelocities_.BufferHandle,   VK_WHOLE_SIZE },
-            { 4u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdTopology_.BufferHandle,     VK_WHOLE_SIZE },
-            { 5u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdRestTables_.BufferHandle,   VK_WHOLE_SIZE },
-            { 6u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufXpbdDuals_.BufferHandle,        VK_WHOLE_SIZE },
-            { 7u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufRigidProxies_.BufferHandle,     VK_WHOLE_SIZE }
-        }};
         const uint32_t ptGroups   = (XpbdPointCount_ + 63u) / 64u;
         const uint32_t dualGroups = (XpbdDualFloatCount_ + 63u) / 64u;
         constexpr uint64_t kXpbdBatchStride = 256ull;

@@ -82,16 +82,29 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: 4
         run: |
           set -o pipefail
-          cmake -S . -B Build/CI/Editor -G Ninja \
+          run_build() {
+            local label="$1"; shift
+            local log="/tmp/ci-${label}.log"
+            if ! "$@" 2>&1 | tee "$log"; then
+              local diag
+              diag=$(grep -E '(: (fatal )?error:|undefined reference to|FAILED:|ld returned)' "$log" | tail -n 12 | tr '\n' ' ')
+              if [ -z "$diag" ]; then
+                diag=$(tail -n 12 "$log" | tr '\n' ' ')
+              fi
+              echo "::error title=Linux ${label} diagnostics::${diag}"
+              return 1
+            fi
+          }
+          run_build editor-configure cmake -S . -B Build/CI/Editor -G Ninja \
             -DFRONTIER_PROFILE=Editor \
             -DBUILD_TESTING=OFF
-          cmake --build Build/CI/Editor --parallel 4 --target \
+          run_build editor-build cmake --build Build/CI/Editor --parallel 4 --target \
             Frontier FrontierSketcher AutoSpace \
             FrontierEngineRuntimeDll FrontierWorkspaceUiDll
-          cmake -S . -B Build/CI/Shipping -G Ninja \
+          run_build shipping-configure cmake -S . -B Build/CI/Shipping -G Ninja \
             -DFRONTIER_PROFILE=Shipping \
             -DBUILD_TESTING=OFF
-          cmake --build Build/CI/Shipping --parallel 4 --target \
+          run_build shipping-build cmake --build Build/CI/Shipping --parallel 4 --target \
             FrontierEngine FrontierEngineRuntimeDll AutoSpace
 
       - name: Assemble portable Linux x64 Frontier and SolidArc package
