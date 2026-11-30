@@ -1104,24 +1104,6 @@ bool SimulationViewportOverlayPass::CompositeOntoGpuViewport(
             0,
             (isToroidal || fFeed.UpAxisZ) ? 1 : 0
         };
-        if (isToroidal)
-        {
-            const float hx = 0.5f * static_cast<float>(fFeed.GridCells[0]) * fFeed.CellSizeMeters;
-            const float hy = 0.5f * static_cast<float>(fFeed.GridCells[1]) * fFeed.CellSizeMeters;
-            const float dz = static_cast<float>(fFeed.GridCells[2]) * fFeed.CellSizeMeters;
-            fu.Volume.BoundingMinStep = {
-                fFeed.CentreMeters[0] - hx,
-                fFeed.CentreMeters[1] - hy,
-                fFeed.FloorHeightMeters,
-                fFeed.CellSizeMeters
-            };
-            fu.Volume.BoundingMaxPad = {
-                fFeed.CentreMeters[0] + hx,
-                fFeed.CentreMeters[1] + hy,
-                fFeed.FloorHeightMeters + dz,
-                0.0f
-            };
-        }
         fu.InverseViewProjection   = invViewProj;
         fu.CameraPositionFireLight = { request.Camera.EyeMeters[0], request.Camera.EyeMeters[1], request.Camera.EyeMeters[2], 1.6f };
         fu.ViewportGroundExposure  = { wF, hF, isToroidal ? fFeed.FloorHeightMeters : request.GroundHeightMeters, request.Exposure };
