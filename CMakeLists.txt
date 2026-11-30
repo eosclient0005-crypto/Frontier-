@@ -1813,23 +1813,25 @@ if(BUILD_TESTING)
     target_link_libraries(LiveLightingSynchronizationValidation PRIVATE AutoSpaceProject)
     add_test(NAME LiveLightingSynchronizationValidation COMMAND LiveLightingSynchronizationValidation)
 
-    add_executable(NativeSpaceResourceRoundTripValidation Exhibits/NativeSpaceResourceRoundTripValidation.cpp)
-    target_include_directories(NativeSpaceResourceRoundTripValidation PRIVATE
-        "${CMAKE_SOURCE_DIR}"
-        "${CMAKE_SOURCE_DIR}/Projects/AutoSpace"
-        "${CMAKE_SOURCE_DIR}/ExternalPackages/stb")
-    target_compile_definitions(NativeSpaceResourceRoundTripValidation PRIVATE "FRONTIER_REPO_ROOT_DIR=\"${CMAKE_SOURCE_DIR}\"")
-    target_link_libraries(NativeSpaceResourceRoundTripValidation PRIVATE AutoSpaceProject)
-    add_test(NAME NativeSpaceResourceRoundTripValidation COMMAND NativeSpaceResourceRoundTripValidation)
+    if(FRONTIER_PROFILE STREQUAL "Editor")
+        add_executable(NativeSpaceResourceRoundTripValidation Exhibits/NativeSpaceResourceRoundTripValidation.cpp)
+        target_include_directories(NativeSpaceResourceRoundTripValidation PRIVATE
+            "${CMAKE_SOURCE_DIR}"
+            "${CMAKE_SOURCE_DIR}/Projects/AutoSpace"
+            "${CMAKE_SOURCE_DIR}/ExternalPackages/stb")
+        target_compile_definitions(NativeSpaceResourceRoundTripValidation PRIVATE "FRONTIER_REPO_ROOT_DIR=\"${CMAKE_SOURCE_DIR}\"")
+        target_link_libraries(NativeSpaceResourceRoundTripValidation PRIVATE AutoSpaceProject)
+        add_test(NAME NativeSpaceResourceRoundTripValidation COMMAND NativeSpaceResourceRoundTripValidation)
 
-    add_executable(OutlinerSpecimenIconsValidation Exhibits/OutlinerSpecimenIconsValidation.cpp)
-    target_include_directories(OutlinerSpecimenIconsValidation PRIVATE
-        "${CMAKE_SOURCE_DIR}"
-        "${CMAKE_SOURCE_DIR}/Projects/AutoSpace"
-        "${CMAKE_SOURCE_DIR}/ExternalPackages/stb")
-    target_compile_definitions(OutlinerSpecimenIconsValidation PRIVATE "FRONTIER_REPO_ROOT_DIR=\"${CMAKE_SOURCE_DIR}\"")
-    target_link_libraries(OutlinerSpecimenIconsValidation PRIVATE AutoSpaceProject)
-    add_test(NAME OutlinerSpecimenIconsValidation COMMAND OutlinerSpecimenIconsValidation)
+        add_executable(OutlinerSpecimenIconsValidation Exhibits/OutlinerSpecimenIconsValidation.cpp)
+        target_include_directories(OutlinerSpecimenIconsValidation PRIVATE
+            "${CMAKE_SOURCE_DIR}"
+            "${CMAKE_SOURCE_DIR}/Projects/AutoSpace"
+            "${CMAKE_SOURCE_DIR}/ExternalPackages/stb")
+        target_compile_definitions(OutlinerSpecimenIconsValidation PRIVATE "FRONTIER_REPO_ROOT_DIR=\"${CMAKE_SOURCE_DIR}\"")
+        target_link_libraries(OutlinerSpecimenIconsValidation PRIVATE AutoSpaceProject)
+        add_test(NAME OutlinerSpecimenIconsValidation COMMAND OutlinerSpecimenIconsValidation)
+    endif()
 
     add_executable(ClusterIndirectLodScaleValidation Exhibits/ClusterIndirectLodScaleValidation.cpp)
     target_include_directories(ClusterIndirectLodScaleValidation PRIVATE

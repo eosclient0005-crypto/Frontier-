@@ -6,6 +6,10 @@
 
 #pragma once
 
+#include "Engine/Configuration/BuildConfiguration.h"
+
+#if FRONTIER_PROFILE_EDITOR
+
 #include "Engine/GeometricRaster/GlobalIllumination/ShowcaseGalleryScene.h"
 #include "Source/Policies/LobbyPolicy.h"
 
@@ -62,3 +66,5 @@ public:
 };
 
 } // namespace AutoSpace
+
+#endif // FRONTIER_PROFILE_EDITOR

@@ -6,6 +6,8 @@
 
 #include "Source/Serialization/AutoSpaceSpaceResourceArchive.h"
 
+#if FRONTIER_PROFILE_EDITOR
+
 #include "Engine/Codecs/GeometryCodec.h"
 #include "Engine/Codecs/MaterialCodec.h"
 #include "Engine/Codecs/PhotometrySpaceCodec.h"
@@ -755,3 +757,5 @@ bool AutoSpaceSpaceResourceArchive::LoadLobbyFromDisk(
 }
 
 } // namespace AutoSpace
+
+#endif // FRONTIER_PROFILE_EDITOR
