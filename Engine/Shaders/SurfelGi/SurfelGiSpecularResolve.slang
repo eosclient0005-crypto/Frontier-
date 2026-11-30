@@ -31,20 +31,16 @@
 [[vk::binding(21, 0)]] RWTexture2D<float4>                        outNextHistGi;
 [[vk::binding(22, 0)]] RWTexture2D<float4>                        outDisplayRgba8;
 [[vk::binding(23, 0)]] Texture2D<float4>                          tGtaoBentVis; // (WorldBentNormal.xyz, AoVisibility)
-[[vk::binding(24, 0)]] RWStructuredBuffer<float4>                 sSurfelDepthAtlas; // P2: 4x4 MSM4 radial depth atlas
+[[vk::binding(24, 0)]] StructuredBuffer<float4>                   sSurfelDepthAtlas; // P2: 4x4 MSM4 radial depth atlas (read-only!)
+[[vk::binding(25, 0)]] StructuredBuffer<uint>                     sTileLists;
 
-float3 EvaluateSecondaryLitRadiance(SurfelRayHit Hit, float3 IncomingDir)
+struct SurfelTileDispatchPush
 {
-    SurfelPbrMaterial HMat = UnpackSurfelMaterial(Materials, Hit.MatSlot, uFrame.GridAndVisMeta.z);
-    if ((HMat.Flags & kSurfelMatFlagSkyDome) != 0u)
-    {
-        return EvaluateSurfelSkyEnvironment(uFrame, IncomingDir);
-    }
-    SurfelGatherResult Gi = EvaluateWorldSurfelGi(
-        uFrame, sSurfelGeometry, sSurfelGrid, sSurfelIrrRead, sSurfelDepthAtlas,
-        Hit.WorldPos, Hit.WorldNormal, Hit.GeomNormal, Hit.InstIdx, false, false);
-    return max(HMat.Emission, Gi.TotalRadiosity);
-}
+    uint TileListOffset;
+    uint Pad0;
+};
+
+[[vk::push_constant]] SurfelTileDispatchPush uTilePush;
 
 float3 SurfelHeatmapTurbo(float TIn)
 {
@@ -221,7 +217,6 @@ groupshared float4 sTileSurfG0[32];      // Coalesced LDS prefetch of G0 (Pos.xy
 groupshared float4 sTileSurfG1[32];      // Coalesced LDS prefetch of G1 (Norm.xyz, RayBiasError)
 
 // P4 Scalarized Surfel GI Gather: reads SIdx/G0/G1 from ultra-fast on-chip LDS on uniform 8x8 tiles (up to 64x fewer VRAM loads!)
-// and falls back seamlessly to VRAM for count > 32 or heterogeneous clipmap boundary tiles (100% bit-exact!).
 [noinline]
 SurfelGatherResult EvaluateTileScalarizedSurfelGi(
     SurfelClipmapCellRef CRef,
@@ -284,15 +279,19 @@ SurfelGatherResult EvaluateTileScalarizedSurfelGi(
             float UEllipSq  = (TanDistSq + NormSc * NormSc) / max(1.0e-5, SRad * SRad);
             if (UEllipSq >= 1.0) continue;
 
-            float4 G2    = sSurfelGeometry[GBase + 2u];
-            uint   MetaW = asuint(G2.w);
-            uint   SInst = MetaW >> 16u;
-
             float UEllip = sqrt(UEllipSq);
             float OneMU  = 1.0 - UEllip;
             float WEllip = (OneMU * OneMU) * (1.0 + 2.0 * UEllip);
-            float WInst  = (SInst == ReceiverInst) ? 1.0 : 0.20;
+            float WNorm  = StrictOk ? smoothstep(0.08, 0.55, NAlign) : smoothstep(-0.28, 0.35, NAlign);
+            float WPre   = WEllip * WNorm;
+            if (WPre <= 1.0e-5) continue;
 
+            float4 G2    = sSurfelGeometry[GBase + 2u];
+            uint   MetaW = asuint(G2.w);
+            uint   SInst = MetaW >> 16u;
+            float  WInst = (SInst == ReceiverInst) ? 1.0 : 0.20;
+
+            // P2 4x4 Radial Depth Atlas visibility test (blocks light leaks across thin walls & 90-deg dividers!)
             float RadialVis = 1.0;
             if (DistSq > (RawRad * 0.35) * (RawRad * 0.35) && abs(DNormSrf) > RawRad * 0.04)
             {
@@ -301,8 +300,7 @@ SurfelGatherResult EvaluateTileScalarizedSurfelGi(
                 RadialVis   = EvaluateSurfelMsm4Visibility(sSurfelDepthAtlas[SIdx * 16u + Cell4], Dist, RawRad);
             }
 
-            float WNorm = StrictOk ? smoothstep(0.08, 0.55, NAlign) : smoothstep(-0.28, 0.35, NAlign);
-            float WBase = WEllip * WNorm * WInst * RadialVis;
+            float WBase = WPre * WInst * RadialVis;
             if (WBase <= 1.0e-5) continue;
 
             uint   IBase = SIdx * 4u;
@@ -394,19 +392,35 @@ SurfelGatherResult EvaluateTileScalarizedSurfelGi(
     return Res;
 }
 
+float3 EvaluateSecondaryLitRadiance(SurfelRayHit Hit, float3 IncomingDir)
+{
+    SurfelPbrMaterial HMat = UnpackSurfelMaterial(Materials, Hit.MatSlot, uFrame.GridAndVisMeta.z);
+    if ((HMat.Flags & kSurfelMatFlagSkyDome) != 0u)
+    {
+        return EvaluateSurfelSkyEnvironment(uFrame, IncomingDir);
+    }
+    SurfelClipmapCellRef HitCell = LocateSurfelClipmapCell(uFrame, Hit.WorldPos + Hit.GeomNormal * 0.010);
+    SurfelGatherResult Gi = EvaluateTileScalarizedSurfelGi(
+        HitCell, false, 0u, Hit.WorldPos, Hit.WorldNormal, Hit.GeomNormal, Hit.InstIdx, false);
+    return max(HMat.Emission, Gi.TotalRadiosity);
+}
+
 [shader("compute")]
 [numthreads(8, 8, 1)]
-void ComputeEntry(uint3 Tid : SV_DispatchThreadID, uint3 Gtid : SV_GroupThreadID)
+void ComputeEntry(uint3 Gtid : SV_GroupThreadID, uint3 Gid : SV_GroupID)
 {
+    uint  PackedTile = sTileLists[uTilePush.TileListOffset + Gid.x];
+    uint2 Pix        = uint2(PackedTile & 0xFFFFu, PackedTile >> 16u) * 8u + Gtid.xy;
+
     sTileGi[Gtid.y][Gtid.x]  = float3(0.0);
     sTileDep[Gtid.y][Gtid.x] = -1.0;
 
     uint2 Dims     = uFrame.ViewportAndFrame.xy;
-    bool  InBounds = (Tid.x < Dims.x && Tid.y < Dims.y);
+    bool  InBounds = (Pix.x < Dims.x && Pix.y < Dims.y);
     bool  DoneEarly = !InBounds;
 
-    int2   Px           = int2(Tid.xy);
-    float2 Uv           = InBounds ? ((float2(Tid.xy) + float2(0.5, 0.5)) / float2(Dims)) : float2(0.0);
+    int2   Px           = int2(Pix);
+    float2 Uv           = InBounds ? ((float2(Pix) + float2(0.5, 0.5)) / float2(Dims)) : float2(0.0);
     uint   DebugChannel = uFrame.DebugAndGtaoMeta.x;
     // Map Debug Dropdown Surfel GI views (30..37) directly onto HTML Modes (1..8)
     uint   RenderMode   = (DebugChannel >= 30u && DebugChannel <= 37u)
@@ -414,7 +428,7 @@ void ComputeEntry(uint3 Tid : SV_DispatchThreadID, uint3 Gtid : SV_GroupThreadID
         : uFrame.ViewportAndFrame.w;
 
     float3 CamPos     = uFrame.CamOriginTanX.xyz;
-    float3 PrimaryDir = InBounds ? SurfelPrimaryCameraRay(uFrame, Tid.xy) : float3(0.0, 0.0, 1.0);
+    float3 PrimaryDir = InBounds ? SurfelPrimaryCameraRay(uFrame, Pix) : float3(0.0, 0.0, 1.0);
     float4 NormDep    = InBounds ? tGBufNormDep.Load(int3(Px, 0)) : float4(0.0);
 
     if (!DoneEarly && (NormDep.w <= 0.0 || NormDep.w >= 1.0e5))
@@ -655,15 +669,25 @@ void ComputeEntry(uint3 Tid : SV_DispatchThreadID, uint3 Gtid : SV_GroupThreadID
         }
 
         // 2. P3 Consume Half-Res RIS + Blue-Noise BRDF Denoised Glossy Reflections (or Direct Full-Res BVH) from Pass 4c + 4d!
-        // When GI Fast (0-Ray) mode is selected (UseSurfelCacheRefl), skip tFilteredRefl and fall through cleanly to Surfel SH1!
+        // When GI Fast (0-Ray) mode is selected (UseSurfelCacheRefl) or pixel is matte, skip tFilteredRefl and fall through to Surfel SH1!
         EffRough = (Mat.CoatWeight > 0.25) ? min(Mat.Roughness, Mat.CoatRoughness) : Mat.Roughness;
-        bool NeedReflWork = !PureGtaoDebug && !UseSurfelCacheRefl &&
+        bool IsGlossySurface = IsThinGlass || Mat.CoatWeight > 0.12 || Mat.Metalness > 0.25 || Mat.Roughness < 0.29;
+        bool NeedReflWork = !PureGtaoDebug && !UseSurfelCacheRefl && IsGlossySurface &&
                             (RenderMode == 0u || RenderMode == 5u || RenderMode == 7u || RenderMode == 4u || DebugChannel == 11u);
         if (NeedReflWork)
         {
             float4 FiltRefl4 = tFilteredRefl.Load(int3(Px, 0));
             ResolvedRefl     = FiltRefl4.xyz;
             DidTraceReflRay  = (FiltRefl4.w > 0.01);
+        }
+        if (!DidTraceReflRay && EnableRefl && !PureGtaoDebug && !IsThinGlass)
+        {
+            // Zero-cost rough/matte/GI-Fast indirect specular reconstructed from already-evaluated primary Surfel SH1!
+            float3 RoughSpecDir = normalize(lerp(reflect(-ViewDir, ShadeN), ShadeN, 0.55));
+            ResolvedRefl = min(
+                ReconstructSurfelDirectionalIrradiance(
+                    SurfelGather.ShL0, SurfelGather.ShL1x, SurfelGather.ShL1y, SurfelGather.ShL1z, RoughSpecDir) * kSurfelInvPi,
+                float3(16.0));
         }
 
         // 3. Optional Full-Res CWBVH8 Contact Crevice Ray + Thin-Glass Cabin Refraction
@@ -686,7 +710,7 @@ void ComputeEntry(uint3 Tid : SV_DispatchThreadID, uint3 Gtid : SV_GroupThreadID
 
                 if (RayPass == 0u && RunContactRay)
                 {
-                    float2 BnContact = SurfelSampleBlueNoise2D(sBlueNoise, Tid.xy, StbnPhase);
+                    float2 BnContact = SurfelSampleBlueNoise2D(sBlueNoise, Pix, StbnPhase);
                     float3 CDir = SurfelSampleCosineHemisphere(BnContact, ShadeN);
                     if (dot(CDir, GeomN) > 0.03)
                     {

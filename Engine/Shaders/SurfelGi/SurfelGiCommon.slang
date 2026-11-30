@@ -685,12 +685,18 @@ float EvaluateSurfelMsm4Visibility(float4 M, float Dist, float RawRad)
     return lerp(0.08, 1.0, smoothstep(0.16, 1.0, min(V2 / (V2 + D2 * D2), V4 / (V4 + D4 * D4))));
 }
 
+#ifdef SURFEL_DEPTH_ATLAS_RW
+typedef RWStructuredBuffer<float4> SurfelDepthAtlasBufferType;
+#else
+typedef StructuredBuffer<float4>   SurfelDepthAtlasBufferType;
+#endif
+
 SurfelGatherResult EvaluateWorldSurfelGi(
     GpuSurfelGiFrameUniforms     U,
     StructuredBuffer<float4>     SurfelGeometry,
     StructuredBuffer<uint>       SurfelGrid,
     StructuredBuffer<float4>     SurfelIrrRead,
-    RWStructuredBuffer<float4>   SurfelDepthAtlas,
+    SurfelDepthAtlasBufferType   SurfelDepthAtlas,
     float3                       P,
     float3                       ShadingN,
     float3                       GeomN,
@@ -754,15 +760,18 @@ SurfelGatherResult EvaluateWorldSurfelGi(
             float UEllipSq  = (TanDistSq + NormSc * NormSc) / max(1.0e-5, SRad * SRad);
             if (UEllipSq >= 1.0) continue;
 
+            float UEllip = sqrt(UEllipSq);
+            float OneMU  = 1.0 - UEllip;
+            float WEllip = (OneMU * OneMU) * (1.0 + 2.0 * UEllip);
+            float WNorm  = StrictOk ? smoothstep(0.08, 0.55, NAlign) : smoothstep(-0.28, 0.35, NAlign);
+            float WPre   = WEllip * WNorm;
+            if (WPre <= 1.0e-5) continue;
+
             // Deferred load 3: G2 (meta/instance) & SH1 Irradiance rows ONLY for contributing surfels
             float4 G2    = SurfelGeometry[GBase + 2u];
             uint   MetaW = asuint(G2.w);
             uint   SInst = MetaW >> 16u;
-
-            float UEllip = sqrt(UEllipSq);
-            float OneMU  = 1.0 - UEllip;
-            float WEllip = (OneMU * OneMU) * (1.0 + 2.0 * UEllip);
-            float WInst  = (SInst == ReceiverInst) ? 1.0 : 0.20;
+            float  WInst = (SInst == ReceiverInst) ? 1.0 : 0.20;
 
             // P2 4x4 Radial Depth Atlas visibility test (blocks light leaks across thin walls & 90-deg dividers!)
             float RadialVis = 1.0;
@@ -773,8 +782,7 @@ SurfelGatherResult EvaluateWorldSurfelGi(
                 RadialVis   = EvaluateSurfelMsm4Visibility(SurfelDepthAtlas[SIdx * 16u + Cell4], Dist, RawRad);
             }
 
-            float WNorm = StrictOk ? smoothstep(0.08, 0.55, NAlign) : smoothstep(-0.28, 0.35, NAlign);
-            float WBase = WEllip * WNorm * WInst * RadialVis;
+            float WBase = WPre * WInst * RadialVis;
             if (WBase <= 1.0e-5) continue;
 
             uint   IBase = SIdx * 4u;

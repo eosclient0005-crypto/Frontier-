@@ -10,6 +10,7 @@
 #define VOLK_IMPLEMENTATION
 #include "Engine/GeometricRaster/VulkanInterchange.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -501,14 +502,135 @@ bool VulkanInterchange::InitializeInterchange(
     }
 
     NextTimelineTick = 1ull;
+    InitializeSharedPipelineCache();
     return true;
+}
+
+void VulkanInterchange::InitializeSharedPipelineCache() noexcept
+{
+    if (LogicalDevice == VK_NULL_HANDLE || PhysicalAdapter == VK_NULL_HANDLE || SharedPipelineCache != VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    VkPhysicalDeviceProperties AdapterProps {};
+    vkGetPhysicalDeviceProperties(PhysicalAdapter, &AdapterProps);
+
+    char FileTag[96] {};
+    std::snprintf(FileTag, sizeof(FileTag), "FrontierVkPipelineCache_%08X_%08X.bin",
+        AdapterProps.vendorID, AdapterProps.deviceID);
+    std::error_code FsErr {};
+    const std::filesystem::path TempDir = std::filesystem::temp_directory_path(FsErr);
+    if (!FsErr && !TempDir.empty())
+    {
+        SharedPipelineCachePath = TempDir / FileTag;
+    }
+
+    std::vector<uint8_t> InitialBlob {};
+    if (!SharedPipelineCachePath.empty())
+    {
+        std::ifstream InStream(SharedPipelineCachePath, std::ios::binary | std::ios::ate);
+        if (InStream.good())
+        {
+            const std::streamsize ByteLen = InStream.tellg();
+            if (ByteLen >= static_cast<std::streamsize>(sizeof(VkPipelineCacheHeaderVersionOne)) &&
+                ByteLen <= static_cast<std::streamsize>(256ull * 1024ull * 1024ull))
+            {
+                InitialBlob.resize(static_cast<std::size_t>(ByteLen));
+                InStream.seekg(0, std::ios::beg);
+                if (InStream.read(reinterpret_cast<char*>(InitialBlob.data()), ByteLen))
+                {
+                    VkPipelineCacheHeaderVersionOne Header {};
+                    std::memcpy(&Header, InitialBlob.data(), sizeof(Header));
+                    const bool ValidHeader =
+                        Header.headerSize == sizeof(VkPipelineCacheHeaderVersionOne) &&
+                        Header.headerVersion == VK_PIPELINE_CACHE_HEADER_VERSION_ONE &&
+                        Header.vendorID == AdapterProps.vendorID &&
+                        Header.deviceID == AdapterProps.deviceID &&
+                        std::memcmp(Header.pipelineCacheUUID, AdapterProps.pipelineCacheUUID, VK_UUID_SIZE) == 0;
+                    if (!ValidHeader)
+                    {
+                        InitialBlob.clear();
+                    }
+                }
+                else
+                {
+                    InitialBlob.clear();
+                }
+            }
+        }
+    }
+
+    VkPipelineCacheCreateInfo CacheSpec {};
+    CacheSpec.sType           = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO;
+    CacheSpec.initialDataSize = InitialBlob.size();
+    CacheSpec.pInitialData    = InitialBlob.empty() ? nullptr : InitialBlob.data();
+    if (vkCreatePipelineCache(LogicalDevice, &CacheSpec, nullptr, &SharedPipelineCache) != VK_SUCCESS)
+    {
+        SharedPipelineCache = VK_NULL_HANDLE;
+    }
+}
+
+void VulkanInterchange::PersistSharedPipelineCache() const noexcept
+{
+    if (LogicalDevice == VK_NULL_HANDLE || SharedPipelineCache == VK_NULL_HANDLE || SharedPipelineCachePath.empty())
+    {
+        return;
+    }
+
+    std::size_t CacheBytes = 0u;
+    if (vkGetPipelineCacheData(LogicalDevice, SharedPipelineCache, &CacheBytes, nullptr) != VK_SUCCESS ||
+        CacheBytes < sizeof(VkPipelineCacheHeaderVersionOne))
+    {
+        return;
+    }
+
+    std::vector<uint8_t> CacheBlob(CacheBytes);
+    if (vkGetPipelineCacheData(LogicalDevice, SharedPipelineCache, &CacheBytes, CacheBlob.data()) != VK_SUCCESS ||
+        CacheBytes < sizeof(VkPipelineCacheHeaderVersionOne))
+    {
+        return;
+    }
+
+    std::error_code FsErr {};
+    const std::filesystem::path TempPath = SharedPipelineCachePath.string() + ".tmp";
+    {
+        std::ofstream OutStream(TempPath, std::ios::binary | std::ios::trunc);
+        if (!OutStream.good())
+        {
+            return;
+        }
+        OutStream.write(reinterpret_cast<const char*>(CacheBlob.data()), static_cast<std::streamsize>(CacheBytes));
+        if (!OutStream.good())
+        {
+            return;
+        }
+    }
+    std::filesystem::rename(TempPath, SharedPipelineCachePath, FsErr);
+    if (FsErr)
+    {
+        // Windows rename fails if destination already exists; fall back to copy-overwrite + remove tmp
+        std::error_code CopyErr {};
+        std::filesystem::copy_file(TempPath, SharedPipelineCachePath, std::filesystem::copy_options::overwrite_existing, CopyErr);
+        std::filesystem::remove(TempPath, FsErr);
+    }
 }
 
 void VulkanInterchange::TeardownInterchange() noexcept
 {
     if (LogicalDevice != VK_NULL_HANDLE)
     {
-        vkDeviceWaitIdle(LogicalDevice);
+        if (!DeviceLostObserved.load(std::memory_order_relaxed))
+        {
+            vkDeviceWaitIdle(LogicalDevice);
+        }
+        PersistSharedPipelineCache();
+        if (SharedPipelineCache != VK_NULL_HANDLE)
+        {
+            vkDestroyPipelineCache(LogicalDevice, SharedPipelineCache, nullptr);
+            SharedPipelineCache = VK_NULL_HANDLE;
+        }
+        SharedPipelineCachePath.clear();
         if (TimelineSyncHandle != VK_NULL_HANDLE)
         {
             vkDestroySemaphore(LogicalDevice, TimelineSyncHandle, nullptr);
@@ -522,6 +644,8 @@ void VulkanInterchange::TeardownInterchange() noexcept
         vkDestroyDevice(LogicalDevice, nullptr);
         LogicalDevice = VK_NULL_HANDLE;
     }
+    DeviceLostObserved.store(false, std::memory_order_relaxed);
+    LastSubmitResult.store(VK_SUCCESS, std::memory_order_relaxed);
 
     if (InstanceHandle != VK_NULL_HANDLE)
     {
@@ -996,6 +1120,194 @@ void VulkanInterchange::ReleaseImage2D(DeviceImageResource& Resource) const noex
     Resource.DepthPx  = 1u;
 }
 
+bool VulkanInterchange::AllocateImage2DGroupPooled(
+    std::span<const PooledImage2DRequest> Requests,
+    PooledMemoryPool&                     OutPool) const
+{
+    ReleasePooledMemoryPool(OutPool);
+    if (LogicalDevice == VK_NULL_HANDLE || Requests.empty())
+    {
+        return false;
+    }
+
+    struct PendingEntry
+    {
+        std::size_t          ReqIdx   = 0u;
+        VkImage              Image    = VK_NULL_HANDLE;
+        VkMemoryRequirements Req      {};
+        uint32_t             MemType  = UINT32_MAX;
+        VkDeviceSize         Offset   = 0ull;
+    };
+
+    std::vector<PendingEntry> Pending {};
+    Pending.reserve(Requests.size());
+
+    auto CleanupFailed = [&]()
+    {
+        for (const PendingEntry& E : Pending)
+        {
+            const auto& R = Requests[E.ReqIdx];
+            if (R.Target != nullptr)
+            {
+                if (R.Target->ViewHandle != VK_NULL_HANDLE)
+                {
+                    vkDestroyImageView(LogicalDevice, R.Target->ViewHandle, nullptr);
+                    R.Target->ViewHandle = VK_NULL_HANDLE;
+                }
+                R.Target->ImageHandle  = VK_NULL_HANDLE;
+                R.Target->MemoryHandle = VK_NULL_HANDLE;
+                R.Target->WidthPx      = 0u;
+                R.Target->HeightPx     = 0u;
+                R.Target->DepthPx      = 1u;
+            }
+            if (E.Image != VK_NULL_HANDLE)
+            {
+                vkDestroyImage(LogicalDevice, E.Image, nullptr);
+            }
+        }
+        ReleasePooledMemoryPool(OutPool);
+    };
+
+    // 1. Create all VkImages and query memory requirements
+    std::array<std::vector<std::size_t>, VK_MAX_MEMORY_TYPES> Buckets {};
+    for (std::size_t I = 0u; I < Requests.size(); ++I)
+    {
+        const PooledImage2DRequest& R = Requests[I];
+        if (R.Target == nullptr || R.WidthPx == 0u || R.HeightPx == 0u)
+        {
+            CleanupFailed();
+            return false;
+        }
+        *R.Target = {};
+        const uint32_t SafeMips = std::max(1u, R.MipLevels);
+
+        VkImageCreateInfo ImgSpec {};
+        ImgSpec.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+        ImgSpec.imageType     = VK_IMAGE_TYPE_2D;
+        ImgSpec.format        = R.Format;
+        ImgSpec.extent        = { R.WidthPx, R.HeightPx, 1u };
+        ImgSpec.mipLevels     = SafeMips;
+        ImgSpec.arrayLayers   = 1u;
+        ImgSpec.samples       = VK_SAMPLE_COUNT_1_BIT;
+        ImgSpec.tiling        = VK_IMAGE_TILING_OPTIMAL;
+        ImgSpec.usage         = R.UsageMask;
+        ImgSpec.sharingMode   = VK_SHARING_MODE_EXCLUSIVE;
+        ImgSpec.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+        PendingEntry Entry {};
+        Entry.ReqIdx = I;
+        if (vkCreateImage(LogicalDevice, &ImgSpec, nullptr, &Entry.Image) != VK_SUCCESS)
+        {
+            CleanupFailed();
+            return false;
+        }
+        vkGetImageMemoryRequirements(LogicalDevice, Entry.Image, &Entry.Req);
+        Entry.MemType = SelectMemoryTypeIndex(Entry.Req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+        if (Entry.MemType == UINT32_MAX || Entry.MemType >= VK_MAX_MEMORY_TYPES)
+        {
+            Pending.push_back(Entry);
+            CleanupFailed();
+            return false;
+        }
+        Buckets[Entry.MemType].push_back(Pending.size());
+        Pending.push_back(Entry);
+    }
+
+    // 2. Pack each memory-type bucket into ONE single VkDeviceMemory slab & bind all images
+    for (uint32_t MemType = 0u; MemType < VK_MAX_MEMORY_TYPES; ++MemType)
+    {
+        auto& List = Buckets[MemType];
+        if (List.empty()) continue;
+
+        VkDeviceSize Cursor = 0ull;
+        for (std::size_t PIdx : List)
+        {
+            PendingEntry& E     = Pending[PIdx];
+            const VkDeviceSize Align = std::max<VkDeviceSize>(E.Req.alignment, 4096ull);
+            Cursor   = (Cursor + Align - 1ull) & ~(Align - 1ull);
+            E.Offset = Cursor;
+            Cursor  += E.Req.size;
+        }
+
+        VkMemoryAllocateInfo AllocSpec {};
+        AllocSpec.sType           = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+        AllocSpec.allocationSize  = Cursor;
+        AllocSpec.memoryTypeIndex = MemType;
+
+        VkDeviceMemory Slab = VK_NULL_HANDLE;
+        const VkResult AllocRes = vkAllocateMemory(LogicalDevice, &AllocSpec, nullptr, &Slab);
+        if (AllocRes != VK_SUCCESS || Slab == VK_NULL_HANDLE)
+        {
+            std::fprintf(stderr, "[VulkanInterchange] ERROR: Pooled vkAllocateMemory(%llu bytes, memType=%u) failed (VkResult=%d)\n",
+                         static_cast<unsigned long long>(Cursor), MemType, static_cast<int>(AllocRes));
+            CleanupFailed();
+            return false;
+        }
+        OutPool.MemoryBlocks.push_back(Slab);
+        OutPool.TotalAllocatedBytes += static_cast<uint64_t>(Cursor);
+
+        for (std::size_t PIdx : List)
+        {
+            const PendingEntry& E = Pending[PIdx];
+            if (vkBindImageMemory(LogicalDevice, E.Image, Slab, E.Offset) != VK_SUCCESS)
+            {
+                CleanupFailed();
+                return false;
+            }
+        }
+    }
+
+    // 3. Create VkImageView for each sub-allocated image (MemoryHandle stays VK_NULL_HANDLE; owned by OutPool)
+    for (const PendingEntry& E : Pending)
+    {
+        const PooledImage2DRequest& R = Requests[E.ReqIdx];
+        const uint32_t SafeMips = std::max(1u, R.MipLevels);
+
+        VkImageViewCreateInfo ViewSpec {};
+        ViewSpec.sType                           = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+        ViewSpec.image                           = E.Image;
+        ViewSpec.viewType                        = VK_IMAGE_VIEW_TYPE_2D;
+        ViewSpec.format                          = R.Format;
+        ViewSpec.subresourceRange.aspectMask     = R.AspectMask;
+        ViewSpec.subresourceRange.baseMipLevel   = 0u;
+        ViewSpec.subresourceRange.levelCount     = SafeMips;
+        ViewSpec.subresourceRange.baseArrayLayer = 0u;
+        ViewSpec.subresourceRange.layerCount     = 1u;
+
+        VkImageView View = VK_NULL_HANDLE;
+        if (vkCreateImageView(LogicalDevice, &ViewSpec, nullptr, &View) != VK_SUCCESS)
+        {
+            CleanupFailed();
+            return false;
+        }
+        R.Target->ImageHandle  = E.Image;
+        R.Target->MemoryHandle = VK_NULL_HANDLE;
+        R.Target->ViewHandle   = View;
+        R.Target->ImageFormat  = R.Format;
+        R.Target->WidthPx      = R.WidthPx;
+        R.Target->HeightPx     = R.HeightPx;
+        R.Target->DepthPx      = 1u;
+    }
+
+    return true;
+}
+
+void VulkanInterchange::ReleasePooledMemoryPool(PooledMemoryPool& Pool) const noexcept
+{
+    if (LogicalDevice != VK_NULL_HANDLE)
+    {
+        for (VkDeviceMemory Slab : Pool.MemoryBlocks)
+        {
+            if (Slab != VK_NULL_HANDLE)
+            {
+                vkFreeMemory(LogicalDevice, Slab, nullptr);
+            }
+        }
+    }
+    Pool.MemoryBlocks.clear();
+    Pool.TotalAllocatedBytes = 0ull;
+}
+
 VkShaderModule VulkanInterchange::LoadShaderBinary(const std::filesystem::path& SpirvFilePath) const
 {
     std::ifstream Stream(SpirvFilePath, std::ios::binary | std::ios::ate);
@@ -1063,7 +1375,19 @@ void VulkanInterchange::FreeCommandBuffer(VkCommandBuffer CmdBuffer) const noexc
 
 uint64_t VulkanInterchange::DispatchCommandBufferAsync(VkCommandBuffer CmdBuffer)
 {
-    vkEndCommandBuffer(CmdBuffer);
+    if (LogicalDevice == VK_NULL_HANDLE || PrimaryQueue == VK_NULL_HANDLE || CmdBuffer == VK_NULL_HANDLE ||
+        DeviceLostObserved.load(std::memory_order_relaxed))
+    {
+        return 0ull;
+    }
+
+    const VkResult EndStatus = vkEndCommandBuffer(CmdBuffer);
+    if (EndStatus != VK_SUCCESS)
+    {
+        LastSubmitResult.store(EndStatus, std::memory_order_relaxed);
+        std::fprintf(stderr, "[VulkanInterchange] ERROR: vkEndCommandBuffer failed (VkResult=%d)\n", static_cast<int>(EndStatus));
+        return 0ull;
+    }
 
     const uint64_t SignalTick = NextTimelineTick++;
 
@@ -1080,12 +1404,35 @@ uint64_t VulkanInterchange::DispatchCommandBufferAsync(VkCommandBuffer CmdBuffer
     QueueDispatch.signalSemaphoreCount = 1u;
     QueueDispatch.pSignalSemaphores    = &TimelineSyncHandle;
 
-    vkQueueSubmit(PrimaryQueue, 1u, &QueueDispatch, VK_NULL_HANDLE);
+    const VkResult SubmitStatus = vkQueueSubmit(PrimaryQueue, 1u, &QueueDispatch, VK_NULL_HANDLE);
+    LastSubmitResult.store(SubmitStatus, std::memory_order_relaxed);
+    if (SubmitStatus != VK_SUCCESS)
+    {
+        --NextTimelineTick;
+        if (SubmitStatus == VK_ERROR_DEVICE_LOST)
+        {
+            DeviceLostObserved.store(true, std::memory_order_relaxed);
+        }
+        std::fprintf(stderr, "[VulkanInterchange] ERROR: vkQueueSubmit failed (VkResult=%d%s)\n",
+                     static_cast<int>(SubmitStatus),
+                     SubmitStatus == VK_ERROR_DEVICE_LOST ? " - VK_ERROR_DEVICE_LOST" :
+                     (SubmitStatus == VK_ERROR_OUT_OF_DEVICE_MEMORY ? " - VK_ERROR_OUT_OF_DEVICE_MEMORY" : ""));
+        return 0ull;
+    }
     return SignalTick;
 }
 
 bool VulkanInterchange::QueryTimelineReached(uint64_t TargetTimelineTick) const noexcept
 {
+    if (TargetTimelineTick == 0ull)
+    {
+        return true;
+    }
+    if (LogicalDevice == VK_NULL_HANDLE || TimelineSyncHandle == VK_NULL_HANDLE ||
+        DeviceLostObserved.load(std::memory_order_relaxed))
+    {
+        return false;
+    }
     uint64_t CurrentCounter = 0ull;
     VkResult Status         = VK_ERROR_UNKNOWN;
     if (UseKhrTimelineEntry && vkGetSemaphoreCounterValueKHR != nullptr)
@@ -1096,6 +1443,11 @@ bool VulkanInterchange::QueryTimelineReached(uint64_t TargetTimelineTick) const 
     {
         Status = vkGetSemaphoreCounterValue(LogicalDevice, TimelineSyncHandle, &CurrentCounter);
     }
+    if (Status == VK_ERROR_DEVICE_LOST)
+    {
+        DeviceLostObserved.store(true, std::memory_order_relaxed);
+        return false;
+    }
     return Status == VK_SUCCESS && CurrentCounter >= TargetTimelineTick;
 }
 
@@ -1103,6 +1455,11 @@ bool VulkanInterchange::AwaitTimelineTick(
     uint64_t TargetTimelineTick,
     uint64_t TimeoutNanoseconds) const noexcept
 {
+    if (TargetTimelineTick == 0ull || LogicalDevice == VK_NULL_HANDLE || TimelineSyncHandle == VK_NULL_HANDLE ||
+        DeviceLostObserved.load(std::memory_order_relaxed))
+    {
+        return false;
+    }
     VkSemaphoreWaitInfo WaitSpec {};
     WaitSpec.sType          = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO;
     WaitSpec.semaphoreCount = 1u;
@@ -1117,6 +1474,12 @@ bool VulkanInterchange::AwaitTimelineTick(
     else if (vkWaitSemaphores != nullptr)
     {
         Status = vkWaitSemaphores(LogicalDevice, &WaitSpec, TimeoutNanoseconds);
+    }
+    if (Status == VK_ERROR_DEVICE_LOST)
+    {
+        DeviceLostObserved.store(true, std::memory_order_relaxed);
+        std::fprintf(stderr, "[VulkanInterchange] ERROR: vkWaitSemaphores reported VK_ERROR_DEVICE_LOST (tick=%llu)\n",
+                     static_cast<unsigned long long>(TargetTimelineTick));
     }
     return Status == VK_SUCCESS;
 }

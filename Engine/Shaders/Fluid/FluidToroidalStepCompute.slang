@@ -44,8 +44,8 @@ public struct FluidToroidalSourceGpu
 
 public struct FluidActiveBoundsPod
 {
-    public int4 MinCell;
-    public int4 MaxCell;
+    public int MinCell[4];
+    public int MaxCell[4];
 };
 
 [[vk::binding(0, 0)]] ConstantBuffer<FluidToroidalUniformBlock>  uToroidal;
@@ -254,8 +254,12 @@ void ProjectVelocityToroidalEntry(uint3 dispatchId : SV_DispatchThreadID)
 //                              STAGE 3: FINE THERMO ADVECTION + ATOMIC ACTIVE BOUNDS
 //------------------------------------------------------------------------------------------------------------------------
 
-groupshared int3 sGroupMinCell;
-groupshared int3 sGroupMaxCell;
+groupshared int sGroupMinX;
+groupshared int sGroupMinY;
+groupshared int sGroupMinZ;
+groupshared int sGroupMaxX;
+groupshared int sGroupMaxY;
+groupshared int sGroupMaxZ;
 
 [shader("compute")]
 [numthreads(8, 8, 4)]
@@ -263,8 +267,12 @@ void AdvectThermoEntry(uint3 dispatchId : SV_DispatchThreadID, uint groupIndex :
 {
     if (groupIndex == 0u)
     {
-        sGroupMinCell = int3(0x7FFFFFFF, 0x7FFFFFFF, 0x7FFFFFFF);
-        sGroupMaxCell = int3(-0x7FFFFFFF, -0x7FFFFFFF, -0x7FFFFFFF);
+        sGroupMinX = 0x7FFFFFFF;
+        sGroupMinY = 0x7FFFFFFF;
+        sGroupMinZ = 0x7FFFFFFF;
+        sGroupMaxX = -0x7FFFFFFF;
+        sGroupMaxY = -0x7FFFFFFF;
+        sGroupMaxZ = -0x7FFFFFFF;
     }
     GroupMemoryBarrierWithGroupSync();
 
@@ -328,23 +336,23 @@ void AdvectThermoEntry(uint3 dispatchId : SV_DispatchThreadID, uint groupIndex :
 
     if (hasFuelOrSmoke)
     {
-        InterlockedMin(sGroupMinCell.x, int(dispatchId.x));
-        InterlockedMin(sGroupMinCell.y, int(dispatchId.y));
-        InterlockedMin(sGroupMinCell.z, int(dispatchId.z));
-        InterlockedMax(sGroupMaxCell.x, int(dispatchId.x));
-        InterlockedMax(sGroupMaxCell.y, int(dispatchId.y));
-        InterlockedMax(sGroupMaxCell.z, int(dispatchId.z));
+        InterlockedMin(sGroupMinX, int(dispatchId.x));
+        InterlockedMin(sGroupMinY, int(dispatchId.y));
+        InterlockedMin(sGroupMinZ, int(dispatchId.z));
+        InterlockedMax(sGroupMaxX, int(dispatchId.x));
+        InterlockedMax(sGroupMaxY, int(dispatchId.y));
+        InterlockedMax(sGroupMaxZ, int(dispatchId.z));
     }
     GroupMemoryBarrierWithGroupSync();
 
-    if (groupIndex == 0u && sGroupMinCell.x <= sGroupMaxCell.x)
+    if (groupIndex == 0u && sGroupMinX <= sGroupMaxX)
     {
-        InterlockedMin(gActiveBounds[0].MinCell.x, sGroupMinCell.x);
-        InterlockedMin(gActiveBounds[0].MinCell.y, sGroupMinCell.y);
-        InterlockedMin(gActiveBounds[0].MinCell.z, sGroupMinCell.z);
-        InterlockedMax(gActiveBounds[0].MaxCell.x, sGroupMaxCell.x);
-        InterlockedMax(gActiveBounds[0].MaxCell.y, sGroupMaxCell.y);
-        InterlockedMax(gActiveBounds[0].MaxCell.z, sGroupMaxCell.z);
+        InterlockedMin(gActiveBounds[0].MinCell[0], sGroupMinX);
+        InterlockedMin(gActiveBounds[0].MinCell[1], sGroupMinY);
+        InterlockedMin(gActiveBounds[0].MinCell[2], sGroupMinZ);
+        InterlockedMax(gActiveBounds[0].MaxCell[0], sGroupMaxX);
+        InterlockedMax(gActiveBounds[0].MaxCell[1], sGroupMaxY);
+        InterlockedMax(gActiveBounds[0].MaxCell[2], sGroupMaxZ);
     }
 }
 
