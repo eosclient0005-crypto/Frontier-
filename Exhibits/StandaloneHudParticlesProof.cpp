@@ -282,13 +282,71 @@ int main()
           "Write HudParticles/HudParticlesNitro3dProof.png");
 
     HudWorld.ResetMode(HudParticleDesignMode::BokehSplineWave);
+    HudWorld.SetBokehSplinePreset(4u);
     for (uint32_t S = 0u; S < 42u; ++S) HudWorld.StepSimulation(1.0f / 60.0f, { .ActiveMode = HudParticleDesignMode::BokehSplineWave, .SpeedNormalized = 0.8f });
     HudWorld.RenderToDisplayBuffer(false, false);
     HudWorld.RenderStandalone3dDisplayStage(StageBokehSplines, 960u, 480u, -12.0f, 5.0f);
     check(Frontier::Codecs::WriteLosslessRgba8PngFile(HudProofDir / "HudParticlesBokehSplines3dProof.png", 960u, 480u, StageBokehSplines),
           "Write HudParticles/HudParticlesBokehSplines3dProof.png");
 
-    // Compose 2x3 picker showcase sheet
+    // 5. Dedicated 960x540 high-resolution proofs matching all 5 uploaded reference aesthetics 1-to-1
+    StandaloneHudParticleWorld RefWorld;
+    RefWorld.Initialize(960u, 540u);
+    constexpr std::array<const char*, 5u> kRefFiles {{
+        "Ref1_RadialPortalSplines.png",
+        "Ref2_SilkWaveCurtain.png",
+        "Ref3_DiagonalStreakSplines.png",
+        "Ref4_CalligraphicArcSplines.png",
+        "Ref5_TealRollingWaveSplines.png",
+    }};
+    constexpr std::array<const char*, 5u> kRefTitles {{
+        "REF 1: RADIAL PORTAL SPLINES",
+        "REF 2: SILK WAVE CURTAIN",
+        "REF 3: DIAGONAL STREAK SPLINES",
+        "REF 4: CALLIGRAPHIC ARC SPLINES",
+        "REF 5: TEAL ROLLING WAVE",
+    }};
+
+    std::array<std::vector<uint8_t>, 6u> RefTiles {};
+    for (uint32_t R = 0u; R < 5u; ++R)
+    {
+        const HudParticleDesignMode M = (R == 0u) ? HudParticleDesignMode::GearShiftPulse : HudParticleDesignMode::BokehSplineWave;
+        RefWorld.ResetMode(M);
+        RefWorld.SetBokehSplinePreset(R);
+        for (uint32_t S = 0u; S < 38u; ++S)
+        {
+            HudInteractiveInput Cur {};
+            Cur.ActiveMode        = M;
+            Cur.SpeedNormalized   = 0.82f;
+            Cur.TriggerShiftPulse = (S == 2u && R == 0u);
+            RefWorld.StepSimulation(1.0f / 60.0f, Cur);
+        }
+        RefWorld.RenderToDisplayBuffer(false, false);
+        const auto Span = RefWorld.InspectDisplayRgba8();
+        check(Frontier::Codecs::WriteLosslessRgba8PngFile(HudProofDir / kRefFiles[R], 960u, 540u, Span),
+              kRefFiles[R]);
+
+        // Downsample 960x540 -> 640x280 (aspect-cropped/sampled) or render directly at 640x280 for the contact sheet
+        HudWorld.ResetMode(M);
+        HudWorld.SetBokehSplinePreset(R);
+        for (uint32_t S = 0u; S < 38u; ++S)
+        {
+            HudInteractiveInput Cur {};
+            Cur.ActiveMode      = M;
+            Cur.SpeedNormalized = 0.82f;
+            HudWorld.StepSimulation(1.0f / 60.0f, Cur);
+        }
+        HudWorld.RenderToDisplayBuffer(false, false);
+        const auto TileSpan = HudWorld.InspectDisplayRgba8();
+        RefTiles[R].assign(TileSpan.begin(), TileSpan.end());
+    }
+    RefWorld.ResetMode(HudParticleDesignMode::BokehSplineWave);
+    RefWorld.SetBokehSplinePreset(1u);
+    for (uint32_t S = 0u; S < 38u; ++S) RefWorld.StepSimulation(1.0f / 60.0f, { .ActiveMode = HudParticleDesignMode::BokehSplineWave });
+    RefWorld.RenderToDisplayBuffer(false, false);
+    RefWorld.RenderStandalone3dDisplayStage(RefTiles[5u], kTileW, kTileH, -13.0f, 6.0f);
+
+    // Compose 2x3 picker showcase sheet + 5-reference proof sheet
     constexpr uint32_t kPad    = 20u;
     constexpr uint32_t kHdrH   = 26u;
     constexpr uint32_t kSheetW = kPad * 3u + kTileW * 2u;
@@ -301,6 +359,20 @@ int main()
         Sheet[I + 2u] = 24u;
         Sheet[I + 3u] = 255u;
     }
+
+    std::vector<uint8_t> FiveRefSheet = Sheet;
+    for (uint32_t I = 0u; I < 6u; ++I)
+    {
+        const uint32_t Col = I % 2u;
+        const uint32_t Row = I / 2u;
+        const uint32_t X   = kPad + Col * (kTileW + kPad);
+        const uint32_t Y   = kPad + Row * (kTileH + kHdrH + kPad);
+        const char* Lbl    = (I < 5u) ? kRefTitles[I] : "6: 3D STAGE - SILK WAVE";
+        DrawLabel(FiveRefSheet, kSheetW, kSheetH, X + 4u, Y + 4u, Lbl, 160u, 232u, 255u);
+        BlitTile(FiveRefSheet, kSheetW, kSheetH, X, Y + kHdrH, RefTiles[I], kTileW, kTileH);
+    }
+    check(Frontier::Codecs::WriteLosslessRgba8PngFile(HudProofDir / "HudParticles5RefsSheet.png", kSheetW, kSheetH, FiveRefSheet),
+          "Write HudParticles/HudParticles5RefsSheet.png");
 
     constexpr std::array<const char*, 6u> kTitles {{
         "1: OS STARTUP WAKE",

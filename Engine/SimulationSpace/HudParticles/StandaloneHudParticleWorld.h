@@ -192,6 +192,8 @@ public:
     [[nodiscard]] HudParticleDesignMode             QueryActiveMode() const noexcept { return CurrentMode_; }
     [[nodiscard]] uint32_t                          QueryWidthPx() const noexcept { return WidthPx_; }
     [[nodiscard]] uint32_t                          QueryHeightPx() const noexcept { return HeightPx_; }
+    void                                            SetBokehSplinePreset(uint32_t Preset) noexcept { BokehSplinePreset_ = Preset % 5u; }
+    [[nodiscard]] uint32_t                          QueryBokehSplinePreset() const noexcept { return BokehSplinePreset_; }
 
     [[nodiscard]] static const char* ModeDisplayLabel(HudParticleDesignMode Mode) noexcept;
 
@@ -203,6 +205,7 @@ private:
     void SplatSubpixel(float X, float Y, float R, float G, float B, float A) noexcept;
     void SplatBokehDisc(float Cx, float Cy, float RadiusPx, float R, float G, float B, float Alpha, bool RingProfile) noexcept;
     void DrawAaLine(float X0, float Y0, float X1, float Y1, float R, float G, float B, float AlphaHead, float AlphaTail) noexcept;
+    void DrawThinFiberLine(float X0, float Y0, float X1, float Y1, float R, float G, float B, float AlphaHead, float AlphaTail, float HalfWidthPx = 0.0f) noexcept;
     void DrawPrismaticShockwaveCrest(bool DoubleWave) noexcept;
     void DrawBokehSplinesAndStreamlines(uint32_t Variant) noexcept;
     void DrawMinimalInteractiveStrip() noexcept;
@@ -220,6 +223,7 @@ private:
     uint32_t              BloomW_             = 0u;
     uint32_t              BloomH_             = 0u;
     uint32_t              ActiveCount_        = kMaxHudParticles;
+    uint32_t              BokehSplinePreset_  = 1u;
     HudParticleDesignMode CurrentMode_        = HudParticleDesignMode::InteractiveCluster;
     HudInteractiveInput   LastInput_          {};
     HudPerformanceTelemetry Telemetry_        {};
