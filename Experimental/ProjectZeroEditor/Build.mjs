@@ -15,7 +15,10 @@ const { build } = Require("esbuild");
 let Assets;
 let Fonts;
 
-if (fs.existsSync(path.join(Frontier, "EngineContent/Icons"))) {
+if (
+  fs.existsSync(path.join(Frontier, "EngineContent/Icons")) &&
+  fs.existsSync(path.join(Frontier, "EngineContent/Fonts/SunReference/DMSans-Light.ttf"))
+) {
   const { createCanvas, loadImage } = Require("@napi-rs/canvas");
   Assets = {
     Icons: {},
@@ -110,6 +113,37 @@ if (fs.existsSync(path.join(Frontier, "EngineContent/Icons"))) {
     ShaderBall: Embedded.ShaderBall,
     Notices: Embedded.Notices,
   };
+}
+
+const ForestBackdropPath = path.join(Folder, "Assets/ForestLedBackdrop.jpg");
+if (fs.existsSync(ForestBackdropPath)) {
+  Assets.ForestLedBackdrop =
+    "data:image/jpeg;base64," + fs.readFileSync(ForestBackdropPath).toString("base64");
+}
+const StadiumVistaPath = path.join(Folder, "Assets/StadiumVistaBackdrop.jpg");
+if (fs.existsSync(StadiumVistaPath)) {
+  Assets.StadiumVistaBackdrop =
+    "data:image/jpeg;base64," + fs.readFileSync(StadiumVistaPath).toString("base64");
+}
+const TRexSkeletonPath = path.join(Folder, "Assets/TRexSkeleton.rzs");
+if (fs.existsSync(TRexSkeletonPath)) {
+  Assets.TRexSkeleton = fs.readFileSync(TRexSkeletonPath).toString("base64");
+}
+const TRexBoneColorPath = path.join(Folder, "Assets/TRexBoneColor.jpg");
+if (fs.existsSync(TRexBoneColorPath)) {
+  Assets.TRexBoneColor =
+    "data:image/jpeg;base64," + fs.readFileSync(TRexBoneColorPath).toString("base64");
+}
+const FacetArchiveDir = path.join(Frontier, "Experimental/VehicleProvingGrounds/Archive");
+for (const [Key, File] of [
+  ["ControlVehicleBodyFacet", "ControlVehicleBody.facet"],
+  ["ControlVehicleTyreFacet", "ControlVehicleTyre.facet"],
+  ["ControlVehicleRimFacet", "ControlVehicleRim.facet"],
+]) {
+  const FacetPath = path.join(FacetArchiveDir, File);
+  if (fs.existsSync(FacetPath)) {
+    Assets[Key] = fs.readFileSync(FacetPath).toString("base64");
+  }
 }
 
 // Preserve the reference's document-wide CSS and control behaviour without restyling the current editor.

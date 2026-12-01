@@ -21,7 +21,7 @@ function Restore() {
           .filter((K) => Number.isFinite(S[K]))
           .map((K) => [K, S[K]]),
       ),
-      Metric: ["FPS", "Frame", "GPU", "Scene"].includes(S.Metric)
+      Metric: ["FPS", "Frame", "GPU", "Scene", "Vehicle"].includes(S.Metric)
         ? S.Metric
         : "FPS",
       View: ["both", "graph", "stats"].includes(S.View) ? S.View : "both",
@@ -39,6 +39,7 @@ export default function DiagnosticsCard({
   HiZ,
   Alias,
   PatchError,
+  DriveTelemetry,
   Close,
 }) {
   const Timing = useBrowserTiming(),
@@ -85,18 +86,23 @@ export default function DiagnosticsCard({
       ? Sample?.[Prefs.Metric]
       : Prefs.Metric === "Scene"
         ? Rows.length
-        : null,
+        : Prefs.Metric === "Vehicle"
+          ? DriveTelemetry?.SpeedKmh ?? 0
+          : null,
     Unit =
       Prefs.Metric === "FPS"
         ? "fps"
         : Prefs.Metric === "Frame" || Prefs.Metric === "GPU"
           ? "ms"
-          : "entries",
+          : Prefs.Metric === "Vehicle"
+            ? "km/h"
+            : "entries",
     Title = {
       FPS: "Browser frame rate",
       Frame: "Browser frame interval",
       GPU: "GPU timing",
       Scene: "Scene inventory",
+      Vehicle: "GRIT vehicle telemetry",
     }[Prefs.Metric];
   useEffect(() => {
     const Parent = Root.current.parentElement,
@@ -218,7 +224,46 @@ export default function DiagnosticsCard({
           ["Folders", Rows.filter((R) => R.Panel === "group").length],
           ["Constructed markers", Rows.filter((R) => R.Preview).length],
         ]
-      : [
+      : Prefs.Metric === "Vehicle"
+        ? [
+            [
+              "Engine / Boost",
+              DriveTelemetry
+                ? `${DriveTelemetry.EngineRpm} RPM · ${DriveTelemetry.BoostBar >= 0 ? "+" : ""}${DriveTelemetry.BoostBar.toFixed(2)} bar`
+                : "850 RPM · +0.00 bar",
+            ],
+            [
+              "Contact Mode",
+              DriveTelemetry
+                ? DriveTelemetry.WheelsInContact === 4
+                  ? "4-Wheel Tire Patch"
+                  : `Airborne (${DriveTelemetry.WheelsInContact}/4)`
+                : "Standby (Training Area)",
+            ],
+            [
+              "Surface / Grip",
+              DriveTelemetry
+                ? `${DriveTelemetry.SurfaceName} · μ ${DriveTelemetry.SurfaceGrip.toFixed(2)}`
+                : "Dry Asphalt · μ 1.08",
+            ],
+            [
+              "Aero Downforce",
+              DriveTelemetry ? `${Math.round(DriveTelemetry.DownforceN)} N` : "0 N",
+            ],
+            [
+              "Fuel / Tire Tread",
+              DriveTelemetry
+                ? `${DriveTelemetry.FuelPct.toFixed(1)}% · ${DriveTelemetry.TireTreadPct.toFixed(1)}%`
+                : "100.0% · 100.0%",
+            ],
+            [
+              "Assists",
+              DriveTelemetry
+                ? `ABS ${DriveTelemetry.AbsActive ? "ACT" : "On"} · TCS ${DriveTelemetry.TcsActive ? "ACT" : "On"} · ESC ${DriveTelemetry.EscActive ? "ACT" : "On"}`
+                : "ABS On · TCS On · ESC On",
+            ],
+          ]
+        : [
           ["Cull / Raster", "— / —"],
           ["Resolve / Lighting", "— / —"],
           ["Native renderer", "Not connected"],
@@ -278,6 +323,7 @@ export default function DiagnosticsCard({
             <option value="Frame">Frame interval / ms</option>
             <option value="GPU">GPU timing</option>
             <option value="Scene">Scene counts</option>
+            <option value="Vehicle">Vehicle telemetry</option>
           </select>
           <select
             aria-label="Diagnostics presentation"
@@ -301,7 +347,7 @@ export default function DiagnosticsCard({
                   "en",
                 )}
           </span>
-          {Value != null && Numeric && (
+          {Value != null && (Numeric || Prefs.Metric === "Vehicle") && (
             <span className="workspace-fraction">
               .{Value.toFixed(1).split(".")[1]}
             </span>
@@ -313,7 +359,11 @@ export default function DiagnosticsCard({
             ? "Measured requestAnimationFrame rate · not engine FPS or GPU execution time"
             : Prefs.Metric === "GPU"
               ? "Unavailable · HTML preview has no GPU telemetry or debug rendering."
-              : "Current scene records · not draw calls, triangles or memory usage."}
+              : Prefs.Metric === "Vehicle"
+                ? DriveTelemetry
+                  ? `G${DriveTelemetry.GearLabel} | ${DriveTelemetry.EngineRpm} RPM | ${DriveTelemetry.BoostBar >= 0 ? "+" : ""}${DriveTelemetry.BoostBar.toFixed(2)} bar | ${DriveTelemetry.WheelsInContact}/4 wheels`
+                  : "Switch to Training Area to drive and stream live GRIT 4-wheel telemetry."
+                : "Current scene records · not draw calls, triangles or memory usage."}
         </p>
         {Prefs.View !== "stats" &&
           (Numeric ? (
@@ -443,6 +493,20 @@ export default function DiagnosticsCard({
                   <span>—</span>No connected GPU timing source.
                   <small>No synthetic timing graph is shown.</small>
                 </>
+              ) : Prefs.Metric === "Vehicle" ? (
+                <div className="debug-scene-bars">
+                  {[
+                    ["RPM", Math.min(7200, DriveTelemetry?.EngineRpm ?? 850), 7200, `${DriveTelemetry?.EngineRpm ?? 850}`],
+                    ["Grip", Math.round((DriveTelemetry?.SurfaceGrip ?? 1.08) * 100), 120, `μ ${(DriveTelemetry?.SurfaceGrip ?? 1.08).toFixed(2)}`],
+                    ["Wheels", DriveTelemetry?.WheelsInContact ?? 4, 4, `${DriveTelemetry?.WheelsInContact ?? 4}/4`],
+                  ].map(([Name, Val, MaxVal, Label]) => (
+                    <div key={Name}>
+                      <span>{Name}</span>
+                      <meter min="0" max={MaxVal} value={Val} />
+                      <b>{Label}</b>
+                    </div>
+                  ))}
+                </div>
               ) : (
                 <div className="debug-scene-bars">
                   {[
