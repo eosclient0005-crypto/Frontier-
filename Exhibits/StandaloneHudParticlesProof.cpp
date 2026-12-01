@@ -170,10 +170,10 @@ int main()
     Display3D.HeightMeters    = 0.24f;
 
     HudInteractiveInput Input {};
-    // Aim ray directly at chip #3 (Sport Mode: U~0.43, V~0.91)
+    // Aim ray directly at chip #3 (Sport Mode: U~0.36, V~0.91)
     const HudVec3 RayOrigin { 0.0f, 0.0f, 0.0f };
     const HudVec3 TargetSport {
-        Display3D.OriginWorld.X + 0.43f * Display3D.WidthMeters,
+        Display3D.OriginWorld.X + 0.36f * Display3D.WidthMeters,
         Display3D.OriginWorld.Y,
         Display3D.OriginWorld.Z + (1.0f - 0.91f) * Display3D.HeightMeters
     };
@@ -192,22 +192,22 @@ int main()
     const auto TransBuf = HudWorld.InspectDisplayRgba8();
     check(TransBuf[3u] == 0u, "Transparent windshield HUD buffer has alpha=0 in empty corner");
 
-    // 3. Sustained 240-frame performance benchmark across all 5 designs (proving zero 0.5 FPS stall)
+    // 3. Sustained 240-frame performance benchmark across all 6 designs (proving zero 0.5 FPS stall)
     double TotalMs = 0.0;
     double WorstMs = 0.0;
     for (uint32_t Frame = 0u; Frame < 240u; ++Frame)
     {
-        const HudParticleDesignMode M = static_cast<HudParticleDesignMode>((Frame / 48u) % 5u);
+        const HudParticleDesignMode M = static_cast<HudParticleDesignMode>((Frame / 40u) % 6u);
         HudInteractiveInput StepIn {};
         StepIn.ActiveMode        = M;
         StepIn.PointerActive     = true;
         StepIn.PointerU          = 0.5f + 0.25f * std::sin(static_cast<float>(Frame) * 0.08f);
         StepIn.PointerV          = 0.45f + 0.12f * std::cos(static_cast<float>(Frame) * 0.06f);
-        StepIn.PointerClicked    = (Frame % 48u == 4u);
+        StepIn.PointerClicked    = (Frame % 40u == 4u);
         StepIn.SpeedNormalized   = 0.72f;
         StepIn.RpmNormalized     = 0.78f;
         StepIn.NitroCharge01     = 0.90f;
-        StepIn.TriggerShiftPulse = (M == HudParticleDesignMode::GearShiftPulse && Frame % 48u == 1u);
+        StepIn.TriggerShiftPulse = (M == HudParticleDesignMode::GearShiftPulse && Frame % 40u == 1u);
         StepIn.TriggerShiftUpshift = true;
 
         HudWorld.StepSimulation(1.0f / 60.0f, StepIn);
@@ -221,7 +221,7 @@ int main()
                 AvgMs, 1000.0 / std::max(1.0e-4, AvgMs), WorstMs);
     check(AvgMs < 5.0, "Average frame cost < 5.0 ms (200+ FPS standalone budget)");
 
-    // 4. Render crisp showcase tiles for all 5 HUD particle designs + 3D tilted display stage
+    // 4. Render crisp showcase tiles for all 6 HUD particle designs + 3D tilted display stages
     const std::filesystem::path ExhibitsDir =
         std::filesystem::exists("Exhibits") ? std::filesystem::path("Exhibits") : std::filesystem::path(FRONTIER_REPO_ROOT_DIR) / "Exhibits";
     const std::filesystem::path HudProofDir = ExhibitsDir / "HudParticles";
@@ -260,27 +260,13 @@ int main()
                 { .SpeedNormalized = 0.98f, .RpmNormalized = 0.95f, .NitroCharge01 = 1.0f }, 36u);
 
     captureMode(4u, HudParticleDesignMode::GearShiftPulse,
-                { .SpeedNormalized = 0.82f, .RpmNormalized = 0.92f, .GearNumber = 4, .TriggerShiftUpshift = true }, 18u);
+                { .SpeedNormalized = 0.82f, .RpmNormalized = 0.92f, .GearNumber = 4, .TriggerShiftUpshift = true }, 28u);
 
-    // Tile 5: 3D tilted display stage (Interactive Cluster projected onto a tilted 3D cockpit/windshield glass plane)
-    HudWorld.ResetMode(HudParticleDesignMode::InteractiveCluster);
-    for (uint32_t S = 0u; S < 40u; ++S)
-    {
-        HudInteractiveInput In {};
-        In.ActiveMode     = HudParticleDesignMode::InteractiveCluster;
-        In.PointerActive  = true;
-        In.PointerU       = 0.58f;
-        In.PointerV       = 0.44f;
-        In.PointerClicked = (S == 36u);
-        In.RpmNormalized  = 0.78f;
-        In.HeadParallaxX  = 0.25f;
-        HudWorld.StepSimulation(1.0f / 60.0f, In);
-    }
-    HudWorld.RenderToDisplayBuffer(false, false);
-    HudWorld.RenderStandalone3dDisplayStage(Tiles[5u], kTileW, kTileH, -15.0f, 7.0f);
+    captureMode(5u, HudParticleDesignMode::BokehSplineWave,
+                { .SpeedNormalized = 0.78f, .RpmNormalized = 0.82f }, 42u);
 
     // Save individual tilted 3D previews + 2x3 visual picker contact sheet
-    std::vector<uint8_t> StageStartup, StageNitro;
+    std::vector<uint8_t> StageStartup, StageNitro, StageBokehSplines;
     HudWorld.ResetMode(HudParticleDesignMode::OsStartupWake);
     for (uint32_t S = 0u; S < 36u; ++S) HudWorld.StepSimulation(1.0f / 60.0f, { .ActiveMode = HudParticleDesignMode::OsStartupWake, .RpmNormalized = 0.6f });
     HudWorld.RenderToDisplayBuffer(false, false);
@@ -295,7 +281,14 @@ int main()
     check(Frontier::Codecs::WriteLosslessRgba8PngFile(HudProofDir / "HudParticlesNitro3dProof.png", 960u, 480u, StageNitro),
           "Write HudParticles/HudParticlesNitro3dProof.png");
 
-    // Compose 2x3 picker showcase sheet (1088 x 816)
+    HudWorld.ResetMode(HudParticleDesignMode::BokehSplineWave);
+    for (uint32_t S = 0u; S < 42u; ++S) HudWorld.StepSimulation(1.0f / 60.0f, { .ActiveMode = HudParticleDesignMode::BokehSplineWave, .SpeedNormalized = 0.8f });
+    HudWorld.RenderToDisplayBuffer(false, false);
+    HudWorld.RenderStandalone3dDisplayStage(StageBokehSplines, 960u, 480u, -12.0f, 5.0f);
+    check(Frontier::Codecs::WriteLosslessRgba8PngFile(HudProofDir / "HudParticlesBokehSplines3dProof.png", 960u, 480u, StageBokehSplines),
+          "Write HudParticles/HudParticlesBokehSplines3dProof.png");
+
+    // Compose 2x3 picker showcase sheet
     constexpr uint32_t kPad    = 20u;
     constexpr uint32_t kHdrH   = 26u;
     constexpr uint32_t kSheetW = kPad * 3u + kTileW * 2u;
@@ -314,8 +307,8 @@ int main()
         "2: INTERACTIVE CLUSTER",
         "3: SPORT MODE ENGAGE",
         "4: NITRO BOOST SURGE",
-        "5: GEAR SHIFT PULSE",
-        "6: 3D DISPLAY STAGE",
+        "5: RADIAL BOKEH SPLINES",
+        "6: GROWING SPLINE WAVE",
     }};
 
     for (uint32_t I = 0u; I < 6u; ++I)

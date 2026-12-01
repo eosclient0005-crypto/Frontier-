@@ -27,8 +27,9 @@ enum class HudParticleDesignMode : uint8_t
     OsStartupWake      = 0u, // [-] - Nebula Curl Vortex & Bokeh Depth-of-Field Cloud (Design 1: warm amber core + ice-blue curl sheets)
     InteractiveCluster = 1u, // [-] - Interactive Curl-Noise Vortex & Bokeh Cloud with live pointer swirl & focus probe
     SportModeEngage    = 2u, // [-] - Prismatic Diagonal Beam Shockwave & Jagged Electric Discharge Crest (Design 2)
-    NitroBoostSurge    = 3u, // [-] - High-Energy Spectral Warp Shockfront + Dense Branching Fractal Lightning Arcs
-    GearShiftPulse     = 4u, // [-] - Kinetic Curl-Bokeh Vortex Burst + Electric Arc Pulse
+    NitroBoostSurge    = 3u, // [-] - 3D Object-Wrapped Bow Shock + Prismatic Bokeh-Tipped Streamlines
+    GearShiftPulse     = 4u, // [-] - Shockwave-Pulsing Radial Fiber-Optic Splines & Bokeh Portal
+    BokehSplineWave    = 5u, // [-] - Continuously Growing 3D Fiber-Optic Wave Splines & Luminous Bokeh Tips
     Count
 };
 
@@ -40,7 +41,8 @@ enum class HudButtonZoneId : uint8_t
     ModeSport          = 3u,
     ModeNitro          = 4u,
     ModeGearShift      = 5u,
-    TriggerPulse       = 6u,
+    ModeBokehSpline    = 6u,
+    TriggerPulse       = 7u,
     Count
 };
 
@@ -202,6 +204,7 @@ private:
     void SplatBokehDisc(float Cx, float Cy, float RadiusPx, float R, float G, float B, float Alpha, bool RingProfile) noexcept;
     void DrawAaLine(float X0, float Y0, float X1, float Y1, float R, float G, float B, float AlphaHead, float AlphaTail) noexcept;
     void DrawPrismaticShockwaveCrest(bool DoubleWave) noexcept;
+    void DrawBokehSplinesAndStreamlines(uint32_t Variant) noexcept;
     void DrawMinimalInteractiveStrip() noexcept;
     void ApplySeparableBloom(float BloomGain) noexcept;
 

@@ -51,8 +51,9 @@
   <div class="sub">
     <span class="badge">Branch: arena/84689abe-frontier</span>
     <span class="badge amber">ForceFields::CurlNoise + Optical DoF Bokeh</span>
-    <span class="badge">-36&deg; Prismatic Shockwave + 3D Object-Wrapped Nitro Bow Shock</span>
-    <span class="badge">4.562 ms / frame (~219 FPS) · 71/71 Templates Pass</span>
+    <span class="badge">-36&deg; Prismatic Shockwave + 3D Object-Wrapped Nitro</span>
+    <span class="badge">Shockwave Radial Splines + Growing Fiber Wave</span>
+    <span class="badge">4.880 ms / frame (~205 FPS) · 71/71 Templates Pass</span>
   </div>
 
   <div class="card">
@@ -72,15 +73,21 @@
   </div>
 
   <div class="card">
-    <h2>Interactive Live Sandbox — Move Pointer to Swirl Curl Sheets / Click to Pulse</h2>
+    <h2>3D Windshield Stage — Continuously Growing Bokeh Spline Wave (<code>Exhibits/HudParticles/HudParticlesBokehSplines3dProof.png</code>)</h2>
+    <img src="./HudParticlesBokehSplines3dProof.png" alt="HudParticlesBokehSplines3dProof" />
+  </div>
+
+  <div class="card">
+    <h2>Interactive Live Sandbox — Move Pointer to Swirl / Click to Pulse Shockwave</h2>
     <canvas id="hudCanvas" width="1024" height="448"></canvas>
     <div class="chips">
       <button class="chip amber active" data-mode="0">1: OS STARTUP WAKE (CURL NEBULA)</button>
       <button class="chip amber" data-mode="1">2: INTERACTIVE CLUSTER (DOF BOKEH)</button>
       <button class="chip" data-mode="2">3: SPORT MODE ENGAGE (SHOCKWAVE)</button>
       <button class="chip" data-mode="3">4: NITRO BOOST SURGE (3D OBJECT WRAP)</button>
-      <button class="chip amber" data-mode="4">5: GEAR SHIFT PULSE (VORTEX)</button>
-      <button class="chip" id="pulseBtn">TRIGGER PULSE / SHIFT</button>
+      <button class="chip" data-mode="4">5: RADIAL BOKEH SPLINES (SHOCKWAVE)</button>
+      <button class="chip" data-mode="5">6: GROWING SPLINE WAVE (BOKEH FIBERS)</button>
+      <button class="chip amber" id="pulseBtn">TRIGGER SHOCKWAVE PULSE</button>
     </div>
   </div>
 </div>
@@ -207,15 +214,104 @@ function frame() {
   pulse = Math.max(0, pulse - dt * 1.2);
   const shock = (mode === 2);
   const wrap3d = (mode === 3);
+  const radialSp = (mode === 4);
+  const waveSp = (mode === 5);
 
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = (shock || wrap3d) ? 'rgba(6, 8, 16, 0.42)' : 'rgba(16, 20, 28, 0.35)';
+  ctx.fillStyle = (shock || wrap3d || radialSp || waveSp) ? 'rgba(6, 8, 16, 0.42)' : 'rgba(16, 20, 28, 0.35)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.globalCompositeOperation = 'lighter';
   const camDist = 2.15, fov = canvas.width * 0.45;
   const ang = -0.63;
   const tx = Math.cos(ang), ty = Math.sin(ang), nx = -ty, ny = tx;
+
+  if (radialSp) {
+    const shockR0 = (t * 1.15 + pulse * 0.45) % 1.85;
+    const shockR1 = (shockR0 + 0.92) % 1.85;
+    const cosT = Math.cos(-0.40), sinT = Math.sin(-0.40);
+    for (let s = 0; s < 160; s++) {
+      const seedP = ((s * 2654435761) >>> 0) / 4294967296;
+      const theta = (s / 160) * Math.PI * 2;
+      const grow = 0.35 + 0.65 * Math.min(1, ((t * 0.36 + seedP) % 1) / 0.82);
+      const maxLen = (0.78 + 0.72 * ((s * 0.381966) % 1)) * grow;
+      const zLayer = -0.65 + seedP * 1.40;
+      ctx.beginPath();
+      let tipX = 0, tipY = 0, tipZ = 0, has = false;
+      for (let k = 0; k <= 18; k++) {
+        const u = k / 18;
+        const r = 0.21 + u * maxLen;
+        const sw = 0.08 * Math.sin(u * 4.5 + seedP * 6.28 - t * 1.9) * u;
+        const ex = (0.23 + u * maxLen * 1.15) * Math.cos(theta + sw);
+        const ey = (0.145 + u * maxLen * 0.72) * Math.sin(theta + sw);
+        const wx = ex * cosT - ey * sinT, wy = ex * sinT + ey * cosT, wz = zLayer * (0.3 + 0.7 * u);
+        const d = camDist - wz;
+        if (d <= 0.2) continue;
+        const sx = canvas.width * 0.5 + (wx * fov) / d;
+        const sy = canvas.height * 0.5 - (wy * fov) / d;
+        if (!has) { ctx.moveTo(sx, sy); has = true; } else ctx.lineTo(sx, sy);
+        tipX = sx; tipY = sy; tipZ = wz;
+      }
+      const dW = Math.min(Math.abs((0.21 + maxLen) - shockR0), Math.abs((0.21 + maxLen) - shockR1));
+      const swBoost = 1 + (1.4 + pulse) * Math.exp(-dW * dW * 16);
+      ctx.strokeStyle = '#67d4ff';
+      ctx.globalAlpha = Math.min(0.85, 0.28 * swBoost);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      if (has) {
+        ctx.fillStyle = '#d4f3ff';
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, Math.max(1.5, Math.min(5.2, 1.6 + Math.abs(tipZ) * 4.2)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1.0;
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+    return;
+  }
+
+  if (waveSp) {
+    const shockX = -1.55 + ((t * 1.32 + pulse * 0.6) % 3.25);
+    for (let f = 0; f < 150; f++) {
+      const zBase = -0.68 + (f / 149) * 1.78;
+      const ph = ((f * 2654435761) >>> 0) / 4294967296;
+      const growT = 0.28 + 0.72 * Math.min(1, ((t * 0.28 + ph) % 1) / 0.85);
+      const xSpan = 2.95 * growT;
+      ctx.beginPath();
+      let tipX = 0, tipY = 0, tipZ = 0, has = false;
+      for (let k = 0; k <= 20; k++) {
+        const u = k / 20;
+        const wx = -1.55 + u * xSpan;
+        const wy = (0.24 * Math.sin(wx * 2.2 + zBase * 1.95 - t * 0.95) + 0.11 * Math.cos(wx * 4.35 - zBase * 2.6 + t * 1.35)) - 0.12 + zBase * 0.20;
+        const wz = zBase + 0.06 * Math.sin(wx * 2 + ph * 6.28);
+        const d = camDist - wz;
+        if (d <= 0.2) continue;
+        const sx = canvas.width * 0.5 + (wx * fov) / d;
+        const sy = canvas.height * 0.5 - (wy * fov) / d;
+        if (!has) { ctx.moveTo(sx, sy); has = true; } else ctx.lineTo(sx, sy);
+        tipX = sx; tipY = sy; tipZ = wz;
+      }
+      const dS = Math.abs((-1.55 + xSpan) - shockX);
+      const swBoost = 1 + (1.4 + pulse) * Math.exp(-dS * dS * 6.5);
+      ctx.strokeStyle = (f % 23 === 0) ? '#9af764' : '#3be0ff';
+      ctx.globalAlpha = Math.min(0.85, 0.26 * swBoost);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      if (has) {
+        ctx.fillStyle = (f % 23 === 0) ? '#dcff9c' : '#d8f6ff';
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, Math.max(1.5, Math.min(5.5, 1.5 + Math.abs(tipZ) * 4.4)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1.0;
+    ctx.globalCompositeOperation = 'source-over';
+    requestAnimationFrame(frame);
+    return;
+  }
 
   for (let i = 0; i < N; i++) {
     const p = P[i];
