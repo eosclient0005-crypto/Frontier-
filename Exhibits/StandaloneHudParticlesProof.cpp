@@ -159,7 +159,7 @@ int main()
     };
 
     StandaloneHudParticleWorld HudWorld;
-    HudWorld.Initialize(512u, 224u);
+    HudWorld.Initialize(640u, 280u);
 
     // 1. Verify standalone 3D display ray-plane intersection & interactive chip switching
     HudDisplaySurface3D Display3D {};
@@ -225,8 +225,8 @@ int main()
     const std::filesystem::path ExhibitsDir =
         std::filesystem::exists("Exhibits") ? std::filesystem::path("Exhibits") : std::filesystem::path(FRONTIER_REPO_ROOT_DIR) / "Exhibits";
 
-    constexpr uint32_t kTileW = 512u;
-    constexpr uint32_t kTileH = 224u;
+    constexpr uint32_t kTileW = 640u;
+    constexpr uint32_t kTileH = 280u;
     std::array<std::vector<uint8_t>, 6u> Tiles {};
 
     auto captureMode = [&](uint32_t Slot, HudParticleDesignMode Mode, const HudInteractiveInput& In, uint32_t Steps)
@@ -282,15 +282,15 @@ int main()
     HudWorld.ResetMode(HudParticleDesignMode::OsStartupWake);
     for (uint32_t S = 0u; S < 36u; ++S) HudWorld.StepSimulation(1.0f / 60.0f, { .ActiveMode = HudParticleDesignMode::OsStartupWake, .RpmNormalized = 0.6f });
     HudWorld.RenderToDisplayBuffer(false, true);
-    HudWorld.RenderStandalone3dDisplayStage(StageStartup, 768u, 384u, -13.0f, 6.0f);
-    check(Frontier::Codecs::WriteLosslessRgba8PngFile(ExhibitsDir / "HudParticlesStartup3dProof.png", 768u, 384u, StageStartup),
+    HudWorld.RenderStandalone3dDisplayStage(StageStartup, 960u, 480u, -13.0f, 6.0f);
+    check(Frontier::Codecs::WriteLosslessRgba8PngFile(ExhibitsDir / "HudParticlesStartup3dProof.png", 960u, 480u, StageStartup),
           "Write HudParticlesStartup3dProof.png");
 
     HudWorld.ResetMode(HudParticleDesignMode::NitroBoostSurge);
     for (uint32_t S = 0u; S < 36u; ++S) HudWorld.StepSimulation(1.0f / 60.0f, { .ActiveMode = HudParticleDesignMode::NitroBoostSurge, .NitroCharge01 = 1.0f });
     HudWorld.RenderToDisplayBuffer(false, true);
-    HudWorld.RenderStandalone3dDisplayStage(StageNitro, 768u, 384u, 13.0f, 6.0f);
-    check(Frontier::Codecs::WriteLosslessRgba8PngFile(ExhibitsDir / "HudParticlesNitro3dProof.png", 768u, 384u, StageNitro),
+    HudWorld.RenderStandalone3dDisplayStage(StageNitro, 960u, 480u, 13.0f, 6.0f);
+    check(Frontier::Codecs::WriteLosslessRgba8PngFile(ExhibitsDir / "HudParticlesNitro3dProof.png", 960u, 480u, StageNitro),
           "Write HudParticlesNitro3dProof.png");
 
     // Compose 2x3 picker showcase sheet (1088 x 816)

@@ -64,8 +64,8 @@ struct HudDisplaySurface3D
     float    WidthMeters     = 0.56f;               // [m]   - Physical 3D display width
     float    HeightMeters    = 0.24f;               // [m]   - Physical 3D display height
     float    CurvatureMeters = 1.40f;               // [m]   - Subtle cylindrical cluster wrap (0 = flat windshield HUD)
-    uint32_t WidthPx         = 512u;                // [px]  - Offscreen display surface width (capped for <0.5 ms budget)
-    uint32_t HeightPx        = 224u;                // [px]  - Offscreen display surface height
+    uint32_t WidthPx         = 640u;                // [px]  - Offscreen display surface width (capped for <4 ms CPU / <0.1 ms GPU)
+    uint32_t HeightPx        = 280u;                // [px]  - Offscreen display surface height
 };
 
 struct HudDisplayRayHit
@@ -142,9 +142,9 @@ struct HudPerformanceTelemetry
 class StandaloneHudParticleWorld
 {
 public:
-    static constexpr uint32_t kMaxHudParticles = 1400u;
-    static constexpr uint32_t kDefaultWidthPx  = 512u;
-    static constexpr uint32_t kDefaultHeightPx = 224u;
+    static constexpr uint32_t kMaxHudParticles = 3600u;
+    static constexpr uint32_t kDefaultWidthPx  = 640u;
+    static constexpr uint32_t kDefaultHeightPx = 280u;
 
     StandaloneHudParticleWorld() noexcept;
 
@@ -194,16 +194,23 @@ public:
 private:
     void SeedParticlesForMode(HudParticleDesignMode Mode) noexcept;
     void RespawnParticle(uint32_t Index, uint32_t SeedBase) noexcept;
-    void SplatAdditivePixel(int32_t X, int32_t Y, float R, float G, float B, float A, bool TransparentBg) noexcept;
-    void DrawSoftParticleStreak(float X0, float Y0, float X1, float Y1, float RadiusPx, float R, float G, float B, float Alpha, bool TransparentBg) noexcept;
-    void DrawChipOverlay(bool TransparentBg) noexcept;
+    void SplatSubpixel(float X, float Y, float R, float G, float B, float A) noexcept;
+    void DrawAaLine(float X0, float Y0, float X1, float Y1, float R, float G, float B, float AlphaHead, float AlphaTail) noexcept;
+    void DrawAaThickArc(float Cx, float Cy, float RadiusPx, float StartRad, float EndRad, float ThicknessPx, float R, float G, float B, float Alpha) noexcept;
+    void DrawVectorHudText(float X0, float Y0, float HeightPx, std::string_view Text, float R, float G, float B, float Alpha) noexcept;
+    void DrawHudVectorChrome() noexcept;
+    void ApplySeparableBloom() noexcept;
 
     std::array<HudParticleRecord, kMaxHudParticles> Particles_ {};
     std::vector<uint8_t>                            FrameRgba8_ {};
-    std::vector<float>                              AccumRgb_ {}; // preallocated linear HDR scratch (3 floats/px)
+    std::vector<float>                              AccumRgb_   {}; // preallocated linear HDR scratch (3 floats/px)
+    std::vector<float>                              BloomA_     {}; // quarter-res separable Gaussian bloom scratch
+    std::vector<float>                              BloomB_     {}; // quarter-res separable Gaussian bloom scratch
 
     uint32_t              WidthPx_            = kDefaultWidthPx;
     uint32_t              HeightPx_           = kDefaultHeightPx;
+    uint32_t              BloomW_             = 0u;
+    uint32_t              BloomH_             = 0u;
     uint32_t              ActiveCount_        = kMaxHudParticles;
     HudParticleDesignMode CurrentMode_        = HudParticleDesignMode::InteractiveCluster;
     HudInteractiveInput   LastInput_          {};
