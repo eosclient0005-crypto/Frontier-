@@ -855,6 +855,35 @@ frontier_compile_fluid_slang_shader(FluidOverlayRasterization.slang       Debris
 frontier_compile_fluid_slang_shader(FluidOverlayRasterization.slang       GizmoLineVertexEntry       vertex   FluidGizmoLine.vert.spv)
 frontier_compile_fluid_slang_shader(FluidOverlayRasterization.slang       OverlayColourFragmentEntry fragment FluidOverlayColour.frag.spv)
 
+function(frontier_compile_hudparticles_slang_shader SLANG_REL_PATH ENTRY_NAME SHADER_UNIT OUT_SPV_NAME)
+    set(IN_SLANG "${CMAKE_SOURCE_DIR}/Engine/Shaders/HudParticles/${SLANG_REL_PATH}")
+    set(OUT_SPV "${FRONTIER_COMPILED_SHADER_DIR}/${OUT_SPV_NAME}")
+    add_custom_command(
+        OUTPUT "${OUT_SPV}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${FRONTIER_COMPILED_SHADER_DIR}"
+        COMMAND "${FRONTIER_SLANGC_BIN}" "${IN_SLANG}"
+            -I "${CMAKE_SOURCE_DIR}/Engine/Shaders/HudParticles"
+            -target spirv
+            -profile spirv_1_3
+            -emit-spirv-directly
+            -fvk-use-entrypoint-name
+            -matrix-layout-row-major
+            ${FRONTIER_SLANG_SPIRV_OPT_FLAG}
+            -entry "${ENTRY_NAME}"
+            -stage "${SHADER_UNIT}"
+            -o "${OUT_SPV}"
+        DEPENDS
+            "${IN_SLANG}"
+        COMMENT "[Slang] Compiling HudParticles/${SLANG_REL_PATH} (${SHADER_UNIT}:${ENTRY_NAME}) -> ${OUT_SPV_NAME}"
+        VERBATIM
+    )
+    set(FRONTIER_SPV_OUTPUTS ${FRONTIER_SPV_OUTPUTS} "${OUT_SPV}" PARENT_SCOPE)
+endfunction()
+
+frontier_compile_hudparticles_slang_shader(HudParticleDisplayCompute.slang ClearAccumEntry     compute HudParticleClear.comp.spv)
+frontier_compile_hudparticles_slang_shader(HudParticleDisplayCompute.slang UpdateAndSplatEntry compute HudParticleUpdateSplat.comp.spv)
+frontier_compile_hudparticles_slang_shader(HudParticleDisplayCompute.slang ResolveDisplayEntry compute HudParticleResolve.comp.spv)
+
 function(frontier_compile_deformable_slang_shader SLANG_REL_PATH ENTRY_NAME SHADER_UNIT OUT_SPV_NAME)
     set(IN_SLANG "${CMAKE_SOURCE_DIR}/Engine/Shaders/Deformable/${SLANG_REL_PATH}")
     set(OUT_SPV "${FRONTIER_COMPILED_SHADER_DIR}/${OUT_SPV_NAME}")
@@ -1334,6 +1363,7 @@ set(FRONTIER_ENGINE_SOURCES
     Engine/SimulationSpace/Fluid/FluidVolumeRenderer.cpp
     Engine/SimulationSpace/Fluid/FluidSimulationPostOverlay.cpp
     Engine/SimulationSpace/Fluid/FluidPresetRegistry.cpp
+    Engine/SimulationSpace/HudParticles/StandaloneHudParticleWorld.cpp
     Engine/SimulationSpace/Deformable/TetrahedralSolidBuilder.cpp
     Engine/SimulationSpace/Deformable/ConflictColorPartitioner.cpp
     Engine/SimulationSpace/Deformable/NeoHookeanTetSolver.cpp
@@ -1712,6 +1742,7 @@ if(BUILD_TESTING)
     frontier_register_exhibit(ParticleGpuPhysicsValidation              Exhibits/ParticleGpuPhysicsValidation.cpp)
     frontier_register_exhibit(FluidSolverValidation                     Exhibits/FluidSolverValidation.cpp)
     frontier_register_exhibit(SimulationCodecValidation                 Exhibits/SimulationCodecValidation.cpp)
+    frontier_register_exhibit(StandaloneHudParticlesProof               Exhibits/StandaloneHudParticlesProof.cpp)
     frontier_register_exhibit(DeformableSolverValidation                Exhibits/DeformableSolverValidation.cpp)
     frontier_register_exhibit(VertexMotionAtlasValidation               Exhibits/VertexMotionAtlasValidation.cpp)
     frontier_register_exhibit(DeformableIntegrationValidation           Exhibits/DeformableIntegrationValidation.cpp)
