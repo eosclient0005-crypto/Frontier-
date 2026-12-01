@@ -113,10 +113,11 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
     float timeSec  = uHud.TimeModeRes.x;
     uint  mode     = uint(uHud.TimeModeRes.z + 0.5);
     float pulseAmp = clamp(uHud.PointerState.w / 0.70, 0.0, 1.0);
-    bool  shock    = (mode == 2u);
-    bool  wrap3d   = (mode == 3u);
-    bool  radialSp = (mode == 4u);
-    bool  waveSp   = (mode == 5u);
+    uint  splinePreset = uHud.SurfaceDims.w & 7u;
+    bool  shock        = (mode == 2u);
+    bool  wrap3d       = (mode == 3u);
+    bool  gearShift    = (mode == 4u);
+    bool  bokehSpl     = (mode == 5u);
 
     const float3 hullR    = float3(0.78, 0.29, 0.37);
     const float3 aeroFlow = normalize(float3(0.96, -0.10, 0.12));
@@ -125,40 +126,59 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
     float3 pos = rec.PositionAge.xyz;
     float3 vel = rec.VelocityLife.xyz;
 
-    if (radialSp)
+    if (bokehSpl)
     {
-        float rad = length(pos.xy);
-        if (rec.PositionAge.w >= rec.VelocityLife.w || rad > 1.75)
+        if (splinePreset == 0u)
         {
-            rec.PositionAge.w = 0.02;
-            float u = frac(float(idx) * 0.6180339887 + timeSec * 0.29);
-            float a = u * 6.2831853;
-            float r0 = 0.23 + frac(u * 19.3) * 0.15;
-            float rx = r0 * cos(a) * 1.15;
-            float ry = r0 * sin(a) * 0.72;
-            pos = float3(rx * cos(-0.40) - ry * sin(-0.40), rx * sin(-0.40) + ry * cos(-0.40), (frac(u * 41.7) - 0.5) * 1.45);
+            // Ref 1: Tilted 3D flared iris funnel (+41 deg roll, +0.56 yaw)
+            float rad = length(pos.xy);
+            if (rec.PositionAge.w >= rec.VelocityLife.w || rad > 1.75)
+            {
+                rec.PositionAge.w = 0.02;
+                float u = frac(float(idx) * 0.6180339887 + timeSec * 0.26);
+                float a = u * 6.2831853;
+                float lx = 0.235 * cos(a);
+                float ly = 0.235 * sin(a) * 0.90;
+                float rx = lx * cos(0.72) - ly * sin(0.72);
+                float ry = lx * sin(0.72) + ly * cos(0.72);
+                pos = float3(rx * cos(0.56), ry, -rx * sin(0.56));
+            }
+            float3 dir = normalize(float3(pos.xy, pos.z * 0.65 + 0.35));
+            float  spd = (0.48 + pulseAmp * 0.85) * (0.75 + uHud.TelemetryNorm.x * 0.90);
+            vel += (dir * spd + ComputeCurlField(pos * 1.45) * 0.18 - vel) * (6.0 * dt);
         }
-        float3 curl = ComputeCurlField(pos * 1.25) * 0.35;
-        float  expV = (0.38 + pulseAmp * 0.95) * (0.75 + uHud.TelemetryNorm.x * 0.90);
-        float3 dir  = normalize(float3(pos.xy, pos.z * 0.4));
-        vel += (dir * expV + curl - vel) * (5.5 * dt);
-    }
-    else if (waveSp)
-    {
-        if (rec.PositionAge.w >= rec.VelocityLife.w || pos.x > 1.58)
+        else if (splinePreset == 3u)
         {
-            rec.PositionAge.w = 0.02;
-            float u = frac(float(idx) * 0.6180339887 + timeSec * 0.23);
-            float sz = -0.68 + frac(u * 17.9) * 1.65;
-            pos.x = -1.52 + 0.18 * frac(u * 31.1);
-            pos.z = sz;
-            pos.y = 0.22 * sin(pos.x * 2.25 + sz * 1.9 + timeSec * 0.75) - 0.12 + sz * 0.20;
+            // Ref 4: Sweeping silver-emerald C-cradle harp
+            if (rec.PositionAge.w >= rec.VelocityLife.w || pos.x > 1.55)
+            {
+                rec.PositionAge.w = 0.02;
+                float u = frac(float(idx) * 0.6180339887 + timeSec * 0.24);
+                float ang = 2.55 + u * 3.55;
+                pos = float3(-0.04 + 1.28 * cos(ang), 0.04 + 0.84 * sin(ang), (frac(u * 23.7) - 0.5) * 0.72);
+            }
+            float3 tang = normalize(float3(-pos.y * 1.35, pos.x * 0.65 + 0.25, 0.08));
+            float  spd  = (0.72 + 0.45 * rec.ColorSizeSeed.w) * (1.0 + pulseAmp * 0.65);
+            vel += (tang * spd - vel) * (6.5 * dt);
         }
-        float slope = 0.22 * 2.25 * cos(pos.x * 2.25 + pos.z * 1.9 + timeSec * 0.75);
-        float spd   = (0.62 + 0.48 * rec.ColorSizeSeed.w) * (0.75 + uHud.TelemetryNorm.x * 0.90) * (1.0 + pulseAmp * 0.55);
-        vel.x += (spd - vel.x) * (6.0 * dt);
-        vel.y += (spd * slope * 0.65 - vel.y) * (6.0 * dt);
-        vel.z *= (1.0 - 2.0 * dt);
+        else
+        {
+            // Refs 2, 3, 5: Silk wave / diagonal streak / teal rolling wave spline carriers
+            if (rec.PositionAge.w >= rec.VelocityLife.w || pos.x > 1.65)
+            {
+                rec.PositionAge.w = 0.02;
+                float u = frac(float(idx) * 0.6180339887 + timeSec * 0.25);
+                float sz = -0.68 + frac(u * 17.9) * 1.85;
+                pos.x = -1.65 + 0.20 * frac(u * 31.1);
+                pos.z = sz;
+                pos.y = 0.22 * sin(pos.x * 2.15 + sz * 1.9 - timeSec * 0.85) - 0.18 + sz * 0.24;
+            }
+            float slope = 0.22 * 2.15 * cos(pos.x * 2.15 + pos.z * 1.9 - timeSec * 0.85);
+            float spd   = (0.68 + 0.48 * rec.ColorSizeSeed.w) * (0.75 + uHud.TelemetryNorm.x * 0.90) * (1.0 + pulseAmp * 0.55);
+            vel.x += (spd - vel.x) * (6.0 * dt);
+            vel.y += (spd * slope * 0.65 - vel.y) * (6.0 * dt);
+            vel.z *= (1.0 - 2.0 * dt);
+        }
     }
     else if (wrap3d)
     {
@@ -213,8 +233,8 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
             pos *= 0.35;
         }
         float3 curl = ComputeCurlField(pos * 1.25) * 0.42 + ComputeCurlField(pos * 2.65) * 0.18;
-        float  turb = (mode == 4u) ? (0.85 + pulseAmp * 1.35) : (0.62 * (0.70 + uHud.TelemetryNorm.y * 0.95));
-        float  spin = (mode == 4u) ? (((uHud.SurfaceDims.z > 0u) ? 1.0 : -1.0) * (0.45 + pulseAmp * 1.45)) : 0.16;
+        float  turb = gearShift ? (0.85 + pulseAmp * 1.35) : (0.62 * (0.70 + uHud.TelemetryNorm.y * 0.95));
+        float  spin = gearShift ? (((uHud.SurfaceDims.z > 0u) ? 1.0 : -1.0) * (0.45 + pulseAmp * 1.45)) : 0.16;
         float3 tgtVel = float3(
             curl.x * turb - pos.z * spin + pos.x * 0.055,
             curl.y * turb + pos.y * 0.036,
@@ -247,7 +267,7 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
 
     uint  w        = uHud.SurfaceDims.x;
     uint  h        = uHud.SurfaceDims.y;
-    float camDist  = 2.15;
+    float camDist  = (bokehSpl) ? 3.20 : 2.15;
     float depth    = camDist - pos.z;
     if (depth <= 0.20)
     {
@@ -263,25 +283,30 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
     float env      = sin(lifeT * 3.14159265);
     float3 rgb     = rec.ColorSizeSeed.rgb;
 
-    if (radialSp || waveSp)
+    if (bokehSpl)
     {
-        float shockBoost = 1.0 + (1.5 + pulseAmp) * exp(-pow(frac(timeSec * 0.85) - length(pos.xy) * 0.5, 2.0) * 18.0);
-        float rad = clamp(1.2 + abs(pos.z) * 4.8, 1.2, 6.2);
+        // Razor-thin fiber-optic trail + tiny pinpoint jewel tip head (matching DrawThinFiberLine + SplatBokehDisc)
+        float shockBoost = 1.0 + (1.25 + pulseAmp) * exp(-pow(frac(timeSec * 0.85) - length(pos.xy) * 0.5, 2.0) * 24.0);
+        float2 tailPx = float2(-vel.x, vel.y) * 22.0 * invD;
+        for (int k = 1; k <= 8; ++k)
+        {
+            float tf = float(k) / 8.0;
+            float2 p = float2(sx, sy) + tailPx * tf;
+            AccumulatePixel(int(floor(p.x)), int(floor(p.y)), w, h, rgb, env * (0.28 * (1.0 - tf * 0.8)) * shockBoost);
+        }
+        float rad = clamp(0.85 + abs(pos.z) * 1.45, 0.85, 2.65);
         int rI = int(ceil(rad));
         int cx = int(floor(sx));
         int cy = int(floor(sy));
-        float enrg = (env * 0.52 * shockBoost) / (1.0 + rad * rad * 0.38);
-        bool ring = ((idx % 7u) == 0u) && (rad >= 2.6);
+        float enrg = (env * 0.72 * shockBoost) / (1.0 + rad * rad * 0.35);
         for (int oy = -rI; oy <= rI; ++oy)
         {
             for (int ox = -rI; ox <= rI; ++ox)
             {
                 float d = length(float2(float(ox), float(oy))) / rad;
                 if (d >= 1.0) continue;
-                float shape = ring
-                    ? (0.24 + 0.76 * smoothstep(0.50, 0.78, d) * (1.0 - smoothstep(0.86, 1.0, d)))
-                    : ((1.0 - smoothstep(0.45, 1.0, d)) * (0.68 + 0.32 * (1.0 - d * d)));
-                AccumulatePixel(cx + ox, cy + oy, w, h, rgb, enrg * shape);
+                float shape = (1.0 - smoothstep(0.35, 1.0, d)) * (0.72 + 0.28 * (1.0 - d * d));
+                AccumulatePixel(cx + ox, cy + oy, w, h, rgb * 1.35, enrg * shape);
             }
         }
     }

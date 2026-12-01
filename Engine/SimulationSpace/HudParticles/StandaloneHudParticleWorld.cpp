@@ -1358,27 +1358,41 @@ void StandaloneHudParticleWorld::DrawBokehSplinesAndStreamlines(uint32_t Variant
 
     if (Variant == 0u)
     {
-        // Ref 1 (2ea3900dfc2ac403840587d6ec00a95d): Dark tilted elliptic portal + 360 hair-thin curl-waved fibers + shockwave pulse + tiny crisp bokeh heads
-        const uint32_t kSplines = (WidthPx_ > 720u) ? 360u : 210u;
-        const uint32_t kSegs    = (WidthPx_ > 720u) ? 28u  : 18u;
-        constexpr float kTilt   = -0.44f;
-        const float CosT = std::cos(kTilt);
-        const float SinT = std::sin(kTilt);
+        // Ref 1 (2ea3900dfc2ac403840587d6ec00a95d): 3D tilted flared funnel/iris of coherent wavy blue fibers, crisp sharp navy oval rim, foreground DoF streaks & bokeh
+        const uint32_t kSplines = (WidthPx_ > 720u) ? 400u : 220u;
+        const uint32_t kSegs    = (WidthPx_ > 720u) ? 30u  : 20u;
 
-        const float ShockR0 = std::fmod(ClockSeconds_ * 1.10f + PulseAmp * 0.45f, 2.05f);
-        const float ShockR1 = std::fmod(ShockR0 + 1.02f, 2.05f);
+        // 3D iris orientation: tilted +41 deg roll (bottom-left to top-right major axis) and +0.56 rad yaw (right side flares toward camera)
+        constexpr float kRoll   = 0.72f;
+        constexpr float kYaw    = 0.56f;
+        constexpr float kIrisR  = 0.235f;
+        constexpr float kIrisEy = 0.90f;
+        const float CosR = std::cos(kRoll), SinR = std::sin(kRoll);
+        const float CosY = std::cos(kYaw),  SinY = std::sin(kYaw);
+
+        const float ShockR0 = std::fmod(ClockSeconds_ * 0.95f + PulseAmp * 0.45f, 1.55f);
+        const float ShockR1 = std::fmod(ShockR0 + 0.78f, 1.55f);
+
+        auto orientIris3D = [&](float Lx, float Ly, float Lz, float& Wx, float& Wy, float& Wz) noexcept
+        {
+            // Roll in XY plane, then Yaw around Y so right side approaches camera (+Z) and left recedes (-Z)
+            const float Rx = Lx * CosR - Ly * SinR;
+            const float Ry = Lx * SinR + Ly * CosR;
+            Wx = Rx * CosY + Lz * SinY;
+            Wy = Ry;
+            Wz = -Rx * SinY + Lz * CosY;
+        };
 
         for (uint32_t S = 0u; S < kSplines; ++S)
         {
             const uint32_t Seed   = S * 173u + 31u;
-            const float    Theta  = (static_cast<float>(S) / static_cast<float>(kSplines)) * kTwoPi + (Hash01(Seed + 3u) - 0.5f) * 0.024f;
-            const float    ZLayer = -0.62f + Hash01(Seed + 7u) * 1.44f;
+            const float    Theta  = (static_cast<float>(S) / static_cast<float>(kSplines)) * kTwoPi + (Hash01(Seed + 3u) - 0.5f) * 0.015f;
             const float    Phase  = Hash01(Seed + 11u);
-            const float    Grow   = 0.56f + 0.44f * SmoothStep(0.0f, 0.85f, std::fmod(ClockSeconds_ * 0.28f + Phase, 1.0f));
-            const float    MaxLen = (1.05f + 1.10f * Hash01(Seed + 19u)) * Grow;
-            const float    AmpW1  = 0.065f + 0.085f * Hash01(Seed + 23u);
-            const float    Freq1  = 3.8f + 3.2f * Hash01(Seed + 29u);
-            const float    DofBlur = std::max(0.0f, std::fabs(ZLayer) - 0.26f) * 1.05f * ResScale;
+            const float    Grow   = 0.68f + 0.32f * SmoothStep(0.0f, 0.85f, std::fmod(ClockSeconds_ * 0.26f + Phase, 1.0f));
+            // Organic varied outer reach so the right perimeter flares irregularly rather than a hard circle
+            const float    MaxT   = (0.48f + 0.86f * std::pow(Hash01(Seed + 19u), 0.75f)) * Grow;
+            const float    CosTh  = std::cos(Theta);
+            const float    SinTh  = std::sin(Theta);
 
             float PrevSx = 0.0f, PrevSy = 0.0f;
             bool  HasPrev = false;
@@ -1386,15 +1400,20 @@ void StandaloneHudParticleWorld::DrawBokehSplinesAndStreamlines(uint32_t Variant
 
             for (uint32_t K = 0u; K <= kSegs; ++K)
             {
-                const float T    = static_cast<float>(K) / static_cast<float>(kSegs);
-                const float R    = 0.23f + T * MaxLen;
-                const float Swrl = AmpW1 * std::sin(T * Freq1 + Phase * kTwoPi - ClockSeconds_ * 1.5f) * SmoothStep(0.0f, 0.35f, T);
-                const float Ang  = Theta + Swrl;
-                const float Ex   = (0.245f + T * MaxLen * 1.24f) * std::cos(Ang);
-                const float Ey   = (0.155f + T * MaxLen * 0.82f) * std::sin(Ang);
-                const float Wx   = Ex * CosT - Ey * SinT;
-                const float Wy   = Ex * SinT + Ey * CosT;
-                const float Wz   = ZLayer * (0.18f + 0.82f * T) + 0.06f * std::sin(T * 4.5f + Theta * 2.0f);
+                const float T = (static_cast<float>(K) / static_cast<float>(kSegs)) * MaxT;
+                const float R = kIrisR + T * 1.12f;
+                const float RimRamp = SmoothStep(0.0f, 0.22f, T);
+
+                // Coherent shared fabric ripple across adjacent strands (zero at T=0 so inner rim stays razor-clean)
+                const float WaveA  = 0.072f * RimRamp * std::sin(T * 6.8f + Theta * 2.0f - ClockSeconds_ * 1.3f);
+                const float WaveB  = 0.036f * RimRamp * std::cos(T * 12.5f - Theta * 3.0f + Phase * 1.4f);
+                const float Lx     = R * (CosTh - SinTh * (WaveA * 0.65f));
+                const float Ly     = R * (SinTh + CosTh * (WaveA * 0.65f)) * kIrisEy;
+                // Funnel flares forward (+Lz) as T grows, exact 0 at T=0 so inner rim sits cleanly on the tilted plane
+                const float Lz     = 0.78f * std::pow(T, 1.18f) + WaveB * 1.4f;
+
+                float Wx = 0.0f, Wy = 0.0f, Wz = 0.0f;
+                orientIris3D(Lx, Ly, Lz, Wx, Wy, Wz);
 
                 float Sx = 0.0f, Sy = 0.0f, InvD = 0.0f;
                 if (!project3D(Wx, Wy, Wz, Sx, Sy, InvD))
@@ -1403,24 +1422,29 @@ void StandaloneHudParticleWorld::DrawBokehSplinesAndStreamlines(uint32_t Variant
                     continue;
                 }
 
-                const float DWave0 = std::fabs(R - ShockR0);
-                const float DWave1 = std::fabs(R - ShockR1);
-                const float Shock  = 1.0f + (1.25f + PulseAmp * 1.15f) * (std::exp(-DWave0 * DWave0 * 44.0f) + 0.65f * std::exp(-DWave1 * DWave1 * 44.0f));
+                // Shallow DoF: focal plane near Wz ~ 0.14; foreground right-flaring fibers widen smoothly
+                const float DofBlur = std::max(0.0f, std::fabs(Wz - 0.14f) - 0.22f) * 1.75f * ResScale;
+
+                const float DWave0 = std::fabs(T - ShockR0);
+                const float DWave1 = std::fabs(T - ShockR1);
+                const float Shock  = 1.0f + (1.25f + PulseAmp * 1.1f) * (std::exp(-DWave0 * DWave0 * 48.0f) + 0.65f * std::exp(-DWave1 * DWave1 * 48.0f));
 
                 if (HasPrev)
                 {
-                    const float RootIn = SmoothStep(0.03f, 0.22f, T);
-                    const float TipOut = 1.0f - 0.34f * T;
-                    const float Alpha  = (0.095f + 0.19f * Hash01(Seed + 37u)) * RootIn * TipOut * Shock / (1.0f + DofBlur * 0.65f);
-                    const float Cr = 0.16f + 0.30f * (Shock - 1.0f);
-                    const float Cg = 0.66f + 0.38f * T;
-                    const float Cb = 1.38f;
-                    DrawThinFiberLine(PrevSx, PrevSy, Sx, Sy, Cr, Cg, Cb, Alpha, Alpha * 0.90f, DofBlur * 0.55f);
+                    const float Alpha = (0.14f + 0.22f * Hash01(Seed + 37u)) * (1.0f - 0.26f * ClampF(T, 0.0f, 1.25f)) * Shock / (1.0f + DofBlur * 0.72f);
+                    const float Cr = 0.12f + 0.34f * (Shock - 1.0f);
+                    const float Cg = 0.62f + 0.38f * (1.0f - ClampF(T * 0.45f, 0.0f, 0.8f));
+                    const float Cb = 1.32f;
+                    DrawThinFiberLine(PrevSx, PrevSy, Sx, Sy, Cr, Cg, Cb, Alpha, Alpha * 0.92f, DofBlur * 0.65f);
 
-                    if ((K == 5u || K == 11u || K == 18u) && (S % 2u == 0u) && Shock > 1.32f)
+                    // Dense tiny glowing beads right around the crisp inner iris rim & along shockwave
+                    const bool InnerRimBead = (K >= 1u && K <= 6u) && ((S + K) % 3u == 0u) && Hash01(Seed + K * 17u) > 0.35f;
+                    const bool ShockBead    = (K > 6u) && (Shock > 1.38f) && ((S + K) % 4u == 0u);
+                    if (InnerRimBead || ShockBead)
                     {
-                        const float BeadR = (0.72f + 0.48f * Hash01(Seed + K)) * ResScale + DofBlur * 0.70f;
-                        SplatBokehDisc(Sx, Sy, BeadR, 0.72f, 1.30f, 1.75f, 0.42f * (Shock - 1.0f) / (1.0f + DofBlur * 0.4f), false);
+                        const float BeadR = (InnerRimBead ? (0.85f + 0.55f * Hash01(Seed + K)) : (0.72f + 0.45f * Hash01(Seed + K))) * ResScale + DofBlur * 0.55f;
+                        const float BeadA = (InnerRimBead ? 0.78f : 0.50f * (Shock - 1.0f)) / (1.0f + DofBlur * 0.45f);
+                        SplatBokehDisc(Sx, Sy, BeadR, 0.78f, 1.32f, 1.75f, BeadA, false);
                     }
                 }
                 PrevSx = Sx; PrevSy = Sy; HasPrev = true;
@@ -1430,29 +1454,33 @@ void StandaloneHudParticleWorld::DrawBokehSplinesAndStreamlines(uint32_t Variant
 
             if (HasPrev)
             {
-                const float FgDof  = std::max(0.0f, -TipZ - 0.18f) * 3.1f;
-                const float TipRad = (0.82f + 0.48f * Hash01(Seed + 51u) + FgDof) * ResScale;
-                const float TipAlp = (FgDof > 0.8f) ? 0.36f : 0.74f;
-                SplatBokehDisc(TipSx, TipSy, TipRad, 0.82f, 1.38f, 1.82f, TipAlp, false);
+                const float FgDof  = std::max(0.0f, TipZ - 0.34f) * 2.8f;
+                const float TipRad = (0.82f + 0.45f * Hash01(Seed + 51u) + FgDof) * ResScale;
+                const float TipAlp = (FgDof > 0.7f) ? 0.42f : 0.76f;
+                SplatBokehDisc(TipSx, TipSy, TipRad, 0.80f, 1.36f, 1.80f, TipAlp, false);
             }
         }
 
-        // Crisp dark elliptic portal absorption mask so the center void stays clean & non-blown-out
-        const int32_t MaskRx = static_cast<int32_t>(std::ceil(0.28f * FovScale / CamDist));
-        const int32_t Cx0 = static_cast<int32_t>(HalfW - ParX * FovScale / CamDist);
-        const int32_t Cy0 = static_cast<int32_t>(HalfH + ParY * FovScale / CamDist);
-        for (int32_t Py = std::max(0, Cy0 - MaskRx); Py <= std::min(static_cast<int32_t>(HeightPx_) - 1, Cy0 + MaskRx); ++Py)
+        // Subpixel-exact tilted 3D ellipse mask matching the inner iris rim (projected at Wz=0)
+        const float InvCam = FovScale / CamDist;
+        const float ScreenCx = HalfW - ParX * InvCam;
+        const float ScreenCy = HalfH + ParY * InvCam;
+        const float MaxAxisPx = kIrisR * InvCam + 6.0f;
+        const int32_t Bound = static_cast<int32_t>(std::ceil(MaxAxisPx));
+        for (int32_t Py = std::max(0, static_cast<int32_t>(ScreenCy) - Bound); Py <= std::min(static_cast<int32_t>(HeightPx_) - 1, static_cast<int32_t>(ScreenCy) + Bound); ++Py)
         {
-            const float Dy = static_cast<float>(Py - Cy0) / (FovScale / CamDist);
-            for (int32_t Px = std::max(0, Cx0 - MaskRx); Px <= std::min(static_cast<int32_t>(WidthPx_) - 1, Cx0 + MaskRx); ++Px)
+            const float WyWorld = -((static_cast<float>(Py) + 0.5f) - ScreenCy) / InvCam;
+            for (int32_t Px = std::max(0, static_cast<int32_t>(ScreenCx) - Bound); Px <= std::min(static_cast<int32_t>(WidthPx_) - 1, static_cast<int32_t>(ScreenCx) + Bound); ++Px)
             {
-                const float Dx = static_cast<float>(Px - Cx0) / (FovScale / CamDist);
-                const float Ex = (Dx * CosT - Dy * SinT) / 0.235f;
-                const float Ey = (Dx * SinT + Dy * CosT) / 0.148f;
-                const float Er = std::sqrt(Ex * Ex + Ey * Ey);
-                if (Er < 1.05f)
+                const float WxWorld = ((static_cast<float>(Px) + 0.5f) - ScreenCx) / InvCam;
+                const float Rx = WxWorld / CosY;
+                const float Ry = WyWorld;
+                const float Lx = ( Rx * CosR + Ry * SinR) / kIrisR;
+                const float Ly = (-Rx * SinR + Ry * CosR) / (kIrisR * kIrisEy);
+                const float Er = std::sqrt(Lx * Lx + Ly * Ly);
+                if (Er < 1.02f)
                 {
-                    const float Keep = SmoothStep(0.84f, 1.05f, Er);
+                    const float Keep = SmoothStep(0.96f, 1.02f, Er);
                     const std::size_t Off = (static_cast<std::size_t>(Py) * WidthPx_ + static_cast<std::size_t>(Px)) * 3u;
                     AccumRgb_[Off + 0u] *= Keep;
                     AccumRgb_[Off + 1u] *= Keep;
@@ -1620,74 +1648,172 @@ void StandaloneHudParticleWorld::DrawBokehSplinesAndStreamlines(uint32_t Variant
     }
     else if (Variant == 3u)
     {
-        // Ref 4 (5265fca7aede28555c70583ff03bc2da): Two graceful calligraphic sweeping 3D spline ribbons + small glowing bokeh heads
-        constexpr uint32_t kRibbons = 2u;
-        const uint32_t kFibers      = (WidthPx_ > 720u) ? 120u : 84u;
-        const uint32_t kSegs        = (WidthPx_ > 720u) ? 32u  : 24u;
-        const float ShockT = std::fmod(ClockSeconds_ * 0.85f + PulseAmp * 0.5f, 1.35f);
+        // Ref 4 (5265fca7aede28555c70583ff03bc2da): Canvas-wide airy silver-emerald calligraphic C-cradle + outward wing flare + left upward plume + cream DoF bokeh tips
+        const uint32_t kMainFibers = (WidthPx_ > 720u) ? 210u : 130u;
+        const uint32_t kHookFibers = (WidthPx_ > 720u) ? 72u  : 46u;
+        const uint32_t kSegs       = (WidthPx_ > 720u) ? 34u  : 24u;
+        const float ShockT = std::fmod(ClockSeconds_ * 0.78f + PulseAmp * 0.5f, 1.35f);
 
-        for (uint32_t R = 0u; R < kRibbons; ++R)
+        // 1. Wide canvas-spanning sweeping C-cradle: enters softly from upper-left, cradles bottom belly, flares open & upward toward right edge
+        for (uint32_t F = 0u; F < kMainFibers; ++F)
         {
-            for (uint32_t F = 0u; F < kFibers; ++F)
+            const uint32_t Seed   = F * 197u + 601u;
+            const float    U      = static_cast<float>(F) / static_cast<float>(kMainFibers - 1u);
+            const float    Phase  = Hash01(Seed + 3u);
+            const float    Grow   = 0.38f + 0.62f * SmoothStep(0.0f, 0.90f, std::fmod(ClockSeconds_ * 0.24f + Phase, 1.0f));
+            const float    StartU = 0.02f + 0.36f * std::pow(Hash01(Seed + 5u), 1.35f);
+            const float    SpanU  = (0.30f + 0.68f * std::pow(Hash01(Seed + 7u), 0.72f)) * Grow;
+            const float    EndU   = std::min(1.0f, StartU + SpanU);
+            const float    ZOff   = (Hash01(Seed + 11u) - 0.5f) * 0.80f;
+            const float    Spread = (U - 0.5f) * 0.44f + (Hash01(Seed + 13u) - 0.5f) * 0.14f;
+            const bool     IsHeroFg = (F % 14u == 0u) && (ZOff < -0.06f);
+            const float    DofW     = IsHeroFg ? (1.45f * ResScale) : (std::max(0.0f, -ZOff - 0.18f) * 1.40f * ResScale);
+            const bool     CoolTeal = (Hash01(Seed + 23u) > 0.38f);
+
+            float PrevSx = 0.0f, PrevSy = 0.0f;
+            bool  HasPrev = false;
+            float TipSx = 0.0f, TipSy = 0.0f, TipZ = 0.0f;
+
+            for (uint32_t K = 0u; K <= kSegs; ++K)
             {
-                const uint32_t Seed   = R * 10000u + F * 197u + 601u;
-                const float    U      = (static_cast<float>(F) / static_cast<float>(kFibers - 1u)) - 0.5f;
-                const float    Phase  = Hash01(Seed + 3u);
-                const float    Grow   = 0.52f + 0.48f * SmoothStep(0.0f, 0.88f, std::fmod(ClockSeconds_ * 0.26f + Phase * 0.65f, 1.0f));
-                const float    Spread = (0.14f + 0.18f * std::fabs(U)) * (Hash01(Seed + 7u) - 0.5f);
-                const float    ZOff   = (Hash01(Seed + 11u) - 0.5f) * 0.56f;
+                const float LocalT = static_cast<float>(K) / static_cast<float>(kSegs);
+                const float T      = StartU + LocalT * (EndU - StartU);
+                // Smooth open calligraphic sweep from upper-left (Ang=2.55) -> bottom belly (4.68) -> open outward-right flare (6.05)
+                const float Ang    = 2.55f + T * 3.55f;
+                const float Flare  = std::max(0.0f, T - 0.66f);
+                const float RadX   = 1.28f + Spread * (0.55f + 0.45f * std::sin(T * kPi));
+                const float RadY   = 0.84f + Spread * 0.58f;
+                const float Wx     = -0.04f + RadX * std::cos(Ang) + 1.15f * Flare * Flare + 0.18f * Flare;
+                const float Wy     =  0.04f + RadY * std::sin(Ang) + 1.35f * Flare * Flare;
+                const float Wz     = ZOff + 0.24f * std::sin(T * 3.1f + U * 1.4f);
 
-                float PrevSx = 0.0f, PrevSy = 0.0f;
-                bool  HasPrev = false;
-                float TipSx = 0.0f, TipSy = 0.0f, TipZ = 0.0f;
-
-                for (uint32_t K = 0u; K <= kSegs; ++K)
+                float Sx = 0.0f, Sy = 0.0f, InvD = 0.0f;
+                if (!project3D(Wx, Wy, Wz, Sx, Sy, InvD))
                 {
-                    const float T = (static_cast<float>(K) / static_cast<float>(kSegs)) * Grow;
-                    float Wx = 0.0f, Wy = 0.0f, Wz = 0.0f;
-                    if (R == 0u)
-                    {
-                        Wx = -1.05f + 1.95f * T + 0.28f * std::sin(T * 3.1f) + U * (0.34f - 0.16f * T) + Spread;
-                        Wy = -0.68f + 1.52f * std::pow(T, 1.35f) - 0.28f * std::sin(T * 2.8f) + U * 0.18f;
-                        Wz = ZOff + 0.26f * std::sin(T * 2.5f);
-                    }
-                    else
-                    {
-                        Wx = 0.92f - 1.92f * std::sin(T * 1.45f) + U * (0.30f - 0.14f * T) + Spread;
-                        Wy = -0.78f + 1.24f * std::pow(T, 1.45f) + 0.16f * std::cos(T * 3.0f) + U * 0.16f;
-                        Wz = ZOff - 0.20f * std::cos(T * 2.4f);
-                    }
-
-                    float Sx = 0.0f, Sy = 0.0f, InvD = 0.0f;
-                    if (!project3D(Wx, Wy, Wz, Sx, Sy, InvD))
-                    {
-                        HasPrev = false;
-                        continue;
-                    }
-
-                    const float DShock = std::fabs(T - ShockT);
-                    const float Shock  = 1.0f + (0.85f + PulseAmp) * std::exp(-DShock * DShock * 28.0f);
-
-                    if (HasPrev)
-                    {
-                        const float Taper = SmoothStep(0.0f, 0.15f, T) * (0.75f + 0.25f * T);
-                        const float Alpha = (0.075f + 0.14f * Hash01(Seed + 19u)) * Taper * Shock;
-                        const float Cr = 0.36f + 0.34f * T;
-                        const float Cg = 0.96f + 0.38f * T;
-                        const float Cb = 0.16f + 0.28f * T;
-                        DrawThinFiberLine(PrevSx, PrevSy, Sx, Sy, Cr, Cg, Cb, Alpha, Alpha * 0.92f, 0.0f);
-                    }
-                    PrevSx = Sx; PrevSy = Sy; HasPrev = true;
-                    TipSx  = Sx; TipSy  = Sy; TipZ = Wz;
-                    (void)InvD;
+                    HasPrev = false;
+                    continue;
                 }
+
+                const float DShock = std::fabs(T - ShockT);
+                const float Shock  = 1.0f + (0.95f + PulseAmp) * std::exp(-DShock * DShock * 28.0f);
 
                 if (HasPrev)
                 {
-                    const float DofBoost = std::max(0.0f, -TipZ - 0.15f) * 2.0f;
-                    const float TipRad   = (1.15f + 0.65f * Hash01(Seed + 29u) + DofBoost) * ResScale;
-                    SplatBokehDisc(TipSx, TipSy, TipRad, 1.05f, 1.48f, 0.65f, 0.72f / (1.0f + DofBoost * 0.45f), false);
+                    const float FadeIn = SmoothStep(0.0f, 0.24f, LocalT);
+                    const float Alpha  = (IsHeroFg ? 0.17f : (0.052f + 0.11f * Hash01(Seed + 19u))) * FadeIn * Shock / (1.0f + DofW * 0.45f);
+                    const float Cr = CoolTeal ? (0.44f + 0.22f * T) : (0.42f + 0.26f * T);
+                    const float Cg = CoolTeal ? (0.98f + 0.24f * T) : (1.04f + 0.28f * T);
+                    const float Cb = CoolTeal ? (0.74f + 0.20f * T) : (0.36f + 0.22f * T);
+                    DrawThinFiberLine(PrevSx, PrevSy, Sx, Sy, Cr, Cg, Cb, Alpha, Alpha * 0.92f, DofW * 0.65f);
                 }
+                PrevSx = Sx; PrevSy = Sy; HasPrev = true;
+                TipSx  = Sx; TipSy  = Sy; TipZ = Wz;
+                (void)InvD;
+            }
+
+            if (HasPrev)
+            {
+                const float FgDof  = IsHeroFg ? (2.6f * ResScale) : (std::max(0.0f, -TipZ - 0.10f) * 3.2f * ResScale);
+                const float TipRad = (1.10f + 0.90f * Hash01(Seed + 29u)) * ResScale + FgDof;
+                const float TipAlp = IsHeroFg ? 0.66f : (0.76f / (1.0f + FgDof * 0.42f));
+                SplatBokehDisc(TipSx, TipSy, TipRad, 1.32f, 1.54f, 1.08f, TipAlp, false);
+            }
+        }
+
+        // 2. Left upward-curling plume sweeping from mid-left upward and gracefully flaring inward/up
+        for (uint32_t F = 0u; F < kHookFibers; ++F)
+        {
+            const uint32_t Seed   = 20000u + F * 191u + 41u;
+            const float    U      = (static_cast<float>(F) / static_cast<float>(kHookFibers - 1u)) - 0.5f;
+            const float    Phase  = Hash01(Seed + 3u);
+            const float    Grow   = 0.36f + 0.64f * SmoothStep(0.0f, 0.88f, std::fmod(ClockSeconds_ * 0.26f + Phase, 1.0f));
+            const float    StartU = 0.04f + 0.28f * Hash01(Seed + 5u);
+            const float    EndU   = std::min(1.0f, StartU + (0.35f + 0.65f * Hash01(Seed + 7u)) * Grow);
+            const float    ZOff   = -0.34f + Hash01(Seed + 11u) * 0.68f;
+            const bool     IsHero = (F < 6u);
+            const float    DofW   = IsHero ? (1.90f * ResScale) : (std::max(0.0f, -ZOff - 0.12f) * 1.25f * ResScale);
+
+            float PrevSx = 0.0f, PrevSy = 0.0f;
+            bool  HasPrev = false;
+            float TipSx = 0.0f, TipSy = 0.0f, TipZ = 0.0f;
+
+            for (uint32_t K = 0u; K <= kSegs; ++K)
+            {
+                const float LocalT = static_cast<float>(K) / static_cast<float>(kSegs);
+                const float T      = StartU + LocalT * (EndU - StartU);
+                const float Wx = -1.16f - 0.16f * std::sin(T * 2.1f) + 0.86f * T * T + U * (0.32f - 0.14f * T);
+                const float Wy = -0.54f + 1.30f * std::sin(T * 1.32f) + U * 0.16f;
+                const float Wz = ZOff + 0.18f * T;
+
+                float Sx = 0.0f, Sy = 0.0f, InvD = 0.0f;
+                if (!project3D(Wx, Wy, Wz, Sx, Sy, InvD))
+                {
+                    HasPrev = false;
+                    continue;
+                }
+
+                const float DShock = std::fabs(T - ShockT);
+                const float Shock  = 1.0f + (0.95f + PulseAmp) * std::exp(-DShock * DShock * 28.0f);
+
+                if (HasPrev)
+                {
+                    const float FadeIn = SmoothStep(0.0f, 0.22f, LocalT);
+                    const float Alpha  = (IsHero ? 0.19f : (0.06f + 0.115f * Hash01(Seed + 19u))) * FadeIn * Shock / (1.0f + DofW * 0.42f);
+                    DrawThinFiberLine(PrevSx, PrevSy, Sx, Sy, 0.46f + 0.24f * T, 1.02f + 0.28f * T, 0.58f + 0.24f * T, Alpha, Alpha * 0.92f, DofW * 0.65f);
+                }
+                PrevSx = Sx; PrevSy = Sy; HasPrev = true;
+                TipSx  = Sx; TipSy  = Sy; TipZ = Wz;
+                (void)InvD;
+            }
+
+            if (HasPrev)
+            {
+                const float FgDof  = IsHero ? (2.9f * ResScale) : (std::max(0.0f, -TipZ - 0.10f) * 2.9f * ResScale);
+                const float TipRad = (1.15f + 0.85f * Hash01(Seed + 29u)) * ResScale + FgDof;
+                SplatBokehDisc(TipSx, TipSy, TipRad, 1.36f, 1.56f, 1.12f, IsHero ? 0.68f : 0.76f, false);
+            }
+        }
+
+        // 3. Airy diagonal upper-right fiber rays sweeping out of the cradle toward top-right (matching reference light-ray strands)
+        const uint32_t kRayFibers = (WidthPx_ > 720u) ? 24u : 16u;
+        for (uint32_t R = 0u; R < kRayFibers; ++R)
+        {
+            const uint32_t Seed = 30000u + R * 131u + 17u;
+            const float    U    = (static_cast<float>(R) / static_cast<float>(kRayFibers - 1u)) - 0.5f;
+            const float    MaxT = 0.42f + 0.58f * Hash01(Seed + 3u);
+            const float    ZOff = -0.18f + Hash01(Seed + 7u) * 0.40f;
+
+            float PrevSx = 0.0f, PrevSy = 0.0f;
+            bool  HasPrev = false;
+            float TipSx = 0.0f, TipSy = 0.0f;
+
+            for (uint32_t K = 0u; K <= 16u; ++K)
+            {
+                const float LocalT = static_cast<float>(K) / 16.0f;
+                const float T      = LocalT * MaxT;
+                const float Wx     = 0.12f + 1.32f * T + U * 0.12f;
+                const float Wy     = -0.58f + 1.28f * T + 0.12f * T * T + U * 0.14f;
+                const float Wz     = ZOff + 0.10f * T;
+
+                float Sx = 0.0f, Sy = 0.0f, InvD = 0.0f;
+                if (!project3D(Wx, Wy, Wz, Sx, Sy, InvD))
+                {
+                    HasPrev = false;
+                    continue;
+                }
+                if (HasPrev)
+                {
+                    const float FadeIn = SmoothStep(0.0f, 0.25f, LocalT);
+                    const float Alpha  = (0.048f + 0.075f * Hash01(Seed + 11u)) * FadeIn;
+                    DrawThinFiberLine(PrevSx, PrevSy, Sx, Sy, 0.52f, 1.05f, 0.68f, Alpha, Alpha * 0.90f, 0.4f * ResScale);
+                }
+                PrevSx = Sx; PrevSy = Sy; HasPrev = true;
+                TipSx  = Sx; TipSy  = Sy;
+                (void)InvD;
+            }
+            if (HasPrev)
+            {
+                SplatBokehDisc(TipSx, TipSy, (1.15f + 0.65f * Hash01(Seed + 19u)) * ResScale, 1.32f, 1.54f, 1.08f, 0.64f, false);
             }
         }
     }
@@ -2104,9 +2230,9 @@ void StandaloneHudParticleWorld::RenderToDisplayBuffer(bool TransparentVoidBackg
     ApplySeparableBloom(BloomGain);
 
     const std::size_t PixelCount = static_cast<std::size_t>(WidthPx_) * static_cast<std::size_t>(HeightPx_);
-    const float BgR = (RadialSplMode || WaveSplMode) ? 0.0004f : ((ShockMode || WrapMode) ? 0.0010f : 0.0044f);
-    const float BgG = (RadialSplMode || WaveSplMode) ? 0.0007f : ((ShockMode || WrapMode) ? 0.0016f : 0.0068f);
-    const float BgB = (RadialSplMode || WaveSplMode) ? 0.0016f : ((ShockMode || WrapMode) ? 0.0038f : 0.0128f);
+    const float BgR = RadialSplMode ? 0.0020f : (WaveSplMode ? 0.0004f : ((ShockMode || WrapMode) ? 0.0010f : 0.0044f));
+    const float BgG = RadialSplMode ? 0.0085f : (WaveSplMode ? 0.0007f : ((ShockMode || WrapMode) ? 0.0016f : 0.0068f));
+    const float BgB = RadialSplMode ? 0.0240f : (WaveSplMode ? 0.0016f : ((ShockMode || WrapMode) ? 0.0038f : 0.0128f));
 
     for (std::size_t P = 0u; P < PixelCount; ++P)
     {
