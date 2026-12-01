@@ -24,11 +24,11 @@ namespace Frontier::SimulationSpace::HudParticles
 
 enum class HudParticleDesignMode : uint8_t
 {
-    OsStartupWake      = 0u, // [-] - Boot/welcome sequence: counter-rotating helical arcs & coalescing horizon lattice
-    InteractiveCluster = 1u, // [-] - Live 3D telemetry tachometer arc + spring-damped pointer force-field & click ripple
-    SportModeEngage    = 2u, // [-] - Split-spectrum aerodynamics (cyan speed wing / crimson-amber torque wing) & G-vortex
-    NitroBoostSurge    = 3u, // [-] - Supersonic 3D Z-tunnel warp streaks & Mach shock-diamond wave rings
-    GearShiftPulse     = 4u, // [-] - Tactile upshift/downshift kinetic chevron snap & radial perimeter spark burst
+    OsStartupWake      = 0u, // [-] - Nebula Curl Vortex & Bokeh Depth-of-Field Cloud (Design 1: warm amber core + ice-blue curl sheets)
+    InteractiveCluster = 1u, // [-] - Interactive Curl-Noise Vortex & Bokeh Cloud with live pointer swirl & focus probe
+    SportModeEngage    = 2u, // [-] - Prismatic Diagonal Beam Shockwave & Jagged Electric Discharge Crest (Design 2)
+    NitroBoostSurge    = 3u, // [-] - High-Energy Spectral Warp Shockfront + Dense Branching Fractal Lightning Arcs
+    GearShiftPulse     = 4u, // [-] - Kinetic Curl-Bokeh Vortex Burst + Electric Arc Pulse
     Count
 };
 
@@ -64,7 +64,7 @@ struct HudDisplaySurface3D
     float    WidthMeters     = 0.56f;               // [m]   - Physical 3D display width
     float    HeightMeters    = 0.24f;               // [m]   - Physical 3D display height
     float    CurvatureMeters = 1.40f;               // [m]   - Subtle cylindrical cluster wrap (0 = flat windshield HUD)
-    uint32_t WidthPx         = 640u;                // [px]  - Offscreen display surface width (capped for <4 ms CPU / <0.1 ms GPU)
+    uint32_t WidthPx         = 640u;                // [px]  - Offscreen display surface width
     uint32_t HeightPx        = 280u;                // [px]  - Offscreen display surface height
 };
 
@@ -111,17 +111,17 @@ struct alignas(16) HudParticleRecord
     float ColorR     = 0.2f;
     float ColorG     = 0.85f;
     float ColorB     = 1.0f;
-    float SizeSeed   = 0.5f; // encoded size & deterministic phase
+    float SizeSeed   = 0.5f; // encoded size, bokeh/streak role & deterministic phase
 };
 
 // GPU-aligned 128-byte uniform block matching HudParticleDisplayCompute.slang
 struct alignas(16) HudDisplayUniformBlock
 {
-    std::array<float, 4> TimeModeRes     {}; // x=time, y=dt, z=modeOrdinal, w=particleCount
-    std::array<float, 4> PointerState    {}; // x=pointerU, y=pointerV, z=pointerActive, w=pulseTimer
-    std::array<float, 4> TelemetryNorm   {}; // x=speed01, y=rpm01, z=nitro01, w=gearNorm
-    std::array<float, 4> ParallaxCam     {}; // x=parallaxX, y=parallaxY, z=aspect, w=bloomGain
-    std::array<uint32_t, 4> SurfaceDims  {}; // x=widthPx, y=heightPx, z=shiftDir (+1/-1), w=wakeProgressQ16
+    std::array<float, 4>    TimeModeRes   {}; // x=time, y=dt, z=modeOrdinal, w=particleCount
+    std::array<float, 4>    PointerState  {}; // x=pointerU, y=pointerV, z=pointerActive, w=pulseTimer
+    std::array<float, 4>    TelemetryNorm {}; // x=speed01, y=rpm01, z=nitro01, w=gearNorm
+    std::array<float, 4>    ParallaxCam   {}; // x=parallaxX, y=parallaxY, z=aspect, w=bloomGain
+    std::array<uint32_t, 4> SurfaceDims   {}; // x=widthPx, y=heightPx, z=shiftDir (+1/-1), w=wakeProgressQ16
 };
 
 struct HudPerformanceTelemetry
@@ -142,9 +142,12 @@ struct HudPerformanceTelemetry
 class StandaloneHudParticleWorld
 {
 public:
-    static constexpr uint32_t kMaxHudParticles = 3600u;
+    static constexpr uint32_t kMaxHudParticles = 10240u;
     static constexpr uint32_t kDefaultWidthPx  = 640u;
     static constexpr uint32_t kDefaultHeightPx = 280u;
+    static constexpr uint32_t kCurlGridX       = 16u;
+    static constexpr uint32_t kCurlGridY       = 12u;
+    static constexpr uint32_t kCurlGridZ       = 12u;
 
     StandaloneHudParticleWorld() noexcept;
 
@@ -163,11 +166,10 @@ public:
         bool                    Clicked,
         HudInteractiveInput&    InOutInput) noexcept;
 
-    // Advance isolated 3D particle world physics (zero GI, zero heap allocation, <0.25 ms CPU)
+    // Advance isolated 3D particle world physics using Frontier's divergence-free CurlNoise lattice
     void StepSimulation(float DeltaSeconds, const HudInteractiveInput& Input) noexcept;
 
-    // Rasterize isolated 3D particles onto the preallocated offscreen RGBA8 display buffer (<0.40 ms CPU)
-    // BackgroundAlpha = 0 makes the buffer ready for additive/alpha windshield HUD compositing; 255 for opaque cluster preview.
+    // Rasterize isolated 3D particles with true DOF Bokeh optics & prismatic shockwave streaks + separable bloom
     void RenderToDisplayBuffer(bool TransparentVoidBackground = true, bool DrawInteractiveChips = true) noexcept;
 
     // Render a standalone 3D-tilted perspective display showcase (own 3D virtual stage, zero GI) for exhibits/previews
@@ -192,20 +194,23 @@ public:
     [[nodiscard]] static const char* ModeDisplayLabel(HudParticleDesignMode Mode) noexcept;
 
 private:
+    void BuildCurlLattice() noexcept;
+    [[nodiscard]] HudVec3 SampleCurlLattice(float X, float Y, float Z) const noexcept;
     void SeedParticlesForMode(HudParticleDesignMode Mode) noexcept;
     void RespawnParticle(uint32_t Index, uint32_t SeedBase) noexcept;
     void SplatSubpixel(float X, float Y, float R, float G, float B, float A) noexcept;
+    void SplatBokehDisc(float Cx, float Cy, float RadiusPx, float R, float G, float B, float Alpha, bool RingProfile) noexcept;
     void DrawAaLine(float X0, float Y0, float X1, float Y1, float R, float G, float B, float AlphaHead, float AlphaTail) noexcept;
-    void DrawAaThickArc(float Cx, float Cy, float RadiusPx, float StartRad, float EndRad, float ThicknessPx, float R, float G, float B, float Alpha) noexcept;
-    void DrawVectorHudText(float X0, float Y0, float HeightPx, std::string_view Text, float R, float G, float B, float Alpha) noexcept;
-    void DrawHudVectorChrome() noexcept;
-    void ApplySeparableBloom() noexcept;
+    void DrawPrismaticShockwaveCrest(bool DoubleWave) noexcept;
+    void DrawMinimalInteractiveStrip() noexcept;
+    void ApplySeparableBloom(float BloomGain) noexcept;
 
-    std::array<HudParticleRecord, kMaxHudParticles> Particles_ {};
-    std::vector<uint8_t>                            FrameRgba8_ {};
-    std::vector<float>                              AccumRgb_   {}; // preallocated linear HDR scratch (3 floats/px)
-    std::vector<float>                              BloomA_     {}; // quarter-res separable Gaussian bloom scratch
-    std::vector<float>                              BloomB_     {}; // quarter-res separable Gaussian bloom scratch
+    std::array<HudParticleRecord, kMaxHudParticles>              Particles_ {};
+    std::array<HudVec3, kCurlGridX * kCurlGridY * kCurlGridZ>    CurlGrid_  {};
+    std::vector<uint8_t>                                         FrameRgba8_ {};
+    std::vector<float>                                           AccumRgb_   {};
+    std::vector<float>                                           BloomA_     {};
+    std::vector<float>                                           BloomB_     {};
 
     uint32_t              WidthPx_            = kDefaultWidthPx;
     uint32_t              HeightPx_           = kDefaultHeightPx;
@@ -224,6 +229,7 @@ private:
     float                 PointerWorldY_      = 0.0f;
     HudButtonZoneId       HoveredZone_        = HudButtonZoneId::None;
     bool                  Initialized_        = false;
+    bool                  CurlBuilt_          = false;
 };
 
 } // namespace Frontier::SimulationSpace::HudParticles

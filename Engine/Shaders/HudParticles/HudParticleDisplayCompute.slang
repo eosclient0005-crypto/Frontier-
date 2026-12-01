@@ -1,7 +1,7 @@
 /*============================================================================================================================================
                                                    HUDPARTICLEDISPLAYCOMPUTE.SLANG
 ============================================================================================================================================*/
-// 🧩 Standalone GPU compute shader for isolated 3D HUD Particle Display World (zero GI, zero main-world coupling)
+// 🧩 Standalone GPU compute shader for isolated 3D HUD Particle Display World (CurlNoise Nebula + DOF Bokeh + Prismatic Shockwave)
 
 public struct HudParticleGpuRecord
 {
@@ -24,14 +24,51 @@ public struct HudDisplayUniformBlock
 [[vk::binding(2, 0)]] RWStructuredBuffer<uint>                 gAccumFixedRgb; // 3 uints per pixel (1024-scaled linear HDR)
 [[vk::binding(3, 0)]] RWTexture2D<float4>                      gDisplayTexture;
 
-static float2 HudWrapAngle(float x, float y)
+static float Hash31(float3 p)
 {
-    return float2(atan2(y, x), length(float2(x, y)));
+    p = frac(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return frac((p.x + p.y) * p.z);
+}
+
+static float SmoothNoise3D(float3 p)
+{
+    float3 i = floor(p);
+    float3 f = frac(p);
+    float3 u = f * f * (3.0 - 2.0 * f);
+    float n000 = Hash31(i + float3(0, 0, 0)) * 2.0 - 1.0;
+    float n100 = Hash31(i + float3(1, 0, 0)) * 2.0 - 1.0;
+    float n010 = Hash31(i + float3(0, 1, 0)) * 2.0 - 1.0;
+    float n110 = Hash31(i + float3(1, 1, 0)) * 2.0 - 1.0;
+    float n001 = Hash31(i + float3(0, 0, 1)) * 2.0 - 1.0;
+    float n101 = Hash31(i + float3(1, 0, 1)) * 2.0 - 1.0;
+    float n011 = Hash31(i + float3(0, 1, 1)) * 2.0 - 1.0;
+    float n111 = Hash31(i + float3(1, 1, 1)) * 2.0 - 1.0;
+    float x00 = lerp(n000, n100, u.x);
+    float x10 = lerp(n010, n110, u.x);
+    float x01 = lerp(n001, n101, u.x);
+    float x11 = lerp(n011, n111, u.x);
+    return lerp(lerp(x00, x10, u.y), lerp(x01, x11, u.y), u.z);
+}
+
+// Analytical finite-difference 3D divergence-free Curl field
+static float3 ComputeCurlField(float3 p)
+{
+    const float eps = 0.08;
+    float3 f1 = float3(
+        SmoothNoise3D(p + float3(0, eps, 0)) - SmoothNoise3D(p - float3(0, eps, 0)),
+        SmoothNoise3D(p + float3(0, 0, eps)) - SmoothNoise3D(p - float3(0, 0, eps)),
+        SmoothNoise3D(p + float3(eps, 0, 0)) - SmoothNoise3D(p - float3(eps, 0, 0)));
+    float3 f2 = float3(
+        SmoothNoise3D(p.yzx + float3(0, 0, eps)) - SmoothNoise3D(p.yzx - float3(0, 0, eps)),
+        SmoothNoise3D(p.yzx + float3(eps, 0, 0)) - SmoothNoise3D(p.yzx - float3(eps, 0, 0)),
+        SmoothNoise3D(p.yzx + float3(0, eps, 0)) - SmoothNoise3D(p.yzx - float3(0, eps, 0)));
+    return (f1 - f2) / (2.0 * eps);
 }
 
 void AccumulatePixel(int px, int py, uint w, uint h, float3 rgb, float alpha)
 {
-    if (px < 0 || py < 0 || px >= int(w) || py >= int(h))
+    if (px < 0 || py < 0 || px >= int(w) || py >= int(h) || alpha <= 1e-4)
     {
         return;
     }
@@ -72,90 +109,65 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
     }
 
     HudParticleGpuRecord rec = gHudParticles[idx];
-    float dt       = clamp(uHud.TimeModeRes.y, 0.0001, 0.05);
+    float dt       = clamp(uHud.TimeModeRes.y, 0.0005, 0.05);
     float timeSec  = uHud.TimeModeRes.x;
     uint  mode     = uint(uHud.TimeModeRes.z + 0.5);
-    float pulseAmp = clamp(uHud.PointerState.w / 0.65, 0.0, 1.0);
+    float pulseAmp = clamp(uHud.PointerState.w / 0.70, 0.0, 1.0);
+    bool  shock    = (mode == 2u || mode == 3u);
 
     rec.PositionAge.w += dt;
-    if (rec.PositionAge.w >= rec.VelocityLife.w || rec.PositionAge.z > 1.15)
-    {
-        rec.PositionAge.w = 0.0;
-        if (mode == 3u)
-        {
-            rec.PositionAge.z = -2.2;
-        }
-        else
-        {
-            rec.PositionAge.xyz *= 0.25;
-        }
-    }
-
     float3 pos = rec.PositionAge.xyz;
     float3 vel = rec.VelocityLife.xyz;
 
-    if (mode == 0u)
+    if (shock)
     {
-        float wakeT = float(uHud.SurfaceDims.w) / 65535.0;
-        float ang   = atan2(pos.y / 0.72, pos.x / 1.35);
-        float r     = length(float2(pos.x / 1.35, pos.y / 0.72));
-        float tgt   = (idx % 3u == 0u) ? 0.24 : 0.56;
-        float rf    = (tgt - r) * (1.8 + wakeT * 3.5);
-        float spin  = ((idx & 1u) == 0u ? 1.0 : -1.0) * (1.35 + (1.0 - wakeT) * 1.8);
-        vel.x += (cos(ang) * rf * 1.35 - sin(ang) * spin * 0.65 - vel.x * 2.2) * dt;
-        vel.y += (sin(ang) * rf * 0.72 + cos(ang) * spin * 0.42 - vel.y * 2.2) * dt;
-        vel.z += (-pos.z * 2.8 - vel.z * 2.6) * dt;
-    }
-    else if (mode == 1u)
-    {
-        float rpmBoost = 0.60 + uHud.TelemetryNorm.y * 1.10;
-        vel.x += (sin(pos.y * 3.6 + timeSec * 2.2) * 0.14 * rpmBoost - vel.x * 2.8) * dt;
-        vel.y += (cos(pos.x * 3.1 - timeSec * 1.8) * 0.10 * rpmBoost - vel.y * 2.8) * dt;
-        vel.z += (-pos.z * 1.8 - vel.z * 2.5) * dt;
-    }
-    else if (mode == 2u)
-    {
-        float side     = (pos.x >= 0.0) ? 1.0 : -1.0;
-        float spdBoost = 0.65 + uHud.TelemetryNorm.x * 0.95;
-        float rpmBoost = 0.60 + uHud.TelemetryNorm.y * 1.10;
-        vel.x += (side * 2.4 * spdBoost - vel.x * 1.2) * dt;
-        vel.y += (sin(pos.x * 4.5 - timeSec * 6.0 * side) * 0.95 * rpmBoost - pos.y * 0.9 - vel.y * 1.8) * dt;
-        vel.z += (cos(pos.x * 3.0 + timeSec * 4.0) * 0.45 - vel.z * 1.5) * dt;
-    }
-    else if (mode == 3u)
-    {
-        float gain  = 0.80 + uHud.TelemetryNorm.z * 1.35 + pulseAmp * 1.2;
-        float theta = atan2(pos.y / 0.76, pos.x / 1.55);
-        float twist = 0.85 * sin(pos.z * 3.2 - timeSec * 8.0);
-        vel.x += (cos(theta) * 0.90 * gain - sin(theta) * twist - vel.x * 0.6) * dt;
-        vel.y += (sin(theta) * 0.50 * gain + cos(theta) * twist * 0.5 - vel.y * 0.6) * dt;
-        vel.z += (3.8 * gain) * dt;
+        float ang  = (mode == 3u) ? -0.56 : -0.63;
+        float2 T   = float2(cos(ang), sin(ang));
+        float2 N   = float2(-T.y, T.x);
+        float  s   = dot(pos.xy, T);
+        float  n   = dot(pos.xy, N);
+        float  cr  = 0.10 * sin(s * 1.4) + 0.14 * SmoothNoise3D(float3(s * 2.2, timeSec * 0.5, 1.0));
+        if (rec.PositionAge.w >= rec.VelocityLife.w || n > cr + 0.02)
+        {
+            rec.PositionAge.w = 0.01;
+            pos.xy = T * s + N * (cr - 1.65);
+        }
+        float gain = (mode == 3u) ? (1.25 + uHud.TelemetryNorm.z) : (0.75 + uHud.TelemetryNorm.x * 0.90);
+        vel.xy = N * (2.65 * gain);
+        vel.z  = 0.0;
     }
     else
     {
-        float dir   = (uHud.SurfaceDims.z > 0u) ? 1.0 : -1.0;
-        float theta = atan2(pos.y / 0.74, pos.x / 1.25);
-        float burst = 1.0 + pulseAmp * 3.6;
-        vel.x += (-sin(theta) * dir * 1.4 * burst - vel.x * 2.1) * dt;
-        vel.y += ( cos(theta) * dir * 0.9 * burst - vel.y * 2.1) * dt;
-        vel.z += (-pos.z * 2.2 - vel.z * 2.4) * dt;
+        if (rec.PositionAge.w >= rec.VelocityLife.w)
+        {
+            rec.PositionAge.w = 0.02;
+            pos *= 0.35;
+        }
+        float3 curl = ComputeCurlField(pos * 1.25) * 0.42 + ComputeCurlField(pos * 2.65) * 0.18;
+        float  turb = (mode == 4u) ? (0.85 + pulseAmp * 1.35) : (0.62 * (0.70 + uHud.TelemetryNorm.y * 0.95));
+        float  spin = (mode == 4u) ? (((uHud.SurfaceDims.z > 0u) ? 1.0 : -1.0) * (0.45 + pulseAmp * 1.45)) : 0.16;
+        float3 tgtVel = float3(
+            curl.x * turb - pos.z * spin + pos.x * 0.055,
+            curl.y * turb + pos.y * 0.036,
+            curl.z * turb + pos.x * spin * 0.72);
+        vel += (tgtVel - vel) * (2.4 * dt);
     }
 
     if (uHud.PointerState.z > 0.5)
     {
-        float ptrX = (uHud.PointerState.x - 0.5) * 2.40;
+        float ptrX = (uHud.PointerState.x - 0.5) * 2.30;
         float ptrY = (0.5 - uHud.PointerState.y) * 1.15;
         float2 d   = pos.xy - float2(ptrX, ptrY);
         float  d2  = dot(d, d);
-        if (d2 < 0.52 * 0.52 && d2 > 1e-6)
+        if (d2 < 0.56 * 0.56 && d2 > 1e-6)
         {
-            float dist     = sqrt(d2);
-            float falloff  = 1.0 - dist / 0.52;
-            float pushGain = (2.6 + pulseAmp * 7.5) * falloff;
-            float2 nrm     = d / dist;
-            vel.x += (nrm.x * pushGain - nrm.y * pushGain * 0.55) * dt;
-            vel.y += (nrm.y * pushGain + nrm.x * pushGain * 0.55) * dt;
-            vel.z += 1.4 * falloff * dt;
+            float dist    = sqrt(d2);
+            float falloff = 1.0 - dist / 0.56;
+            float swirl   = (2.2 + pulseAmp * 6.5) * falloff * falloff;
+            float2 nrm    = d / dist;
+            vel.x += (-nrm.y * swirl + nrm.x * swirl * 0.35) * dt;
+            vel.y += ( nrm.x * swirl + nrm.y * swirl * 0.35) * dt;
+            vel.z += 0.85 * falloff * dt;
         }
     }
 
@@ -168,30 +180,53 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
     uint  h        = uHud.SurfaceDims.y;
     float camDist  = 2.15;
     float depth    = camDist - pos.z;
-    if (depth <= 0.18)
+    if (depth <= 0.20)
     {
         return;
     }
     float halfW    = float(w) * 0.5;
     float halfH    = float(h) * 0.5;
-    float fovScale = halfH * 1.65;
+    float fovScale = halfW * 0.90;
     float invD     = 1.0 / depth;
-    float sx       = halfW + (pos.x - uHud.ParallaxCam.x * 0.14) * fovScale * invD;
-    float sy       = halfH - (pos.y - uHud.ParallaxCam.y * 0.08) * fovScale * invD;
+    float sx       = halfW + (pos.x - uHud.ParallaxCam.x * 0.12) * fovScale * invD;
+    float sy       = halfH - (pos.y - uHud.ParallaxCam.y * 0.07) * fovScale * invD;
     float lifeT    = clamp(rec.PositionAge.w / max(0.05, rec.VelocityLife.w), 0.0, 1.0);
     float env      = sin(lifeT * 3.14159265);
-    float alpha    = env * (0.42 + 0.55 * rec.ColorSizeSeed.w) * (0.85 + 0.45 * pulseAmp);
-    float3 rgb     = rec.ColorSizeSeed.rgb * uHud.ParallaxCam.w;
+    float3 rgb     = rec.ColorSizeSeed.rgb;
 
-    int cx = int(floor(sx));
-    int cy = int(floor(sy));
-    for (int oy = -1; oy <= 1; ++oy)
+    if (shock)
     {
-        for (int ox = -1; ox <= 1; ++ox)
+        float alpha = env * (0.30 + 0.45 * rec.ColorSizeSeed.w);
+        AccumulatePixel(int(floor(sx)), int(floor(sy)), w, h, rgb, alpha);
+    }
+    else
+    {
+        bool  isHero = (idx % 100u) >= 84u;
+        float coc    = abs(pos.z) * (isHero ? 1.05 : 0.72);
+        float rad    = clamp(coc * (isHero ? 7.8 : 4.2), 1.4, 8.8);
+        if (coc < 0.24 && !isHero)
         {
-            float dist2 = float(ox * ox + oy * oy);
-            float wgt   = max(0.0, 1.0 - dist2 * 0.45);
-            AccumulatePixel(cx + ox, cy + oy, w, h, rgb, alpha * wgt * wgt);
+            AccumulatePixel(int(floor(sx)), int(floor(sy)), w, h, rgb, env * 0.34);
+        }
+        else
+        {
+            int rI     = int(ceil(rad));
+            int cx     = int(floor(sx));
+            int cy     = int(floor(sy));
+            float enrg = (env * (isHero ? 0.58 : 0.26)) / (1.0 + rad * rad * 0.42);
+            bool  ring = ((idx & 1u) == 0u) && (rad >= 2.2);
+            for (int oy = -rI; oy <= rI; ++oy)
+            {
+                for (int ox = -rI; ox <= rI; ++ox)
+                {
+                    float d = length(float2(float(ox), float(oy))) / rad;
+                    if (d >= 1.0) continue;
+                    float shape = ring
+                        ? (0.24 + 0.76 * smoothstep(0.50, 0.78, d) * (1.0 - smoothstep(0.86, 1.0, d)))
+                        : ((1.0 - smoothstep(0.62, 1.0, d)) * (0.65 + 0.35 * (1.0 - d * d)));
+                    AccumulatePixel(cx + ox, cy + oy, w, h, rgb, enrg * shape);
+                }
+            }
         }
     }
 }
@@ -211,7 +246,7 @@ void ResolveDisplayEntry(uint3 tid : SV_DispatchThreadID)
         float(gAccumFixedRgb[baseIdx + 0u]),
         float(gAccumFixedRgb[baseIdx + 1u]),
         float(gAccumFixedRgb[baseIdx + 2u])) / 1024.0;
-    float3 mapped = hdr / (1.0 + hdr * 0.45);
+    float3 mapped = clamp((hdr * (2.51 * hdr + 0.03)) / (hdr * (2.43 * hdr + 0.59) + 0.14), 0.0, 1.0);
     float  alpha  = clamp(max(mapped.x, max(mapped.y, mapped.z)), 0.0, 1.0);
-    gDisplayTexture[tid.xy] = float4(pow(clamp(mapped, 0.0, 1.0), 1.0 / 2.2), alpha);
+    gDisplayTexture[tid.xy] = float4(pow(mapped, 1.0 / 2.2), alpha);
 }

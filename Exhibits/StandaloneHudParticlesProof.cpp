@@ -240,7 +240,7 @@ int main()
             Cur.PointerClicked    = (S == Steps - 4u);
             HudWorld.StepSimulation(1.0f / 60.0f, Cur);
         }
-        HudWorld.RenderToDisplayBuffer(false, true);
+        HudWorld.RenderToDisplayBuffer(false, false);
         const auto Span = HudWorld.InspectDisplayRgba8();
         Tiles[Slot].assign(Span.begin(), Span.end());
     };
@@ -274,21 +274,21 @@ int main()
         In.HeadParallaxX  = 0.25f;
         HudWorld.StepSimulation(1.0f / 60.0f, In);
     }
-    HudWorld.RenderToDisplayBuffer(false, true);
+    HudWorld.RenderToDisplayBuffer(false, false);
     HudWorld.RenderStandalone3dDisplayStage(Tiles[5u], kTileW, kTileH, -15.0f, 7.0f);
 
     // Save individual tilted 3D previews + 2x3 visual picker contact sheet
     std::vector<uint8_t> StageStartup, StageNitro;
     HudWorld.ResetMode(HudParticleDesignMode::OsStartupWake);
     for (uint32_t S = 0u; S < 36u; ++S) HudWorld.StepSimulation(1.0f / 60.0f, { .ActiveMode = HudParticleDesignMode::OsStartupWake, .RpmNormalized = 0.6f });
-    HudWorld.RenderToDisplayBuffer(false, true);
+    HudWorld.RenderToDisplayBuffer(false, false);
     HudWorld.RenderStandalone3dDisplayStage(StageStartup, 960u, 480u, -13.0f, 6.0f);
     check(Frontier::Codecs::WriteLosslessRgba8PngFile(ExhibitsDir / "HudParticlesStartup3dProof.png", 960u, 480u, StageStartup),
           "Write HudParticlesStartup3dProof.png");
 
     HudWorld.ResetMode(HudParticleDesignMode::NitroBoostSurge);
     for (uint32_t S = 0u; S < 36u; ++S) HudWorld.StepSimulation(1.0f / 60.0f, { .ActiveMode = HudParticleDesignMode::NitroBoostSurge, .NitroCharge01 = 1.0f });
-    HudWorld.RenderToDisplayBuffer(false, true);
+    HudWorld.RenderToDisplayBuffer(false, false);
     HudWorld.RenderStandalone3dDisplayStage(StageNitro, 960u, 480u, 13.0f, 6.0f);
     check(Frontier::Codecs::WriteLosslessRgba8PngFile(ExhibitsDir / "HudParticlesNitro3dProof.png", 960u, 480u, StageNitro),
           "Write HudParticlesNitro3dProof.png");
