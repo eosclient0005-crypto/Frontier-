@@ -113,15 +113,47 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
     float timeSec  = uHud.TimeModeRes.x;
     uint  mode     = uint(uHud.TimeModeRes.z + 0.5);
     float pulseAmp = clamp(uHud.PointerState.w / 0.70, 0.0, 1.0);
-    bool  shock    = (mode == 2u || mode == 3u);
+    bool  shock    = (mode == 2u);
+    bool  wrap3d   = (mode == 3u);
+
+    const float3 hullR    = float3(0.78, 0.29, 0.37);
+    const float3 aeroFlow = normalize(float3(0.96, -0.10, 0.12));
 
     rec.PositionAge.w += dt;
     float3 pos = rec.PositionAge.xyz;
     float3 vel = rec.VelocityLife.xyz;
 
-    if (shock)
+    if (wrap3d)
     {
-        float ang  = (mode == 3u) ? -0.56 : -0.63;
+        float3 scaled = pos / hullR;
+        float  ellipR = sqrt(max(1e-5, dot(scaled, scaled)));
+        if (rec.PositionAge.w >= rec.VelocityLife.w || pos.x > hullR.x * 1.85)
+        {
+            rec.PositionAge.w = 0.01;
+            float u = frac(float(idx) * 0.6180339887 + timeSec * 0.37);
+            float alpha = 0.06 + frac(u * 13.7) * 2.51;
+            float phi   = frac(u * 29.3) * 6.2831853;
+            float layer = 1.032 + float(idx % 6u) * 0.052;
+            pos = float3(
+                -hullR.x * layer * cos(alpha),
+                 hullR.y * layer * sin(alpha) * sin(phi),
+                 hullR.z * layer * sin(alpha) * cos(phi));
+        }
+        float3 surfN  = normalize(pos / (hullR * hullR));
+        float3 tang   = normalize(aeroFlow - surfN * dot(aeroFlow, surfN));
+        float3 swirl  = cross(aeroFlow, surfN);
+        float  shellT = 1.032 + float(idx % 6u) * 0.052;
+        float  tailT  = clamp((pos.x - hullR.x * 0.15) / (hullR.x * 0.85), 0.0, 1.0);
+        float  wakeL  = (pos.x > hullR.x * 0.25) ? (tailT * 0.48) : ((shellT - ellipR) * 8.5);
+        float  speed  = (1.75 + 0.90 * rec.ColorSizeSeed.w) * (0.85 + uHud.TelemetryNorm.z * 1.15) * (1.0 + pulseAmp * 0.75);
+        float  swirlK = ((idx & 1u) == 0u) ? 0.22 : -0.18;
+        float3 dir    = normalize(lerp(tang, aeroFlow, tailT * 0.85));
+        float3 tgtVel = dir * speed + swirl * swirlK + surfN * wakeL;
+        vel += (tgtVel - vel) * (9.5 * dt);
+    }
+    else if (shock)
+    {
+        float  ang = -0.63;
         float2 T   = float2(cos(ang), sin(ang));
         float2 N   = float2(-T.y, T.x);
         float  s   = dot(pos.xy, T);
@@ -132,7 +164,7 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
             rec.PositionAge.w = 0.01;
             pos.xy = T * s + N * (cr - 1.65);
         }
-        float gain = (mode == 3u) ? (1.25 + uHud.TelemetryNorm.z) : (0.75 + uHud.TelemetryNorm.x * 0.90);
+        float gain = 0.75 + uHud.TelemetryNorm.x * 0.90;
         vel.xy = N * (2.65 * gain);
         vel.z  = 0.0;
     }
@@ -194,7 +226,18 @@ void UpdateAndSplatEntry(uint3 tid : SV_DispatchThreadID)
     float env      = sin(lifeT * 3.14159265);
     float3 rgb     = rec.ColorSizeSeed.rgb;
 
-    if (shock)
+    if (wrap3d)
+    {
+        float ellipXY2 = (pos.x * pos.x) / (hullR.x * hullR.x) + (pos.y * pos.y) / (hullR.y * hullR.y);
+        if (ellipXY2 < 0.96 && pos.z < -0.02)
+        {
+            return;
+        }
+        float frontBoost = 0.65 + 0.55 * clamp((pos.z + 0.2) * 2.0, 0.0, 1.0);
+        float alpha = env * (0.34 + 0.44 * rec.ColorSizeSeed.w) * frontBoost;
+        AccumulatePixel(int(floor(sx)), int(floor(sy)), w, h, rgb, alpha);
+    }
+    else if (shock)
     {
         float alpha = env * (0.30 + 0.45 * rec.ColorSizeSeed.w);
         AccumulatePixel(int(floor(sx)), int(floor(sy)), w, h, rgb, alpha);

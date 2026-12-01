@@ -51,8 +51,8 @@
   <div class="sub">
     <span class="badge">Branch: arena/84689abe-frontier</span>
     <span class="badge amber">ForceFields::CurlNoise + Optical DoF Bokeh</span>
-    <span class="badge">-36&deg; Prismatic Shockwave + Fractal Lightning</span>
-    <span class="badge">4.613 ms / frame (~217 FPS) · 71/71 Templates Pass</span>
+    <span class="badge">-36&deg; Prismatic Shockwave + 3D Object-Wrapped Nitro Bow Shock</span>
+    <span class="badge">4.562 ms / frame (~219 FPS) · 71/71 Templates Pass</span>
   </div>
 
   <div class="card">
@@ -66,7 +66,7 @@
       <img src="./HudParticlesStartup3dProof.png" alt="HudParticlesStartup3dProof" />
     </div>
     <div class="card">
-      <h2>3D Windshield Stage — Prismatic Arc Shockwave (<code>Exhibits/HudParticles/HudParticlesNitro3dProof.png</code>)</h2>
+      <h2>3D Windshield Stage — 3D Object-Wrapped Nitro Bow Shock (<code>Exhibits/HudParticles/HudParticlesNitro3dProof.png</code>)</h2>
       <img src="./HudParticlesNitro3dProof.png" alt="HudParticlesNitro3dProof" />
     </div>
   </div>
@@ -78,7 +78,7 @@
       <button class="chip amber active" data-mode="0">1: OS STARTUP WAKE (CURL NEBULA)</button>
       <button class="chip amber" data-mode="1">2: INTERACTIVE CLUSTER (DOF BOKEH)</button>
       <button class="chip" data-mode="2">3: SPORT MODE ENGAGE (SHOCKWAVE)</button>
-      <button class="chip" data-mode="3">4: NITRO BOOST SURGE (DUAL ARC)</button>
+      <button class="chip" data-mode="3">4: NITRO BOOST SURGE (3D OBJECT WRAP)</button>
       <button class="chip amber" data-mode="4">5: GEAR SHIFT PULSE (VORTEX)</button>
       <button class="chip" id="pulseBtn">TRIGGER PULSE / SHIFT</button>
     </div>
@@ -117,16 +117,38 @@ const P = Array.from({ length: N }, (_, i) => ({
   c: '#9ecbff'
 }));
 
+const HULL_RX = 0.78, HULL_RY = 0.29, HULL_RZ = 0.37;
+
+function norm3(x, y, z) {
+  const m = Math.hypot(x, y, z) || 1;
+  return [x / m, y / m, z / m];
+}
+
 function seed(m) {
   mode = m;
   pulse = m === 4 ? 0.85 : 0.30;
-  const shock = (m === 2 || m === 3);
-  const ang = m === 3 ? -0.56 : -0.63;
+  const shock = (m === 2);
+  const wrap3d = (m === 3);
+  const ang = -0.63;
   const tx = Math.cos(ang), ty = Math.sin(ang), nx = -ty, ny = tx;
 
   for (let i = 0; i < N; i++) {
     const p = P[i], u = i / N;
-    if (shock) {
+    if (wrap3d) {
+      const alpha = 0.06 + ((i * 0.6180339887) % 1) * 0.80 * Math.PI;
+      const phi = (u * 23 + p.seed * 0.35) * Math.PI * 2;
+      const layer = 1.032 + (i % 6) * 0.052;
+      p.x = -HULL_RX * layer * Math.cos(alpha);
+      p.y =  HULL_RY * layer * Math.sin(alpha) * Math.sin(phi);
+      p.z =  HULL_RZ * layer * Math.sin(alpha) * Math.cos(phi);
+      const [snx, sny, snz] = norm3(p.x / (HULL_RX * HULL_RX), p.y / (HULL_RY * HULL_RY), p.z / (HULL_RZ * HULL_RZ));
+      const dotFN = 0.96 * snx - 0.10 * sny + 0.12 * snz;
+      const [tvx, tvy, tvz] = norm3(0.96 - snx * dotFN, -0.10 - sny * dotFN, 0.12 - snz * dotFN);
+      const spd = 1.75 + 0.9 * p.seed;
+      p.vx = tvx * spd; p.vy = tvy * spd; p.vz = tvz * spd;
+      const band = (((phi / (Math.PI * 2)) * 3 + (i % 5) * 0.14) % 1 + 1) % 1;
+      p.c = band < 0.25 ? '#2563eb' : (band < 0.55 ? '#38bdf8' : (band < 0.74 ? '#e0f2fe' : (band < 0.88 ? '#a855f7' : '#f59e0b')));
+    } else if (shock) {
       const s = (u - 0.5) * 3.0;
       const cr = shockCrest(s, t);
       const up = 0.02 + Math.pow(p.seed, 0.85) * 1.85;
@@ -183,20 +205,43 @@ function frame() {
   const dt = 1 / 60;
   t += dt;
   pulse = Math.max(0, pulse - dt * 1.2);
-  const shock = (mode === 2 || mode === 3);
+  const shock = (mode === 2);
+  const wrap3d = (mode === 3);
 
   ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = shock ? 'rgba(6, 8, 16, 0.42)' : 'rgba(16, 20, 28, 0.35)';
+  ctx.fillStyle = (shock || wrap3d) ? 'rgba(6, 8, 16, 0.42)' : 'rgba(16, 20, 28, 0.35)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.globalCompositeOperation = 'lighter';
   const camDist = 2.15, fov = canvas.width * 0.45;
-  const ang = mode === 3 ? -0.56 : -0.63;
+  const ang = -0.63;
   const tx = Math.cos(ang), ty = Math.sin(ang), nx = -ty, ny = tx;
 
   for (let i = 0; i < N; i++) {
     const p = P[i];
-    if (shock) {
+    if (wrap3d) {
+      const ex = p.x / HULL_RX, ey = p.y / HULL_RY, ez = p.z / HULL_RZ;
+      const ellipR = Math.hypot(ex, ey, ez) || 1;
+      if (p.x > HULL_RX * 1.85) {
+        const alpha = 0.06 + p.seed * 0.45 * Math.PI;
+        const phi = ((i * 0.381966 + t * 0.7) % 1) * Math.PI * 2;
+        const layer = 1.032 + (i % 6) * 0.052;
+        p.x = -HULL_RX * layer * Math.cos(alpha);
+        p.y =  HULL_RY * layer * Math.sin(alpha) * Math.sin(phi);
+        p.z =  HULL_RZ * layer * Math.sin(alpha) * Math.cos(phi);
+      }
+      const [snx, sny, snz] = norm3(p.x / (HULL_RX * HULL_RX), p.y / (HULL_RY * HULL_RY), p.z / (HULL_RZ * HULL_RZ));
+      const dotFN = 0.96 * snx - 0.10 * sny + 0.12 * snz;
+      const [tvx, tvy, tvz] = norm3(0.96 - snx * dotFN, -0.10 - sny * dotFN, 0.12 - snz * dotFN);
+      const shellT = 1.032 + (i % 6) * 0.052;
+      const tailT = Math.max(0, Math.min(1, (p.x - HULL_RX * 0.15) / (HULL_RX * 0.85)));
+      const wakeL = (p.x > HULL_RX * 0.25) ? (tailT * 0.48) : ((shellT - ellipR) * 8.5);
+      const [dx, dy, dz] = norm3(tvx * (1 - tailT * 0.85) + 0.96 * (tailT * 0.85), tvy * (1 - tailT * 0.85) - 0.10 * (tailT * 0.85), tvz * (1 - tailT * 0.85) + 0.12 * (tailT * 0.85));
+      const spd = (1.75 + 0.9 * p.seed) * (1 + pulse * 0.75);
+      p.vx += (dx * spd + snx * wakeL - p.vx) * 9.5 * dt;
+      p.vy += (dy * spd + sny * wakeL - p.vy) * 9.5 * dt;
+      p.vz += (dz * spd + snz * wakeL - p.vz) * 9.5 * dt;
+    } else if (shock) {
       const s = p.x * tx + p.y * ty;
       const n = p.x * nx + p.y * ny;
       const cr = shockCrest(s, t);
@@ -204,8 +249,8 @@ function frame() {
         p.x = tx * s + nx * (cr - 1.75);
         p.y = ty * s + ny * (cr - 1.75);
       }
-      p.vx = nx * (mode === 3 ? 3.4 : 2.5);
-      p.vy = ny * (mode === 3 ? 3.4 : 2.5);
+      p.vx = nx * 2.5;
+      p.vy = ny * 2.5;
     } else {
       const c = curl2D(p.x, p.y, p.z, t);
       const turb = mode === 4 ? (0.85 + pulse * 1.4) : 0.62;
@@ -228,7 +273,16 @@ function frame() {
     const sx = canvas.width * 0.5 + (p.x * fov) / depth;
     const sy = canvas.height * 0.5 - (p.y * fov) / depth;
 
-    if (shock) {
+    if (wrap3d) {
+      const ellipXY2 = (p.x * p.x) / (HULL_RX * HULL_RX) + (p.y * p.y) / (HULL_RY * HULL_RY);
+      if (ellipXY2 < 0.96 && p.z < -0.02) continue;
+      const px = canvas.width * 0.5 + ((p.x - p.vx * 0.055) * fov) / depth;
+      const py = canvas.height * 0.5 - ((p.y - p.vy * 0.055) * fov) / depth;
+      ctx.strokeStyle = p.c;
+      ctx.globalAlpha = 0.44;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(sx, sy); ctx.stroke();
+    } else if (shock) {
       const px = canvas.width * 0.5 + ((p.x - nx * 0.14) * fov) / depth;
       const py = canvas.height * 0.5 - ((p.y - ny * 0.14) * fov) / depth;
       ctx.strokeStyle = p.c;
@@ -253,7 +307,27 @@ function frame() {
     }
   }
 
-  if (shock) {
+  if (wrap3d) {
+    ctx.globalAlpha = 0.92;
+    ctx.strokeStyle = '#9ceeff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 140; i++) {
+      const u = (i / 140) * 2 - 1;
+      const phi = u * 1.32;
+      const endFade = Math.pow(Math.max(0, Math.cos(u * Math.PI * 0.495)), 1.25);
+      const jag = shockCrest(u * 1.45, t) * 0.30 * (0.35 + 0.65 * endFade);
+      const sc = 1.07 + jag * 0.45;
+      const wx = -HULL_RX * sc * Math.cos(phi) + 0.64 * u * u;
+      const wy = HULL_RY * (sc + 0.10) * Math.sin(phi) + (u >= 0 ? 0.16 : -0.16) * u * u;
+      const wz = HULL_RZ * 0.62 * Math.cos(phi * 0.68);
+      const d = camDist - wz;
+      const sx = canvas.width * 0.5 + (wx * fov) / d;
+      const sy = canvas.height * 0.5 - (wy * fov) / d;
+      if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+  } else if (shock) {
     ctx.globalAlpha = 0.95;
     ctx.strokeStyle = '#9ceeff';
     ctx.lineWidth = 2.4;

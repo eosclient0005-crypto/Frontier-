@@ -114,8 +114,18 @@ constexpr std::array<ChipRectNorm, 6u> kHudChipLayout {{
 
 [[nodiscard]] inline bool IsDesign2ShockwaveMode(HudParticleDesignMode Mode) noexcept
 {
-    return Mode == HudParticleDesignMode::SportModeEngage || Mode == HudParticleDesignMode::NitroBoostSurge;
+    return Mode == HudParticleDesignMode::SportModeEngage;
 }
+
+[[nodiscard]] inline bool IsNitroWrapMode(HudParticleDesignMode Mode) noexcept
+{
+    return Mode == HudParticleDesignMode::NitroBoostSurge;
+}
+
+// 3D aerodynamic hull dimensions for NitroBoostSurge object-wrapping shockwave
+constexpr float kWrapHullRx = 0.78f;
+constexpr float kWrapHullRy = 0.29f;
+constexpr float kWrapHullRz = 0.37f;
 
 [[nodiscard]] inline float EvaluateShockCrestDirect(float S, float TimeSec, float DoublePhase) noexcept
 {
@@ -453,9 +463,50 @@ void StandaloneHudParticleWorld::RespawnParticle(uint32_t Index, uint32_t SeedBa
     P.SizeSeed = 0.18f + 0.82f * R2;
     P.AgeSec   = R0 * 2.2f;
 
-    if (IsDesign2ShockwaveMode(CurrentMode_))
+    if (IsNitroWrapMode(CurrentMode_))
     {
-        const float Angle   = (CurrentMode_ == HudParticleDesignMode::NitroBoostSurge) ? -0.56f : -0.63f;
+        // NitroBoostSurge: Prismatic streams & bow-shock collar wrapping around a 3D aerodynamic body
+        // Spawn across the curved 3D windward nose/crown/flank shell so streams continuously wrap over & around the hull
+        const float Alpha = 0.06f + R0 * 0.80f * kPi; // 0 = front nose (-Rx), pi = tail (+Rx)
+        const float Phi   = (U * 23.0f + R1 * 0.35f) * kTwoPi;
+        const float Layer = 1.032f + static_cast<float>(Index % 6u) * 0.052f;
+
+        const float CosA  = std::cos(Alpha);
+        const float SinA  = std::sin(Alpha);
+        const float CosP  = std::cos(Phi);
+        const float SinP  = std::sin(Phi);
+
+        P.PosX = -kWrapHullRx * Layer * CosA;
+        P.PosY =  kWrapHullRy * Layer * SinA * SinP;
+        P.PosZ =  kWrapHullRz * Layer * SinA * CosP;
+
+        // Initial tangent velocity wrapping smoothly around the 3D ellipsoid from nose toward tail
+        const HudVec3 SurfN = Normalize({
+            P.PosX / (kWrapHullRx * kWrapHullRx),
+            P.PosY / (kWrapHullRy * kWrapHullRy),
+            P.PosZ / (kWrapHullRz * kWrapHullRz)
+        });
+        const HudVec3 Flow { 0.96f, -0.10f, 0.12f };
+        const float   DotFN = Dot(Flow, SurfN);
+        const HudVec3 Tang  = Normalize({ Flow.X - SurfN.X * DotFN, Flow.Y - SurfN.Y * DotFN, Flow.Z - SurfN.Z * DotFN });
+        const float   Speed = 1.55f + 0.85f * R2;
+
+        P.VelX     = Tang.X * Speed;
+        P.VelY     = Tang.Y * Speed;
+        P.VelZ     = Tang.Z * Speed;
+        P.Lifetime = 0.95f + 0.65f * R1;
+        P.AgeSec   = R0 * P.Lifetime * 0.65f;
+
+        float Cr = 0.25f, Cg = 0.95f, Cb = 1.50f;
+        const float LaneKey = (Phi / kTwoPi) * 3.0f + static_cast<float>(Index % 5u) * 0.14f;
+        EvaluateSpectralBeamColor(LaneKey, 0.42f, Cr, Cg, Cb);
+        P.ColorR = Cr;
+        P.ColorG = Cg;
+        P.ColorB = Cb;
+    }
+    else if (IsDesign2ShockwaveMode(CurrentMode_))
+    {
+        constexpr float Angle = -0.63f;
         const float CosA    = std::cos(Angle);
         const float SinA    = std::sin(Angle);
         const float Tx      = CosA;
@@ -465,7 +516,7 @@ void StandaloneHudParticleWorld::RespawnParticle(uint32_t Index, uint32_t SeedBa
 
         const bool  IsMesh   = (Index % 4u == 0u);
         const float S        = (U - 0.5f) * 3.10f + (R1 - 0.5f) * 0.06f;
-        const float CrestN   = SampleCachedShockCrest(S, ClockSeconds_, (CurrentMode_ == HudParticleDesignMode::NitroBoostSurge) ? 1.5f : 0.0f);
+        const float CrestN   = SampleCachedShockCrest(S, ClockSeconds_, 0.0f);
         const float UpDist   = IsMesh ? (0.015f + R0 * 0.32f) : (0.02f + std::pow(R0, 0.85f) * 2.00f);
         const float NCoord   = CrestN - UpDist;
 
@@ -473,7 +524,7 @@ void StandaloneHudParticleWorld::RespawnParticle(uint32_t Index, uint32_t SeedBa
         P.PosY     = Ty * S + Ny * NCoord;
         P.PosZ     = (R3 - 0.5f) * 0.14f;
 
-        const float Speed = (CurrentMode_ == HudParticleDesignMode::NitroBoostSurge) ? (3.2f + 1.8f * R2) : (2.4f + 1.4f * R2);
+        const float Speed = 2.4f + 1.4f * R2;
         P.VelX     = Nx * Speed;
         P.VelY     = Ny * Speed;
         P.VelZ     = 0.0f;
@@ -481,7 +532,7 @@ void StandaloneHudParticleWorld::RespawnParticle(uint32_t Index, uint32_t SeedBa
 
         float Cr = 0.25f, Cg = 0.95f, Cb = 1.50f;
         const float LaneKey = S * 3.2f + (R1 - 0.5f) * 0.10f;
-        EvaluateSpectralBeamColor(LaneKey, (CurrentMode_ == HudParticleDesignMode::NitroBoostSurge) ? 0.35f : 0.0f, Cr, Cg, Cb);
+        EvaluateSpectralBeamColor(LaneKey, 0.0f, Cr, Cg, Cb);
         if (IsMesh)
         {
             Cr = Cr * 0.55f + 0.18f;
@@ -633,24 +684,77 @@ void StandaloneHudParticleWorld::StepSimulation(float DeltaSeconds, const HudInt
     const float NitroGain  = 0.85f + ClampF(Input.NitroCharge01,   0.0f, 1.0f) * 1.15f;
 
     const bool ShockMode = IsDesign2ShockwaveMode(CurrentMode_);
-    const float Angle    = (CurrentMode_ == HudParticleDesignMode::NitroBoostSurge) ? -0.56f : -0.63f;
-    const float Tx       = std::cos(Angle);
-    const float Ty       = std::sin(Angle);
-    const float Nx       = -Ty;
-    const float Ny       = Tx;
+    const bool WrapMode  = IsNitroWrapMode(CurrentMode_);
+    constexpr float Angle = -0.63f;
+    const float Tx        = std::cos(Angle);
+    const float Ty        = std::sin(Angle);
+    const float Nx        = -Ty;
+    const float Ny        = Tx;
 
     std::array<float, kCrestLutSize> CrestLut {};
     if (ShockMode)
     {
-        BuildShockCrestLut(CrestLut, ClockSeconds_, (CurrentMode_ == HudParticleDesignMode::NitroBoostSurge) ? 1.5f : 0.0f);
+        BuildShockCrestLut(CrestLut, ClockSeconds_, 0.0f);
     }
+
+    const HudVec3 AeroFlow = Normalize({ 0.96f, -0.10f, 0.12f });
 
     for (uint32_t I = 0u; I < ActiveCount_; ++I)
     {
         HudParticleRecord& P = Particles_[I];
         P.AgeSec += Dt;
 
-        if (ShockMode)
+        if (WrapMode)
+        {
+            // NitroBoostSurge: geodesic 3D surface wrap around the ellipsoidal object
+            const float Ex = P.PosX / kWrapHullRx;
+            const float Ey = P.PosY / kWrapHullRy;
+            const float Ez = P.PosZ / kWrapHullRz;
+            const float EllipR = std::sqrt(std::max(1.0e-5f, Ex * Ex + Ey * Ey + Ez * Ez));
+
+            if (P.AgeSec >= P.Lifetime || P.PosX > kWrapHullRx * 1.85f)
+            {
+                RespawnParticle(I, static_cast<uint32_t>(ClockSeconds_ * 1000.0f) + I * 53u);
+                P.AgeSec = 0.01f;
+                // Keep newly wrapped particles near the windward nose/shoulders
+                P.PosX = -kWrapHullRx * (0.35f + 0.68f * Hash01(I * 97u + 3u));
+            }
+            else
+            {
+                const HudVec3 SurfN = Normalize({
+                    P.PosX / (kWrapHullRx * kWrapHullRx),
+                    P.PosY / (kWrapHullRy * kWrapHullRy),
+                    P.PosZ / (kWrapHullRz * kWrapHullRz)
+                });
+                const float   DotFN  = Dot(AeroFlow, SurfN);
+                const HudVec3 Tang   = Normalize({ AeroFlow.X - SurfN.X * DotFN, AeroFlow.Y - SurfN.Y * DotFN, AeroFlow.Z - SurfN.Z * DotFN });
+                const HudVec3 Swirl  = Cross(AeroFlow, SurfN);
+                const float   ShellT = 1.032f + static_cast<float>(I % 6u) * 0.052f;
+
+                // Wrap tightly over the nose/shoulders, then peel smoothly off the flanks into a non-pinching slipstream wake
+                const float   TailT    = ClampF((P.PosX - kWrapHullRx * 0.15f) / (kWrapHullRx * 0.85f), 0.0f, 1.0f);
+                const float   WakeLift = (P.PosX > kWrapHullRx * 0.25f) ? (TailT * 0.48f) : ((ShellT - EllipR) * 8.5f);
+                const float   Speed    = (1.75f + 0.90f * P.SizeSeed) * NitroGain * (1.0f + PulseAmp * 0.75f);
+                const float   SwirlK   = ((I & 1u) == 0u ? 0.22f : -0.18f);
+
+                // Blend from geodesic surface-tangent flow on the bow into straight forward aerodynamic slipstream past mid-body
+                const float   FlowMix  = TailT * 0.85f;
+                const HudVec3 Dir      = Normalize({
+                    Tang.X * (1.0f - FlowMix) + AeroFlow.X * FlowMix,
+                    Tang.Y * (1.0f - FlowMix) + AeroFlow.Y * FlowMix,
+                    Tang.Z * (1.0f - FlowMix) + AeroFlow.Z * FlowMix
+                });
+
+                const float TargetVx = Dir.X * Speed + Swirl.X * SwirlK + SurfN.X * WakeLift;
+                const float TargetVy = Dir.Y * Speed + Swirl.Y * SwirlK + SurfN.Y * WakeLift;
+                const float TargetVz = Dir.Z * Speed + Swirl.Z * SwirlK + SurfN.Z * WakeLift;
+
+                P.VelX += (TargetVx - P.VelX) * (9.5f * Dt);
+                P.VelY += (TargetVy - P.VelY) * (9.5f * Dt);
+                P.VelZ += (TargetVz - P.VelZ) * (9.5f * Dt);
+            }
+        }
+        else if (ShockMode)
         {
             const float S      = P.PosX * Tx + P.PosY * Ty;
             const float NCoord = P.PosX * Nx + P.PosY * Ny;
@@ -664,17 +768,16 @@ void StandaloneHudParticleWorld::StepSimulation(float DeltaSeconds, const HudInt
             }
             else
             {
-                const float Gain = (CurrentMode_ == HudParticleDesignMode::NitroBoostSurge) ? (1.25f * NitroGain) : SpeedBoost;
                 if (IsMesh)
                 {
                     const float WaveT = std::sin(S * 14.0f + ClockSeconds_ * 4.5f) * 0.25f;
-                    P.VelX = (Nx * 0.65f + Tx * WaveT) * Gain;
-                    P.VelY = (Ny * 0.65f + Ty * WaveT) * Gain;
+                    P.VelX = (Nx * 0.65f + Tx * WaveT) * SpeedBoost;
+                    P.VelY = (Ny * 0.65f + Ty * WaveT) * SpeedBoost;
                 }
                 else
                 {
-                    P.VelX = Nx * (2.65f * Gain);
-                    P.VelY = Ny * (2.65f * Gain);
+                    P.VelX = Nx * (2.65f * SpeedBoost);
+                    P.VelY = Ny * (2.65f * SpeedBoost);
                 }
             }
         }
@@ -851,11 +954,146 @@ void StandaloneHudParticleWorld::DrawPrismaticShockwaveCrest(bool DoubleWave) no
     const float ParX     = LastInput_.HeadParallaxX * 0.10f;
     const float ParY     = LastInput_.HeadParallaxY * 0.06f;
 
-    const float Angle    = DoubleWave ? -0.56f : -0.63f;
-    const float Tx       = std::cos(Angle);
-    const float Ty       = std::sin(Angle);
-    const float Nx       = -Ty;
-    const float Ny       = Tx;
+    auto toScreen3D = [&](float Wx, float Wy, float Wz) noexcept -> std::pair<float, float>
+    {
+        const float D = std::max(0.25f, CamDist - Wz);
+        return {
+            HalfW + (Wx - ParX) * FovScale / D,
+            HalfH - (Wy - ParY) * FovScale / D
+        };
+    };
+
+    std::array<float, kCrestLutSize> CrestLut {};
+    BuildShockCrestLut(CrestLut, ClockSeconds_, DoubleWave ? 1.5f : 0.0f);
+
+    if (DoubleWave)
+    {
+        // NitroBoostSurge: 3D wrapped obsidian aerodynamic object + parabolic bow-shock crest + fractal lightning tendrils
+        // 1. Subtle 3D Fresnel silhouette & forward-facing surface ribs so the wrapped 3D volume reads naturally
+        constexpr int32_t kHullSlices = 140;
+        const float RibLatitudes[3] { 0.0f, 0.42f, -0.42f };
+        for (uint32_t R = 0u; R < 3u; ++R)
+        {
+            const float LatCos = std::cos(RibLatitudes[R]);
+            const float LatSin = std::sin(RibLatitudes[R]);
+            float PrevHx = 0.0f, PrevHy = 0.0f;
+            for (int32_t I = 0; I <= kHullSlices; ++I)
+            {
+                const float A  = (static_cast<float>(I) / static_cast<float>(kHullSlices)) * kTwoPi;
+                const float Wx = kWrapHullRx * 0.96f * std::cos(A);
+                const float Wy = kWrapHullRy * 0.96f * std::sin(A) * LatCos;
+                const float Wz = kWrapHullRz * 0.96f * std::fabs(std::sin(A)) * 0.35f + kWrapHullRz * 0.55f * LatSin;
+                const auto [Sx, Sy] = toScreen3D(Wx, Wy, Wz);
+                if (I > 0 && Wz >= -0.02f)
+                {
+                    const float Windward = 0.5f + 0.5f * (-std::cos(A));
+                    const float RibAlpha = (R == 0u ? 0.36f : 0.16f) * (0.35f + 0.65f * Windward);
+                    DrawAaLine(PrevHx, PrevHy, Sx, Sy, 0.14f + 0.18f * Windward, 0.44f + 0.42f * Windward, 0.95f + 0.55f * Windward, RibAlpha, RibAlpha);
+                }
+                PrevHx = Sx; PrevHy = Sy;
+            }
+        }
+
+        // 2. Curved 3D Bow-Shock Mach Envelope wrapping around the front nose and tapering smoothly past the flanks
+        constexpr int32_t kArcSegs = 200;
+        const float BowLayers[2] { 1.07f, 1.18f };
+        for (uint32_t L = 0u; L < 2u; ++L)
+        {
+            float PrevBx = 0.0f, PrevBy = 0.0f;
+            float PrevFade = 0.0f;
+            for (int32_t I = 0; I <= kArcSegs; ++I)
+            {
+                const float U       = (static_cast<float>(I) / static_cast<float>(kArcSegs)) * 2.0f - 1.0f; // -1 (lower wake) .. 0 (nose) .. +1 (upper wake)
+                const float Phi     = U * 1.32f;
+                const float EndFade = std::pow(std::max(0.0f, std::cos(U * kPi * 0.495f)), 1.25f);
+                const float Jag     = SampleShockCrestLut(CrestLut, U * 1.45f) * 0.30f * (0.35f + 0.65f * EndFade);
+
+                const float Scale = BowLayers[L] + Jag * 0.45f;
+                const float SignU = (U >= 0.0f) ? 1.0f : -1.0f;
+                const float Wx    = -kWrapHullRx * Scale * std::cos(Phi) + 0.64f * (U * U);
+                const float Wy    =  kWrapHullRy * (Scale + 0.10f) * std::sin(Phi) + SignU * 0.16f * (U * U);
+                const float Wz    =  kWrapHullRz * 0.62f * std::cos(Phi * 0.68f);
+                const auto [Sx, Sy] = toScreen3D(Wx, Wy, Wz);
+
+                if (I > 0)
+                {
+                    const float SegFade = 0.5f * (PrevFade + EndFade);
+                    if (L == 0u)
+                    {
+                        DrawAaLine(PrevBx, PrevBy, Sx, Sy, 0.35f, 1.05f, 1.90f, 1.35f * SegFade, 1.35f * SegFade);
+                        DrawAaLine(PrevBx - 1.2f, PrevBy, Sx - 1.2f, Sy, 1.20f, 1.68f, 1.98f, 1.02f * SegFade, 1.02f * SegFade);
+                    }
+                    else
+                    {
+                        DrawAaLine(PrevBx, PrevBy, Sx, Sy, 0.72f, 0.44f, 1.75f, 0.60f * SegFade, 0.60f * SegFade);
+                    }
+                }
+                PrevBx = Sx; PrevBy = Sy;
+                PrevFade = EndFade;
+            }
+        }
+
+        // 3. Branching fractal Lichtenberg lightning tendrils wrapping outward from the tapered 3D bow-shock envelope
+        constexpr uint32_t kWrapTendrils = 46u;
+        const uint32_t TimeTick = static_cast<uint32_t>(ClockSeconds_ * 8.0f);
+        for (uint32_t T = 0u; T < kWrapTendrils; ++T)
+        {
+            const uint32_t Seed = T * 211u + 901u;
+            const float U       = -0.88f + (static_cast<float>(T) / static_cast<float>(kWrapTendrils - 1u)) * 1.76f;
+            const float Phi     = U * 1.32f;
+            const float EndFade = std::pow(std::max(0.0f, std::cos(U * kPi * 0.495f)), 1.05f);
+            const float Jag     = SampleShockCrestLut(CrestLut, U * 1.45f) * 0.30f * (0.35f + 0.65f * EndFade);
+            const float Scale   = 1.07f + Jag * 0.45f;
+            const float SignU   = (U >= 0.0f) ? 1.0f : -1.0f;
+
+            float CurX = -kWrapHullRx * Scale * std::cos(Phi) + 0.64f * (U * U);
+            float CurY =  kWrapHullRy * (Scale + 0.10f) * std::sin(Phi) + SignU * 0.16f * (U * U);
+            float CurZ =  kWrapHullRz * 0.62f * std::cos(Phi * 0.68f);
+
+            // Tendrils flare radially forward/around the object's bow contour
+            float OutAngle = std::atan2(std::sin(Phi) * 0.85f, -std::cos(Phi)) + (Hash01(Seed + 7u) - 0.5f) * 0.55f;
+            const uint32_t Steps = 8u + (HashU32(Seed + TimeTick / 2u) % 6u);
+            const float StepLen  = (0.020f + Hash01(Seed + 13u) * 0.015f) * (0.45f + 0.65f * EndFade);
+
+            for (uint32_t K = 0u; K < Steps; ++K)
+            {
+                OutAngle += (Hash01(Seed + K * 37u + TimeTick) - 0.5f) * 0.95f * 0.52f;
+                const float NextX = CurX + std::cos(OutAngle) * StepLen;
+                const float NextY = CurY + std::sin(OutAngle) * StepLen;
+                const float NextZ = CurZ + (Hash01(Seed + K * 19u) - 0.5f) * 0.015f;
+
+                const float Fade = (1.0f - (static_cast<float>(K) / static_cast<float>(Steps))) * (0.25f + 0.75f * EndFade);
+                const auto [A0x, A0y] = toScreen3D(CurX, CurY, CurZ);
+                const auto [A1x, A1y] = toScreen3D(NextX, NextY, NextZ);
+                DrawAaLine(A0x, A0y, A1x, A1y, 0.40f, 1.08f, 1.82f, 0.58f * Fade, 0.42f * Fade);
+
+                if (K == 3u)
+                {
+                    float SubX = NextX, SubY = NextY, SubA = OutAngle + 0.48f;
+                    for (uint32_t B = 0u; B < 4u; ++B)
+                    {
+                        SubA += (Hash01(Seed + B * 23u + TimeTick) - 0.5f) * 0.75f;
+                        const float Nbx = SubX + std::cos(SubA) * (StepLen * 0.68f);
+                        const float Nby = SubY + std::sin(SubA) * (StepLen * 0.68f);
+                        const float Bfade = Fade * (1.0f - static_cast<float>(B) / 4.0f) * 0.52f;
+                        const auto [B0x, B0y] = toScreen3D(SubX, SubY, NextZ);
+                        const auto [B1x, B1y] = toScreen3D(Nbx, Nby, NextZ);
+                        DrawAaLine(B0x, B0y, B1x, B1y, 0.55f, 0.75f, 1.72f, Bfade, Bfade * 0.55f);
+                        SubX = Nbx; SubY = Nby;
+                    }
+                }
+                CurX = NextX; CurY = NextY; CurZ = NextZ;
+            }
+        }
+        return;
+    }
+
+    // SportModeEngage: Diagonal -36 deg prismatic shockwave crest
+    constexpr float Angle = -0.63f;
+    const float Tx        = std::cos(Angle);
+    const float Ty        = std::sin(Angle);
+    const float Nx        = -Ty;
+    const float Ny        = Tx;
 
     auto toScreen = [&](float Wx, float Wy) noexcept -> std::pair<float, float>
     {
@@ -864,9 +1102,6 @@ void StandaloneHudParticleWorld::DrawPrismaticShockwaveCrest(bool DoubleWave) no
             HalfH - (Wy - ParY) * FovScale * InvD
         };
     };
-
-    std::array<float, kCrestLutSize> CrestLut {};
-    BuildShockCrestLut(CrestLut, ClockSeconds_, DoubleWave ? 1.5f : 0.0f);
 
     // 1. Multi-layered incandescent jagged shockwave crest + luminous interference waves behind crest
     constexpr int32_t kSegs = 220;
@@ -880,7 +1115,6 @@ void StandaloneHudParticleWorld::DrawPrismaticShockwaveCrest(bool DoubleWave) no
         const float Wy = Ty * S + Ny * C;
         const auto [Sx, Sy] = toScreen(Wx, Wy);
 
-        // Delicate wavy interference mesh curve trailing just behind the shockfront
         const float Mc = C - 0.085f - 0.045f * std::sin(S * 14.0f + ClockSeconds_ * 3.2f);
         const auto [Mx, My] = toScreen(Tx * S + Nx * Mc, Ty * S + Ny * Mc);
 
@@ -889,26 +1123,17 @@ void StandaloneHudParticleWorld::DrawPrismaticShockwaveCrest(bool DoubleWave) no
             DrawAaLine(PrevSx, PrevSy, Sx, Sy, 0.28f, 0.98f, 1.85f, 1.38f, 1.38f);
             DrawAaLine(PrevSx + Nx * 1.3f, PrevSy - Ny * 1.3f, Sx + Nx * 1.3f, Sy - Ny * 1.3f, 1.18f, 1.68f, 1.95f, 1.12f, 1.12f);
             DrawAaLine(PrevMx, PrevMy, Mx, My, 0.24f, 0.72f, 1.48f, 0.42f, 0.42f);
-            if (DoubleWave)
-            {
-                const float C2 = SampleShockCrestLut(CrestLut, S + 0.14f) - 0.12f;
-                const auto [Sx2, Sy2] = toScreen(Tx * S + Nx * C2, Ty * S + Ny * C2);
-                const float SPrev = S - (3.30f / static_cast<float>(kSegs));
-                const float C2P   = SampleShockCrestLut(CrestLut, SPrev + 0.14f) - 0.12f;
-                const auto [PSx2, PSy2] = toScreen(Tx * SPrev + Nx * C2P, Ty * SPrev + Ny * C2P);
-                DrawAaLine(PSx2, PSy2, Sx2, Sy2, 0.58f, 0.48f, 1.72f, 0.72f, 0.72f);
-            }
         }
         PrevSx = Sx; PrevSy = Sy;
         PrevMx = Mx; PrevMy = My;
     }
 
     // 2. Fine continuous branching fractal Lichtenberg electric tendrils across the whole crest
-    const uint32_t TendrilCount = DoubleWave ? 64u : 48u;
-    const uint32_t TimeTick     = static_cast<uint32_t>(ClockSeconds_ * 8.0f);
+    constexpr uint32_t TendrilCount = 48u;
+    const uint32_t TimeTick         = static_cast<uint32_t>(ClockSeconds_ * 8.0f);
     for (uint32_t T = 0u; T < TendrilCount; ++T)
     {
-        const uint32_t Seed = T * 193u + (DoubleWave ? 777u : 17u);
+        const uint32_t Seed = T * 193u + 17u;
         const float S0      = -1.38f + (static_cast<float>(T) / static_cast<float>(TendrilCount - 1u)) * 2.76f + (Hash01(Seed + 3u) - 0.5f) * 0.08f;
         const float C0      = SampleShockCrestLut(CrestLut, S0);
         float CurX = Tx * S0 + Nx * C0;
@@ -1107,16 +1332,17 @@ void StandaloneHudParticleWorld::RenderToDisplayBuffer(bool TransparentVoidBackg
     const float ParY     = LastInput_.HeadParallaxY * 0.07f;
 
     const bool ShockMode = IsDesign2ShockwaveMode(CurrentMode_);
-    const float Angle    = (CurrentMode_ == HudParticleDesignMode::NitroBoostSurge) ? -0.56f : -0.63f;
-    const float Tx       = std::cos(Angle);
-    const float Ty       = std::sin(Angle);
-    const float Nx       = -Ty;
-    const float Ny       = Tx;
+    const bool WrapMode  = IsNitroWrapMode(CurrentMode_);
+    constexpr float Angle = -0.63f;
+    const float Tx        = std::cos(Angle);
+    const float Ty        = std::sin(Angle);
+    const float Nx        = -Ty;
+    const float Ny        = Tx;
 
     std::array<float, kCrestLutSize> CrestLut {};
     if (ShockMode)
     {
-        BuildShockCrestLut(CrestLut, ClockSeconds_, (CurrentMode_ == HudParticleDesignMode::NitroBoostSurge) ? 1.5f : 0.0f);
+        BuildShockCrestLut(CrestLut, ClockSeconds_, 0.0f);
     }
 
     for (uint32_t I = 0u; I < ActiveCount_; ++I)
@@ -1138,7 +1364,24 @@ void StandaloneHudParticleWorld::RenderToDisplayBuffer(bool TransparentVoidBackg
         const float Sx = HalfW + (P.PosX - ParX) * FovScale * InvD;
         const float Sy = HalfH - (P.PosY - ParY) * FovScale * InvD;
 
-        if (ShockMode)
+        if (WrapMode)
+        {
+            // Occlude back-hemisphere particles behind the dark obsidian 3D object
+            const float EllipXY2 = (P.PosX * P.PosX) / (kWrapHullRx * kWrapHullRx) + (P.PosY * P.PosY) / (kWrapHullRy * kWrapHullRy);
+            if (EllipXY2 < 0.96f && P.PosZ < -0.02f)
+            {
+                continue;
+            }
+            const float TrailS = 0.048f + 0.036f * P.SizeSeed;
+            const float DTail  = std::max(0.20f, CamDist - (P.PosZ - P.VelZ * TrailS));
+            const float InvDT  = 1.0f / DTail;
+            const float Px0    = HalfW + ((P.PosX - P.VelX * TrailS) - ParX) * FovScale * InvDT;
+            const float Py0    = HalfH - ((P.PosY - P.VelY * TrailS) - ParY) * FovScale * InvDT;
+            const float FrontBoost = 0.65f + 0.55f * ClampF((P.PosZ + 0.2f) * 2.0f, 0.0f, 1.0f);
+            const float A = Env * (0.34f + 0.44f * P.SizeSeed) * FrontBoost;
+            DrawAaLine(Px0, Py0, Sx, Sy, P.ColorR, P.ColorG, P.ColorB, A, A * 0.12f);
+        }
+        else if (ShockMode)
         {
             const bool  IsMesh   = (I % 4u == 0u);
             const float S        = P.PosX * Tx + P.PosY * Ty;
@@ -1184,9 +1427,9 @@ void StandaloneHudParticleWorld::RenderToDisplayBuffer(bool TransparentVoidBackg
         }
     }
 
-    if (ShockMode)
+    if (ShockMode || WrapMode)
     {
-        DrawPrismaticShockwaveCrest(CurrentMode_ == HudParticleDesignMode::NitroBoostSurge);
+        DrawPrismaticShockwaveCrest(WrapMode);
     }
 
     if (DrawInteractiveChips)
@@ -1194,12 +1437,12 @@ void StandaloneHudParticleWorld::RenderToDisplayBuffer(bool TransparentVoidBackg
         DrawMinimalInteractiveStrip();
     }
 
-    ApplySeparableBloom(ShockMode ? 1.55f : 1.45f);
+    ApplySeparableBloom((ShockMode || WrapMode) ? 1.55f : 1.45f);
 
     const std::size_t PixelCount = static_cast<std::size_t>(WidthPx_) * static_cast<std::size_t>(HeightPx_);
-    const float BgR = ShockMode ? 0.0010f : 0.0044f;
-    const float BgG = ShockMode ? 0.0016f : 0.0068f;
-    const float BgB = ShockMode ? 0.0038f : 0.0128f;
+    const float BgR = (ShockMode || WrapMode) ? 0.0010f : 0.0044f;
+    const float BgG = (ShockMode || WrapMode) ? 0.0016f : 0.0068f;
+    const float BgB = (ShockMode || WrapMode) ? 0.0038f : 0.0128f;
 
     for (std::size_t P = 0u; P < PixelCount; ++P)
     {
@@ -1373,7 +1616,7 @@ HudDisplayUniformBlock StandaloneHudParticleWorld::BuildUniformBlock() const noe
         LastInput_.HeadParallaxX,
         LastInput_.HeadParallaxY,
         static_cast<float>(WidthPx_) / static_cast<float>(std::max(1u, HeightPx_)),
-        IsDesign2ShockwaveMode(CurrentMode_) ? 1.55f : 1.45f
+        (IsDesign2ShockwaveMode(CurrentMode_) || IsNitroWrapMode(CurrentMode_)) ? 1.55f : 1.45f
     };
     Ubo.SurfaceDims = {
         WidthPx_,
