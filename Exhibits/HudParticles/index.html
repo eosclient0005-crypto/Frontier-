@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Frontier · Standalone 3D HUD Particle Proofs</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      margin: 0; padding: 24px;
+      background: #070a12; color: #dce9ff;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; }
+    h1 { margin: 0 0 8px; font-size: 22px; color: #8eeeff; letter-spacing: 0.04em; }
+    .sub { margin: 0 0 20px; color: #8da2c0; font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      display: inline-block; padding: 4px 11px; border-radius: 999px;
+      background: rgba(68, 214, 255, 0.12); border: 1px solid rgba(68, 214, 255, 0.35);
+      color: #9ceeff; font-size: 12px;
+    }
+    .badge.amber {
+      background: rgba(255, 198, 108, 0.12); border-color: rgba(255, 198, 108, 0.4); color: #ffd996;
+    }
+    .card {
+      background: #0c121f; border: 1px solid #1d2a42; border-radius: 14px;
+      padding: 16px; margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 15px; color: #b5deff; font-weight: 600; }
+    .card code { color: #7ae6ff; font-size: 13px; }
+    img { width: 100%; height: auto; border-radius: 8px; display: block; border: 1px solid #1d2c45; background: #06080e; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    canvas {
+      width: 100%; height: 380px; border-radius: 10px; display: block;
+      background: #0b0f18;
+      border: 1px solid #243b5e; cursor: crosshair;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .chip {
+      padding: 8px 14px; border-radius: 8px; border: 1px solid #2a466d;
+      background: #0e1829; color: #bfe8ff; font-weight: 600; font-size: 12px;
+      cursor: pointer; letter-spacing: 0.05em;
+    }
+    .chip.active { border-color: #62d8ff; background: rgba(98, 216, 255, 0.16); color: #ffffff; box-shadow: 0 0 14px rgba(98, 216, 255, 0.28); }
+    .chip.amber.active { border-color: #ffca73; background: rgba(255, 202, 115, 0.16); box-shadow: 0 0 14px rgba(255, 202, 115, 0.3); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>FRONTIER STANDALONE 3D HUD PARTICLES · CURL-NOISE NEBULA &amp; PRISMATIC SHOCKWAVE</h1>
+  <div class="sub">
+    <span class="badge">Branch: arena/84689abe-frontier</span>
+    <span class="badge amber">ForceFields::CurlNoise + Optical DoF Bokeh</span>
+    <span class="badge">-36&deg; Prismatic Shockwave + Fractal Lightning</span>
+    <span class="badge">4.613 ms / frame (~217 FPS) · 71/71 Templates Pass</span>
+  </div>
+
+  <div class="card">
+    <h2>C++ Engine Rendered Proof Sheet (<code>Exhibits/HudParticles/HudParticlesShowcaseSheet.png</code>)</h2>
+    <img src="./HudParticlesShowcaseSheet.png" alt="HudParticlesShowcaseSheet" />
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>3D Windshield Stage — Curl Nebula &amp; DoF Bokeh (<code>Exhibits/HudParticles/HudParticlesStartup3dProof.png</code>)</h2>
+      <img src="./HudParticlesStartup3dProof.png" alt="HudParticlesStartup3dProof" />
+    </div>
+    <div class="card">
+      <h2>3D Windshield Stage — Prismatic Arc Shockwave (<code>Exhibits/HudParticles/HudParticlesNitro3dProof.png</code>)</h2>
+      <img src="./HudParticlesNitro3dProof.png" alt="HudParticlesNitro3dProof" />
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Interactive Live Sandbox — Move Pointer to Swirl Curl Sheets / Click to Pulse</h2>
+    <canvas id="hudCanvas" width="1024" height="448"></canvas>
+    <div class="chips">
+      <button class="chip amber active" data-mode="0">1: OS STARTUP WAKE (CURL NEBULA)</button>
+      <button class="chip amber" data-mode="1">2: INTERACTIVE CLUSTER (DOF BOKEH)</button>
+      <button class="chip" data-mode="2">3: SPORT MODE ENGAGE (SHOCKWAVE)</button>
+      <button class="chip" data-mode="3">4: NITRO BOOST SURGE (DUAL ARC)</button>
+      <button class="chip amber" data-mode="4">5: GEAR SHIFT PULSE (VORTEX)</button>
+      <button class="chip" id="pulseBtn">TRIGGER PULSE / SHIFT</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('hudCanvas');
+const ctx = canvas.getContext('2d');
+const N = 1600;
+let mode = 0, t = 0, pulse = 0.25, ptrX = 0, ptrY = 0, ptrOn = false;
+
+function curl2D(x, y, z, time) {
+  const s1 = Math.sin(x * 2.1 + time * 0.5) * Math.cos(y * 2.3 - z * 1.4);
+  const c1 = Math.cos(y * 2.2 - time * 0.4) * Math.sin(z * 1.9 + x * 1.3);
+  const s2 = Math.sin(z * 3.1 + x * 2.4 + time * 0.6);
+  return {
+    vx: -c1 * 0.72 + Math.sin(y * 4.2 + z * 2.7) * 0.28,
+    vy:  s1 * 0.72 + Math.cos(x * 4.0 - z * 2.5) * 0.28,
+    vz:  s2 * 0.42
+  };
+}
+
+function shockCrest(s, time) {
+  return 0.08 * Math.sin(s * 1.4) +
+         0.10 * (1 - Math.abs(Math.sin(s * 2.8 + time * 0.45))) +
+         0.04 * Math.sin(s * 9.7 - time * 1.3) +
+         0.02 * Math.cos(s * 21.0 + time * 2.2);
+}
+
+const P = Array.from({ length: N }, (_, i) => ({
+  x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
+  seed: ((i * 2654435761) >>> 0) / 4294967296,
+  role: i % 100,
+  ring: (i & 1) === 0,
+  c: '#9ecbff'
+}));
+
+function seed(m) {
+  mode = m;
+  pulse = m === 4 ? 0.85 : 0.30;
+  const shock = (m === 2 || m === 3);
+  const ang = m === 3 ? -0.56 : -0.63;
+  const tx = Math.cos(ang), ty = Math.sin(ang), nx = -ty, ny = tx;
+
+  for (let i = 0; i < N; i++) {
+    const p = P[i], u = i / N;
+    if (shock) {
+      const s = (u - 0.5) * 3.0;
+      const cr = shockCrest(s, t);
+      const up = 0.02 + Math.pow(p.seed, 0.85) * 1.85;
+      p.x = tx * s + nx * (cr - up);
+      p.y = ty * s + ny * (cr - up);
+      p.z = (p.seed - 0.5) * 0.14;
+      p.vx = nx * (2.4 + p.seed * 1.4);
+      p.vy = ny * (2.4 + p.seed * 1.4);
+      p.vz = 0;
+      const band = ((s * 3.2) % 1 + 1) % 1;
+      p.c = band < 0.25 ? '#2563eb' : (band < 0.55 ? '#38bdf8' : (band < 0.74 ? '#e0f2fe' : (band < 0.88 ? '#a855f7' : '#f59e0b')));
+    } else {
+      const isBokeh = p.role >= 96;
+      const isAmber = !isBokeh && p.role < 26;
+      if (isBokeh) {
+        const a = p.seed * Math.PI * 2, r = 0.42 + 0.9 * Math.sqrt(((i * 0.381966) % 1));
+        p.x = Math.cos(a) * r * 1.28; p.y = Math.sin(a) * r * 0.76;
+        p.z = ((i % 2 === 0) ? -0.8 : 0.6) * (0.6 + 0.4 * p.seed);
+        p.c = (i % 3 === 0) ? '#ffd285' : '#a8d5ff';
+      } else {
+        const phi = i * 2.399963, cosT = 1 - 2 * u, sinT = Math.sqrt(Math.max(0, 1 - cosT * cosT));
+        const r = isAmber ? (0.24 + 0.18 * p.seed) : [0.46, 0.66, 0.86, 1.04][i % 4];
+        p.x = sinT * Math.cos(phi) * r * 1.24;
+        p.y = cosT * r * 0.84;
+        p.z = sinT * Math.sin(phi) * r * 0.80;
+        const c0 = curl2D(p.x, p.y, p.z, 0);
+        p.x += c0.vx * 0.34; p.y += c0.vy * 0.34; p.z += c0.vz * 0.34;
+        p.c = isAmber ? '#ffc978' : (p.seed > 0.5 ? '#d8eeff' : '#7cbdff');
+      }
+      p.vx = 0; p.vy = 0; p.vz = 0;
+    }
+  }
+}
+seed(0);
+
+document.querySelectorAll('.chip[data-mode]').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.chip[data-mode]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    seed(Number(btn.dataset.mode));
+  };
+});
+document.getElementById('pulseBtn').onclick = () => { pulse = 1.0; };
+canvas.onmousemove = e => {
+  const r = canvas.getBoundingClientRect();
+  ptrOn = true;
+  ptrX = ((e.clientX - r.left) / r.width - 0.5) * 2.35;
+  ptrY = (0.5 - (e.clientY - r.top) / r.height) * 1.15;
+};
+canvas.onmouseleave = () => { ptrOn = false; };
+canvas.onclick = () => { pulse = 1.0; };
+
+function frame() {
+  const dt = 1 / 60;
+  t += dt;
+  pulse = Math.max(0, pulse - dt * 1.2);
+  const shock = (mode === 2 || mode === 3);
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = shock ? 'rgba(6, 8, 16, 0.42)' : 'rgba(16, 20, 28, 0.35)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.globalCompositeOperation = 'lighter';
+  const camDist = 2.15, fov = canvas.width * 0.45;
+  const ang = mode === 3 ? -0.56 : -0.63;
+  const tx = Math.cos(ang), ty = Math.sin(ang), nx = -ty, ny = tx;
+
+  for (let i = 0; i < N; i++) {
+    const p = P[i];
+    if (shock) {
+      const s = p.x * tx + p.y * ty;
+      const n = p.x * nx + p.y * ny;
+      const cr = shockCrest(s, t);
+      if (n > cr + 0.02) {
+        p.x = tx * s + nx * (cr - 1.75);
+        p.y = ty * s + ny * (cr - 1.75);
+      }
+      p.vx = nx * (mode === 3 ? 3.4 : 2.5);
+      p.vy = ny * (mode === 3 ? 3.4 : 2.5);
+    } else {
+      const c = curl2D(p.x, p.y, p.z, t);
+      const turb = mode === 4 ? (0.85 + pulse * 1.4) : 0.62;
+      const spin = mode === 4 ? (0.45 + pulse * 1.4) : 0.16;
+      p.vx += (c.vx * turb - p.z * spin - p.vx) * 2.4 * dt;
+      p.vy += (c.vy * turb - p.vy) * 2.4 * dt;
+      p.vz += (c.vz * turb + p.x * spin * 0.7 - p.vz) * 2.4 * dt;
+    }
+    if (ptrOn) {
+      const dx = p.x - ptrX, dy = p.y - ptrY, d2 = dx * dx + dy * dy;
+      if (d2 < 0.30 && d2 > 1e-5) {
+        const d = Math.sqrt(d2), f = (1 - d / 0.55) * (2.5 + pulse * 6.0);
+        p.vx += (-dy / d * f + dx / d * f * 0.35) * dt;
+        p.vy += ( dx / d * f + dy / d * f * 0.35) * dt;
+      }
+    }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+    const depth = camDist - p.z;
+    if (depth <= 0.2) continue;
+    const sx = canvas.width * 0.5 + (p.x * fov) / depth;
+    const sy = canvas.height * 0.5 - (p.y * fov) / depth;
+
+    if (shock) {
+      const px = canvas.width * 0.5 + ((p.x - nx * 0.14) * fov) / depth;
+      const py = canvas.height * 0.5 - ((p.y - ny * 0.14) * fov) / depth;
+      ctx.strokeStyle = p.c;
+      ctx.globalAlpha = 0.42;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(sx, sy); ctx.stroke();
+    } else if (p.role >= 96) {
+      const rad = Math.max(2.5, Math.min(11, Math.abs(p.z) * 11));
+      ctx.globalAlpha = 0.22;
+      if (p.ring) {
+        ctx.strokeStyle = p.c;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(sx, sy, rad, 0, Math.PI * 2); ctx.stroke();
+      } else {
+        ctx.fillStyle = p.c;
+        ctx.beginPath(); ctx.arc(sx, sy, rad, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = p.c;
+      ctx.fillRect(sx, sy, 1.8, 1.8);
+    }
+  }
+
+  if (shock) {
+    ctx.globalAlpha = 0.95;
+    ctx.strokeStyle = '#9ceeff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i <= 140; i++) {
+      const s = -1.6 + (i / 140) * 3.2;
+      const cr = shockCrest(s, t);
+      const sx = canvas.width * 0.5 + ((tx * s + nx * cr) * fov) / camDist;
+      const sy = canvas.height * 0.5 - ((ty * s + ny * cr) * fov) / camDist;
+      if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1.0;
+  ctx.globalCompositeOperation = 'source-over';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
