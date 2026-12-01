@@ -9,12 +9,14 @@
 //                                                        INCLUDES
 //------------------------------------------------------------------------------------------------------------------------
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #if __has_include("FrontierBuildInfo.h")
@@ -44,7 +46,8 @@ struct ViewportTimingBreakdown
 
     // End-to-end host frame stages [ms]
     float    TotalFrameMs           = 0.0f;  // [ms]  - Full frame wall-clock delta
-    float    DesktopPollAndUiMs     = 0.0f;  // [ms]  - GLFW poll + ImGui frame build
+    float    DesktopEventPollMs     = 0.0f;  // [ms]  - OS/GLFW window event poll (isolates Win32 modal/focus stalls)
+    float    DesktopPollAndUiMs     = 0.0f;  // [ms]  - ImGui frame build & widget presentation
     float    EditorTickMs           = 0.0f;  // [ms]  - Scene/outliner tick before render
     float    EnvSyncMs              = 0.0f;  // [ms]  - Environment registry + active inspector sync
     float    InspectorUiMs          = 0.0f;  // [ms]  - Active selected inspector card build or retained replay
@@ -54,6 +57,9 @@ struct ViewportTimingBreakdown
     float    SceneSyncGpuMs         = 0.0f;  // [ms]  - GPU scene upload & shadow cascade sync
     float    GizmoOverlayMs         = 0.0f;  // [ms]  - 3D Transform gizmo raster & composite
     float    SwapchainPresentMs     = 0.0f;  // [ms]  - ImGui draw + texture upload + vkQueuePresentKHR
+    float    SmoothedFps            = 0.0f;  // [fps] - Rolling EMA-smoothed display FPS (eliminates single-frame yo-yo)
+    float    OnePercentLowFps       = 0.0f;  // [fps] - Rolling 1% Low FPS (1000 / P99FrameMs over last 120 frames)
+    float    P99FrameMs             = 0.0f;  // [ms]  - Rolling 99th-percentile frame time over last 120 frames
 
     // Vulkan world compute GPU hardware pass breakdown [ms]
     float GpuTotalPassMs            = 0.0f;  // [ms] - VkQueryPool total GPU time across world passes
@@ -72,12 +78,12 @@ struct ViewportTimingBreakdown
     float AvgLightEvalsPerPixel     = 0.0f;  // [cnt]- Average light evaluations per pixel for active lighting mode
     float LightRelativeRmsePct      = 0.0f;  // [%]  - Measured relative RMSE vs ExactReference
 
-    // Native HTML 6-Pass Adaptive 3D Surfel GI + Hi-Z GTAO per-pass GPU timestamps [ms]
+    // Adaptive 3D Surfel GI + 4-Tier Hybrid Direct + SVGF + Hi-Z GTAO per-pass GPU timestamps [ms]
     float SurfelGiVisGBufferMs      = 0.0f;  // [ms] - Pass 1: SurfelVisibilityGBuffer
     float SurfelGiLodTransferMs     = 0.0f;  // [ms] - Pass 2a: SurfelLodTransfer
     float SurfelGiRadiosityMs       = 0.0f;  // [ms] - Pass 2b: SurfelRadiosityIntegrate (0 ms when Frozen)
-    float SurfelGiDirectShadowMs    = 0.0f;  // [ms] - Pass 3: EmissiveDirectShadow
-    float SurfelGiPenumbraFilterMs  = 0.0f;  // [ms] - Pass 4: BlockerPenumbraFilter
+    float SurfelGiDirectShadowMs    = 0.0f;  // [ms] - Pass 3: 4-Tier Hybrid Deterministic Direct Lighting
+    float SurfelGiPenumbraFilterMs  = 0.0f;  // [ms] - Pass 4: Temporal Shadow + 3-Step Joint SVGF A-Trous Denoiser
     float SurfelGiHiZGtaoMs         = 0.0f;  // [ms] - Pass 4a+4b: SurfelDepthPyramid + SurfelHiZGtao
     float SurfelGiSpecularResolveMs = 0.0f;  // [ms] - Pass 5+6: SurfelGiSpecularResolve
 };
@@ -148,7 +154,7 @@ struct PhysicsTelemetryReading
     {
     case 0u: return "NoShadow";      // MatCap has no lighting/shadow pipeline
     case 1u: return QueryShadowShortLabel(ShadowAlg);
-    case 2u: return "ReSTIR-DI";     // 3D Surfel GI uses ReSTIR-DI + Penumbra Filter (not solar ContactPCSS)
+    case 2u: return "4Tier-SVGF";    // 3D Surfel GI uses 4-Tier Deterministic Direct + 3-Step SVGF (zero ReSTIR)
     case 3u: return "CWBVH8-SVGF";   // High-End GI uses CWBVH8 + Stokes + Temporal SVGF
     case 4u: return "PathMIS";       // Path Tracer Realtime
     case 5u: return "PathMIS";       // Path Tracer Final
@@ -244,7 +250,7 @@ inline void InitializeTimingLogFile(const std::filesystem::path& LogPath, std::s
     LogChannel.HeaderText.append(AdapterName.data(), AdapterName.size());
     LogChannel.HeaderText += " | HardwareGPU: ";
     LogChannel.HeaderText += (HwGpu ? "YES\n" : "NO\n");
-    LogChannel.HeaderText += "# Columns: Frame | FPS | TotalMs | Engine | Shadow | Res | WorldGpuTotalMs | SkyLutMs | CloudsMs | TraceMs | DenoiseMs | CopyMs | HostWaitMs | SceneSyncMs | TickMs | EnvSyncMs | GizmoMs | UiBuildMs | InspectorMs(HIT/BUILD) | PresentMs\n";
+    LogChannel.HeaderText += "# Columns: Frame | FPS (1%Low) | TotalMs | Engine | Shadow | Res | WorldGpuTotalMs | SkyLutMs | CloudsMs | TraceMs | DenoiseMs | CopyMs | HostWaitMs | SceneSyncMs | TickMs | EnvSyncMs | GizmoMs | PollMs | UiBuildMs | InspectorMs(HIT/BUILD) | PresentMs\n";
     LogChannel.PendingFlush = false;
 }
 
@@ -265,6 +271,7 @@ inline void AppendTimingLogLine(const std::filesystem::path& LogPath, const View
         return;
     }
     const float Fps = (T.TotalFrameMs > 0.01f) ? (1000.0f / T.TotalFrameMs) : 0.0f;
+    const float LowFps = (T.OnePercentLowFps > 0.01f) ? T.OnePercentLowFps : Fps;
     char Line[768]{};
     int Written = 0;
     if (T.EngineMode == 2u)
@@ -272,12 +279,13 @@ inline void AppendTimingLogLine(const std::filesystem::path& LogPath, const View
         Written = std::snprintf(
             Line,
             sizeof(Line),
-            "[%s] F=%llu | %5.1f fps | Total=%6.2f ms | %s/%s Q%u | %ux%u | "
+            "[%s] F=%llu | %5.1f fps (1%%L=%5.1f) | Total=%6.2f ms | %s/%s Q%u | %ux%u | "
             "GPU(Tot=%5.2f Vis=%4.2f Rad=%4.2f Shd=%4.2f Flt=%4.2f AO=%4.2f Res=%4.2f Cpy=%4.2f HostWait=%5.2f) | "
-            "SceneSync=%5.2f Tick=%4.2f EnvSync=%4.2f Gizmo=%4.2f UI=%4.2f Insp=%4.2f(%s %llu/%llu) Present=%5.2f\n",
+            "SceneSync=%5.2f Tick=%4.2f EnvSync=%4.2f Gizmo=%4.2f Poll=%4.2f UI=%4.2f Insp=%4.2f(%s %llu/%llu) Present=%5.2f\n",
             ReasonTag != nullptr ? ReasonTag : "SAMPLE",
             static_cast<unsigned long long>(T.FrameIndex),
             Fps,
+            LowFps,
             T.TotalFrameMs,
             QueryEngineShortLabel(T.EngineMode),
             QueryEngineShadowShortLabel(T.EngineMode, T.ShadowAlgorithm),
@@ -297,6 +305,7 @@ inline void AppendTimingLogLine(const std::filesystem::path& LogPath, const View
             T.EditorTickMs,
             T.EnvSyncMs,
             T.GizmoOverlayMs,
+            T.DesktopEventPollMs,
             T.DesktopPollAndUiMs,
             T.InspectorUiMs,
             T.InspectorCacheReplayed ? "HIT" : "BUILD",
@@ -309,12 +318,13 @@ inline void AppendTimingLogLine(const std::filesystem::path& LogPath, const View
         Written = std::snprintf(
             Line,
             sizeof(Line),
-            "[%s] F=%llu | %5.1f fps | Total=%6.2f ms | %s/%s Q%u | %ux%u | "
+            "[%s] F=%llu | %5.1f fps (1%%L=%5.1f) | Total=%6.2f ms | %s/%s Q%u | %ux%u | "
             "GPU(Tot=%5.2f Sky=%4.2f Cld=%4.2f Trc=%5.2f Den=%4.2f Cpy=%4.2f HostWait=%5.2f) | "
-            "SceneSync=%5.2f Tick=%4.2f EnvSync=%4.2f Gizmo=%4.2f UI=%4.2f Insp=%4.2f(%s %llu/%llu) Present=%5.2f\n",
+            "SceneSync=%5.2f Tick=%4.2f EnvSync=%4.2f Gizmo=%4.2f Poll=%4.2f UI=%4.2f Insp=%4.2f(%s %llu/%llu) Present=%5.2f\n",
             ReasonTag != nullptr ? ReasonTag : "SAMPLE",
             static_cast<unsigned long long>(T.FrameIndex),
             Fps,
+            LowFps,
             T.TotalFrameMs,
             QueryEngineShortLabel(T.EngineMode),
             QueryEngineShadowShortLabel(T.EngineMode, T.ShadowAlgorithm),
@@ -332,6 +342,7 @@ inline void AppendTimingLogLine(const std::filesystem::path& LogPath, const View
             T.EditorTickMs,
             T.EnvSyncMs,
             T.GizmoOverlayMs,
+            T.DesktopEventPollMs,
             T.DesktopPollAndUiMs,
             T.InspectorUiMs,
             T.InspectorCacheReplayed ? "HIT" : "BUILD",
