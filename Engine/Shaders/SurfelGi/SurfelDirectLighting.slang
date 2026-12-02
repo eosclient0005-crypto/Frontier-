@@ -98,16 +98,20 @@ float3 UnpackRgb9e5(uint P)
         float((P >> 18u) & 511u)) * Scale;
 }
 
-// Deterministic spatial-temporal low-discrepancy jitter (16-frame R2 with 64x64 STBN stratification)
-float2 ComputeDeterministicShadowXi(uint2 Px, uint FrameIdx, uint RayOrdinal, bool LockDeterministicCenter, bool FastMotionCycle)
+// Deterministic spatial-temporal low-discrepancy jitter for the unified shadow-ray loop (R2 over a per-quad
+// 64x64 STBN seed).
+// A static scene FREEZES the per-quad phase: SurfelShadowTemporal resets sun visibility instantly on any
+// visibility flip, so a phase that advances every frame is displayed raw and the whole penumbra translates
+// coherently frame-to-frame (the "shadow swings / many shadows" artefact). The frozen phase is used whether or
+// not a change flag is set, so a SunMoved/GeomMoved/ShadowSettle frame samples exactly the same sun direction
+// as the steady state and the shadow never flips between a hard centre ray and a soft cone ray. Only motion
+// cycles the phase, over 4 frames, while the temporal history is being discarded anyway.
+float2 ComputeDeterministicShadowXi(uint2 Px, uint FrameIdx, uint RayOrdinal, bool FastMotionCycle)
 {
-    if (LockDeterministicCenter)
-    {
-        return float2(0.5, 0.5);
-    }
-    uint CycleMask = FastMotionCycle ? 3u : 15u;
-    uint Phase     = (FrameIdx & CycleMask) * 5u + (RayOrdinal & 7u);
-    return SurfelSampleBlueNoise2D(sBlueNoise, Px, Phase);
+    uint Phase = FastMotionCycle
+        ? ((FrameIdx & 3u) * 5u + (RayOrdinal & 7u))
+        : (13u * (RayOrdinal + 1u));
+    return SurfelSampleShadowRayXi(sBlueNoise, Px, Phase);
 }
 
 // Single-site zero-spill shadow traversal backed by on-chip groupshared SRAM stacks
@@ -731,7 +735,7 @@ void ComputeEntry(uint3 Tid : SV_DispatchThreadID, uint GroupIdx : SV_GroupIndex
     bool   SunMoved      = ((FlagsMask & 2048u) != 0u);
     bool   GeomMoved     = ((FlagsMask & 256u)  != 0u);
     bool   ShadowSettle  = ((FlagsMask & 4096u) != 0u);
-    bool   MotionActive  = GeomMoved || LightsChanged || ShadowSettle;
+    bool   MotionActive  = GeomMoved || LightsChanged || SunMoved || ShadowSettle;
     float  SoftnessScale = clamp(uFrame.QualityKnobs.y, 0.1, 2.5);
     float3 ShadowOrig    = WorldPos + GeomN * clamp(0.0025 + NormDep.w * 0.0005, 0.002, 0.015);
 
@@ -910,10 +914,10 @@ void ComputeEntry(uint3 Tid : SV_DispatchThreadID, uint GroupIdx : SV_GroupIndex
             }
             else
             {
-                bool   LockSunCenter = SunMoved || GeomMoved || ShadowSettle;
-                float2 XiSun         = ComputeDeterministicShadowXi(Tid.xy, FrameIdx, 0u, LockSunCenter, false);
-                float  AngR          = clamp(uFrame.SunDirAndRadius.w * SoftnessScale, 0.004, 0.25);
-                if (!LockSunCenter && AngR > 0.005)
+                // Frozen per-quad cone sample: identical ray direction on flag frames and steady-state frames.
+                float2 XiSun = ComputeDeterministicShadowXi(Tid.xy, FrameIdx, 0u, false);
+                float  AngR   = clamp(uFrame.SunDirAndRadius.w * SoftnessScale, 0.004, 0.25);
+                if (AngR > 0.005)
                 {
                     float3 T, B;
                     SurfelBuildOrthonormalBasis(SunDirNorm, T, B);
@@ -943,7 +947,7 @@ void ComputeEntry(uint3 Tid : SV_DispatchThreadID, uint GroupIdx : SV_GroupIndex
                 if (ShouldTrace)
                 {
                     GpuSurfelLuminaire64 LumS = Luminaires[Li];
-                    float2 Xi = ComputeDeterministicShadowXi(Tid.xy, FrameIdx, Slot + 1u, false, MotionActive);
+                    float2 Xi = ComputeDeterministicShadowXi(Tid.xy, FrameIdx, Slot + 1u, MotionActive);
                     SurfelEmitterSample Sp = SampleSurfelLuminaireShadowRay(LumS, ShadowOrig, Xi, SoftnessScale);
                     RayDir       = Sp.RayDir;
                     RayMaxT      = Sp.RayDist;

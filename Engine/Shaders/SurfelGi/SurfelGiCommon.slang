@@ -154,6 +154,20 @@ float2 SurfelSampleBlueNoise2D(StructuredBuffer<uint> BlueNoise, uint2 Px, uint 
     return SurfelSampleR2(SampleOrdinal, float2(0.5, 0.5));
 }
 
+// Direct-shadow ray jitter seed: 64x64 Void-and-Cluster rank tile (two 12-bit ranks per word) offsets the
+// R2 sequence per 2x2 quad, so neighbouring quads sample different emitter points and a 1-spp penumbra is
+// high-frequency noise the joint SVGF A-Trous filter removes. Seeding per quad (not per pixel) keeps the
+// leader/follower lanes of SurfelDirectLighting's planar-tile consensus voting on the same ray.
+float2 SurfelSampleShadowRayXi(StructuredBuffer<uint> BlueNoise, uint2 Px, uint SampleOrdinal)
+{
+    uint2 QuadPx = uint2(Px.x & ~1u, Px.y & ~1u);
+    uint  Idx    = ((QuadPx.y & 63u) << 6u) | (QuadPx.x & 63u);
+    uint  Word   = BlueNoise[Idx];
+    float B0     = (float(Word & 0xFFFFu) + 0.5) * (1.0 / 4096.0);
+    float B1     = (float(Word >> 16u)    + 0.5) * (1.0 / 4096.0);
+    return SurfelSampleR2(SampleOrdinal, float2(B0, B1));
+}
+
 void SurfelBuildOrthonormalBasis(float3 N, out float3 T, out float3 B)
 {
     float3 Up = (abs(N.z) < 0.999) ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0);
