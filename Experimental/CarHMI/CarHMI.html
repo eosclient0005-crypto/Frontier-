@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="en" data-theme="ignition" data-mode="comfort">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telemetry HMI — Frontier</title>
+<style>
+/*==========================================================================================================================
+  FONTS
+==========================================================================================================================*/
+@font-face { font-family: 'DM Sans'; src: url('Fonts/dm-sans-latin-300-normal.woff2') format('woff2'); font-weight: 300; font-display: block; }
+@font-face { font-family: 'DM Sans'; src: url('Fonts/dm-sans-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'DM Sans'; src: url('Fonts/dm-sans-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: block; }
+
+/*==========================================================================================================================
+  TOKENS — one palette per skin; every moving part reads these, so a skin change is one attribute on the stage.
+==========================================================================================================================*/
+:root {
+    --ink: #fff; --dim: #9b9ba3; --faint: #4b4b55;
+    --hot: #e21616; --hot-soft: #ff4438; --cool: #6fc3ff; --warm: #ffb347; --ok: #57e08c;
+    --bar: #f2792b;
+    --font: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
+}
+/* IGNITION — the reference skin: near-black, hairline grey, signal red and amber bars. */
+[data-theme="ignition"] { --bg: #070708; --ink: #fff; --dim: #9b9ba3; --faint: #4b4b55; --hot: #e21616; --hot-soft: #ff4438; --cool: #6fc3ff; --warm: #ffb347; --ok: #57e08c; --bar: #f2792b; }
+/* PHOTON — cyan instrument light on wet black glass. */
+[data-theme="photon"] { --bg: #03080d; --ink: #eaf8ff; --dim: #79a5bd; --faint: #2f4a58; --hot: #00d9ff; --hot-soft: #6ef1ff; --cool: #7cf7d4; --warm: #ffe066; --ok: #5dffb0; --bar: #2bd7ff; }
+/* AMBER — instrument-cluster amber on warm black. */
+[data-theme="amber"] { --bg: #0b0703; --ink: #fff3e0; --dim: #b58f5e; --faint: #5b452c; --hot: #ff9d1c; --hot-soft: #ffc45c; --cool: #9fd0ff; --warm: #ffe9a8; --ok: #b6e26a; --bar: #ffa51f; }
+/* ICE — cold white and steel blue, a laboratory cluster. */
+[data-theme="ice"] { --bg: #07090c; --ink: #f4f7fb; --dim: #93a4b8; --faint: #3e4b5b; --hot: #8fb6ff; --hot-soft: #cfe0ff; --cool: #84e3ff; --warm: #ffd0a0; --ok: #8ef0c0; --bar: #9dbdff; }
+/* RALLY — forest green, white numerals, red rev strip. */
+[data-theme="rally"] { --bg: #040a07; --ink: #f2fbf5; --dim: #8fae9b; --faint: #33503f; --hot: #e11d2c; --hot-soft: #ff5a62; --cool: #77d9ff; --warm: #ffd166; --ok: #3ee08a; --bar: #e11d2c; }
+/* NIGHT DRIVE — violet and lime. */
+[data-theme="night"] { --bg: #07040d; --ink: #f6f0ff; --dim: #a08ac2; --faint: #463464; --hot: #b070ff; --hot-soft: #d8a8ff; --cool: #6bffe0; --warm: #ffe14d; --ok: #9dff6b; --bar: #a966ff; }
+/* MONO — graphite and white. */
+[data-theme="mono"] { --bg: #0a0a0a; --ink: #f4f4f4; --dim: #9a9a9a; --faint: #4f4f4f; --hot: #f0f0f0; --hot-soft: #fff; --cool: #c9c9c9; --warm: #e3e3e3; --ok: #b8b8b8; --bar: #d0d0d0; }
+
+/* Drive modes retune behaviour as well as colour. */
+[data-mode="sport"] { --bar: var(--hot-soft); }
+[data-mode="eco"] { --bar: var(--ok); }
+[data-mode="track"] { --bar: var(--hot); }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: #000; color: var(--ink); font-family: var(--font); overflow: hidden; -webkit-font-smoothing: antialiased; }
+
+/* The cluster is authored at 1200 × 496 and scaled to the window, the way a display is driven at native resolution. */
+#stage {
+    position: absolute; left: 0; top: 0; width: 1200px; height: 496px; transform-origin: 0 0;
+    background: var(--bg); overflow: hidden; user-select: none; cursor: default;
+    transition: background .5s;
+}
+#stage::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background:
+        repeating-linear-gradient(45deg, #ffffff10 0 1px, transparent 1px 7px),
+        repeating-linear-gradient(-45deg, #ffffff10 0 1px, transparent 1px 7px),
+        radial-gradient(90% 80% at 50% 112%, color-mix(in srgb, var(--hot) 16%, transparent), transparent 64%);
+    opacity: .5;
+}
+#stage::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+    background:
+        repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 3px),
+        radial-gradient(120% 100% at 50% 46%, transparent 52%, #000000cc 128%);
+}
+
+/*==========================================================================================================================
+  GRID — three bands: the rev rail, the reading row, the status strip
+==========================================================================================================================*/
+#hud { position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: 132px 1fr 56px; padding: 8px 26px 0; }
+/* The long arc of the reference cluster: a single curve that enters low on the left, passes behind the readings and leaves at the top
+   right, with a lit run of it following the revs. */
+#arc { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#arc svg { width: 1200px; height: 496px; overflow: visible; }
+
+/*----------------------------------------------------------------------------------------------------------
+  REV RAIL
+----------------------------------------------------------------------------------------------------------*/
+#top { position: relative; display: grid; grid-template-columns: 168px 1fr 196px; align-items: start; gap: 18px; }
+.gauges { display: grid; gap: 12px; padding-top: 6px; }
+.gauge { display: grid; grid-template-columns: 17px auto; grid-template-rows: 17px 5px; gap: 3px 9px; align-items: center; }
+.gauge .ico { grid-row: 1; width: 16px; height: 16px; color: var(--dim); }
+.gauge .val { grid-row: 1; font-size: 16px; letter-spacing: .4px; font-variant-numeric: tabular-nums; }
+.gauge .val small { font-size: 9.5px; letter-spacing: 1.4px; color: var(--dim); margin-left: 2px; }
+.gauge .track { grid-column: 1 / -1; display: grid; grid-template-columns: 20px 1fr 20px; gap: 4px; align-items: center; }
+.gauge .track i { display: block; height: 4px; background: var(--faint); opacity: .6; }
+.gauge .track i.hot { background: var(--hot); opacity: 1; }
+.gauge .track i.cool { background: var(--cool); opacity: 1; }
+.gauge .flow { position: relative; height: 4px; background: var(--faint); opacity: .38; }
+.gauge .flow em { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ink); opacity: .9; transition: width .25s; }
+
+#ladder { position: relative; height: 128px; }
+#bays { position: absolute; left: 4px; right: 4px; top: 20px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.bay { position: relative; height: 34px; border: 1px solid var(--faint); border-radius: 2px; overflow: hidden; transition: border-color .2s; }
+.bay .fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--bar); transition: width .09s linear; }
+.bay .weave {
+    position: absolute; inset: 0; pointer-events: none; opacity: .62;
+    background:
+        repeating-linear-gradient(0deg, #00000000 0 1px, #000000b8 1px 2px),
+        repeating-linear-gradient(90deg, #00000000 0 1px, #0000007a 1px 2px),
+        repeating-linear-gradient(45deg, #ffffff14 0 1px, transparent 1px 3px);
+    mix-blend-mode: multiply;
+}
+/* The unlit part of a bay is a dim version of the same weave, so the ladder reads as one instrument. */
+.bay::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .22;
+    background:
+        repeating-linear-gradient(0deg, #ffffff12 0 1px, #0000 1px 2px),
+        repeating-linear-gradient(90deg, #ffffff10 0 1px, #0000 1px 2px);
+}
+.bay .seam { position: absolute; top: 0; bottom: 0; width: 1px; background: #ffffff22; }
+.bay .num { position: absolute; right: 4px; bottom: 1px; font-size: 9px; letter-spacing: .5px; opacity: .5; }
+.bay.redline { border-color: color-mix(in srgb, var(--hot) 65%, transparent); }
+.bay.redline .num { color: var(--hot-soft); opacity: .9; }
+.bay.current { border-color: var(--ink); }
+#ladderCanvas { position: absolute; left: 0; top: 0; width: 100%; height: 128px; }
+#ladderLabels { position: absolute; left: 4px; right: 4px; top: 80px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+#ladderLabels span { font-size: 15px; color: var(--faint); transition: color .18s, text-shadow .18s; }
+#ladderLabels span.on { color: var(--ink); text-shadow: 0 0 14px color-mix(in srgb, var(--ink) 55%, transparent); }
+
+#tacho {
+    position: relative; width: 196px; height: 66px; padding: 6px 10px 6px 11px;
+    border: 1px solid color-mix(in srgb, var(--hot) 55%, transparent); border-radius: 2px;
+    background:
+        repeating-linear-gradient(0deg, #0000 0 2px, #00000030 2px 4px),
+        repeating-linear-gradient(90deg, #0000 0 2px, #00000044 2px 4px),
+        color-mix(in srgb, var(--hot) 9%, #050505);
+    transition: box-shadow .2s, border-color .2s;
+}
+#tacho .rpm { font-size: 29px; line-height: 1; letter-spacing: 1.4px; text-align: right; font-variant-numeric: tabular-nums; }
+#tacho .unit { display: block; text-align: right; font-size: 9.5px; letter-spacing: 3.4px; color: var(--dim); margin-top: 3px; }
+#tacho .pips { position: absolute; left: 9px; top: 10px; display: grid; gap: 3px; }
+#tacho .pips i { width: 12px; height: 2px; background: var(--faint); transition: background .12s; }
+#tacho .pips i.on { background: var(--hot); }
+
+/*----------------------------------------------------------------------------------------------------------
+  READING ROW
+----------------------------------------------------------------------------------------------------------*/
+#center { position: relative; }
+/* The dotted leaders that tie the shift gate to the gear and the gear to the road speed, as on the reference cluster. */
+.leader { position: absolute; height: 0; border-top: 1px dotted color-mix(in srgb, var(--ink) 42%, transparent); }
+.leader::before, .leader::after { content: ''; position: absolute; top: -2px; width: 3px; height: 3px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.leader::before { left: -3px; } .leader::after { right: -3px; }
+#leaderA { left: 104px; width: 176px; bottom: 186px; }
+#leaderB { left: 664px; width: 244px; bottom: 186px; }
+/* the shift gate: an ellipse around the mode pill, with up/down cues */
+#shift { position: absolute; left: 2px; bottom: 60px; width: 92px; height: 116px; }
+#shift svg { width: 92px; height: 116px; overflow: visible; }
+#shift .pill {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 38px; height: 54px; display: grid; place-items: center; border-radius: 7px;
+    border: 1px solid color-mix(in srgb, var(--hot) 70%, transparent);
+    background: color-mix(in srgb, var(--hot) 13%, #060606);
+    font-size: 25px; letter-spacing: .5px;
+}
+#shift .arrow { position: absolute; left: 50%; transform: translateX(-50%); font-size: 11px; line-height: 1; color: var(--faint); transition: color .15s; }
+#shift .arrow.up { top: 2px; } #shift .arrow.down { bottom: 2px; }
+#shift .arrow.lit { color: var(--hot-soft); }
+
+#gear { position: absolute; left: 288px; width: 372px; bottom: 34px; z-index: 2; text-align: center; }
+#gearDigit { text-shadow: 0 0 26px var(--bg), 0 0 12px var(--bg);
+    font-size: 214px; line-height: .78; font-weight: 500; letter-spacing: -9px; font-variant-numeric: tabular-nums;
+    -webkit-mask-image: linear-gradient(180deg, #000 84%, #000b); mask-image: linear-gradient(180deg, #000 84%, #000b);
+    transition: transform .2s cubic-bezier(.2,.9,.25,1), opacity .16s, color .2s;
+}
+#gearDigit.flip { transform: translateY(-12px) scale(.97); opacity: 0; }
+#gear .cap { font-size: 15px; letter-spacing: 9px; color: var(--dim); text-shadow: 0 0 14px var(--bg), 0 0 8px var(--bg), 0 0 4px var(--bg); }
+
+#speed { position: absolute; right: 214px; bottom: 36px; z-index: 2; text-align: right; }
+#speedValue { text-shadow: 0 0 26px var(--bg), 0 0 12px var(--bg);
+    font-size: 128px; line-height: .82; letter-spacing: -4px; font-variant-numeric: tabular-nums;
+    -webkit-mask-image: linear-gradient(180deg, #000 88%, #000c); mask-image: linear-gradient(180deg, #000 88%, #000c);
+    transition: color .3s;
+}
+#speed .unit { font-size: 15px; letter-spacing: 8px; color: var(--dim); text-shadow: 0 0 12px var(--bg), 0 0 6px var(--bg); }
+#odo { font-size: 12px; letter-spacing: 2.4px; color: var(--dim); font-variant-numeric: tabular-nums; margin-top: 3px; text-shadow: 0 0 12px var(--bg), 0 0 6px var(--bg); }
+#odo b { color: var(--dim); font-weight: 400; }
+
+#side { position: absolute; right: 26px; top: 118px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; height: 196px; }
+#aids { display: grid; gap: 6px; justify-items: end; }
+#aids .row { display: flex; align-items: baseline; gap: 8px; }
+#aids .row span { font-size: 9.5px; letter-spacing: 2.2px; color: var(--dim); text-shadow: 0 0 10px var(--bg), 0 0 6px var(--bg); }
+#aids .row b { font-size: 14px; font-weight: 400; letter-spacing: .6px; color: var(--dim); font-variant-numeric: tabular-nums; transition: color .2s; text-shadow: 0 0 10px var(--bg), 0 0 6px var(--bg); }
+#aids .row.on b { color: var(--ink); }
+#aids .row.hot b { color: var(--hot-soft); }
+
+#tyres { display: grid; grid-template-columns: 1fr 1fr; gap: 9px 14px; width: 160px; }
+#tyres .t { display: grid; gap: 3px; }
+#tyres .t span { font-size: 8px; letter-spacing: 1.8px; color: var(--dim); text-shadow: 0 0 10px var(--bg), 0 0 6px var(--bg); }
+#tyres .t i { display: block; height: 3px; background: var(--faint); opacity: .5; position: relative; overflow: hidden; }
+#tyres .t i em { position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--ok); transition: width .3s, background .3s; }
+
+/*----------------------------------------------------------------------------------------------------------
+  STATUS STRIP
+----------------------------------------------------------------------------------------------------------*/
+#bottom { display: grid; grid-template-columns: 210px 1fr 438px; align-items: center; gap: 12px; padding-bottom: 10px; }
+#leftStatus { display: grid; gap: 4px; }
+#prnd { display: flex; gap: 9px; }
+#prnd b { font-size: 19px; letter-spacing: 1.6px; font-weight: 400; color: var(--faint); transition: color .2s, text-shadow .2s; }
+#prnd b.on { color: var(--ink); text-shadow: 0 0 16px color-mix(in srgb, var(--ink) 50%, transparent); }
+#modeChip { display: flex; align-items: center; gap: 8px; }
+#modeChip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--hot); box-shadow: 0 0 9px var(--hot); }
+#modeChip b { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; font-weight: 400; }
+#modeChip span { font-size: 8.5px; letter-spacing: 2.4px; text-transform: uppercase; color: var(--faint); }
+
+#carousel { display: flex; align-items: center; justify-content: center; gap: 12px; opacity: .95; min-width: 0; }
+#carousel .name { font-size: 9.5px; letter-spacing: 3px; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
+#carousel .name b { color: var(--ink); font-weight: 400; }
+#dots { display: flex; gap: 5px; }
+#dots i { width: 14px; height: 2px; background: var(--faint); transition: background .2s, width .2s; }
+#dots i.on { background: var(--hot); width: 24px; }
+
+#hint { display: flex; align-items: center; justify-content: flex-end; gap: 6px; opacity: .9; transition: opacity .5s; }
+#hint > * { flex: none; }
+#hint .key { display: inline-grid; place-items: center; min-width: 16px; height: 16px; padding: 0 4px; border: 1px solid var(--faint); border-radius: 3px; font-size: 9px; color: var(--dim); }
+#hint span { font-size: 8.5px; letter-spacing: 2px; text-transform: uppercase; color: var(--faint); }
+#hint span:not(.key) { margin-right: 8px; }
+
+/*==========================================================================================================================
+  THE STYLE WHEEL — a peek that opens on input, centred over the cluster
+==========================================================================================================================*/
+#wheel {
+    position: absolute; left: 326px; top: 414px; z-index: 6; transform: translateY(8px);
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 3px;
+    opacity: 0; pointer-events: none; transition: opacity .22s, transform .22s;
+    background: linear-gradient(180deg, #000000cc, #000000ee);
+    box-shadow: 0 0 0 1px #ffffff12, 0 14px 32px #000a;
+}
+#wheel.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+#wheel .cap { font-size: 7.5px; letter-spacing: 3px; color: var(--faint); margin-right: 4px; }
+#wheel .slots { display: flex; gap: 2px; }
+#wheel .slot {
+    text-align: center; padding: 3px 9px; border: 1px solid transparent; border-radius: 2px; white-space: nowrap;
+    font-size: 8.5px; letter-spacing: 2.2px; text-transform: uppercase; color: var(--faint);
+    transition: color .18s, border-color .18s, background .18s, opacity .2s; cursor: pointer;
+}
+#wheel .slot.is-prev, #wheel .slot.is-next { color: var(--dim); }
+#wheel .slot.is-far { opacity: .34; }
+#wheel .slot.is-current { color: var(--ink); border-color: color-mix(in srgb, var(--hot) 60%, transparent); background: color-mix(in srgb, var(--hot) 13%, transparent); }
+#wheel .slot:hover { color: var(--ink); }
+
+/*==========================================================================================================================
+  BOOT · INIT · LIVE
+==========================================================================================================================*/
+#boot { position: absolute; inset: 0; z-index: 8; display: grid; place-content: center; justify-items: center; gap: 16px; background: var(--bg); }
+#boot .mark { font-size: 11px; letter-spacing: 8px; color: var(--dim); }
+#boot .word { font-size: 42px; letter-spacing: 13px; text-transform: uppercase; }
+#boot .word span { display: inline-block; opacity: 0; animation: letterIn .55s forwards; }
+#boot .rule { width: 440px; height: 1px; background: var(--faint); position: relative; overflow: hidden; }
+#boot .rule em { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--hot); }
+#boot .steps { display: grid; gap: 5px; width: 440px; }
+#boot .step { display: flex; justify-content: space-between; font-size: 9.5px; letter-spacing: 2.6px; text-transform: uppercase; color: var(--faint); transition: color .2s; }
+#boot .step.active { color: var(--ink); }
+#boot .step.done { color: var(--dim); }
+#boot .step b { font-weight: 400; }
+@keyframes letterIn { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+
+/* Initialising: each band wipes in, staggered, while the needles sweep. */
+#stage[data-state="init"] #top { animation: bandIn .6s cubic-bezier(.16,.9,.2,1) both; }
+#stage[data-state="init"] #center { animation: bandIn .7s .12s cubic-bezier(.16,.9,.2,1) both; }
+#stage[data-state="init"] #bottom { animation: bandIn .6s .3s cubic-bezier(.16,.9,.2,1) both; }
+@keyframes bandIn { from { opacity: 0; transform: translateY(14px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+
+/* Skin change: a bar of the new colour crosses the cluster. */
+#sweep { position: absolute; left: -30%; top: 0; bottom: 0; width: 30%; opacity: 0; pointer-events: none; z-index: 5;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--hot) 45%, transparent), transparent); transform: skewX(-10deg); }
+#sweep.run { animation: sweepAcross .72s cubic-bezier(.3,.7,.2,1); }
+@keyframes sweepAcross { 0% { opacity: .95; left: -30%; } 60% { opacity: .95; } 100% { opacity: 0; left: 106%; } }
+
+/* Limiter and shift flare. */
+#stage[data-limiter="on"] #tacho { box-shadow: 0 0 0 1px var(--hot), 0 0 26px color-mix(in srgb, var(--hot) 55%, transparent); }
+#stage[data-limiter="on"] #gearDigit { text-shadow: 0 0 26px var(--bg), 0 0 12px var(--bg); color: var(--hot-soft); }
+#flare { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 4;
+    background: radial-gradient(52% 46% at 34% 62%, color-mix(in srgb, var(--hot) 34%, transparent), transparent 72%); }
+#flare.on { animation: flare .4s ease-out; }
+@keyframes flare { 0% { opacity: .9; } 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    #stage[data-state="init"] #top, #stage[data-state="init"] #center, #stage[data-state="init"] #bottom { animation: none; }
+    #sweep.run, #flare.on, #boot .word span { animation: none; }
+    * { transition-duration: .01s !important; }
+}
+</style>
+</head>
+<body>
+<div id="stage" data-theme="ignition" data-mode="comfort" data-state="boot" data-limiter="off">
+    <div id="arc" aria-hidden="true">
+        <svg viewBox="0 0 1200 496" preserveAspectRatio="none">
+            <defs>
+                <linearGradient id="arcDim" gradientUnits="userSpaceOnUse" x1="120" y1="430" x2="1180" y2="110">
+                    <stop offset="0" stop-color="var(--faint)" stop-opacity="0"/>
+                    <stop offset=".3" stop-color="var(--faint)" stop-opacity=".55"/>
+                    <stop offset="1" stop-color="var(--faint)" stop-opacity=".9"/>
+                </linearGradient>
+                <linearGradient id="arcWarm" gradientUnits="userSpaceOnUse" x1="120" y1="430" x2="1180" y2="110">
+                    <stop offset="0" stop-color="var(--bar)" stop-opacity="0"/>
+                    <stop offset=".28" stop-color="var(--bar)" stop-opacity=".5"/>
+                    <stop offset="1" stop-color="var(--bar)" stop-opacity=".85"/>
+                </linearGradient>
+                <linearGradient id="arcHot" gradientUnits="userSpaceOnUse" x1="120" y1="430" x2="1180" y2="110">
+                    <stop offset="0" stop-color="var(--hot)" stop-opacity=".1"/>
+                    <stop offset=".45" stop-color="var(--hot)" stop-opacity=".9"/>
+                    <stop offset="1" stop-color="var(--hot)" stop-opacity="1"/>
+                </linearGradient>
+            </defs>
+            <path id="arcGhost" d="M 120 432 C 470 410 820 300 1180 120" fill="none" stroke="url(#arcDim)" stroke-width="1"/>
+            <path id="arcScale" d="M 120 424 C 470 402 820 292 1180 112" fill="none" stroke="url(#arcWarm)" stroke-width="1.2"/>
+            <path id="arcLit" d="M 120 424 C 470 402 820 292 1180 112" fill="none" stroke="url(#arcHot)" stroke-width="2.6" stroke-linecap="round"
+                  pathLength="100" stroke-dasharray="0 100" style="filter: drop-shadow(0 0 7px var(--hot))"/>
+        </svg>
+    </div>
+    <div id="hud">
+        <!-- ── rev rail ────────────────────────────────────────────────────────────────────────────────── -->
+        <div id="top">
+            <div class="gauges">
+                <div class="gauge">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 21V5h7v16"/><path d="M11 10h6a3 3 0 0 1 3 3v8"/><path d="M4 9h7"/></svg>
+                    <span class="val" id="fuelValue">173<small>mi</small></span>
+                    <span class="track"><i class="hot"></i><span class="flow"><em id="fuelBar"></em></span><i></i></span>
+                </div>
+                <div class="gauge">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21V9"/><path d="M6 21h12"/><circle cx="12" cy="6" r="3"/><path d="M3 13h2M19 13h2"/></svg>
+                    <span class="val" id="tempValue">200<small>&deg;</small></span>
+                    <span class="track"><i class="cool"></i><span class="flow"><em id="tempBar"></em></span><i class="hot"></i></span>
+                </div>
+            </div>
+
+            <div id="ladder">
+                <div id="bays"></div>
+                <canvas id="ladderCanvas" width="760" height="128"></canvas>
+                <div id="ladderLabels"></div>
+            </div>
+
+            <div id="tacho">
+                <div class="pips" id="pips"></div>
+                <div class="rpm" id="rpmValue">5150</div>
+                <span class="unit">RPM</span>
+            </div>
+        </div>
+
+        <!-- ── readings ────────────────────────────────────────────────────────────────────────────────── -->
+        <div id="center">
+            <div id="shift">
+                <svg viewBox="0 0 92 116" fill="none">
+                    <ellipse cx="46" cy="58" rx="24" ry="52" stroke="var(--faint)" stroke-width="1" opacity=".8"/>
+                    <path d="M22 40 C 15 50 15 66 22 76" stroke="var(--faint)" stroke-width="1" opacity=".55"/>
+                    <path d="M70 40 C 77 50 77 66 70 76" stroke="var(--faint)" stroke-width="1" opacity=".55"/>
+                </svg>
+                <span class="arrow up" id="shiftUp">&#9650;</span>
+                <span class="arrow down" id="shiftDown">&#9660;</span>
+                <span class="pill" id="shiftPill">A</span>
+            </div>
+
+            <div id="gear">
+                <div id="gearDigit">5</div>
+                <div class="cap">GEAR</div>
+            </div>
+
+            <div id="speed">
+                <div id="speedValue">110</div>
+                <div class="unit">MPH</div>
+                <div id="odo"><b>248.7</b> MI · TRIP</div>
+            </div>
+
+            <span class="leader" id="leaderA"></span>
+            <span class="leader" id="leaderB"></span>
+        </div>
+
+        <div id="side">
+                <div id="aids">
+                    <div class="row on"><span>TC</span><b id="tcValue">1</b></div>
+                    <div class="row"><span>ABS</span><b id="absValue">2</b></div>
+                    <div class="row"><span>G</span><b id="gValue">1.24</b></div>
+                    <div class="row hot"><span>OIL</span><b id="oilValue">102</b></div>
+                </div>
+                <div id="tyres">
+                    <div class="t"><span>FL</span><i><em></em></i></div>
+                    <div class="t"><span>FR</span><i><em></em></i></div>
+                    <div class="t"><span>RL</span><i><em></em></i></div>
+                    <div class="t"><span>RR</span><i><em></em></i></div>
+                </div>
+        </div>
+
+        <!-- ── status strip ───────────────────────────────────────────────────────────────────────────── -->
+        <div id="bottom">
+            <div id="leftStatus">
+                <div id="prnd"><b>P</b><b>R</b><b>N</b><b>D</b><b>M</b></div>
+                <div id="modeChip"><span class="dot"></span><b id="modeName">COMFORT</b><span id="driveState">COAST</span></div>
+            </div>
+            <div id="carousel"><span class="name" id="carouselName"></span><div id="dots"></div></div>
+            <div id="hint">
+                <span class="key">&#8593;</span><span class="key">&#8595;</span><span>style</span>
+                <span class="key">M</span><span>mode</span>
+                <span class="key">W</span><span class="key">S</span><span>drive</span>
+                <span class="key">Space</span><span>boost</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="wheel">
+        <div class="cap">STYLE</div>
+        <div class="slots" id="wheelSlots"></div>
+    </div>
+
+    <div id="flare"></div>
+    <div id="sweep"></div>
+
+    <div id="boot">
+        <div class="mark">FRONTIER TELEMETRY</div>
+        <div class="word" id="bootWord">DRIVE</div>
+        <div class="rule"><em id="bootRule"></em></div>
+        <div class="steps" id="bootSteps"></div>
+    </div>
+</div>
+
+<script>
+//==========================================================================================================================
+//                                                        TELEMETRY HMI
+//==========================================================================================================================
+// The reference cluster rebuilt as live instruments: fuel and coolant, a rising rev ladder with six gear bays and a numbered arc,
+// the rev plate, the shift gate, the gear numeral and road speed, with driver aids and tyre load at the edge. A small vehicle
+// model drives it, so the numbers agree with each other (gear × rpm ÷ ratio = road speed, boost follows throttle and revs).
+//
+// States   boot → init (the bands wipe in, every needle sweeps) → live.
+// Skins    ↑ / ↓ (or ← / →) steps the style wheel, a mouse sweep does the same, 1–7 jump, the wheel itself is clickable.
+// Modes    M cycles Comfort / Sport / Eco / Track: gearbox, throttle map, redline and tyre band all change.
+//==========================================================================================================================
+
+const Query = (Selector) => document.querySelector(Selector);
+const QueryAll = (Selector) => [...document.querySelectorAll(Selector)];
+const Stage = Query('#stage');
+const Ladder = Query('#ladderCanvas');
+const LadderContext = Ladder.getContext('2d');
+
+const Themes = [
+    {Token:'ignition', Name:'Ignition', Note:'signal red · amber bars'},
+    {Token:'photon', Name:'Photon', Note:'cyan instrument light'},
+    {Token:'amber', Name:'Amber', Note:'classic cluster amber'},
+    {Token:'ice', Name:'Ice', Note:'cold steel and white'},
+    {Token:'rally', Name:'Rally', Note:'forest green · red strip'},
+    {Token:'night', Name:'Night drive', Note:'violet and lime'},
+    {Token:'mono', Name:'Mono', Note:'graphite and white'}
+];
+const Modes = [
+    {Token:'comfort', Name:'Comfort', Gearbox:'A', Throttle:.50, Redline:6600, Limit:7200, Tyre:.42},
+    {Token:'sport', Name:'Sport', Gearbox:'S', Throttle:.80, Redline:7300, Limit:7900, Tyre:.58},
+    {Token:'eco', Name:'Eco', Gearbox:'E', Throttle:.32, Redline:5400, Limit:5900, Tyre:.30},
+    {Token:'track', Name:'Track', Gearbox:'T', Throttle:.94, Redline:7800, Limit:8400, Tyre:.74}
+];
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Vehicle model. Deliberately small, but self-consistent: one speed sets the rpm through the gear, and the gear is chosen from
+// the speed, so the cluster can be read against itself.
+//--------------------------------------------------------------------------------------------------------------------------
+const Car =
+{
+    Speed: 110, Rpm: 5150, Gear: 5, Throttle: .42, Brake: 0,
+    Odometer: 248.7, Fuel: 173, Coolant: 200, Oil: 102, G: 1.24,
+    Ratios: [0, 3.42, 2.28, 1.62, 1.24, 1.00, .82], Final: 3.15, Wheel: 26.7,
+    Time: 0, Limiter: 0, Trace: []
+};
+const ThemeIndex = () => Math.max(0, Themes.findIndex(Theme => Theme.Token === Stage.dataset.theme));
+const ModeIndex = () => Math.max(0, Modes.findIndex(Mode => Mode.Token === Stage.dataset.mode));
+const Mode = () => Modes[ModeIndex()];
+const Token = (Name) => getComputedStyle(Stage).getPropertyValue(Name).trim();
+const Damp = (Current, Target, Rate, Delta) => Current + (Target - Current) * (1 - Math.exp(-Rate * Delta));
+const Ease = (Value) => Value < .5 ? 2 * Value * Value : 1 - Math.pow(-2 * Value + 2, 2) / 2;
+
+function QueryRpmAt(Gear, Speed)
+{
+    // mph → wheel rpm → engine rpm through the selected gear and the final drive.
+    const WheelRpm = Speed * 63360 / (Math.PI * Car.Wheel * 60);
+    return WheelRpm * Car.Ratios[Gear] * Car.Final;
+}
+function QueryGearAt(Speed)
+{
+    let Best = 1, BestScore = Infinity;
+    for (let Gear = 1; Gear <= 6; Gear++)
+    {
+        const Rpm = QueryRpmAt(Gear, Speed);
+        const Score = Math.abs(Rpm - 4400) + (Rpm < 1150 ? 5000 : 0) + (Rpm > Mode().Limit ? 4000 : 0);
+        if (Score < BestScore) { BestScore = Score; Best = Gear; }
+    }
+    return Best;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Ladder — six bays (1k … 7k) and a rising arc of ticks with the bay numbers under it. Built once per mode.
+//--------------------------------------------------------------------------------------------------------------------------
+const Bays = [];
+function ConstructLadder()
+{
+    const Setting = Mode();
+    Query('#bays').innerHTML = '';
+    Query('#ladderLabels').innerHTML = '';
+    Bays.length = 0;
+    for (let Index = 0; Index < 6; Index++)
+    {
+        const From = Index + 1;
+        const Bay = document.createElement('div');
+        Bay.className = 'bay' + ((From + 1) * 1000 > Setting.Redline ? ' redline' : '');
+        Bay.innerHTML = `<span class="fill"></span><span class="weave"></span>
+            <span class="seam" style="left:25%"></span><span class="seam" style="left:50%"></span><span class="seam" style="left:75%"></span>
+            <span class="num">${From}</span>`;
+        Query('#bays').append(Bay);
+        Bays.push({From, To: From + 1, Fill: Bay.querySelector('.fill'), Node: Bay});
+        const Label = document.createElement('span');
+        Label.textContent = From;
+        Query('#ladderLabels').append(Label);
+    }
+    Query('#pips').innerHTML = Array.from({length:7}, () => '<i></i>').join('');
+}
+
+// The arc under the bays: two curves and ticks, drawn on the same canvas as the rev comet so they always agree.
+function PaintLadder()
+{
+    const Width = Ladder.width, Height = Ladder.height;
+    LadderContext.clearRect(0, 0, Width, Height);
+    const Hot = Token('--hot'), Bar = Token('--bar'), Faint = Token('--faint'), Cool = Token('--cool');
+    const Setting = Mode();
+    const Share = Math.max(0, Math.min(1, Car.Rpm / Setting.Limit));
+    // Baselines: the far curve is the static scale, the near one is the live one.
+    const At = (Ratio) => ({X: 6 + Ratio * (Width - 12), Y: 74 - Math.pow(Ratio, .78) * 56});
+    const Trace = (Offset, Colour, Alpha, Thickness, Dash) =>
+    {
+        LadderContext.beginPath();
+        for (let Step = 0; Step <= 100; Step++)
+        {
+            const Point = At(Step / 100);
+            const X = Point.X, Y = Point.Y + Offset;
+            Step ? LadderContext.lineTo(X, Y) : LadderContext.moveTo(X, Y);
+        }
+        LadderContext.globalAlpha = Alpha; LadderContext.strokeStyle = Colour;
+        LadderContext.lineWidth = Thickness; LadderContext.setLineDash(Dash || []);
+        LadderContext.stroke();
+        LadderContext.globalAlpha = 1; LadderContext.setLineDash([]);
+    };
+    Trace(6, Faint, .45, 1);
+    Trace(2, Bar, .9, 1.4);
+    // Ticks: every 1/42 of the ladder, longer at the gear boundaries.
+    for (let Index = 0; Index <= 42; Index++)
+    {
+        const Point = At(Index / 42);
+        const Major = Index % 7 === 0;
+        LadderContext.beginPath();
+        LadderContext.moveTo(Point.X, Point.Y + 2);
+        LadderContext.lineTo(Point.X, Point.Y + 2 - (Major ? 9 : 4));
+        LadderContext.strokeStyle = Major ? Token('--ink') : Faint;
+        LadderContext.globalAlpha = Major ? .75 : .4;
+        LadderContext.lineWidth = Major ? 1.2 : .8;
+        LadderContext.stroke();
+    }
+    LadderContext.globalAlpha = 1;
+    // The live comet rides the near curve; a glow trail follows the revs.
+    const Head = At(Share);
+    const Glow = LadderContext.createRadialGradient(Head.X, Head.Y + 2, 0, Head.X, Head.Y + 2, 26);
+    Glow.addColorStop(0, Hot); Glow.addColorStop(1, '#00000000');
+    LadderContext.globalAlpha = .35 + .45 * Share;
+    LadderContext.fillStyle = Glow;
+    LadderContext.beginPath(); LadderContext.arc(Head.X, Head.Y + 2, 26, 0, Math.PI * 2); LadderContext.fill();
+    LadderContext.globalAlpha = 1;
+    // Redline teeth over the last bays.
+    for (let Index = 0; Index < 6; Index++)
+    {
+        if ((Index + 1) * 1000 <= Setting.Redline) continue;
+        const From = At(Index / 6), To = At((Index + 1) / 6);
+        LadderContext.beginPath();
+        LadderContext.moveTo(From.X, From.Y + 2); LadderContext.lineTo(To.X, To.Y + 2);
+        LadderContext.strokeStyle = Hot; LadderContext.globalAlpha = .25 + .6 * Share;
+        LadderContext.lineWidth = 2.4; LadderContext.stroke();
+    }
+    LadderContext.globalAlpha = 1;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// The model step
+//--------------------------------------------------------------------------------------------------------------------------
+let Drive = true, ThrottleKey = false, BrakeKey = false, Steer = 0;
+function Step(Delta)
+{
+    Car.Time += Delta;
+    const Setting = Mode();
+    // A lap of driving: a slow target speed with two faster ripples, so the cluster is never perfectly still.
+    // The lap drives itself until the driver takes over: W / S on the throttle and the brake, A / D leaning the car.
+    const Cruise = Math.max(0, Math.min(268, 104 + 64 * Math.sin(Car.Time * .17) + 11 * Math.sin(Car.Time * .61) + 4 * Math.sin(Car.Time * 1.7)));
+    const Manual = ThrottleKey || BrakeKey;
+    // Manual: hold a lead over the current speed and let the same damping carry the car up to it, so throttle and brake feel weighted.
+    const Want = !Drive ? 0
+        : Manual ? Math.max(0, Math.min(268, Car.Speed + (ThrottleKey ? 46 * (Boost ? 1.8 : 1) : 0) - (BrakeKey ? 62 : 0)))
+        : Cruise;
+    const Demand = Math.min(1, Boost ? 1 : Setting.Throttle);
+    Car.Throttle = Damp(Car.Throttle, Want > Car.Speed ? Demand : 0, 3.2, Delta);
+    Car.Brake = Damp(Car.Brake, Want < Car.Speed - 1 ? .5 : 0, 3.6, Delta);
+    Car.Speed = Damp(Car.Speed, Want, 1.4, Delta);
+    const Gear = QueryGearAt(Car.Speed);
+    if (Gear !== Car.Gear && Car.Speed > 3) { Car.Gear = Gear; FlipGear(); Flare(); }
+    Car.Rpm = Damp(Car.Rpm, Math.max(780, Math.min(Setting.Limit, QueryRpmAt(Car.Gear, Car.Speed))), 6.5, Delta);
+    Car.Coolant = Damp(Car.Coolant, 184 + Car.Throttle * 36, .5, Delta);
+    Car.Oil = Damp(Car.Oil, 96 + Car.Throttle * 18, .8, Delta);
+    Car.G = Damp(Car.G, .3 + Car.Throttle * 1.35 + Math.sin(Car.Time * .9) * .16 + Steer * .55, 3, Delta);
+    Car.Fuel = Math.max(5, Car.Fuel - Car.Throttle * Delta * .01);
+    Car.Odometer += Car.Speed * Delta / 3600;
+    Car.Limiter = Car.Rpm > Setting.Redline ? Math.min(1, Car.Limiter + Delta * 5) : Math.max(0, Car.Limiter - Delta * 3);
+    if (!Car.Trace.length || Car.Time - Car.Trace[Car.Trace.length - 1].At > .06)
+    {
+        Car.Trace.push({Throttle: Car.Throttle, Brake: Car.Brake});
+        if (Car.Trace.length > 200) Car.Trace.shift();
+    }
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Readouts
+//--------------------------------------------------------------------------------------------------------------------------
+function FlipGear()
+{
+    const Digit = Query('#gearDigit');
+    Digit.classList.add('flip');
+    setTimeout(() => { Digit.textContent = Car.Gear; Digit.classList.remove('flip'); }, 110);
+}
+function Flare()
+{
+    const FlareNode = Query('#flare');
+    FlareNode.classList.remove('on');
+    void FlareNode.offsetWidth;
+    FlareNode.classList.add('on');
+}
+function PaintReadouts()
+{
+    const Setting = Mode();
+    const Revs = Car.Rpm / 1000;
+    Query('#rpmValue').textContent = String(Math.round(Car.Rpm));
+    Query('#speedValue').textContent = String(Math.round(Car.Speed));
+    Query('#odo').innerHTML = `<b>${Car.Odometer.toFixed(1)}</b> MI · TRIP`;
+    if (!Query('#gearDigit').classList.contains('flip')) Query('#gearDigit').textContent = Car.Gear;
+    Query('#fuelValue').innerHTML = `${Math.round(Car.Fuel)}<small>mi</small>`;
+    Query('#tempValue').innerHTML = `${Math.round(Car.Coolant)}<small>&deg;</small>`;
+    Query('#oilValue').textContent = String(Math.round(Car.Oil));
+    Query('#gValue').textContent = Car.G.toFixed(2);
+    Bays.forEach((Bay, Index) =>
+    {
+        const Portion = Math.max(0, Math.min(1, (Revs - Bay.From) / (Bay.To - Bay.From)));
+        Bay.Fill.style.width = `${Portion * 100}%`;
+        Bay.Node.classList.toggle('current', Revs >= Bay.From && Revs < Bay.To);
+        QueryAll('#ladderLabels span')[Index]?.classList.toggle('on', Revs >= Bay.From && Revs < Bay.To);
+    });
+    QueryAll('#pips i').forEach((Pip, Index) => Pip.classList.toggle('on', Revs > Index + .6));
+    Query('#fuelBar').style.width = `${Math.min(100, Car.Fuel / 2)}%`;
+    Query('#tempBar').style.width = `${Math.max(0, Math.min(100, (Car.Coolant - 140) / 1.1))}%`;
+    Query('#shiftPill').textContent = Setting.Gearbox;
+    Query('#shiftUp').classList.toggle('lit', Revs > Setting.Redline / 1000);
+    Query('#shiftDown').classList.toggle('lit', Revs < 1.4);
+    Stage.dataset.limiter = Car.Limiter > .4 ? 'on' : 'off';
+    QueryAll('#tyres .t').forEach((Tyre, Index) =>
+    {
+        const Load = Math.max(.1, Math.min(1, Setting.Tyre + Car.Throttle * .2 + Math.sin(Car.Time * 1.3 + Index) * .04));
+        const Bar = Tyre.querySelector('em');
+        Bar.style.width = `${Load * 100}%`;
+        Bar.style.background = Load > .78 ? Token('--hot') : Load > .55 ? Token('--warm') : Token('--ok');
+    });
+    Query('#driveState').textContent = Drive ? (Boost ? 'BOOST' : Car.Brake > .12 ? 'BRAKE' : Car.Throttle > .5 ? 'ACCEL' : 'COAST') : 'PARKED';
+    // The link lamp breathes with the revs, so the cluster has a live heartbeat even between bars.
+    const Lamp = Query('#modeChip .dot');
+    const Pulse = .55 + .45 * Math.sin(Car.Time * (2 + Revs * 1.6));
+    Lamp.style.transform = `scale(${.8 + Pulse * .5})`;
+    Lamp.style.opacity = String(.5 + Pulse * .5);
+    // The long arc lights from the bottom left as far as the revs have climbed.
+    const Lit = Query('#arcLit');
+    const Share = Math.max(0, Math.min(1, Car.Rpm / Setting.Limit));
+    Lit.setAttribute('stroke-dasharray', `${(Share * 68).toFixed(2)} 100`);
+    Lit.setAttribute('opacity', .55 + .45 * Share);
+    // PRND: M in manual-ish modes, D otherwise.
+    QueryAll('#prnd b').forEach(Letter => Letter.classList.toggle('on', Letter.textContent === (Drive ? 'D' : 'N')));
+    // The primary readout lifts a little with the revs, like a needle's shadow.
+    Query('#speedValue').style.transform = `translateY(${(1 - Math.min(1, Revs / 8)) * 2}px)`;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Skins, modes, and their transition furniture
+//--------------------------------------------------------------------------------------------------------------------------
+function ApplyTheme(Index, Sweep = true)
+{
+    const Wrapped = ((Index % Themes.length) + Themes.length) % Themes.length;
+    Stage.dataset.theme = Themes[Wrapped].Token;
+    document.documentElement.dataset.theme = Themes[Wrapped].Token;
+    Query('#carouselName').innerHTML = `<b>${Themes[Wrapped].Name}</b> · ${Themes[Wrapped].Note}`;
+    Query('#dots').innerHTML = Themes.map((Theme, Position) => `<i class="${Position === Wrapped ? 'on' : ''}" title="${Theme.Name}"></i>`).join('');
+    if (Sweep) RestartSweep();
+    ConstructWheel();
+    PaintLadder(); PaintReadouts();
+}
+function ApplyMode(Index)
+{
+    const Wrapped = ((Index % Modes.length) + Modes.length) % Modes.length;
+    Stage.dataset.mode = Modes[Wrapped].Token;
+    document.documentElement.dataset.mode = Modes[Wrapped].Token;
+    Query('#modeName').textContent = Modes[Wrapped].Name.toUpperCase();
+    Query('#shiftPill').textContent = Modes[Wrapped].Gearbox;
+    RestartSweep();
+    ConstructLadder();
+    PaintLadder(); PaintReadouts();
+}
+function RestartSweep()
+{
+    const Sweep = Query('#sweep');
+    Sweep.classList.remove('run');
+    void Sweep.offsetWidth;
+    Sweep.classList.add('run');
+}
+function ConstructWheel()
+{
+    const Current = ThemeIndex();
+    Query('#wheelSlots').innerHTML = [-2, -1, 0, 1, 2].map(Offset =>
+    {
+        const Index = ((Current + Offset) % Themes.length + Themes.length) % Themes.length;
+        const Kind = Offset === 0 ? 'is-current' : Offset < 0 ? 'is-prev' : 'is-next';
+        return `<div class="slot ${Kind}${Math.abs(Offset) === 2 ? ' is-far' : ''}">${Themes[Index].Name}</div>`;
+    }).join('');
+}
+let WheelTimer = 0;
+function PeekWheel(Open = true)
+{
+    Query('#wheel').classList.toggle('show', Open);
+    clearTimeout(WheelTimer);
+    if (Open) WheelTimer = setTimeout(() => Query('#wheel').classList.remove('show'), 2400);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Boot sequence
+//--------------------------------------------------------------------------------------------------------------------------
+const BootSteps = ['DISPLAY LINK', 'SENSOR BUS', 'ENGINE MAP', 'CALIBRATION'];
+const Sleep = (Milliseconds) => new Promise(Resolve => setTimeout(Resolve, Milliseconds));
+function ConstructBoot()
+{
+    const Word = Query('#bootWord');
+    Word.innerHTML = [...Word.textContent].map((Letter, Index) => `<span style="animation-delay:${Index * 80}ms">${Letter}</span>`).join('');
+    Query('#bootSteps').innerHTML = BootSteps.map((Step, Index) => `<div class="step" data-step="${Index}"><span>${Step}</span><b>—</b></div>`).join('');
+}
+let Booting = false;
+async function RunBoot()
+{
+    if (Booting) return;
+    Booting = true;
+    Live = false;
+    Stage.dataset.state = 'boot';
+    Query('#boot').style.display = 'grid';
+    Query('#bootRule').style.width = '0%';
+    QueryAll('.step').forEach(Row => { Row.className = 'step'; Row.querySelector('b').textContent = '—'; });
+    ConstructBoot();
+    await Sleep(430);
+    for (let Index = 0; Index < BootSteps.length; Index++)
+    {
+        const Row = Query(`.step[data-step="${Index}"]`);
+        Row.classList.add('active');
+        Row.querySelector('b').textContent = 'SYNC';
+        Query('#bootRule').style.transition = 'width .3s linear';
+        Query('#bootRule').style.width = `${((Index + 1) / BootSteps.length) * 100}%`;
+        await Sleep(290);
+        Row.classList.remove('active');
+        Row.classList.add('done');
+        Row.querySelector('b').textContent = 'OK';
+    }
+    await Sleep(200);
+    // Initialise: the splash falls away, the bands wipe in, and the needles sweep to the stop and back.
+    Query('#boot').style.display = 'none';
+    Stage.dataset.state = 'init';
+    await SweepNeedles();
+    await Sleep(300);
+    Stage.dataset.state = 'live';
+    Live = true;
+    Booting = false;
+}
+async function SweepNeedles()
+{
+    const Peak = Mode().Limit;
+    for (let Step = 0; Step <= 1.001; Step += .05)
+    {
+        Car.Rpm = 780 + (Peak - 780) * Ease(Step);
+        Car.Speed = 268 * Ease(Step);
+        const SweepGear = QueryGearAt(Car.Speed);
+        if (SweepGear !== Car.Gear) { Car.Gear = SweepGear; if (Step > .1) FlipGear(); }
+        PaintLadder(); PaintReadouts();
+        await Sleep(13);
+    }
+    await Sleep(150);
+    for (let Step = 1; Step >= -.001; Step -= .05)
+    {
+        Car.Rpm = 780 + (Peak - 780) * Ease(Step);
+        Car.Speed = 268 * Ease(Step);
+        PaintLadder(); PaintReadouts();
+        await Sleep(11);
+    }
+    // Settle on the reading the reference cluster shows: fifth, 110 mph, a shade over five thousand. The revs are taken from the
+    // speed through the selected gear, so the plate and the road speed agree from the first live frame.
+    Car.Speed = 110; Car.Gear = 5; Car.Rpm = QueryRpmAt(Car.Gear, Car.Speed);
+    Query('#gearDigit').textContent = Car.Gear;
+    PaintLadder(); PaintReadouts();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Input
+//--------------------------------------------------------------------------------------------------------------------------
+let Live = false, Boost = false;
+function Release(Event)
+{
+    if (Event.key === ' ') Boost = false;
+    if (Event.key === 'w' || Event.key === 'W') ThrottleKey = false;
+    if (Event.key === 's' || Event.key === 'S') BrakeKey = false;
+    if (['a', 'A', 'd', 'D'].includes(Event.key)) Steer = 0;
+}
+function Input(Event)
+{
+    const Key = Event.key;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'PageUp', 'PageDown'].includes(Key)) Event.preventDefault();
+    if (Key === 'ArrowDown' || Key === 'ArrowRight' || Key === 'PageDown') { ApplyTheme(ThemeIndex() + 1); PeekWheel(); }
+    else if (Key === 'ArrowUp' || Key === 'ArrowLeft' || Key === 'PageUp') { ApplyTheme(ThemeIndex() - 1); PeekWheel(); }
+    else if (Key === 'm' || Key === 'M') { ApplyMode(ModeIndex() + 1); PeekWheel(); }
+    else if (Key === ' ' && !Event.repeat) { Boost = true; PeekWheel(); }
+    else if (Key === 'p' || Key === 'P') { Drive = !Drive; PeekWheel(); }
+    else if (Key === 'w' || Key === 'W') { ThrottleKey = true; Drive = true; }
+    else if (Key === 's' || Key === 'S') { BrakeKey = true; Drive = true; }
+    else if (Key === 'a' || Key === 'A') Steer = -.5;
+    else if (Key === 'd' || Key === 'D') Steer = .5;
+    else if (Key === 'Escape') PeekWheel(false);
+    else if (/^[1-7]$/.test(Key)) { ApplyTheme(Number(Key) - 1); PeekWheel(); }
+    else if (Key === 'r' || Key === 'R') { RunBoot(); }
+}
+// A slow horizontal sweep across the cluster steps the skin, so the whole surface behaves like a dial.
+let SweepStart = null;
+function PointerDown(Event) { if (Event.target.closest('#wheel')) return; SweepStart = {X: Event.clientX, Theme: ThemeIndex()}; PeekWheel(); }
+function PointerMove(Event)
+{
+    if (!SweepStart) return;
+    const Steps = Math.round((Event.clientX - SweepStart.X) / 210);
+    if (!Steps) return;
+    ApplyTheme(SweepStart.Theme + Steps);
+    clearTimeout(WheelTimer);
+}
+function PointerUp() { SweepStart = null; }
+function Wheel(Event) { Event.preventDefault(); ApplyTheme(ThemeIndex() + (Event.deltaY > 0 ? 1 : -1)); PeekWheel(); }
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Frame loop and fit
+//--------------------------------------------------------------------------------------------------------------------------
+let Last = performance.now(), Clock = 0;
+function Frame(Now)
+{
+    const Delta = Math.min(.06, (Now - Last) / 1000);
+    Last = Now;
+    if (Live)
+    {
+        Step(Delta);
+        Clock += Delta;
+        if (Clock > 1 / 30) { PaintLadder(); PaintReadouts(); Clock = 0; }
+    }
+    requestAnimationFrame(Frame);
+}
+function Fit()
+{
+    // Scale to the window with letterboxing; the stage keeps its authored geometry either way.
+    const Scale = Math.min(window.innerWidth / 1200, window.innerHeight / 496);
+    Stage.style.transform = `translate(${(window.innerWidth - 1200 * Scale) / 2}px, ${(window.innerHeight - 496 * Scale) / 2}px) scale(${Scale})`;
+}
+function Construct()
+{
+    // The skin and mode live on the stage so a single attribute retunes every gauge.
+    Stage.dataset.theme = document.documentElement.dataset.theme || Themes[0].Token;
+    Stage.dataset.mode = document.documentElement.dataset.mode || Modes[0].Token;
+    ConstructLadder();
+    ConstructBoot();
+    ApplyTheme(ThemeIndex(), false);
+    Fit();
+    PaintLadder(); PaintReadouts();
+    window.addEventListener('resize', Fit);
+    window.addEventListener('keydown', Input);
+    window.addEventListener('keyup', Release);
+    Stage.addEventListener('pointerdown', PointerDown);
+    window.addEventListener('pointermove', PointerMove);
+    window.addEventListener('pointerup', PointerUp);
+    window.addEventListener('wheel', Wheel, {passive:false});
+    Query('#wheel').addEventListener('click', Event =>
+    {
+        const Slot = Event.target.closest('.slot');
+        if (!Slot) return;
+        ApplyTheme(ThemeIndex() + [...Query('#wheelSlots').children].indexOf(Slot) - 2);
+        PeekWheel();
+    });
+    requestAnimationFrame(Frame);
+    RunBoot();
+}
+Construct();
+
+// A hook for the harness: read or step the model without reaching into closures.
+window.Telemetry = {
+    Car, Themes, Modes,
+    Read: () => ({
+        State: Stage.dataset.state, Theme: Stage.dataset.theme, Mode: Stage.dataset.mode,
+        Rpm: Car.Rpm, Speed: Car.Speed, Gear: Car.Gear,
+        RpmText: Query('#rpmValue').textContent, SpeedText: Query('#speedValue').textContent,
+        GearText: Query('#gearDigit').textContent, Limiter: Stage.dataset.limiter,
+        Wheel: Query('#wheel').classList.contains('show'),
+        Fills: Bays.map(Bay => Bay.Fill.style.width),
+        ExpectedRpm: QueryRpmAt(Car.Gear, Car.Speed)
+    }),
+    Step: (Seconds) => { for (let Index = 0; Index < Math.round(Seconds * 60); Index++) Step(1 / 60); PaintLadder(); PaintReadouts(); },
+    SetTheme: (Index) => ApplyTheme(Index),
+    SetMode: (Index) => ApplyMode(Index),
+    Hold: (Value) => { Drive = Value; PeekWheel(); },
+    Boost: (Value) => { Boost = Value; },
+    Drive: (Throttle, Brake) => { ThrottleKey = Throttle; BrakeKey = Brake; if (Throttle || Brake) Drive = true; },
+    Boot: () => RunBoot()
+};
+</script>
+</body>
+</html>
