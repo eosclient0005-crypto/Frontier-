@@ -13,12 +13,6 @@ Parameters = [
 BodyMatcap = 'Studio'
 Bodies = [
   { Body = 'Revolve#2', Matcap = 'VelvetSuede' },
-  { Body = 'Revolve#4', Matcap = 'VelvetSuede' },
-  { Body = 'Revolve#6', Matcap = 'VelvetSuede' },
-  { Body = 'Revolve#8', Matcap = 'VelvetSuede' },
-  { Body = 'Extrude#10', Matcap = 'VelvetSuede' },
-  { Body = 'Pipe#12', Matcap = 'VelvetSuede' },
-  { Body = 'Extrude#14', Matcap = 'RedPlastic' },
 ]
 
 [[Steps]]
@@ -113,9 +107,10 @@ Label = 'Revolve#4'
 Caption = 'LobeNear.Seam'
 Profile = 'Sketch#3'
 Extent = { Literal = 0.0 }
-Combination = 4
+Combination = 1
 AxisIdentifier = 1
 Angle = { Literal = 6.28318531 }
+Target = 'Revolve#2'
 
 [[Steps]]
 Kind = 0
@@ -168,9 +163,10 @@ Label = 'Revolve#6'
 Caption = 'LobeFar.Fill'
 Profile = 'Sketch#5'
 Extent = { Literal = 0.0 }
-Combination = 4
+Combination = 1
 AxisIdentifier = 1
 Angle = { Literal = 6.28318531 }
+Target = 'Revolve#2'
 
 [[Steps]]
 Kind = 0
@@ -209,9 +205,10 @@ Label = 'Revolve#8'
 Caption = 'LobeFar.Seam'
 Profile = 'Sketch#7'
 Extent = { Literal = 0.0 }
-Combination = 4
+Combination = 1
 AxisIdentifier = 1
 Angle = { Literal = 6.28318531 }
+Target = 'Revolve#2'
 
 [[Steps]]
 Kind = 0
@@ -259,9 +256,10 @@ Label = 'Extrude#10'
 Caption = 'Saddle.Webbing'
 Profile = 'Sketch#9'
 Extent = { Literal = 0.012 }
-Combination = 4
+Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
+Target = 'Revolve#2'
 
 [[Steps]]
 Kind = 5
@@ -284,7 +282,8 @@ Label = 'Pipe#12'
 Caption = 'Saddle.Handle'
 Sections = [ 'SpaceCurve#11' ]
 Size = { Literal = 0.0105 }
-Combination = 4
+Combination = 1
+Target = 'Revolve#2'
 
 [[Steps]]
 Kind = 0
@@ -324,7 +323,8 @@ Label = 'Extrude#14'
 Caption = 'Saddle.Label'
 Profile = 'Sketch#13'
 Extent = { Literal = 0.0015 }
-Combination = 4
+Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
+Target = 'Revolve#2'
 

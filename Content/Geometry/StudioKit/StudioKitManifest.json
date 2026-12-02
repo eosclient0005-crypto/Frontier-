@@ -245,8 +245,8 @@
       "Document": "Content/SolidArc/StudioKit/CinemaCameraBody.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CinemaCameraBody.glb",
       "Wavefront": "Content/Geometry/StudioKit/CinemaCameraBody.obj",
-      "Bodies": 122,
-      "Steps": 286,
+      "Bodies": 124,
+      "Steps": 281,
       "Modifiers": 16,
       "Parameters": [
         {
@@ -271,16 +271,16 @@
           "Description": "15 mm LWS rod length"
         }
       ],
-      "Triangles": 39008,
-      "Vertices": 37062,
+      "Triangles": 39626,
+      "Vertices": 37903,
       "Extent": [
         828.7,
-        274.9,
+        264.8,
         266.0
       ],
       "Minimum": [
         -0.2662,
-        -0.1511,
+        -0.141,
         0.0
       ],
       "Maximum": [
@@ -301,9 +301,9 @@
       "Document": "Content/SolidArc/StudioKit/CameraTripod.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CameraTripod.glb",
       "Wavefront": "Content/Geometry/StudioKit/CameraTripod.obj",
-      "Bodies": 93,
-      "Steps": 189,
-      "Modifiers": 2,
+      "Bodies": 92,
+      "Steps": 187,
+      "Modifiers": 3,
       "Parameters": [
         {
           "Name": "Tripod.BowlHeight",
@@ -327,8 +327,8 @@
           "Description": "upper leg stage radius"
         }
       ],
-      "Triangles": 21782,
-      "Vertices": 15528,
+      "Triangles": 20402,
+      "Vertices": 15660,
       "Extent": [
         1021.1,
         891.1,
@@ -357,8 +357,8 @@
       "Document": "Content/SolidArc/StudioKit/CameraSliderTrack.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CameraSliderTrack.glb",
       "Wavefront": "Content/Geometry/StudioKit/CameraSliderTrack.obj",
-      "Bodies": 77,
-      "Steps": 156,
+      "Bodies": 86,
+      "Steps": 174,
       "Modifiers": 1,
       "Parameters": [
         {
@@ -383,22 +383,22 @@
           "Description": "carriage position along the track"
         }
       ],
-      "Triangles": 16372,
-      "Vertices": 11555,
+      "Triangles": 17880,
+      "Vertices": 12917,
       "Extent": [
-        2050.0,
+        2080.0,
         288.9,
-        529.3
+        565.8
       ],
       "Minimum": [
-        -1.025,
+        -1.04,
         -0.1857,
         0.0
       ],
       "Maximum": [
-        1.025,
+        1.04,
         0.1032,
-        0.5293
+        0.5658
       ]
     },
     {
@@ -413,8 +413,8 @@
       "Document": "Content/SolidArc/StudioKit/FresnelSpotLight.solidarc",
       "Mesh": "Content/Geometry/StudioKit/FresnelSpotLight.glb",
       "Wavefront": "Content/Geometry/StudioKit/FresnelSpotLight.obj",
-      "Bodies": 101,
-      "Steps": 202,
+      "Bodies": 111,
+      "Steps": 222,
       "Modifiers": 1,
       "Parameters": [
         {
@@ -439,22 +439,22 @@
           "Description": "beam tilt below horizontal (degrees)"
         }
       ],
-      "Triangles": 22204,
-      "Vertices": 16032,
+      "Triangles": 22900,
+      "Vertices": 16760,
       "Extent": [
-        784.8,
+        752.9,
         958.0,
-        2064.3
+        2032.1
       ],
       "Minimum": [
-        -0.2883,
+        -0.2565,
         -0.5263,
         0.0
       ],
       "Maximum": [
         0.4965,
         0.4317,
-        2.0643
+        2.0321
       ]
     },
     {
@@ -469,8 +469,8 @@
       "Document": "Content/SolidArc/StudioKit/ParabolicSoftbox.solidarc",
       "Mesh": "Content/Geometry/StudioKit/ParabolicSoftbox.glb",
       "Wavefront": "Content/Geometry/StudioKit/ParabolicSoftbox.obj",
-      "Bodies": 92,
-      "Steps": 184,
+      "Bodies": 94,
+      "Steps": 188,
       "Modifiers": 2,
       "Parameters": [
         {
@@ -502,12 +502,12 @@
           "Description": "support rod count"
         }
       ],
-      "Triangles": 19716,
-      "Vertices": 14904,
+      "Triangles": 21084,
+      "Vertices": 16446,
       "Extent": [
-        1040.0,
+        1139.2,
         1324.0,
-        2232.3
+        2192.2
       ],
       "Minimum": [
         -0.2765,
@@ -515,9 +515,9 @@
         0.0
       ],
       "Maximum": [
-        0.7635,
+        0.8627,
         0.662,
-        2.2323
+        2.1922
       ]
     },
     {
@@ -558,15 +558,15 @@
           "Description": "egg-crate depth"
         }
       ],
-      "Triangles": 14988,
-      "Vertices": 11532,
+      "Triangles": 15244,
+      "Vertices": 11780,
       "Extent": [
-        692.9,
+        702.4,
         794.2,
         1905.3
       ],
       "Minimum": [
-        -0.2365,
+        -0.2459,
         -0.3971,
         0.0
       ],
@@ -607,8 +607,8 @@
           "Description": "gobo arm length"
         }
       ],
-      "Triangles": 13984,
-      "Vertices": 8515,
+      "Triangles": 14152,
+      "Vertices": 8679,
       "Extent": [
         1499.5,
         745.9,
@@ -663,12 +663,12 @@
           "Description": "bow depth at the centre"
         }
       ],
-      "Triangles": 11416,
-      "Vertices": 7836,
+      "Triangles": 11776,
+      "Vertices": 8188,
       "Extent": [
         662.9,
         1138.0,
-        2477.2
+        2496.1
       ],
       "Minimum": [
         -0.2265,
@@ -678,7 +678,7 @@
       "Maximum": [
         0.4365,
         0.569,
-        2.4772
+        2.4961
       ]
     },
     {
@@ -768,20 +768,20 @@
           "Description": "diagonal lacing bays"
         }
       ],
-      "Triangles": 3472,
-      "Vertices": 3600,
+      "Triangles": 4112,
+      "Vertices": 4224,
       "Extent": [
-        3120.0,
+        3144.0,
         352.0,
         352.0
       ],
       "Minimum": [
-        -1.56,
+        -1.572,
         -0.176,
         0.0
       ],
       "Maximum": [
-        1.56,
+        1.572,
         0.176,
         0.352
       ]
@@ -929,11 +929,11 @@
           "Description": "cable jacket radius"
         }
       ],
-      "Triangles": 7188,
-      "Vertices": 3775,
+      "Triangles": 7492,
+      "Vertices": 4097,
       "Extent": [
         689.2,
-        451.0,
+        479.7,
         73.7
       ],
       "Minimum": [
@@ -943,7 +943,7 @@
       ],
       "Maximum": [
         0.4631,
-        0.219,
+        0.2477,
         0.0737
       ]
     },
@@ -959,8 +959,8 @@
       "Document": "Content/SolidArc/StudioKit/VideoVillageCart.solidarc",
       "Mesh": "Content/Geometry/StudioKit/VideoVillageCart.glb",
       "Wavefront": "Content/Geometry/StudioKit/VideoVillageCart.obj",
-      "Bodies": 49,
-      "Steps": 98,
+      "Bodies": 62,
+      "Steps": 124,
       "Modifiers": 1,
       "Parameters": [
         {
@@ -985,8 +985,8 @@
           "Description": "shelf width"
         }
       ],
-      "Triangles": 10052,
-      "Vertices": 7013,
+      "Triangles": 12116,
+      "Vertices": 9101,
       "Extent": [
         783.0,
         570.8,
@@ -1000,7 +1000,7 @@
       "Maximum": [
         0.39,
         0.2986,
-        1.6356
+        1.6355
       ]
     }
   ]

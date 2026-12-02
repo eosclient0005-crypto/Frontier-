@@ -19,8 +19,6 @@ Bodies = [
   { Body = 'Extrude#2', Matcap = 'BrushedSteel' },
   { Body = 'Revolve#4', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#6', Matcap = 'GunmetalAnodized' },
-  { Body = 'Pipe#8', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#10', Matcap = 'VelvetSuede' },
   { Body = 'Revolve#12', Matcap = 'VelvetSuede' },
 ]
 
@@ -175,7 +173,8 @@ Label = 'Pipe#8'
 Caption = 'Frame.Tube'
 Sections = [ 'SpaceCurve#7' ]
 Size = { Literal = 0.0072 }
-Combination = 4
+Combination = 1
+Target = 'Extrude#6'
 
 [[Steps]]
 Kind = 0
@@ -212,9 +211,10 @@ Caption = 'Skin.Duvetyne'
 Profile = 'Sketch#9'
 Extent = { Literal = 0.0016 }
 Start = { Literal = -0.0016 }
-Combination = 4
+Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
+Target = 'Extrude#6'
 
 [[Steps]]
 Kind = 0

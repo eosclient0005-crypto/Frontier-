@@ -5,6 +5,7 @@
 #    Every solid below maps onto exactly one SolidArc sketch plus one sweep step, so the .solidarc document and the
 #    .glb/.obj mesh are always the same shape — the CAD file is the source, the mesh is its tessellation.
 
+import fnmatch
 import math
 
 import Geometry
@@ -392,6 +393,7 @@ class Part:
         self.Solids = []
         self.PendingParameters = []
         self.Notes = []
+        self.WeldGroups = []
 
     #--------------------------------------------------------------------------------------------------------------------
 
@@ -434,6 +436,26 @@ class Part:
         self.Solids.remove(Record)
         return self.Add(LinearPattern(Record, Count, Direction, Distance))
 
+    def Weld(self, *Captions):
+        """📝 Declare that these solids are one piece — a casting, a weldment, a moulding. They are authored as a
+           single body (the first is the base, the rest union into it) and the assembly auditor stops treating
+           their shared volume as a fault, because fusing them is the whole point.
+
+           Everything NOT welded is expected not to share space with its neighbours. That is the line between a
+           joint and a mistake, and it has to be declared rather than guessed: two black panels slicing through
+           each other look exactly like a yoke arm meeting its saddle until someone says which is intended."""
+        Group = tuple(Captions)
+        self.WeldGroups.append(Group)
+        return Group
+
+    def WeldOf(self, Caption):
+        """Patterns may use `*`, so a whole sub-assembly welds in one line: Weld('Base.*')."""
+        for Group in self.WeldGroups:
+            for Pattern in Group:
+                if Pattern == Caption or ('*' in Pattern and fnmatch.fnmatchcase(Caption, Pattern)):
+                    return Group
+        return None
+
     def Note(self, Text):
         self.Notes.append(Text)
 
@@ -448,7 +470,19 @@ class Part:
     def Author(self):
         Document = Arc.Document(self.Title, self.Description)
         Document.Parameters.extend(self.PendingParameters)
+        Leaders = {}
         for Record in self.Solids:
             BodyKey = Record.Author(Document)
+            Group = self.WeldOf(getattr(Record, 'Caption', ''))
+            Key = id(Group) if Group is not None else None
+            if Key is not None and Key in Leaders:
+                #-- fuse into the body the first member of the weld opened --------------------------------------
+                Entry = Document.StepByLabel(BodyKey)
+                if Entry is not None:
+                    Entry.Set('Combination', '%d' % Arc.CombinationUnion)
+                    Entry.Set('Target', Arc.Text(Leaders[Key]))
+                continue
+            if Key is not None:
+                Leaders[Key] = BodyKey
             Document.PaintBody(BodyKey, StudioFinishes[Record.Material]['Matcap'])
         return Document

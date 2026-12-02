@@ -243,6 +243,13 @@ class Step:
         self.Sketch = None
 
     def Set(self, Key, Value):
+        """Write a step field, replacing any field of the same name.  Appending blindly emits the key twice
+           and the decoder refuses the file with 'Cannot overwrite a value' — which is how the weld retarget
+           broke every part that unions a body into another."""
+        for Index, (Name, _) in enumerate(self.Fields):
+            if Name == Key:
+                self.Fields[Index] = (Key, Value)
+                return
         self.Fields.append((Key, Value))
 
     def Emit(self):
@@ -294,6 +301,12 @@ class Document:
         Entry = Step(Kind, self.NextLabel(Kind), Caption)
         self.Steps.append(Entry)
         return Entry
+
+    def StepByLabel(self, Label):
+        for Entry in self.Steps:
+            if Entry.Label == Label:
+                return Entry
+        return None
 
     def AddSketch(self, Frame_, Caption='', Elevation=0.0):
         Entry = self.AddStep(StepSketch, Caption)

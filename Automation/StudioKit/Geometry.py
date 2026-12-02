@@ -148,6 +148,15 @@ def PolygonLoop(Points):
     return [LineTo(Point) for Point in Points]
 
 
+def CircleLoop(Radius, Segments=24, Centre=(0.0, 0.0)):
+    """A closed circular loop, counter-clockwise — the bore for a block that a shaft runs through."""
+    Points = []
+    for Index in range(Segments):
+        Angle = 2.0 * math.pi * Index / Segments
+        Points.append((Centre[0] + Radius * math.cos(Angle), Centre[1] + Radius * math.sin(Angle)))
+    return PolygonLoop(Points)
+
+
 def LoopPoints(Loop):
     return [Segment[2] for Segment in Loop]
 

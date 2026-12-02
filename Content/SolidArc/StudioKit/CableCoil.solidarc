@@ -14,11 +14,7 @@ Parameters = [
 BodyMatcap = 'Studio'
 Bodies = [
   { Body = 'Pipe#2', Matcap = 'VulcanRubber' },
-  { Body = 'Pipe#4', Matcap = 'VulcanRubber' },
-  { Body = 'Revolve#6', Matcap = 'RedPlastic' },
-  { Body = 'Pipe#8', Matcap = 'VulcanRubber' },
-  { Body = 'Revolve#10', Matcap = 'GlossBlackPlastic' },
-  { Body = 'Revolve#12', Matcap = 'RedPlastic' },
+  { Body = 'Pipe#12', Matcap = 'RedPlastic' },
 ]
 
 [[Steps]]
@@ -254,7 +250,8 @@ Label = 'Pipe#4'
 Caption = 'Cable.PlugTail'
 Sections = [ 'SpaceCurve#3' ]
 Size = { Literal = 0.0105, Parameter = 'Coil.JacketRadius', Factor = 1.0, Offset = 0.0 }
-Combination = 4
+Combination = 1
+Target = 'Pipe#2'
 
 [[Steps]]
 Kind = 0
@@ -304,9 +301,10 @@ Label = 'Revolve#6'
 Caption = 'Cable.Plug'
 Profile = 'Sketch#5'
 Extent = { Literal = 0.0 }
-Combination = 4
+Combination = 1
 AxisIdentifier = 1
 Angle = { Literal = 6.28318531 }
+Target = 'Pipe#2'
 
 [[Steps]]
 Kind = 5
@@ -328,7 +326,8 @@ Label = 'Pipe#8'
 Caption = 'Cable.SocketTail'
 Sections = [ 'SpaceCurve#7' ]
 Size = { Literal = 0.0105, Parameter = 'Coil.JacketRadius', Factor = 1.0, Offset = 0.0 }
-Combination = 4
+Combination = 1
+Target = 'Pipe#2'
 
 [[Steps]]
 Kind = 0
@@ -378,48 +377,56 @@ Label = 'Revolve#10'
 Caption = 'Cable.Socket'
 Profile = 'Sketch#9'
 Extent = { Literal = 0.0 }
-Combination = 4
+Combination = 1
 AxisIdentifier = 1
 Angle = { Literal = 6.28318531 }
+Target = 'Pipe#2'
 
 [[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#11'
-Caption = 'Cable.Tie'
-PlaneOrigin = [ 0.215, 0.0, 0.032025 ]
-PlaneXAxis = [ 1.0, 0.0, 0.0 ]
-PlaneYAxis = [ 0.0, 1.0, 0.0 ]
-PlaneZAxis = [ 0.0, 0.0, 1.0 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.011025, -0.01 ], [ 0.0273, -0.01 ], [ 0.0273, 0.01 ], [ 0.011025, 0.01 ] ]
-  Curves = [
-    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
-    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.011025, SecondValue = -0.01, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0273, SecondValue = -0.01, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0273, SecondValue = 0.01, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.011025, SecondValue = 0.01, Label = 'P6' },
-  ]
+Kind = 5
+KindLabel = 'SpaceCurve'
+Label = 'SpaceCurve#11'
+Caption = 'Cable.Tie.Path'
+Points = [
+  [ 0.0, 0.231690354, 0.00444740005 ],
+  [ 0.0, 0.2361276, 0.00888464605 ],
+  [ 0.0, 0.239726915, 0.014025 ],
+  [ 0.0, 0.242378934, 0.0197122748 ],
+  [ 0.0, 0.244003079, 0.0257736656 ],
+  [ 0.0, 0.24455, 0.032025 ],
+  [ 0.0, 0.244003079, 0.0382763344 ],
+  [ 0.0, 0.242378934, 0.0443377252 ],
+  [ 0.0, 0.239726915, 0.050025 ],
+  [ 0.0, 0.2361276, 0.0551653539 ],
+  [ 0.0, 0.231690354, 0.0596026 ],
+  [ 0.0, 0.22655, 0.0632019145 ],
+  [ 0.0, 0.220862725, 0.0658539343 ],
+  [ 0.0, 0.214801334, 0.0674780791 ],
+  [ 0.0, 0.20855, 0.068025 ],
+  [ 0.0, 0.202298666, 0.0674780791 ],
+  [ 0.0, 0.196237275, 0.0658539343 ],
+  [ 0.0, 0.19055, 0.0632019145 ],
+  [ 0.0, 0.185409646, 0.0596026 ],
+  [ 0.0, 0.1809724, 0.0551653539 ],
+  [ 0.0, 0.177373085, 0.050025 ],
+  [ 0.0, 0.174721066, 0.0443377252 ],
+  [ 0.0, 0.173096921, 0.0382763344 ],
+  [ 0.0, 0.17255, 0.032025 ],
+  [ 0.0, 0.173096921, 0.0257736656 ],
+  [ 0.0, 0.174721066, 0.0197122748 ],
+  [ 0.0, 0.177373085, 0.014025 ],
+  [ 0.0, 0.1809724, 0.00888464605 ],
+  [ 0.0, 0.185409646, 0.00444740005 ],
+]
+Closed = false
+Tolerance = { Literal = 0.0002 }
 
 [[Steps]]
-Kind = 2
-KindLabel = 'Revolve'
-Label = 'Revolve#12'
+Kind = 15
+KindLabel = 'Pipe'
+Label = 'Pipe#12'
 Caption = 'Cable.Tie'
-Profile = 'Sketch#11'
-Extent = { Literal = 0.0 }
+Sections = [ 'SpaceCurve#11' ]
+Size = { Literal = 0.0032 }
 Combination = 4
-AxisIdentifier = 1
-Angle = { Literal = 6.28318531 }
 

@@ -128,24 +128,166 @@ def InteriorOf(Probe, Limit=46, Depth=0.0004):
     return Points
 
 
-def NearContact(First, Second, Tolerance):
-    """True when any sampled point of one solid lies within Tolerance of the other's sampled surface."""
-    Cell = max(Tolerance * 2.0, 1e-4)
-    Grid = {}
-    for Point in SampleOf(Second, 400):
-        Key = (int(Point[0] / Cell), int(Point[1] / Cell), int(Point[2] / Cell))
-        Grid.setdefault(Key, []).append(Point)
-    Square = Tolerance * Tolerance
-    for Point in SampleOf(First, 400):
-        Base = (int(Point[0] / Cell), int(Point[1] / Cell), int(Point[2] / Cell))
-        for Du in (-1, 0, 1):
-            for Dv in (-1, 0, 1):
-                for Dw in (-1, 0, 1):
-                    for Other in Grid.get((Base[0] + Du, Base[1] + Dv, Base[2] + Dw), ()):
-                        if ((Point[0] - Other[0]) ** 2 + (Point[1] - Other[1]) ** 2
-                                + (Point[2] - Other[2]) ** 2) <= Square:
-                            return True
+def PointTriangleSquared(Point, A, B, C):
+    """Squared distance from a point to a triangle — closest feature, not just the corners."""
+    AB = (B[0] - A[0], B[1] - A[1], B[2] - A[2])
+    AC = (C[0] - A[0], C[1] - A[1], C[2] - A[2])
+    AP = (Point[0] - A[0], Point[1] - A[1], Point[2] - A[2])
+    D1 = AB[0] * AP[0] + AB[1] * AP[1] + AB[2] * AP[2]
+    D2 = AC[0] * AP[0] + AC[1] * AP[1] + AC[2] * AP[2]
+    if D1 <= 0.0 and D2 <= 0.0:
+        Closest = A
+    else:
+        BP = (Point[0] - B[0], Point[1] - B[1], Point[2] - B[2])
+        D3 = AB[0] * BP[0] + AB[1] * BP[1] + AB[2] * BP[2]
+        D4 = AC[0] * BP[0] + AC[1] * BP[1] + AC[2] * BP[2]
+        if D3 >= 0.0 and D4 <= D3:
+            Closest = B
+        else:
+            Corner = D1 * D4 - D3 * D2
+            CP = (Point[0] - C[0], Point[1] - C[1], Point[2] - C[2])
+            D5 = AB[0] * CP[0] + AB[1] * CP[1] + AB[2] * CP[2]
+            D6 = AC[0] * CP[0] + AC[1] * CP[1] + AC[2] * CP[2]
+            if Corner <= 0.0 and D1 >= 0.0 and D3 <= 0.0:
+                Share = D1 / (D1 - D3) if D1 != D3 else 0.0
+                Closest = tuple(A[Axis] + Share * AB[Axis] for Axis in range(3))
+            elif D6 >= 0.0 and D5 <= D6:
+                Closest = C
+            else:
+                Edge = D5 * D2 - D1 * D6
+                if Edge <= 0.0 and D2 >= 0.0 and D6 <= 0.0:
+                    Share = D2 / (D2 - D6) if D2 != D6 else 0.0
+                    Closest = tuple(A[Axis] + Share * AC[Axis] for Axis in range(3))
+                else:
+                    Far = D3 * D6 - D5 * D4
+                    if Far <= 0.0 and (D4 - D3) >= 0.0 and (D5 - D6) >= 0.0:
+                        Divisor = (D4 - D3) + (D5 - D6)
+                        Share = (D4 - D3) / Divisor if Divisor else 0.0
+                        Closest = tuple(B[Axis] + Share * (C[Axis] - B[Axis]) for Axis in range(3))
+                    else:
+                        Total = Far + Edge + Corner
+                        if Total <= 0.0:
+                            Closest = A
+                        else:
+                            V, W = Edge / Total, Corner / Total
+                            Closest = tuple(A[Axis] + AB[Axis] * V + AC[Axis] * W for Axis in range(3))
+    return sum((Point[Axis] - Closest[Axis]) ** 2 for Axis in range(3))
+
+
+def ReachesSurface(Points, Probe, Low, High, Square):
+    """Does any of these points come within reach of the probe's skin inside the given box?"""
+    Faces = []
+    for (A, B, C) in Probe.Triangles:
+        PointA, PointB, PointC = Probe.Positions[A], Probe.Positions[B], Probe.Positions[C]
+        if any(min(PointA[Axis], PointB[Axis], PointC[Axis]) > High[Axis] or
+               max(PointA[Axis], PointB[Axis], PointC[Axis]) < Low[Axis] for Axis in range(3)):
+            continue
+        Faces.append((PointA, PointB, PointC))
+        if len(Faces) > 900:
+            break
+    for Point in Points:
+        for (A, B, C) in Faces:
+            if PointTriangleSquared(Point, A, B, C) <= Square:
+                return True
     return False
+
+
+def NearContact(First, Second, Tolerance):
+    """📝 True when the two skins come within Tolerance of each other.
+
+       This used to compare vertex lists, which quietly failed the most common case in the kit: a flat pad
+       resting on a flat face. Neither solid has a vertex where they meet, so two parts in perfect contact
+       were reported as a detached island — and the cure was to nudge dimensions until vertices happened to
+       land on top of each other. Points are now measured against the other solid's triangles."""
+    Low = [max(First.Low[Axis], Second.Low[Axis]) - Tolerance for Axis in range(3)]
+    High = [min(First.High[Axis], Second.High[Axis]) + Tolerance for Axis in range(3)]
+    if any(High[Axis] < Low[Axis] for Axis in range(3)):
+        return False
+    Square = Tolerance * Tolerance
+    for Probe, Other in ((First, Second), (Second, First)):
+        Points = [Point for Point in Probe.Positions
+                  if all(Low[Axis] <= Point[Axis] <= High[Axis] for Axis in range(3))]
+        if len(Points) > 400:
+            Points = [Points[(Index * (len(Points) - 1)) // 399] for Index in range(400)]
+        if Points and ReachesSurface(Points, Other, Low, High, Square):
+            return True
+    return False
+
+
+def DetailOf(First, Second):
+    """📝 True when one solid is declared detail of the other — `Knob` and `Knob.Flute3`, `Wheel` and
+       `Wheel.Ridge`. Those are meant to merge into one body, so their overlap is a union, not a defect.
+
+       This is a caption rule on purpose. The obvious shortcut is to excuse any two solids that share a
+       material, but that is exactly what hides the real faults: four barn doors cutting through each other are
+       all the same black plastic."""
+    Parent, Child = First.Caption, Second.Caption
+    return Child.startswith(Parent + '.') or Parent.startswith(Child + '.')
+
+
+def InteriorWithin(Probe, Low, High, Depth=0.0004, Spacing=0.004):
+    """Inward-offset surface samples lying in the given box, spread ACROSS each triangle rather than taken only at
+       its centroid.
+
+       A 440 mm chrome rod is two triangles per side segment, and their centroids sit at the middle of the rod.
+       Test only centroids and the rod can run clean through a 52 mm clamp block without a single sample landing
+       inside it. Large triangles are therefore subdivided until the samples are finer than the overlap itself."""
+    Points = []
+    Step = max(0.0015, min(Spacing, 0.5 * min(High[Axis] - Low[Axis] for Axis in range(3)) or Spacing))
+    for (A, B, C) in Probe.Triangles:
+        PointA, PointB, PointC = Probe.Positions[A], Probe.Positions[B], Probe.Positions[C]
+        #-- skip triangles whose own box misses the overlap entirely ------------------------------------------
+        if any(min(PointA[Axis], PointB[Axis], PointC[Axis]) > High[Axis] or
+               max(PointA[Axis], PointB[Axis], PointC[Axis]) < Low[Axis] for Axis in range(3)):
+            continue
+        Edge1 = [PointB[Axis] - PointA[Axis] for Axis in range(3)]
+        Edge2 = [PointC[Axis] - PointA[Axis] for Axis in range(3)]
+        Normal = (Edge1[1] * Edge2[2] - Edge1[2] * Edge2[1],
+                  Edge1[2] * Edge2[0] - Edge1[0] * Edge2[2],
+                  Edge1[0] * Edge2[1] - Edge1[1] * Edge2[0])
+        Span = math.sqrt(Normal[0] ** 2 + Normal[1] ** 2 + Normal[2] ** 2)
+        if Span < 1e-15:
+            continue
+        Offset = tuple(-Normal[Axis] / Span * Depth for Axis in range(3))
+        Longest = math.sqrt(max(sum((PointB[Axis] - PointA[Axis]) ** 2 for Axis in range(3)),
+                                sum((PointC[Axis] - PointB[Axis]) ** 2 for Axis in range(3)),
+                                sum((PointA[Axis] - PointC[Axis]) ** 2 for Axis in range(3))))
+        Level = max(1, min(10, int(Longest / Step) + 1))
+        for Row in range(Level):
+            for Column in range(Level - Row):
+                U = (Row + 0.34) / Level
+                V = (Column + 0.33) / Level
+                W = 1.0 - U - V
+                Sample = tuple(PointA[Axis] * W + PointB[Axis] * U + PointC[Axis] * V + Offset[Axis]
+                               for Axis in range(3))
+                if all(Low[Axis] <= Sample[Axis] <= High[Axis] for Axis in range(3)):
+                    Points.append(Sample)
+    return Points
+
+
+def Crossing(First, Second, Limit=320):
+    """📝 Do the two surfaces pass through each other? Each solid's skin is sampled inside the shared box and
+       tested against the other's volume. Both directions must register.
+
+       One direction alone is a part seated in a socket — a leg in its foot, a spigot in its collar — which is
+       how the kit is meant to go together. Both directions means the solids genuinely occupy the same space:
+       either they should be welded into one body, or one of them is in the wrong place.
+
+       A volume-fraction test cannot see this. Two panels crossing near a corner share a sliver of volume that
+       is a rounding error next to either panel, and the fraction stays near zero while the render shows one
+       plate sticking out through the other."""
+    Low = [max(First.Low[Axis], Second.Low[Axis]) for Axis in range(3)]
+    High = [min(First.High[Axis], Second.High[Axis]) for Axis in range(3)]
+    if any(High[Axis] < Low[Axis] for Axis in range(3)):
+        return 0, 0
+    PointsFirst = InteriorWithin(First, Low, High)[:Limit]
+    PointsSecond = InteriorWithin(Second, Low, High)[:Limit]
+    if not PointsFirst or not PointsSecond:
+        return 0, 0
+    InFirst = sum(1 for Point in PointsSecond if PointInside(First, Point))
+    if InFirst < 2:
+        return InFirst, 0
+    return InFirst, sum(1 for Point in PointsFirst if PointInside(Second, Point))
 
 
 def InspectPart(Kit, Tolerance=ContactTolerance):
@@ -156,6 +298,7 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
     Touching = [[] for _ in range(Count)]
     Buried = []
     Interpenetrating = []
+    Welded = getattr(Kit, 'WeldOf', lambda Caption: None)
 
     for First in range(Count):
         for Second in range(First + 1, Count):
@@ -176,9 +319,14 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
                 Buried.append((B, A, InsideA))
             elif InsideB > 0.93 and A.Volume() < B.Volume():
                 Buried.append((A, B, InsideB))
-            elif (0.18 < InsideA < 0.93 and 0.18 < InsideB < 0.93
-                  and A.Material != B.Material):
-                Interpenetrating.append((A, B, max(InsideA, InsideB)))
+            elif DetailOf(A, B):
+                pass
+            elif Welded(A.Caption) is not None and Welded(A.Caption) is Welded(B.Caption):
+                pass                                            # declared one piece: the overlap is the weld
+            else:
+                InA, InB = Crossing(A, B)
+                if InA >= 2 and InB >= 2:
+                    Interpenetrating.append((A, B, max(InsideA, InsideB)))
 
     #-- Floating: no neighbour and not standing on the floor --------------------------------------------------------
     Floating = []

@@ -37,11 +37,17 @@ def BuildFresnelSpotLight():
 
     Mast = (0.0, 0.0, 0.0)
     Axis = StandHeight.Current
-    Spigot = LightStand(Kit, 'Stand', Mast, Axis - 0.118, 3, 0.480, 2, 0.022)
+    Drop = 0.134
+    Spigot = LightStand(Kit, 'Stand', Mast, Axis - Drop, 3, 0.480, 2, 0.022)
 
     Radius = LensRadius.Current
     Tilt = Elevation.Current
-    Head = BeamFrame((0.0, 0.0, Axis), Tilt)
+    #  The tilt axis belongs at the housing's balance point, not at the lens. Hung from the lens the head
+    #  pivots about its own front rim, which swings the whole barn-door assembly down through the yoke,
+    #  the saddle and the stand spigot — which is exactly what the render showed.
+    Balance = 0.117
+    Beam = BeamFrame((0.0, 0.0, Axis), Tilt)
+    Head = FrameAt(Beam.Place((0.0, 0.0, Balance)), Beam.ZAxis, Beam.XAxis)
 
     #-- Housing ---------------------------------------------------------------------------------------------------------
     # Open at the lens: a lathe that closes across the axis entombs the lamp inside solid metal.
@@ -85,7 +91,12 @@ def BuildFresnelSpotLight():
     #-- Barn doors, yoke, controls --------------------------------------------------------------------------------------
     BarnDoors(Kit, 'BarnDoors', Head.Place((0.0, 0.0, 0.028)), Radius + 0.019, Head.ZAxis, 'MattPlastic',
               Radius * 1.45, 0.40)
-    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 2.0 * (Radius + 0.052), 0.118, 'AnodizedBlack', 0.010, 0.036)
+    ArmFace = Radius + 0.052
+    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 2.0 * ArmFace, Drop, 'AnodizedBlack', 0.010, 0.036)
+    #-- trunnions carry the head in the yoke arms; without them the head hangs on nothing -----------------
+    for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        Kit.Cylinder('Head.Trunnion%s' % Side, 'AnodizedBlack',
+                     FrameAt((0.0, Sign * 0.100, Axis), (0.0, Sign, 0.0)), 0.019, ArmFace - 0.1005, Segments=20)
 
     Focus = Head.Place((0.0, 0.0, -0.268))
     Knob(Kit, 'Head.FocusKnob', Focus, 0.030, 0.024, Normalize((-Head.ZAxis[0], -Head.ZAxis[1], -Head.ZAxis[2])),
@@ -101,6 +112,9 @@ def BuildFresnelSpotLight():
     PowerCable(Kit, 'Stand.CableWrap', (0.0, -0.360, 0.012), (0.420, -0.520, 0.008), 0.02, 0.0070)
 
     Kit.Note('Fresnel.Elevation re-aims the head, barn doors and lens as one parametric group.')
+    Kit.Weld('Head.Housing', 'Head.FrontRing', 'Head.RearCap', 'Head.FocusScale',
+             'Head.CableGland', 'Head.Trunnion*')                                # spun lantern housing
+    Kit.Weld('Head.MainsTail', 'Stand.CableWrap')                                # one continuous mains lead
     return Kit
 
 
@@ -125,7 +139,11 @@ def BuildParabolicSoftbox():
 
     Radius = Mouth.Current
     Reach = Depth.Current
-    Head = BeamFrame((0.0, 0.0, Axis), -22.0)
+    #  Pivot at the monoblock's balance point: hung from the speedring the 210 mm body swings its tail,
+    #  the rod cage and the throat of the box straight down through the yoke and the stand spigot.
+    Balance = 0.105
+    Beam = BeamFrame((0.0, 0.0, Axis), -22.0)
+    Head = FrameAt(Beam.Place((0.0, 0.0, Balance)), Beam.ZAxis, Beam.XAxis)
 
     #-- Monoblock head and speedring ------------------------------------------------------------------------------------
     Kit.Revolve('Head.Monoblock', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, -0.210)), Head.ZAxis),
@@ -143,41 +161,59 @@ def BuildParabolicSoftbox():
 
     #-- Parabolic skin, baffle and diffusion ----------------------------------------------------------------------------
     Sections = 9
-    Outer = [(0.0, 0.0)]
+    Outer = []                                           # no seed on the axis: the box is open at the back
     for Step in range(Sections + 1):
         Fraction = Step / Sections
         Outer.append((Radius * math.sqrt(Fraction) if Fraction > 0.0 else 0.090, Reach * Fraction))
     Outer.append((Radius, Reach))
     Skin = [(Point[0], Point[1]) for Point in Outer]
     Inner = [(max(Point[0] - 0.010, 0.0), Point[1] + 0.006) for Point in reversed(Skin)]     # never cross the axis
-    Kit.Revolve('Box.Skin', 'BlackFabric', FrameAt(Head.Place((0.0, 0.0, 0.026)), Head.ZAxis),
+    Kit.Revolve('Box.Skin', 'BlackFabric', FrameAt(Head.Place((0.0, 0.0, 0.028)), Head.ZAxis),
                 PolygonLoop(Skin + Inner), 48)
-    Kit.Revolve('Box.Diffusion', 'DiffusionCloth', FrameAt(Head.Place((0.0, 0.0, 0.026 + Reach)), Head.ZAxis),
-                Lathe([(0.0, 0.020), (Radius * 0.55, 0.014), (Radius, 0.0), (Radius, -0.006),
+    Kit.Revolve('Box.Diffusion', 'DiffusionCloth',
+                FrameAt(Head.Place((0.0, 0.0, 0.038 + Reach)), Head.ZAxis),
+                Lathe([(0.0, 0.020), (Radius * 0.55, 0.014), (Radius - 0.005, 0.0), (Radius - 0.005, -0.006),
                        (Radius * 0.55, 0.008), (0.0, 0.014)]), 48)
-    Kit.Revolve('Box.Baffle', 'DiffusionCloth', FrameAt(Head.Place((0.0, 0.0, 0.026 + Reach * 0.40)), Head.ZAxis),
+    Kit.Revolve('Box.Baffle', 'DiffusionCloth', FrameAt(Head.Place((0.0, 0.0, 0.028 + Reach * 0.40)), Head.ZAxis),
                 Lathe([(0.0, 0.010), (Radius * 0.42, 0.004), (Radius * 0.42, 0.0), (0.0, 0.006)]), 36)
-    Kit.Revolve('Box.Rim', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.026 + Reach)), Head.ZAxis),
-                Lathe([(Radius - 0.004, -0.008), (Radius + 0.012, -0.008), (Radius + 0.012, 0.010),
-                       (Radius - 0.004, 0.010)]), 48)
+    Kit.Revolve('Box.Rim', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.028 + Reach)), Head.ZAxis),
+                Lathe([(Radius - 0.046, -0.008), (Radius + 0.012, -0.008), (Radius + 0.012, 0.010),
+                       (Radius - 0.004, 0.010), (Radius - 0.004, 0.000), (Radius - 0.046, 0.000)]), 48)
 
     #-- Support rods ----------------------------------------------------------------------------------------------------
     RodCount = int(Rods.Current)
-    Rod = Kit.Pipe('Box.Rod', 'BrushedSteel', [
-        Head.Place((0.098, 0.0, 0.016)),
-        Head.Place((Radius * 0.62, 0.0, 0.026 + Reach * 0.52)),
-        Head.Place((Radius - 0.006, 0.0, 0.026 + Reach - 0.004))], 0.0042, 8)
+
+    def WallRadius(Local):
+        """Inner face of the skin at `Local` metres in front of the speedring."""
+        return Radius * math.sqrt(max(Local - 0.006, 0.0) / Reach) - 0.010
+
+    Rail = [Head.Place((0.098, 0.0, 0.016)),                    # socketed into the speedring
+            Head.Place((0.098, 0.0, 0.058))]                    # hold radius until the flare opens past it
+    for Fraction in (0.22, 0.52, 0.80, 0.985):
+        Local = Reach * Fraction
+        Rail.append(Head.Place((WallRadius(Local) - 0.012, 0.0, 0.028 + Local)))
+    Rod = Kit.Pipe('Box.Rod', 'BrushedSteel', Rail, 0.0042, 8)
     Kit.Radial(Rod, RodCount, Head.Origin, Head.ZAxis)
 
     #-- Yoke and controls -----------------------------------------------------------------------------------------------
     Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 0.230, 0.112, 'AnodizedBlack', 0.010, 0.034)
-    Knob(Kit, 'Head.DimmerKnob', Head.Place((0.040, -0.078, -0.150)), 0.020, 0.016,
-     tuple(-Value for Value in Head.YAxis), 'AnodizedBlack', 10, Stem=0.008)
+    for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        Kit.Cylinder('Head.Trunnion%s' % Side, 'BrushedSteel',
+                     FrameAt((0.0, Sign * 0.064, Axis), (0.0, Sign, 0.0)), 0.019, 0.0505, Segments=20)
+    Facing = (0.6157, -0.7880, 0.0)                      # 38 degrees round the barrel from straight down-side
+    Outward = tuple(Facing[0] * Head.XAxis[Index] + Facing[1] * Head.YAxis[Index] for Index in range(3))
+    Knob(Kit, 'Head.DimmerKnob',
+         Head.Place((Facing[0] * 0.080, Facing[1] * 0.080, -0.052)), 0.020, 0.016,
+         Outward, 'AnodizedBlack', 10, Stem=0.008)
     Kit.Block('Head.Display', 'ScreenPanel',
-              FrameAt(Head.Place((0.0, -0.072, -0.100)), Head.YAxis, Head.ZAxis), 0.052, 0.026, 0.003)
+              FrameAt(Head.Place((0.0, -0.072, -0.052)), tuple(-Value for Value in Head.YAxis), Head.ZAxis),
+              0.052, 0.026, 0.003)
     PowerCable(Kit, 'Head.MainsTail', Head.Place((0.0, 0.0, -0.228)), (-0.260, -0.300, 0.010), 0.24, 0.0068)
 
     Kit.Note('Softbox.RodCount drives a live CircularArray — change it and the rod cage rebuilds.')
+    Kit.Weld('Box.Skin', 'Box.Rim')                                              # sewn soft box
+    Kit.Weld('Head.Speedring', 'Box.Rod')                                        # rods socket into the ring
+    Kit.Weld('Head.Monoblock', 'Head.CoolingFinStep', 'Head.Trunnion*')          # monoblock casting
     return Kit
 
 
@@ -221,12 +257,12 @@ def BuildLedPanelLight():
     Depth = GridDepth.Current
     Blade = Kit.Profile('Panel.GridBladeU', 'MattPlastic',
                         FrameAt(Head.Place((-Half + Pitch, 0.0, 0.010)), Head.XAxis, Head.ZAxis),
-                        PolygonLoop([(-Depth, -Half), (0.0, -Half), (0.0, Half), (-Depth, Half)]), 0.0016,
+                        PolygonLoop([(0.0, -Half), (Depth, -Half), (Depth, Half), (0.0, Half)]), 0.0016,
                         Start=-0.0008)
     Kit.Linear(Blade, Cells - 1, Head.XAxis, Pitch)
     Blade = Kit.Profile('Panel.GridBladeV', 'MattPlastic',
                         FrameAt(Head.Place((0.0, -Half + Pitch, 0.010)), Head.YAxis, Head.ZAxis),
-                        PolygonLoop([(-Depth, -Half), (0.0, -Half), (0.0, Half), (-Depth, Half)]), 0.0016,
+                        PolygonLoop([(0.0, -Half), (Depth, -Half), (Depth, Half), (0.0, Half)]), 0.0016,
                         Start=-0.0008)
     Kit.Linear(Blade, Cells - 1, Head.YAxis, Pitch)
     Kit.Profile('Panel.GridFrame', 'MattPlastic', FrameAt(Head.Place((0.0, 0.0, 0.010)), Head.ZAxis),
@@ -239,19 +275,20 @@ def BuildLedPanelLight():
     Kit.Profile('Control.Box', 'AnodizedBlack', Back,
                 RoundCorners([(-0.078, -0.052), (0.078, -0.052), (0.078, 0.052), (-0.078, 0.052)], 0.010), 0.042)
     Kit.Block('Control.Display', 'ScreenPanel',
-              FrameAt(Back.Place((-0.040, 0.0, 0.042)), Back.ZAxis, Back.XAxis), 0.048, 0.024, 0.003)
+              FrameAt(Back.Place((-0.057, 0.0, 0.042)), Back.ZAxis, Back.XAxis), 0.034, 0.024, 0.003)
     Knob(Kit, 'Control.Intensity', Back.Place((0.062, -0.028, 0.042)), 0.015, 0.015, Back.ZAxis,
          'AnodizedBlack', 10)
     Knob(Kit, 'Control.Temperature', Back.Place((0.062, 0.028, 0.042)), 0.015, 0.015, Back.ZAxis,
          'AnodizedBlack', 10)
     Kit.Profile('Control.BatteryPlate', 'MattPlastic',
-                FrameAt(Back.Place((-0.004, 0.0, 0.044)), Back.ZAxis),
-                RoundCorners([(-0.050, -0.044), (0.050, -0.044), (0.050, 0.044), (-0.050, 0.044)], 0.008), 0.058)
+                FrameAt(Back.Place((0.004, 0.0, 0.042)), Back.ZAxis),
+                RoundCorners([(-0.040, -0.034), (0.040, -0.034), (0.040, 0.034), (-0.040, 0.034)], 0.008), 0.058)
     Kit.Block('Control.BatteryLabel', 'SatinAluminium',
-              FrameAt(Back.Place((-0.004, 0.0, 0.103)), Back.ZAxis), 0.052, 0.026, 0.002)
+              FrameAt(Back.Place((0.004, 0.0, 0.100)), Back.ZAxis), 0.052, 0.026, 0.002)
 
     Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), Width + 0.086, 0.100, 'AnodizedBlack', 0.009, 0.030)
-    PowerCable(Kit, 'Control.MainsTail', Back.Place((0.0, -0.050, 0.030)), (0.180, -0.300, 0.010), 0.22, 0.0060)
+    PowerCable(Kit, 'Control.MainsTail', Back.Place((0.0, -0.050, 0.030)), (-0.240, -0.300, 0.010), 0.22, 0.0060)
 
     Kit.Note('Panel.Width drives the chassis, bezel and the egg-crate pitch together.')
+    Kit.Weld('Panel.Chassis', 'Panel.Face')                                      # extruded panel frame
     return Kit

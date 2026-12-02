@@ -6,7 +6,7 @@
 import math
 
 from Assembly import CircleLoop, RoundedRectangle, TaperProfile
-from Geometry import ArcTo, Cross, FloorFrame, Frame, FrameAt, LineTo, PolygonLoop, RoundCorners
+from Geometry import ArcTo, CircleLoop, Cross, FloorFrame, Frame, FrameAt, LineTo, PolygonLoop, RoundCorners
 
 
 def Lathe(Points):
@@ -120,6 +120,28 @@ def Knurl(Target, Caption, Origin, Axis, Radius, Length, Count=28, Depth=0.0012,
                             FrameAt(Carrier.Place((Radius, 0.0, Start + 0.0015)), Axis),
                             Depth * 1.5, Length - 0.003, Segments=6)
     Target.Radial(Ridge, Count, Origin, Axis)
+    Target.Weld('%s.Band' % Caption, '%s.Ridge' % Caption)
+
+
+def RodClamp(Target, Caption, Spot, Length, Height, Spread, Bore, Rise=0.009, Drop=0.0085,
+             Width=0.030, Material='AnodizedBlack', Sides=(-1.0, 1.0), Bridge=True, Round=0.005):
+    """🧩 A rod clamp with a real bore, not a block parked on top of a rod.
+
+       Every clamp in this kit used to be a solid loft with the rod running straight through it. From outside
+       that looks right, which is exactly why it survived so long: nothing shows until you cut a section. Here
+       the jaw is an extruded profile with a circular inner loop, so the rod passes through a hole."""
+    for Sign in Sides:
+        Side = 'Left' if Sign < 0.0 else 'Right'
+        Outline = RoundCorners([(-0.5 * Width, -Drop), (0.5 * Width, -Drop),
+                                (0.5 * Width, Rise), (-0.5 * Width, Rise)], Round)
+        Target.Profile('%s.Jaw%s' % (Caption, Side), Material,
+                       FrameAt((Spot - 0.5 * Length, Sign * Spread, Height), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+                       Outline, Length, Inner=CircleLoop(Bore, 20))
+    if Bridge and len(Sides) > 1:
+        #-- a strap between the two bores, stopping short of both and sitting below the rod centreline, so it
+        #   joins the jaws without eating either rod or the glass above them --------------------------------
+        Target.Block('%s.Bridge' % Caption, Material, FloorFrame((Spot, 0.0, Height - Drop + 0.002)),
+                     Length, 2.0 * (Spread - Bore - 0.0015), max(0.004, Drop - 0.003), Round)
 
 
 def ThumbScrew(Target, Caption, Origin, Axis=(0.0, 0.0, 1.0), Radius=0.010, Material='BrushedSteel'):
@@ -141,19 +163,35 @@ def GripHead(Target, Caption, Origin, Axis=(0.0, 0.0, 1.0), Radius=0.034, Materi
     Target.Cylinder('%s.Boss' % Caption, Material,
                     FrameAt(Carrier.Place((0.0, 0.0, 0.014)), Axis), Radius * 0.42, 0.012, Segments=20)
     Knob(Target, '%s.Handle' % Caption, Carrier.Place((0.0, 0.0, 0.026)), 0.017, 0.013, Axis, 'AnodizedBlack', 10)
+    Target.Weld('%s.Knuckle' % Caption, '%s.Boss' % Caption, '%s.Stem' % Caption)
 
 
 def Castor(Target, Caption, Origin, Radius=0.051, Width=0.030):
     """Braked cart castor: a swivel yoke, the fork and a rubber tyre on an alloy hub."""
     Target.Cylinder('%s.Swivel' % Caption, 'BrushedSteel',
                     FloorFrame((Origin[0], Origin[1], Origin[2] + 2.0 * Radius)), 0.026, 0.020, Segments=18)
-    Target.Block('%s.Fork' % Caption, 'AnodizedBlack',
-                 FloorFrame((Origin[0], Origin[1], Origin[2] + Radius * 0.9)), 0.052, Width + 0.024,
-                 Radius * 1.1 + 0.004, 0.008)
+    #-- a real fork: a crown and two cheeks, with the wheel turning in the gap between them --------------------
+    #-- the crown clears the top of the tyre; at 1.46 R it was cutting through the wheel ------------------
+    Target.Block('%s.ForkCrown' % Caption, 'AnodizedBlack',
+                 FloorFrame((Origin[0], Origin[1], Origin[2] + 2.0 * Radius)), 0.052, Width + 0.030,
+                 0.016, 0.008)
+    for Side, Sign in (('Near', -1.0), ('Far', 1.0)):
+        Target.Block('%s.Fork%s' % (Caption, Side), 'AnodizedBlack',
+                     FloorFrame((Origin[0], Origin[1] + Sign * (Width * 0.5 + 0.008),
+                                 Origin[2] + Radius * 0.42)), 0.044, 0.010, Radius * 1.58 + 0.004, 0.006)
     Axle = FrameAt((Origin[0], Origin[1] - Width * 0.5, Origin[2] + Radius), (0.0, 1.0, 0.0))
+    #-- a tyre is a tread band round a hub, not a solid disc with the hub buried in it -------------------
     Target.Revolve('%s.Tyre' % Caption, 'GripRubber', Axle, RoundedLathe(
-        [(0.0, 0.0), (Radius, 0.0), (Radius, Width), (0.0, Width)], 0.006, Skip=(0, 3)), 26)
-    Target.Cylinder('%s.Hub' % Caption, 'SatinAluminium', Axle, Radius * 0.52, Width + 0.004, Start=-0.002, Segments=20)
+        [(Radius * 0.52, 0.0), (Radius, 0.0), (Radius, Width), (Radius * 0.52, Width)], 0.006,
+        Skip=(0, 3)), 26)
+    Target.Cylinder('%s.Hub' % Caption, 'SatinAluminium', Axle, Radius * 0.52, Width,
+                    Inner=0.0058, Segments=20)
+    Target.Cylinder('%s.Axle' % Caption, 'BrushedSteel',
+                    FrameAt((Origin[0], Origin[1] - Width * 0.5 - 0.012, Origin[2] + Radius), (0.0, 1.0, 0.0)),
+                    0.0052, Width + 0.024, Segments=12)
+    Target.Weld('%s.Swivel' % Caption, '%s.ForkCrown' % Caption,
+                '%s.ForkNear' % Caption, '%s.ForkFar' % Caption, '%s.Axle' % Caption)
+    Target.Weld('%s.Tyre' % Caption, '%s.Hub' % Caption)                    # tread bonded to the hub
 
 
 def LevellingFoot(Target, Caption, Origin, Radius=0.028):
@@ -206,18 +244,26 @@ def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Rise
         Radius = BaseRadius - 0.0035 * Step
         Lift = Base + Stage * Step
         #-- the last section ends 58 mm down, leaving the spigot standing proud of it -----------------------------
-        Reach = (Top - 0.058 - Lift) if Step == Risers - 1 else (Stage + 0.060)
+        Reach = (Top - 0.064 - Lift) if Step == Risers - 1 else (Stage + 0.060)
+        #-- bored, so the next section slides inside instead of through ----------------------------------------
         Target.Cylinder('%s.Riser%d' % (Caption, Step + 1), 'BrushedSteel' if Step else Material,
-                        FloorFrame((Origin[0], Origin[1], Lift)), Radius, Reach, Segments=20)
-        Clamp = (Lift + Reach - 0.030) if Step == Risers - 1 else (Lift + Stage + 0.010)
-        #-- bored, so the collar grips the riser rather than running through it ---------------------------------
+                        FloorFrame((Origin[0], Origin[1], Lift)), Radius, Reach,
+                        Inner=(Radius - 0.0035) if Step + 1 < Risers else 0.0081, Segments=20)
+        Clamp = (Lift + Reach - 0.044) if Step == Risers - 1 else (Lift + Stage + 0.010)
+        #-- bored to the riser it is clamped ONTO. Boring it to the next section up instead makes the collar
+        #   smaller than the tube it sits on, and it swallows the tube. -----------------------------------------
         Sleeve(Target, '%s.Clamp%d' % (Caption, Step + 1), (Origin[0], Origin[1], Clamp), (0.0, 0.0, 1.0),
-               Radius - 0.0035 if Step + 1 < Risers else Radius, Radius + 0.009, 0.030, Material)
+               Radius + 0.0004, Radius + 0.009, 0.030, Material)
         Knob(Target, '%s.ClampKnob%d' % (Caption, Step + 1),
              (Origin[0] + Radius + 0.009, Origin[1], Clamp + 0.015), 0.013, 0.011, (1.0, 0.0, 0.0), Material, 8)
 
+    #-- rooted inside the top riser, ending short of the yoke saddle it drops into -------------------------
     Target.Cylinder('%s.Spigot' % Caption, 'BrushedSteel',
-                    FloorFrame((Origin[0], Origin[1], Top - 0.070)), 0.008, 0.070, Segments=16)
+                    FloorFrame((Origin[0], Origin[1], Top - 0.076)), 0.008, 0.062, Segments=16)
+    Target.Weld(*(['%s.Collar' % Caption, '%s.Riser1' % Caption]
+                  + ['%s.Leg%d' % (Caption, Step + 1) for Step in range(Legs)]
+                  + ['%s.Brace%d' % (Caption, Step + 1) for Step in range(Legs)]
+                  + ['%s.Foot%d' % (Caption, Step + 1) for Step in range(Legs)]))
     return (Origin[0], Origin[1], Top)
 
 
@@ -239,9 +285,11 @@ def Yoke(Target, Caption, Centre, Span, Drop, Material='AnodizedBlack', Thicknes
     Target.Block('%s.Saddle' % Caption, Material,
                  FloorFrame((Centre[0], Centre[1], Centre[2] - Drop - Thickness)),
                  Width, Span + 2.0 * Thickness, Thickness, 0.006)
+    #-- bored 16 mm for the stand spigot: a solid boss here simply eats the spigot ------------------------
     Target.Revolve('%s.Socket' % Caption, Material,
                    FloorFrame((Centre[0], Centre[1], Centre[2] - Drop - Thickness - 0.052)),
-                   Lathe([(0.0, 0.0), (0.019, 0.0), (0.019, 0.052), (0.0, 0.052)]), 22)
+                   Lathe([(0.0086, 0.0), (0.019, 0.0), (0.019, 0.052), (0.0086, 0.052)]), 22)
+    Target.Weld('%s.LeftArm' % Caption, '%s.RightArm' % Caption, '%s.Saddle' % Caption, '%s.Socket' % Caption)
     Knob(Target, '%s.SocketLock' % Caption, (Centre[0] + 0.019, Centre[1], Centre[2] - Drop - 0.038),
          0.012, 0.011, (1.0, 0.0, 0.0), Material, 8)
 
@@ -250,25 +298,43 @@ def BarnDoors(Target, Caption, Centre, Radius, Axis=(1.0, 0.0, 0.0), Material='M
               Leaf=0.20, Flare=0.42):
     """📝 Four hinged cutters on the front ring of a lighting head: two tall, two narrow, each flared out of the beam."""
     Forward = FrameAt(Centre, Axis)
-    Target.Cylinder('%s.Ring' % Caption, 'AnodizedBlack', Forward, Radius + 0.018, 0.024,
+    RingOuter = Radius + 0.018
+    Target.Cylinder('%s.Ring' % Caption, 'AnodizedBlack', Forward, RingOuter, 0.024,
                     Inner=Radius + 0.002, Segments=44)
+    #  The hinge rod used to sit at 1.02 x Radius, which is INSIDE the ring it is supposed to hang off: four
+    #  steel bars ran the full width of the ring face, and each leaf root was buried in the same metal. The
+    #  rod now lies against the ring's outer wall with 0.6 mm of clearance, which is what a hinge does.
+    RodRadius = 0.0046
+    Pivot = RingOuter + RodRadius + 0.0006
     for Index in range(4):
         Angle = math.pi * 0.5 * Index
         Width = 1.00 if Index % 2 == 0 else 0.72
         Outward = (math.cos(Angle), math.sin(Angle))
-        Hinge = Forward.Place((Radius * 1.02 * Outward[0], Radius * 1.02 * Outward[1], 0.022))
+        #-- leaves stay narrower than the neighbouring hinge line, so no two of them share space -------------
+        HalfWidth = Pivot * 0.90 * Width
+        Hinge = Forward.Place((Pivot * Outward[0], Pivot * Outward[1], 0.012))
         LeafDirection = Forward.Direct((math.sin(Flare) * Outward[0], math.sin(Flare) * Outward[1], math.cos(Flare)))
         LeafSide = Forward.Direct((-Outward[1], Outward[0], 0.0))
         Panel = Frame(Hinge, LeafDirection, LeafSide, Cross(LeafDirection, LeafSide))
-        HalfWidth = Radius * 0.96 * Width
         Target.Profile('%s.Leaf%d' % (Caption, Index + 1), Material, Panel, RoundCorners(
             [(0.0, -HalfWidth), (Leaf, -HalfWidth * 0.88), (Leaf, HalfWidth * 0.88), (0.0, HalfWidth)], 0.014),
             0.0013, Start=-0.0013)
-        Rod = Forward.Place((Radius * 1.02 * Outward[0], Radius * 1.02 * Outward[1], 0.011))
         Target.Cylinder('%s.Hinge%d' % (Caption, Index + 1), 'BrushedSteel',
-                        FrameAt((Rod[0] - LeafSide[0] * HalfWidth, Rod[1] - LeafSide[1] * HalfWidth,
-                                 Rod[2] - LeafSide[2] * HalfWidth), LeafSide),
-                        0.0046, 2.0 * HalfWidth, Segments=10)
+                        FrameAt((Hinge[0] - LeafSide[0] * HalfWidth, Hinge[1] - LeafSide[1] * HalfWidth,
+                                 Hinge[2] - LeafSide[2] * HalfWidth), LeafSide),
+                        RodRadius, 2.0 * HalfWidth, Segments=10)
+        Target.Weld('%s.Leaf%d' % (Caption, Index + 1), '%s.Hinge%d' % (Caption, Index + 1))
+        #-- two lugs off the ring carry each rod: the fixed half of the hinge ------------------------------
+        Root = RingOuter - 0.004
+        for Sign in (-1.0, 1.0):
+            #-- kept close in, so the lug root stays within the ring wall it is welded to ------------------
+            Along = Sign * min(0.028, HalfWidth * 0.45)
+            Base = Forward.Place((Outward[0] * Root - Along * Outward[1],
+                                  Outward[1] * Root + Along * Outward[0], 0.012))
+            Target.Cylinder('%s.Lug%d%s' % (Caption, Index + 1, 'A' if Sign < 0.0 else 'B'), 'AnodizedBlack',
+                            FrameAt(Base, Forward.Direct((Outward[0], Outward[1], 0.0))),
+                            0.005, 0.0044, Segments=10)
+    Target.Weld('%s.Ring' % Caption, '%s.Lug*' % Caption)
 
 
 def PowerCable(Target, Caption, Start, End, Sag=0.26, Radius=0.0062, Material='CableJacket', Steps=18):

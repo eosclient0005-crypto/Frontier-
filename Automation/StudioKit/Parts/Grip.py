@@ -36,7 +36,7 @@ def BuildCenturyStand():
     for Step, Lift in enumerate((0.030, 0.062, 0.096)):
         Angle = 2.0 * math.pi * Step / 3 + math.pi / 2.0
         Outward = (math.cos(Angle), math.sin(Angle), 0.0)
-        Toe = (0.470 * Outward[0], 0.470 * Outward[1], 0.030)
+        Toe = (0.470 * Outward[0], 0.470 * Outward[1], 0.0418)
         Kit.Pipe('Base.Leg%d' % (Step + 1), 'AnodizedBlack',
                  [(0.030 * Outward[0], 0.030 * Outward[1], 0.052 + Lift), Toe], 0.0115, 12)
         Kit.Revolve('Base.LegKnuckle%d' % (Step + 1), 'AnodizedBlack',
@@ -50,24 +50,24 @@ def BuildCenturyStand():
                  (Height - 0.136) * 0.52, Segments=22)
     Lock = 0.136 + (Height - 0.136) * 0.52
     Kit.Revolve('Column.LowerClamp', 'AnodizedBlack', FloorFrame((0.0, 0.0, Lock)), RoundedLathe(
-        [(0.0, 0.0), (0.029, 0.0), (0.029, 0.034), (0.0, 0.034)], 0.005, Skip=(0, 3)), 22)
+        [(0.017, 0.0), (0.029, 0.0), (0.029, 0.034), (0.017, 0.034)], 0.005, Skip=(0, 3)), 22)
     Knob(Kit, 'Column.LowerKnob', (0.029, 0.0, Lock + 0.017), 0.015, 0.013, (1.0, 0.0, 0.0), 'AnodizedBlack', 8)
     Kit.Cylinder('Column.Upper', 'PolishedChrome', FloorFrame((0.0, 0.0, Lock + 0.006)), 0.0165,
-                 Height - Lock - 0.040, Segments=20)
-    Kit.Revolve('Column.UpperClamp', 'AnodizedBlack', FloorFrame((0.0, 0.0, Height - 0.058)), RoundedLathe(
-        [(0.0, 0.0), (0.025, 0.0), (0.025, 0.030), (0.0, 0.030)], 0.004, Skip=(0, 3)), 20)
+                 Height - Lock - 0.052, Segments=20)
+    Kit.Revolve('Column.UpperClamp', 'AnodizedBlack', FloorFrame((0.0, 0.0, Height - 0.070)), RoundedLathe(
+        [(0.017, 0.0), (0.025, 0.0), (0.025, 0.030), (0.017, 0.030)], 0.004, Skip=(0, 3)), 20)
 
     #-- Grip heads and gobo arm -----------------------------------------------------------------------------------------
-    GripHead(Kit, 'Head.Top', (0.0, 0.0, Height), (0.0, 1.0, 0.0), 0.034, Stem=0.030,
+    GripHead(Kit, 'Head.Top', (0.0, 0.0, Height), (0.0, 1.0, 0.0), 0.034, Stem=0.046,
          StemAxis=(0.0, 0.0, -1.0), StemRadius=0.0160)
     ArmHeight = Height
     #-- the arm starts inside the grip head's knuckle, the way it is really clamped through it ------------------
     Kit.Cylinder('Arm.Shaft', 'PolishedChrome',
-                 FrameAt((0.026, 0.0, ArmHeight), (1.0, 0.0, 0.0)), 0.0125, ArmReach + 0.014, Segments=20)
+                 FrameAt((0.0345, 0.0, ArmHeight), (1.0, 0.0, 0.0)), 0.0125, ArmReach + 0.0055, Segments=20)
     Kit.Revolve('Arm.EndStop', 'AnodizedBlack',
                 FrameAt((0.040 + Reach, 0.0, ArmHeight), (1.0, 0.0, 0.0)),
                 Lathe([(0.0, 0.0), (0.018, 0.0), (0.018, 0.012), (0.0, 0.012)]), 18)
-    GripHead(Kit, 'Head.Outer', (0.040 + Reach * 0.72, 0.0, ArmHeight), (0.0, 1.0, 0.0), 0.030)
+    GripHead(Kit, 'Head.Outer', (0.040 + Reach * 0.72, 0.0, ArmHeight - 0.0425), (0.0, 1.0, 0.0), 0.030)
 
     #-- Counterweight ---------------------------------------------------------------------------------------------------
     Kit.Revolve('Counterweight.Bag', 'BlackFabric', FloorFrame((-0.130, 0.0, 0.106)), RoundedLathe(
@@ -77,6 +77,8 @@ def BuildCenturyStand():
         (-0.012, 0.0, 0.300), (-0.004, 0.0, 0.240)], 0.0085, 8)
 
     Kit.Note('Stand.ArmReach drives the gobo arm and the outer grip head position together.')
+    Kit.Weld('Base.Hub', 'Base.Leg*', 'Base.LegKnuckle*')                        # welded turtle base
+    Kit.Weld('Counterweight.Bag', 'Counterweight.Strap')                         # strap sewn to the bag
     return Kit
 
 
@@ -105,22 +107,23 @@ def BuildRoundReflector():
 
     #-- Holder ----------------------------------------------------------------------------------------------------------
     #-- the holder drops onto the stand spigot through a bored socket, instead of hovering 30 mm over it --------
-    Sleeve(Kit, 'Holder.Socket', (0.0, 0.0, Axis - 0.070), (0.0, 0.0, 1.0), 0.0085, 0.016, 0.052, 'AnodizedBlack')
+    Sleeve(Kit, 'Holder.Socket', (0.0, 0.0, Axis - 0.108), (0.0, 0.0, 1.0), 0.0085, 0.016, 0.090, 'AnodizedBlack')
     Kit.Revolve('Holder.Knuckle', 'AnodizedBlack', FrameAt((0.0, 0.0, Axis), (0.0, 1.0, 0.0)),
                 RoundedLathe([(0.0, -0.014), (0.030, -0.014), (0.030, 0.014), (0.0, 0.014)], 0.005, Skip=(0, 3)), 24)
-    Knob(Kit, 'Holder.Lock', (0.0, 0.030, Axis), 0.017, 0.013, (0.0, 1.0, 0.0), 'AnodizedBlack', 10,
+    Knob(Kit, 'Holder.Lock', (0.0, 0.034, Axis), 0.017, 0.013, (0.0, 1.0, 0.0), 'AnodizedBlack', 10,
          Stem=0.020)
+    Normal = Normalize((1.0, 0.0, -0.34))
+    Mount = FrameAt((0.052, 0.0, Axis + 0.214), Normal, (0.0, 0.0, 1.0))
     Kit.Pipe('Holder.Arm', 'BrushedSteel', [
-        (0.0, 0.0, Axis + 0.014), (0.040, 0.0, Axis + 0.120), (0.052, 0.0, Axis + 0.210)], 0.0082, 10)
-    Kit.Revolve('Holder.Clip', 'MattPlastic', FrameAt((0.052, 0.0, Axis + 0.214), (1.0, 0.0, 0.0)),
-                Lathe([(0.0, 0.0), (0.026, 0.0), (0.026, 0.030), (0.0, 0.030)]), 18)
+        (0.0, 0.0, Axis + 0.014), (0.040, 0.0, Axis + 0.120),
+        Mount.Place((0.014, 0.0, -0.033))], 0.0082, 10)
+    Sleeve(Kit, 'Holder.Clip', Mount.Place((0.006, 0.0, 0.0)), Mount.Direct((1.0, 0.0, 0.0)),
+           0.0140, 0.024, 0.016, 'MattPlastic')
 
     #-- Disc ------------------------------------------------------------------------------------------------------------
     #   The clip grips the hoop at the rim, the way a real reflector holder does, so the disc hangs clear of the
     #   knuckle and lock knob instead of swallowing them.
-    Normal = Normalize((1.0, 0.0, -0.34))
-    Mount = FrameAt((0.052, 0.0, Axis + 0.214), Normal, (0.0, 0.0, 1.0))
-    Centre = Mount.Place((Radius + 0.012, 0.0, 0.0))
+    Centre = Mount.Place((Radius + 0.032, 0.0, 0.0))
     Face = FrameAt(Centre, Normal, (0.0, 0.0, 1.0))
     Sections = 10
     Front = []
@@ -132,10 +135,14 @@ def BuildRoundReflector():
     Kit.Revolve('Disc.Hoop', 'BrushedSteel', Face,
                 Lathe([(Radius - 0.002, -0.009), (Radius + 0.009, -0.009), (Radius + 0.009, 0.005),
                        (Radius - 0.002, 0.005)]), 56)
-    Kit.Revolve('Disc.Grommet', 'MattPlastic', FrameAt(Mount.Place((0.014, 0.0, 0.0)), Face.XAxis),
-                Lathe([(0.012, 0.0), (0.022, 0.0), (0.022, 0.030), (0.012, 0.030)]), 20)
+    #-- the eyelet the clip bites on, standing inboard off the hoop --------------------------------------
+    Kit.Revolve('Disc.Grommet', 'MattPlastic',
+                FrameAt(Mount.Place((0.010, 0.0, 0.0)), Mount.Direct((1.0, 0.0, 0.0))),
+                Lathe([(0.008, 0.0), (0.013, 0.0), (0.013, 0.016), (0.008, 0.016)]), 20)
 
     Kit.Note('Reflector.Dish bows the skin — set it to 0 for a flat bounce.')
+    Kit.Weld('Holder.Socket', 'Holder.Knuckle', 'Holder.Arm', 'Holder.Clip')     # reflector holder
+    Kit.Weld('Disc.Skin', 'Disc.Hoop', 'Disc.Grommet')                           # sprung hoop sewn into the skin
     return Kit
 
 
@@ -181,6 +188,7 @@ def BuildSolidFlag():
     Kit.Linear(Tie, 5, (0.0, 0.0, 1.0), (Height - 0.160) / 4.0)
 
     Kit.Note('The pin drops into the Century Stand grip head; frame size is parametric for a 18x24 or 4x4 solid.')
+    Kit.Weld('Frame.*', 'Skin.Duvetyne')                                         # fabric stretched on the frame
     return Kit
 
 
@@ -230,13 +238,14 @@ def BuildLightingTruss():
         for Index, (Across, Lift) in enumerate(Corners):
             Kit.Revolve('%sFork%d' % (Side_, Index + 1), 'BrushedSteel',
                         FrameAt((Sign * 0.5 * Length, Across, Lift), (Sign, 0.0, 0.0)),
-                        Lathe([(0.0, 0.0), (ChordRadius + 0.006, 0.0), (ChordRadius + 0.006, 0.018),
-                               (ChordRadius * 0.62, 0.036), (ChordRadius * 0.62, 0.060), (0.0, 0.060)]), 20)
+                        Lathe([(0.0075, 0.0), (ChordRadius + 0.006, 0.0), (ChordRadius + 0.006, 0.018),
+                               (ChordRadius * 0.62, 0.036), (ChordRadius * 0.62, 0.060), (0.0075, 0.060)]), 20)
             Kit.Cylinder('%sPin%d' % (Side_, Index + 1), 'PolishedChrome',
-                         FrameAt((Sign * (0.5 * Length + 0.046), Across, Lift - 0.030), (0.0, 0.0, 1.0)),
+                         FrameAt((Sign * (0.5 * Length + 0.012), Across, Lift), (Sign, 0.0, 0.0)),
                          0.0068, 0.060, Segments=12)
 
     Kit.Note('Truss.BayCount drives a LinearArray of the lacing — set the bay density without redrawing it.')
+    Kit.Weld('Chord*', 'Lace*', 'StartFork*', 'EndFork*')                        # welded truss section
     return Kit
 
 
@@ -335,6 +344,7 @@ def BuildSandBag():
               Frame((0.052, 0.0, 0.0515), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), 0.044, 0.026, 0.0015)
 
     Kit.Note('Two lobes drape either side of a stand leg; Sandbag.Saddle sets the gap they straddle.')
+    Kit.Weld('Lobe*', 'Saddle.*')                                                # one sewn bag
     return Kit
 
 
@@ -389,11 +399,18 @@ def BuildCableCoil():
                     Skip=(0, 4)), 24)
 
     #-- Hook-and-loop tie -----------------------------------------------------------------------------------------------
-    Kit.Revolve('Cable.Tie', 'SignalRed',
-                FrameAt((Radius, 0.0, Tube + Pitch * Wraps * 0.25), (0.0, 1.0, 0.0)),
-                Lathe([(Tube * 1.05, -0.010), (Tube * 2.6, -0.010), (Tube * 2.6, 0.010), (Tube * 1.05, 0.010)]), 20)
+    Mid = Tube + Pitch * Wraps * 0.25
+    Seat = Radius * (1.0 + 0.030 * math.sin(3.0 * math.pi * 0.5))        # the coil's wobble at this azimuth
+    Strap = []
+    for Step in range(29):
+        Sweep = math.radians(-50.0 + 280.0 * Step / 28.0)
+        #-- the strap wraps the bundle, so it turns in the plane across the cable's run, not along it
+        Strap.append((0.0, Seat + 0.0360 * math.cos(Sweep), Mid + 0.0360 * math.sin(Sweep)))
+    Kit.Pipe('Cable.Tie', 'SignalRed', Strap, 0.0032, 8)
 
     Kit.Note('Coil.Turns drives the helix directly — fewer wraps for a short tail on the floor.')
+    Kit.Weld('Cable.Coil', 'Cable.PlugTail', 'Cable.SocketTail',
+             'Cable.Plug', 'Cable.Socket')                                       # connectors moulded on
     return Kit
 
 
@@ -432,8 +449,13 @@ def BuildVideoVillageCart():
         (HalfLong, HalfAcross, Deck), (-HalfLong, HalfAcross, Deck),
         (-HalfLong, -HalfAcross, Deck)], 0.013, 10, Closed=True)
 
-    Kit.Block('Shelf.Lower', 'Plywood', FloorFrame((0.0, 0.0, 0.306)), Long - 0.030, Across - 0.030, 0.016, 0.010)
-    Kit.Block('Shelf.Top', 'Plywood', FloorFrame((0.0, 0.0, Deck + 0.006)), Long, Across, 0.018, 0.012)
+    Notch = 0.080
+    ShelfX, ShelfY = 0.5 * Long - 0.015, 0.5 * Across - 0.015
+    Kit.Profile('Shelf.Lower', 'Plywood', FloorFrame((0.0, 0.0, 0.313)), PolygonLoop([
+        (-ShelfX + Notch, -ShelfY), (ShelfX - Notch, -ShelfY), (ShelfX, -ShelfY + Notch),
+        (ShelfX, ShelfY - Notch), (ShelfX - Notch, ShelfY), (-ShelfX + Notch, ShelfY),
+        (-ShelfX, ShelfY - Notch), (-ShelfX, -ShelfY + Notch)]), 0.016)
+    Kit.Block('Shelf.Top', 'Plywood', FloorFrame((0.0, 0.0, Deck + 0.013)), Long, Across, 0.018, 0.012)
 
     #-- Push handle -----------------------------------------------------------------------------------------------------
     Kit.Pipe('Frame.PushHandle', 'TrussAluminium', [
@@ -446,18 +468,22 @@ def BuildVideoVillageCart():
 
     #-- Monitor ---------------------------------------------------------------------------------------------------------
     ScreenWidth, ScreenHeight = 0.540, 0.330
-    Pivot = (0.040, 0.0, Deck + 0.024)
-    Kit.Cylinder('Monitor.Column', 'AnodizedBlack', FloorFrame(Pivot), 0.022, 0.300, Segments=18)
+    Pivot = (0.040, 0.0, Deck + 0.031)
+    Kit.Cylinder('Monitor.Column', 'AnodizedBlack', FloorFrame(Pivot), 0.022, 0.270, Segments=18)
     Kit.Revolve('Monitor.Knuckle', 'AnodizedBlack',
                 FrameAt((Pivot[0], 0.0, Pivot[2] + 0.300), (0.0, 1.0, 0.0)),
                 Lathe([(0.0, -0.016), (0.030, -0.016), (0.030, 0.016), (0.0, 0.016)]), 22)
-    Screen = FrameAt((Pivot[0] + 0.030, 0.0, Pivot[2] + 0.300 + ScreenHeight * 0.5),
+    Kit.Pipe('Monitor.TiltArm', 'AnodizedBlack', [
+        (Pivot[0], 0.0, Pivot[2] + 0.300), (Pivot[0] + 0.0365, 0.0, Pivot[2] + 0.392)], 0.016, 12)
+    Screen = FrameAt((Pivot[0] + 0.030, 0.0, Pivot[2] + 0.375 + ScreenHeight * 0.5),
                      Normalize((-1.0, 0.0, 0.16)), (0.0, 0.0, 1.0))
-    Kit.Profile('Monitor.Chassis', 'AnodizedBlack', FrameAt(Screen.Place((0.0, 0.0, -0.046)), Screen.ZAxis),
+    Kit.Profile('Monitor.Chassis', 'AnodizedBlack',
+                FrameAt(Screen.Place((0.0, 0.0, -0.046)), Screen.ZAxis, Screen.XAxis),
                 RoundCorners([(-ScreenHeight * 0.5, -ScreenWidth * 0.5), (ScreenHeight * 0.5, -ScreenWidth * 0.5),
                               (ScreenHeight * 0.5, ScreenWidth * 0.5), (-ScreenHeight * 0.5, ScreenWidth * 0.5)],
                              0.014), 0.046)
-    Kit.Profile('Monitor.Screen', 'ScreenPanel', FrameAt(Screen.Place((0.0, 0.0, 0.0)), Screen.ZAxis),
+    Kit.Profile('Monitor.Screen', 'ScreenPanel',
+                FrameAt(Screen.Place((0.0, 0.0, 0.0)), Screen.ZAxis, Screen.XAxis),
                 PolygonLoop([(-ScreenHeight * 0.44, -ScreenWidth * 0.46), (ScreenHeight * 0.44, -ScreenWidth * 0.46),
                              (ScreenHeight * 0.44, ScreenWidth * 0.46), (-ScreenHeight * 0.44, ScreenWidth * 0.46)]),
                 0.003, Start=-0.001)
@@ -480,19 +506,22 @@ def BuildVideoVillageCart():
                                  (ScreenHeight * 0.5, 0.135), (-ScreenHeight * 0.5, 0.135)]), 0.0022)
 
     #-- Recorder, distro and dressing -----------------------------------------------------------------------------------
-    Kit.Block('Deck.Recorder', 'AnodizedBlack', FloorFrame((-0.190, -0.100, Deck + 0.024)), 0.180, 0.140, 0.052, 0.006)
-    Kit.Block('Deck.RecorderFace', 'ScreenPanel', FloorFrame((-0.190, -0.100, Deck + 0.076)), 0.140, 0.100, 0.002)
-    Knob(Kit, 'Deck.RecorderDial', (-0.108, -0.100, Deck + 0.078), 0.014, 0.012, (0.0, 0.0, 1.0), 'AnodizedBlack', 8)
-    Kit.Block('Deck.Distro', 'SignalRed', FloorFrame((-0.190, 0.130, Deck + 0.024)), 0.220, 0.092, 0.062, 0.008)
+    Kit.Block('Deck.Recorder', 'AnodizedBlack', FloorFrame((-0.190, -0.100, Deck + 0.031)), 0.180, 0.140, 0.052, 0.006)
+    Kit.Block('Deck.RecorderFace', 'ScreenPanel', FloorFrame((-0.190, -0.100, Deck + 0.083)), 0.140, 0.100, 0.002)
+    Knob(Kit, 'Deck.RecorderDial', (-0.108, -0.100, Deck + 0.085), 0.014, 0.012, (0.0, 0.0, 1.0), 'AnodizedBlack', 8)
+    Kit.Block('Deck.Distro', 'SignalRed', FloorFrame((-0.190, 0.130, Deck + 0.031)), 0.220, 0.092, 0.062, 0.008)
     Socket = Kit.Revolve('Deck.DistroSocket', 'MattPlastic',
-                         FrameAt((-0.268, 0.130, Deck + 0.086), (0.0, 0.0, 1.0)),
+                         FrameAt((-0.268, 0.130, Deck + 0.093), (0.0, 0.0, 1.0)),
                          Lathe([(0.0, 0.0), (0.019, 0.0), (0.019, 0.008), (0.0, 0.008)]), 16)
     Kit.Linear(Socket, 4, (1.0, 0.0, 0.0), 0.052)
-    PowerCable(Kit, 'Deck.MonitorFeed', (-0.268, 0.130, Deck + 0.094),
-               (Pivot[0], 0.040, Pivot[2] + 0.280), 0.14, 0.0052)
+    PowerCable(Kit, 'Deck.MonitorFeed', (-0.268, 0.130, Deck + 0.101),
+               (Pivot[0] + 0.0275, 0.0, Pivot[2] + 0.230), 0.14, 0.0052)
     Kit.Pipe('Shelf.SpareCable', 'CableJacket', [
         (0.120 + 0.130 * math.cos(2.0 * math.pi * Step / 24), 0.070 + 0.130 * math.sin(2.0 * math.pi * Step / 24),
-         0.330 + 0.004 * Step / 24) for Step in range(25)], 0.0098, 10)
+         0.339 + 0.004 * Step / 24) for Step in range(25)], 0.0098, 10)
 
     Kit.Note('Cart.DeckHeight raises the shelf, frame and monitor column as one parametric group.')
+    Kit.Weld('Frame.*', 'Deck.*')                                                # welded cart frame
+    Kit.Weld('Monitor.Column', 'Monitor.Knuckle', 'Monitor.TiltArm')             # monitor arm casting
+    Kit.Weld('Monitor.Chassis', 'Monitor.Screen', 'Monitor.*Hood')               # monitor shell + sunhood
     return Kit
