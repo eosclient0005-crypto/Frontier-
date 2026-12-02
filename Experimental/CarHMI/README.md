@@ -3,11 +3,12 @@
 A prototype instrument cluster, matched to the reference frame in `Reference/hmi-reference-wide.jpg` — the wide crop with the
 fuel and coolant gauges, the rev rail of bays riding an amber arc, the red rev plate, the shift gate and the two large numerals.
 
-Open `CarHMI.html` directly, or serve the folder:
+Open `CarHMI.html` (the cluster) or `ClusterEditor.html` (the same cluster inside the Project Zero Editor workspace) directly,
+or serve the folder:
 
 ```bash
 python3 -m http.server 8775 --bind 0.0.0.0 --directory "Experimental/CarHMI"
-# then open http://localhost:8775/CarHMI.html
+# then open http://localhost:8775/CarHMI.html or http://localhost:8775/ClusterEditor.html
 ```
 
 Single file, no build step, no dependencies. It pulls two faces from `Fonts/` (both SIL OFL, licences included) and draws
@@ -88,6 +89,69 @@ theatre.
 | `R` | replay the boot sequence |
 | `Esc` | fold the style wheel away |
 
+
+## Project Zero Editor workspace — `ClusterEditor.html`
+
+The same rev rail, mounted as a Project Zero Editor workspace instead of a bare display: an **Outliner** on the left, the
+cluster in the **centre viewport**, an **Inspector** on the right, and the two col-resize dividers between them. The chrome
+(outliner heading and stats discs, search and filter, `.outliner-row` at a depth column with the amber selection bar, the
+REALTIME/QUALITY footer, `.generic-card`s, the 26 px inspector heading) follows
+`Experimental/ProjectZeroEditor/Editor.css` — the editor's own class names, metrics and palette.
+
+**Only the RPM cluster** is in scope for this pass: the rev rail, its arc, the plate and the readings, plus the readings'
+neighbours that sit in the same frame (gate, PRND, fuel/coolant). Two views:
+
+| View | What it draws |
+| :--- | :--- |
+| **2D** | The cluster at its authored 1200 × 496, scaled into the viewport, drawn by the ink passes below on a 2× canvas. |
+| **3D** | The same frame uploaded as a texture onto a 1.4 m sheet of glass wrapped 46° on a 2.8 m radius, over a Sketcher grid floor, lit by the studio rig — a real WebGL2 pass, orbit on drag and dolly on the wheel. |
+
+### The ink passes and the slang they come from
+
+The page embeds three engine programs verbatim (byte for byte, with their path, `sha1` and line count recorded in the
+markup), reads them back for the inspector's highlighted source window, and runs the same maths in JS:
+
+| Pass | Engine source | Used for |
+| :--- | :--- | :--- |
+| **BAND** | `Engine/Shaders/Sketcher/SketcherCadStroke.slang` — `CadStrokeCoverage(Distance, Inner, Outer)` | the 3 × 3 dot weave in the bays, the plate and the band; the rail hairlines; the coverage slice in the inspector |
+| **STROKE** | `Engine/Shaders/Sketcher/SketcherCadStroke.slang` — `ExpandCadStroke`, the six-corner pixel-width quad | the bay crests and floors with their corner returns, the walks, the needle |
+| **RAMP** | `Engine/Shaders/Colour/ColourRampSampling.slang` — `SampleColourRampLut64`, `ConvertLinearSrgbToOklab` | the warm run on the arc, the needle and limiter colours, mixed in Oklab as the shader does |
+| **SURFACE** | `Engine/Shaders/Sketcher/SketcherSurface.slang` | the studio rig on the 3D glass (key upper left, cool fill, hemispherical sky, rim) and the 2D panel bevel |
+| **GRID** | `Engine/Shaders/Sketcher/SketcherGrid.slang` | the analytic decades of the 3D floor |
+
+The slug sources live in `.cache/frontier-source/`, which is not part of the repository, so the page carries its own copy;
+`CheckClusterEditor.mjs` re-reads the engine files and fails if the embedded copies drift from them.
+
+### Working in it
+
+| Action | Result |
+| :--- | :--- |
+| click a row | selects it; the inspector opens on that part |
+| the eye on a row | hides the part — and its ink leaves the viewport |
+| `Visible` / `Hidden` tiles | show everything / hide the optional layers |
+| search, `Filter` | narrows the outliner (`Filter` chips the redline group) |
+| drag the dividers | resizes the outliner and the inspector |
+| `V` or the 2D/3D switch | flat viewport ↔ curved panel |
+| `1` `2` `3` or the pass menu | BAND / STROKE / RAMP ink |
+| skin and mode menus (`↑` / `↓`, `M`) | the cluster's skins and drive modes, as in `CarHMI.html` |
+| `P`, `W` / `S`, `Space` | pause, throttle / brake, boost |
+
+The inspector's sliders are live on the painter: rail crest/floor/gap, per-bay weave, arc dash/gap, band fade, needle
+width/bloom, plate border and flare gain all redraw the viewport as they move.
+
+### Checks
+
+```bash
+LD_LIBRARY_PATH="$PWD/.cache/chromium-runtime/lib" npm --prefix Experimental/ProjectZeroEditor run test:cluster-editor
+```
+
+`CheckClusterEditor.mjs` asserts the three docks and the editor class names, the 20-node outliner and its status badges, the
+inspector following the selection and showing the highlighted `CadStrokeCoverage` line, that the embedded slang carries the
+engine files' hashes, that the ink is really on the canvas (and stays out of an empty corner), that hiding a group removes
+its ink and showing it brings it back, that 2D ↔ 3D switches the pass and the WebGL2 panel renders without a GL error, that
+the pass / skin / mode menus retune the cluster, that the model still drives the instruments, and that search and the
+col-resize handles behave.
+
 ## Checks
 
 ```bash
@@ -103,5 +167,6 @@ redline; boot replay; a layout pass that fails if any two instruments overlap; a
 ## Files
 
 - `CarHMI.html` — the dashboard (markup, tokens, layout, arc, model, input).
+- `ClusterEditor.html` — the same cluster inside the Project Zero Editor workspace (outliner, viewport, inspector; 2D/3D).
 - `Fonts/` — Michroma, Oxanium and DM Sans (woff2) with their OFL licences.
 - `Reference/` — the reference frames the layout is drawn from.

@@ -1,0 +1,2742 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rev rail — Project Zero Editor</title>
+<style>
+/*==========================================================================================================================
+  FACES — DM Sans is the editor's own interface face; Michroma / Oxanium are the cluster's instrument faces.
+==========================================================================================================================*/
+@font-face { font-family: 'DM Sans'; src: url('Fonts/dm-sans-latin-300-normal.woff2') format('woff2'); font-weight: 300; font-display: block; }
+@font-face { font-family: 'DM Sans'; src: url('Fonts/dm-sans-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'DM Sans'; src: url('Fonts/dm-sans-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'Michroma'; src: url('Fonts/michroma-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'Oxanium'; src: url('Fonts/oxanium-latin-500-normal.woff2') format('woff2'); font-weight: 500; font-display: block; }
+
+/*==========================================================================================================================
+  TOKENS — the workspace palette, lifted from Experimental/ProjectZeroEditor/Editor.css.
+==========================================================================================================================*/
+:root {
+    --left: 256px; --right: 300px;
+    --ws-dock: #171717; --ws-gap: #262626; --ws-strip: #0a0a0a; --ws-tab: #26262c;
+    --ws-text: #f0f0f0; --ws-muted: #999;
+    --lane: #1a1a1a; --lane-edge: #ffffff0d;
+    --amber: #ffb454; --green: #34c759; --red: #f06b68; --caution: #e1bf63;
+}
+
+* { box-sizing: border-box; }
+html, body, #Editor { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { background: #090909; color: var(--ws-text); font-family: "DM Sans", sans-serif; font-size: 13px; font-weight: 300; -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--lane-edge); background: #222; border-radius: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 28px; padding: 5px 12px; }
+button:hover { background: #2e2e2e; }
+button:active { background: #383838; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focus-visible { outline: 1px solid #adb2c4; outline-offset: 2px; }
+input, select { min-width: 0; background: #000; border: 1px solid var(--lane-edge); outline: none; border-radius: 12px; }
+::-webkit-scrollbar { width: 11px; height: 11px; }
+::-webkit-scrollbar-thumb { border-radius: 9px; background: #242424; }
+::-webkit-scrollbar-thumb:hover { background: #333; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/*==========================================================================================================================
+  WORKSPACE — three docks over a 2px gap, exactly as the editor lays them out.
+==========================================================================================================================*/
+.workspace {
+    display: grid;
+    grid-template-columns: var(--left) minmax(320px, 1fr) var(--right);
+    gap: 2px; width: 100%; height: 100%;
+    background: var(--ws-gap); color: var(--ws-text);
+}
+.dock { background: var(--ws-dock); display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
+.dock.left { border-radius: 0 0 0 8px; }
+.dock.right { border-radius: 0 0 8px 0; }
+.tab-strip { height: 30px; flex: none; display: flex; align-items: end; padding: 4px 4px 0 0; background: var(--ws-strip); overflow: hidden; }
+.document-tab {
+    height: 26px; min-width: 110px; padding: 0 14px 0 22px; background: var(--ws-tab);
+    clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
+    display: flex; align-items: center; gap: 10px; position: relative; cursor: default;
+    font-size: 11px; color: var(--ws-muted); margin-left: -12px; user-select: none;
+}
+.document-tab:first-child { margin-left: 0; }
+.document-tab.active { background: var(--ws-dock); color: var(--ws-text); z-index: 1; }
+.document-tab button { border: 0; min-height: 18px; height: 18px; width: 18px; padding: 0; border-radius: 50%; background: transparent; color: #7c7c7c; }
+.document-tab button:hover { background: #444; }
+.tab-add { height: 24px; width: 24px; min-height: 24px; border-radius: 50%; padding: 0; margin: 0 0 3px 30px; background: var(--ws-tab); color: #bebec4; z-index: 2; }
+.divider { position: absolute; top: 30px; bottom: 0; width: 7px; cursor: col-resize; z-index: 6; }
+.divider.left { right: -4px; }
+.divider.right { left: -4px; }
+.divider:hover { background: #ffffff20; }
+.resizing, .resizing * { cursor: col-resize !important; user-select: none !important; }
+
+/*==========================================================================================================================
+  OUTLINER
+==========================================================================================================================*/
+.outliner-heading { height: 63px; padding: 14px 22px 12px; display: flex; align-items: center; gap: 10px; flex: none; }
+.outliner-heading h1 { font-size: 20px; letter-spacing: 1px; font-weight: 300; margin: 0; }
+.outliner-heading small { font-size: 10px; white-space: nowrap; color: #5c5c5c; overflow: hidden; text-overflow: ellipsis; }
+.outliner-heading button { width: 29px; height: 29px; min-height: 29px; border-radius: 50%; background: transparent; padding: 0; margin-left: auto; color: #666; flex: none; }
+.stats { display: flex; gap: 8px; padding: 0 14px; flex: none; }
+.stats button { height: 64px; flex: 1; justify-content: flex-start; position: relative; border-radius: 20px; background: #191919; border: 1px solid #2c2c2c; align-items: flex-start; padding: 11px 12px; }
+.stats small { position: absolute; bottom: 10px; left: 12px; letter-spacing: .5px; color: #a1a1a1; font-size: 11px; }
+.stats strong { font-size: 28px; font-weight: 300; position: absolute; bottom: 7px; right: 14px; font-variant-numeric: tabular-nums; }
+.status-disc, .muted-disc { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--green); color: #103719; }
+.muted-disc { background: #242424; color: #5c5c5c; }
+.outliner-search { display: flex; padding: 10px 14px 6px; gap: 8px; flex: none; }
+.outliner-search label { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #191919; border: 1px solid #2c2c2c; border-radius: 22px; flex: 1; min-width: 0; color: #696969; }
+.outliner-search input { width: 100%; border: 0; background: transparent; font-size: 11px; }
+.outliner-search > button { height: 40px; background: #191919; font-size: 10px; color: #939393; padding: 0 12px; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 14px 8px; }
+.filter-chips button { min-height: 24px; font-size: 10px; padding: 2px 8px; }
+.outliner-rows { flex: 1; overflow: auto; padding: 4px 10px 10px; }
+.outliner-row {
+    height: 39px; display: flex; align-items: center; gap: 7px;
+    padding: 0 8px 0 calc(2px + var(--depth) * 13px);
+    border: 1px solid transparent; border-radius: 8px; position: relative; outline: none;
+    user-select: none; cursor: default; font-size: 12px; white-space: nowrap; color: #bababa;
+}
+.outliner-row.selected { background: #262626; border-color: #444; color: #f0f0f0; }
+.outliner-row.picked { background: #222; border-color: #3a3a3a; color: #e6e6e6; }
+.outliner-row.selected:before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; background: var(--amber); }
+.outliner-row.picked:before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; background: #ffb45470; }
+.outliner-row:hover:not(.selected) { background: #1c1c1c; }
+.outliner-row.hidden-row { opacity: .4; }
+.row-disclosure { width: 13px; min-height: 18px; height: 18px; padding: 0; border: 0; background: transparent; color: #7b7b7b; flex: none; }
+.row-disclosure.empty { visibility: hidden; }
+.outliner-row > svg.glyph { width: 22px; height: 22px; flex: none; color: #8f8f8f; }
+.row-identity { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.row-name { overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+.row-identity small { font-size: 9px; color: #626262; overflow: hidden; text-overflow: ellipsis; }
+.outliner-row.selected .row-identity small { color: #8a8a8a; }
+.row-status { width: 16px; height: 16px; display: inline-flex; flex: none; align-items: center; justify-content: center; cursor: help; }
+.row-status svg { width: 16px; height: 16px; overflow: visible; }
+.row-status svg > :first-child { fill: currentColor; stroke: currentColor; stroke-width: 1; stroke-linejoin: round; }
+.row-status svg > :last-child { fill: none; stroke: #201a14; stroke-width: 1.8; stroke-linecap: round; }
+.row-status.ok { color: #42d477; }
+.row-status.caution { color: var(--caution); }
+.row-status.warning { color: #f49a46; }
+.row-status.error { color: var(--red); }
+.visibility { padding: 0; min-height: 20px; width: 16px; height: 20px; background: transparent; border: 0; color: #777; opacity: 0; flex: none; }
+.outliner-row:hover .visibility, .outliner-row.selected .visibility { opacity: 1; }
+.outliner-row.hidden-row .visibility { opacity: 1; color: #4a4a4a; }
+.outliner-footer { height: 45px; flex: none; display: flex; gap: 12px; padding: 7px 15px; border-top: 1px solid #ffffff06; background: #151515; overflow: hidden; }
+.outliner-footer span { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }
+.outliner-footer small { font-size: 7px; letter-spacing: .7px; color: #555; }
+.outliner-footer b { font-size: 10px; font-weight: 400; color: #b0b0b0; font-variant-numeric: tabular-nums; }
+.outliner-footer span:first-child b { color: var(--green); }
+.outliner-footer em { font-size: 8px; color: #555; font-style: normal; }
+.empty-results { font-size: 11px; color: #6a6a6a; padding: 12px; }
+
+/*==========================================================================================================================
+  CENTRE — the viewport header, the switchable 2D/3D stage, and its footer.
+==========================================================================================================================*/
+.viewport-bar { height: 42px; flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--ws-dock); border-bottom: 1px solid #ffffff08; }
+.viewport-bar .subject { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.viewport-bar .subject svg { width: 20px; height: 20px; color: #8f8f8f; flex: none; }
+.viewport-bar .subject b { font-size: 12px; font-weight: 400; color: #e2e2e2; }
+.viewport-bar .subject span { font-size: 9px; letter-spacing: 1.2px; color: #5f5f5f; text-transform: uppercase; }
+.viewport-bar .grow { flex: 1; }
+.segmented { display: flex; padding: 2px; gap: 2px; background: #0f0f0f; border: 1px solid var(--lane-edge); border-radius: 16px; }
+.segmented button { min-height: 24px; height: 24px; border: 0; border-radius: 13px; background: transparent; font-size: 10px; letter-spacing: 1.4px; padding: 0 12px; color: #8a8a8a; }
+.segmented button:hover { background: #232323; }
+.segmented button[aria-pressed="true"] { background: #2d2d2d; color: #f0f0f0; }
+.viewport-bar select { height: 28px; border-radius: 14px; font-size: 10px; padding: 0 10px; background: #191919; color: #d0d0d0; }
+.viewport-bar button.icon { width: 30px; height: 30px; min-height: 30px; border-radius: 50%; padding: 0; background: transparent; border: 1px solid #ffffff12; color: #9a9a9a; }
+.viewport-bar button.icon:hover { background: #262626; }
+
+.scene-image { flex: 1; position: relative; overflow: hidden; min-height: 0; margin: 0 12px; background: #000; }
+#stage2d, #stage3d { position: absolute; inset: 0; }
+#stage2d { display: block; }
+/* The checkerboard the editor draws behind an unconstructed scene, at the same 22px cell. */
+.scene-image { background-color: #0c0c0c; background-image: linear-gradient(45deg, #141414 25%, transparent 25%), linear-gradient(-45deg, #141414 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #141414 75%), linear-gradient(-45deg, transparent 75%, #141414 75%); background-size: 22px 22px; background-position: 0 0, 0 11px, 11px -11px, -11px 0; }
+#slot { position: absolute; left: 50%; top: 50%; width: 1200px; height: 496px; flex: none; transform-origin: 50% 50%; }
+#stage2d[hidden], #stage3d[hidden] { display: none; }
+#stage3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#slot canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the viewport's own labels, in the editor's voice */
+.view-tag { position: absolute; left: 10px; top: 8px; font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; color: #5b5b5b; pointer-events: none; z-index: 3; }
+.view-tag b { color: #b9b9b9; font-weight: 400; }
+.view-axis { position: absolute; right: 12px; bottom: 8px; width: 84px; height: 88px; opacity: .85; pointer-events: none; z-index: 3; }
+.view-axis text { font-size: 9px; fill: #7a7a7a; font-family: "DM Sans", sans-serif; }
+.scene-image[data-view="3d"] .view-axis .flat-only { display: none; }
+.viewport-footer { height: 46px; flex: none; padding: 14px 17px; font-size: 10px; letter-spacing: .5px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.viewport-footer b { color: #ccc; font-weight: 400; }
+.viewport-footer b:first-child { color: var(--green); }
+.viewport-footer .spacer { display: inline-block; width: 10px; }
+
+/*==========================================================================================================================
+  THE REV RAIL — the cluster's own geometry. Everything here is authored in the cluster's 1200 × 496 frame and is drawn by
+  the canvas painter; the CSS only supplies the frame, the bay rail's cream weave and the readouts' placement.
+==========================================================================================================================*/
+#slot .palette { --bg: #050506; --ink: #fff; --metal: #c9c9cd; --faint: #4b4b54; --instrument: 'Oxanium', sans-serif; --display: 'Michroma', sans-serif; }
+
+/*==========================================================================================================================
+  INSPECTOR
+==========================================================================================================================*/
+.inspector-scroll { flex: 1; overflow: auto; overflow-x: hidden; min-height: 0; }
+.inspector-footer { height: 45px; flex: none; border-top: 1px solid #ffffff05; font-size: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px; color: #686868; white-space: nowrap; overflow: hidden; background: #151515; }
+.inspector-footer > span:first-child { max-width: 50%; overflow: hidden; text-overflow: ellipsis; }
+.generic-inspector { padding: 16px 14px 22px; }
+.inspector-heading { height: 92px; position: relative; }
+.breadcrumbs { font-size: 8px; color: #919191; line-height: 14px; letter-spacing: .8px; text-transform: uppercase; }
+.inspector-heading h1 { position: absolute; top: 30px; max-width: 100%; overflow: hidden; font-size: 25px; font-weight: 300; white-space: nowrap; text-overflow: ellipsis; margin: 0; }
+.inspector-heading .eyebrow { position: absolute; top: 62px; font-size: 10px; margin: 0; color: #8f8f8f; letter-spacing: .2px; }
+.ident { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+.ident > div { flex: 1; min-width: 0; }
+.ident input { width: 100%; height: 22px; border-radius: 14px; padding: 2px 8px; font-size: 11px; background: #191919; }
+.ident p { font-size: 10px; text-transform: uppercase; letter-spacing: 1.4px; margin: 8px 0 0; color: #8d8d8d; }
+.ident button { padding: 0; width: 28px; border-radius: 50%; color: #777; flex: none; }
+.generic-card { background: var(--lane); border: 1px solid var(--lane-edge); border-radius: 22px; padding: 16px 14px; margin-bottom: 12px; }
+.generic-card > h3 { margin: 0 0 12px; text-transform: uppercase; font-size: 10px; letter-spacing: 1.4px; color: #909090; font-weight: 400; display: flex; justify-content: space-between; gap: 8px; }
+.generic-card > h3 span { color: #5a5a5a; letter-spacing: .6px; text-transform: none; font-size: 9px; }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 11px 0; font-size: 11px; color: #a8a8a8; }
+.field > span { flex: none; }
+.field output { font-size: 10px; color: #cfcfcf; background: #101010; border: 1px solid #ffffff0d; border-radius: 10px; padding: 3px 8px; min-width: 58px; text-align: right; font-variant-numeric: tabular-nums; }
+.field output.plain { background: transparent; border-color: transparent; padding-right: 0; }
+.field input[type="range"] { appearance: none; -webkit-appearance: none; width: 100%; height: 18px; border-radius: 12px; border: 0; background: linear-gradient(90deg, #454545 0 var(--fill, 50%), #242424 var(--fill, 50%) 100%); cursor: ew-resize; }
+.field input[type="range"]::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #e0e0e0; }
+.field input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #e0e0e0; }
+.readout { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 11px; line-height: 1.5; margin: 9px 0; color: #999; }
+.readout output { color: #c1c1c1; text-align: right; font-variant-numeric: tabular-nums; }
+.readout output.hot { color: var(--amber); }
+.instance-tags { display: flex; margin: 10px 0 2px; gap: 4px; }
+.instance-tags button { font-size: 9px; min-height: 22px; padding: 2px 7px; flex: 1; border-radius: 11px; }
+.instance-tags button[aria-pressed="true"] { background: #363636; border-color: #4a4a4a; color: #fff; }
+.slice-preview { display: block; width: 100%; height: auto; background: #0b0b0b; border: 1px solid #ffffff0a; border-radius: 14px; }
+.slice-note { font-size: 9px; color: #6f6f6f; line-height: 1.5; margin: 8px 0 0; }
+
+/*==========================================================================================================================
+  SHADER SOURCE — the engine's .slang programs, verbatim, one highlighted line at a time.
+==========================================================================================================================*/
+.asset-note { font-size: 9px; color: #5f5f5f; margin: 0 0 8px; line-height: 1.5; }
+.asset-note b { color: #9a9a9a; font-weight: 400; }
+pre.source { margin: 0; max-height: 188px; overflow: auto; background: #0c0c0c; border: 1px solid #ffffff0a; border-radius: 12px; padding: 8px 2px; counter-reset: none; }
+pre.source code { display: block; font: 10px/1.6 ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace; color: #8d8d8d; white-space: pre; }
+pre.source code i { display: block; padding: 0 9px; border-left: 2px solid transparent; }
+pre.source code i[data-hit] { background: #ffffff09; border-left-color: var(--amber); color: #ececec; }
+pre.source code i em { font-style: normal; color: #b8b8b8; }
+pre.source .c { color: #4e5a4e; }
+pre.source .t { color: #7fa6c9; }
+pre.source .f { color: #c9b07f; }
+pre.source .k { color: #a98fc4; }
+
+/*==========================================================================================================================
+  NARROW — the docks give way first, then the toolbar sheds its labels, the way the editor's own strip does.
+==========================================================================================================================*/
+@media (max-width: 1240px) { :root { --left: 222px; --right: 262px; } }
+@media (max-width: 1080px)
+{
+    :root { --left: 200px; --right: 236px; }
+    .stats strong { font-size: 24px; right: 11px; }
+    .stats small { letter-spacing: .2px; }
+    .outliner-heading { padding: 14px 16px 12px; }
+}
+.viewport-bar .subject span { overflow: hidden; }
+@media (max-width: 1180px)
+{
+    .viewport-bar select { max-width: 96px; }
+    .viewport-bar .subject b { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 1000px) { .viewport-bar select#Skin { display: none; } }
+
+/*==========================================================================================================================
+  NO ENGINE CONNECTION — the footer's disclaimer, and the reduced-motion escape hatch.
+==========================================================================================================================*/
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation-duration: .01s !important; } }
+</style>
+</head>
+<body>
+<div id="Editor">
+<div class="workspace" id="Workspace">
+
+<!-- ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+     LEFT · OUTLINER
+     ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ -->
+<section class="dock left" id="LeftDock">
+    <div class="tab-strip">
+        <div class="document-tab active">Outliner <button aria-label="Close outliner">×</button></div>
+        <button class="tab-add" aria-label="New tab">+</button>
+    </div>
+    <div class="outliner-heading">
+        <h1>Outliner</h1>
+        <small id="OutlinerCount">20 nodes</small>
+        <button id="AddNode" aria-label="Add node">+</button>
+    </div>
+    <div class="stats">
+        <button id="ShowAll" title="Show every node">
+            <span class="status-disc"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.4 6.2 11.6 13 4.8"/></svg></span>
+            <small>Visible</small>
+            <strong id="VisibleCount">0</strong>
+        </button>
+        <button id="HideAll" title="Hide the leaf nodes">
+            <span class="muted-disc">△</span>
+            <small>Hidden</small>
+            <strong id="HiddenCount">0</strong>
+        </button>
+    </div>
+    <div class="outliner-search">
+        <label>
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="4.4"/><path d="m10.4 10.4 3 3"/></svg>
+            <input id="Search" aria-label="Search outliner" placeholder="Search   Ctrl+F">
+        </label>
+        <button id="Filter" aria-pressed="false" title="Filter outliner">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2.5 4h11M4.5 8h7M6.5 12h3"/></svg>
+            Filter
+        </button>
+    </div>
+    <div class="filter-chips" id="Chips"></div>
+    <div class="outliner-rows" id="Rows" role="tree" aria-label="Cluster outliner"></div>
+    <footer class="outliner-footer">
+        <span><small>REALTIME</small><b id="FootRate">— <em>fps</em></b></span>
+        <span><small>QUALITY</small><b>Reference</b></span>
+        <span><small>SLANG</small><b id="FootSlang">3</b></span>
+        <span><small>PIPELINE</small><b id="FootPipeline">Band</b></span>
+    </footer>
+    <div class="divider left" id="DividerLeft" role="separator" aria-label="Resize outliner"></div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+     CENTRE · VIEWPORT
+     ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ -->
+<section class="dock centre" id="CentreDock">
+    <div class="viewport-bar">
+        <div class="subject">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M3 17a9 9 0 0 1 18 0"/><path d="M3 17h3M18 17h3M12 8v2"/><path d="M6.5 12.6 8 14M17.5 12.6 16 14"/></svg>
+            <b>Rev Rail</b>
+            <span>Cluster · RPM</span>
+        </div>
+        <div class="grow"></div>
+        <div class="segmented" role="group" aria-label="Viewport dimension">
+            <button id="View2D" aria-pressed="true" title="Flat viewport (V)">2D</button>
+            <button id="View3D" aria-pressed="false" title="Curved panel in the studio rig (V)">3D</button>
+        </div>
+        <select id="Pipeline" aria-label="Ink pipeline" title="Ink pipeline">
+            <option value="band">BAND · dither</option>
+            <option value="stroke">STROKE · cad</option>
+            <option value="ramp">RAMP · oklab</option>
+        </select>
+        <select id="Skin" aria-label="Cluster skin" title="Cluster skin"></select>
+        <select id="Mode" aria-label="Drive mode" title="Drive mode"></select>
+        <button class="icon" id="Live" aria-pressed="true" title="Pause the vehicle model (P)">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor"><rect x="3.5" y="2.5" width="3.4" height="11" rx="1"/><rect x="9.1" y="2.5" width="3.4" height="11" rx="1"/></svg>
+        </button>
+    </div>
+
+    <div class="scene-image" id="Scene" data-view="2d" data-pipeline="band">
+        <div id="stage2d">
+            <div id="slot" data-mode="shader" class="palette">
+                <canvas id="Ink" width="1200" height="496"></canvas>
+            </div>
+        </div>
+        <div id="stage3d" hidden><canvas id="Stage3D"></canvas></div>
+        <div class="view-tag" id="ViewTag">2D · BAND · 1200 × 496</div>
+        <svg class="view-axis" viewBox="0 0 84 88" aria-hidden="true">
+            <g id="AxisGizmo" stroke="#8a8a8a" stroke-width="1" fill="none">
+                <path d="M42 46V18" stroke-dasharray="3 3"/><path d="M42 46 20 57"/><path d="M42 46l22 11"/>
+                <circle cx="42" cy="46" r="2.2" fill="#8a8a8a" stroke="none"/>
+                <text x="42" y="13" text-anchor="middle">N</text>
+                <text x="13" y="63" text-anchor="middle">U</text>
+                <text x="71" y="63" text-anchor="middle">V</text>
+            </g>
+            <g id="AxisFlat" class="flat-only">
+                <rect x="20" y="26" width="44" height="30" rx="3" fill="none" stroke="#6f6f6f" stroke-dasharray="3 3"/>
+                <text x="42" y="70" text-anchor="middle" fill="#7a7a7a">PLANE</text>
+            </g>
+        </svg>
+    </div>
+
+    <footer class="viewport-footer" id="ViewportFooter">
+        HTML PREVIEW · RASTER <b>2D</b> · <b>1200 × 496</b> · INK <b>3</b> layers · NO ENGINE CONNECTION
+    </footer>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+     RIGHT · INSPECTOR
+     ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ -->
+<section class="dock right" id="RightDock">
+    <div class="tab-strip">
+        <div class="document-tab active">Inspector <button aria-label="Close inspector">×</button></div>
+    </div>
+    <div class="inspector-scroll" id="InspectorScroll">
+        <div class="generic-inspector" id="Inspector"></div>
+    </div>
+    <footer class="inspector-footer">
+        <span id="InspectorFootLeft">Cluster · rev rail</span>
+        <span id="InspectorFootRight">HTML preview</span>
+    </footer>
+    <div class="divider right" id="DividerRight" role="separator" aria-label="Resize inspector"></div>
+</section>
+
+</div><!-- /workspace -->
+
+<!-- ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+     SLANG — the engine's programs, embedded verbatim so the page is self-contained. Path, hash and line count are shown in
+     the inspector; nothing here is edited.
+     ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════ -->
+
+<!-- ══ slang sources ══ -->
+<script type="text/x-slang" id="Slang-SketcherCadStroke.slang" data-path="Engine/Shaders/Sketcher/SketcherCadStroke.slang" data-sha="1a588093a9" data-lines="68">
+/*==========================================================================================================================================
+                                                              CADSTROKE.SLANG
+==========================================================================================================================================*/
+// 🧩 Shared CAD stroke expansion: homogeneous edge clipping, the six-corner pixel-width quad and its coverage ramp.
+//    Used by Frontier CadEdge and the Sketcher edge programs, so both draw topology edges with the same geometry.
+
+//----------------------------------------------------------------------------------------------------------------------
+//                                                  SEGMENT CLIPPING
+//----------------------------------------------------------------------------------------------------------------------
+
+// Clips a homogeneous segment against one plane (distance ≥ 0 kept); false when both ends are outside.
+bool ClipEdgeBoundary(inout float4 Start, inout float4 End, float StartDistance, float EndDistance)
+{
+    if (StartDistance < 0 && EndDistance < 0) return false;
+    if (StartDistance < 0 || EndDistance < 0)
+    {
+        float4 Intersection = lerp(Start, End, StartDistance / (StartDistance - EndDistance));
+        if (StartDistance < 0) Start = Intersection;
+        else End = Intersection;
+    }
+    return true;
+}
+
+// 📝 Clip before perspective division, including the near-zero homogeneous denominator (w > 1e-5), then z ≥ 0.
+bool ClipCadSegment(inout float4 Start, inout float4 End)
+{
+    if (!ClipEdgeBoundary(Start, End, Start.w - 1e-5, End.w - 1e-5)) return false;
+    return ClipEdgeBoundary(Start, End, Start.z, End.z);
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+//                                                    STROKE QUAD
+//----------------------------------------------------------------------------------------------------------------------
+
+struct CadStrokeCorner
+{
+    float4 Position;                                                                         // [-]  - Clip position of the corner
+    float  Distance;                                                                         // [px] - Signed distance from the centre line
+    bool   EndCondition;                                                                     // [-]  - Corner sits at End (else at Start)
+};
+
+// 📝 Corner VertexIndex (0 … 5, two triangles 0 1 2 · 2 1 3) of the screen quad around the clipped segment: Reach px either
+//    side of the centre line and Overlap px past each end (0 = butt ends; Sketcher overlaps polyline joints). Viewport is
+//    the target size in px. False for a segment shorter than 1e-5 px, which draws nothing.
+bool ExpandCadStroke(float4 Start, float4 End, uint VertexIndex, float2 Viewport, float Reach, float Overlap, out CadStrokeCorner Corner)
+{
+    static const uint Corners[6] = {0, 1, 2, 2, 1, 3};
+    uint   Index     = Corners[VertexIndex];
+    float2 Direction = (End.xy / End.w - Start.xy / Start.w) * Viewport * 0.5;
+    float  Length    = length(Direction);
+    Corner.Position     = float4(-2, -2, 0, 1);
+    Corner.Distance     = 1000;
+    Corner.EndCondition = Index >= 2;
+    if (Length < 1e-5) return false;
+    float2 Perpendicular = float2(-Direction.y, Direction.x) / Length;
+    float  Side          = (Index == 1 || Index == 3) ? 1.0 : -1.0;
+    float2 Along         = Direction / Length * (Index < 2 ? -Overlap : Overlap);
+    Corner.Position     = Index < 2 ? Start : End;
+    Corner.Position.xy += (Perpendicular * Side * Reach + Along) * 2.0 / Viewport * Corner.Position.w;
+    Corner.Distance     = Side * Reach;
+    return true;
+}
+
+// Antialiased coverage of a stroke pixel: 1 inside Inner px of the centre line, falling smoothly to 0 at Outer px.
+float CadStrokeCoverage(float Distance, float Inner, float Outer)
+{
+    return 1.0 - smoothstep(Inner, Outer, abs(Distance));
+}
+</script>
+<script type="text/x-slang" id="Slang-ColourRampSampling.slang" data-path="Engine/Shaders/Colour/ColourRampSampling.slang" data-sha="dbfeb89327" data-lines="220">
+/*============================================================================================================================================
+                                                           COLOURRAMPSAMPLING.SLANG
+============================================================================================================================================*/
+// 🧩 Shared pure .slang GPU colour ramp LUT sampling, wrap/curve math, Oklab/LinearSrgb conversions, Kelvin blackbody & 3D lattice noise
+
+module ColourRampSampling;
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                                       CONSTANTS
+//------------------------------------------------------------------------------------------------------------------------
+
+public static const uint ColourRampLut64Length  = 64u;
+public static const uint ColourWrapClamp        = 0u;
+public static const uint ColourWrapRepeat       = 1u;
+public static const uint ColourWrapMirror       = 2u;
+
+public static const uint ColourCurveLinear      = 0u;
+public static const uint ColourCurveSmooth      = 1u;
+public static const uint ColourCurveStepped     = 2u;
+
+public static const uint ColourSpaceLinearSrgb  = 0u;
+public static const uint ColourSpaceOklab       = 1u;
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                                       STRUCTURES
+//------------------------------------------------------------------------------------------------------------------------
+
+public struct ColourRampLut64Buffer
+{
+    public float4 Samples[64];
+};
+
+public struct ColourRangeUniform
+{
+    public float RangeMin;
+    public float RangeMax;
+    public float RepeatCount;
+    public float PhaseOffset;
+    public uint  WrapBehaviour;
+    public uint  BlendCurve;
+    public uint  InterpolationSpace;
+    public uint  ReservedPad;
+};
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                                 COORDINATE WRAP & NOISE
+//------------------------------------------------------------------------------------------------------------------------
+
+public float ApplyColourCoordinateWrap(float Coordinate, uint WrapBehaviour)
+{
+    if (WrapBehaviour == ColourWrapRepeat)
+    {
+        return Coordinate - floor(Coordinate);
+    }
+    if (WrapBehaviour == ColourWrapMirror)
+    {
+        float M2 = Coordinate - 2.0 * floor(Coordinate * 0.5);
+        return (M2 <= 1.0) ? M2 : (2.0 - M2);
+    }
+    return clamp(Coordinate, 0.0, 1.0);
+}
+
+public float NormalizeColourScalar(float RawReading, ColourRangeUniform Range)
+{
+    float Span     = Range.RangeMax - Range.RangeMin;
+    float InvSpan  = 1.0 / max(1.0e-4, abs(Span));
+    float SignSpan = (Span >= 0.0) ? 1.0 : -1.0;
+    float Scaled   = (RawReading - Range.RangeMin) * InvSpan * SignSpan;
+    return (Range.WrapBehaviour == ColourWrapClamp) ? clamp(Scaled, 0.0, 1.0) : Scaled;
+}
+
+float HashLatticeGrid3U(int Ix, int Iy, int Iz)
+{
+    uint H = uint(Ix) * 374761393u + uint(Iy) * 668265263u + uint(Iz) * 2147483647u;
+    H      = (H ^ (H >> 13u)) * 1274126177u;
+    return float(H ^ (H >> 16u)) / 4294967296.0;
+}
+
+public float SampleLatticeNoise3D(float3 Coord)
+{
+    int3   I = int3(floor(Coord));
+    float3 F = Coord - float3(I);
+    float3 U = F * F * (3.0 - 2.0 * F);
+
+    float C000 = HashLatticeGrid3U(I.x,     I.y,     I.z);
+    float C100 = HashLatticeGrid3U(I.x + 1, I.y,     I.z);
+    float C010 = HashLatticeGrid3U(I.x,     I.y + 1, I.z);
+    float C110 = HashLatticeGrid3U(I.x + 1, I.y + 1, I.z);
+    float C001 = HashLatticeGrid3U(I.x,     I.y,     I.z + 1);
+    float C101 = HashLatticeGrid3U(I.x + 1, I.y,     I.z + 1);
+    float C011 = HashLatticeGrid3U(I.x,     I.y + 1, I.z + 1);
+    float C111 = HashLatticeGrid3U(I.x + 1, I.y + 1, I.z + 1);
+
+    float X00 = lerp(C000, C100, U.x);
+    float X10 = lerp(C010, C110, U.x);
+    float X01 = lerp(C001, C101, U.x);
+    float X11 = lerp(C011, C111, U.x);
+    float Y0  = lerp(X00,  X10,  U.y);
+    float Y1  = lerp(X01,  X11,  U.y);
+    return lerp(Y0, Y1, U.z);
+}
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                           OKLAB & PLANCKIAN KELVIN COLORIMETRY
+//------------------------------------------------------------------------------------------------------------------------
+
+float SignedCubeRoot(float X)
+{
+    return sign(X) * pow(abs(X), 1.0 / 3.0);
+}
+
+public float3 ConvertLinearSrgbToOklab(float3 LinearRgb)
+{
+    float L = 0.4122214708 * LinearRgb.r + 0.5363325363 * LinearRgb.g + 0.0514459929 * LinearRgb.b;
+    float M = 0.2119034982 * LinearRgb.r + 0.6806995451 * LinearRgb.g + 0.1073969566 * LinearRgb.b;
+    float S = 0.0883024619 * LinearRgb.r + 0.2817188376 * LinearRgb.g + 0.6299787005 * LinearRgb.b;
+
+    float LR = SignedCubeRoot(L);
+    float MR = SignedCubeRoot(M);
+    float SR = SignedCubeRoot(S);
+
+    return float3(
+        0.2104542553 * LR + 0.7936177850 * MR - 0.0040720468 * SR,
+        1.9779984951 * LR - 2.4285922050 * MR + 0.4505937099 * SR,
+        0.0259040371 * LR + 0.7827717662 * MR - 0.8086757660 * SR);
+}
+
+public float3 ConvertOklabToLinearSrgb(float3 Lab)
+{
+    float LR = Lab.x + 0.3963377774 * Lab.y + 0.2158037573 * Lab.z;
+    float MR = Lab.x - 0.1055613458 * Lab.y - 0.0638541728 * Lab.z;
+    float SR = Lab.x - 0.0894841775 * Lab.y - 1.2914855480 * Lab.z;
+
+    float L = LR * LR * LR;
+    float M = MR * MR * MR;
+    float S = SR * SR * SR;
+
+    return float3(
+         4.0767416621 * L - 3.3077115913 * M + 0.2309699292 * S,
+        -1.2684380046 * L + 2.6097574011 * M - 0.3413193965 * S,
+        -0.0041960863 * L - 0.7034186147 * M + 1.7076147010 * S);
+}
+
+public float4 ConvertKelvinToLinearSrgb(float Kelvin, float Alpha)
+{
+    float Temp = clamp(Kelvin, 700.0, 15000.0) * 0.01;
+    float R    = 1.0;
+    float G    = 1.0;
+    float B    = 1.0;
+    if (Temp <= 66.0)
+    {
+        G = clamp((99.4708025861 * log(max(1.0, Temp)) - 161.1195681661) / 255.0, 0.0, 1.0);
+        B = (Temp <= 19.0) ? 0.0 : clamp((138.5177312231 * log(Temp - 10.0) - 305.0447927307) / 255.0, 0.0, 1.0);
+    }
+    else
+    {
+        R = clamp((329.698727446 * pow(Temp - 60.0, -0.1332047592)) / 255.0, 0.0, 1.0);
+        G = clamp((288.1221695283 * pow(Temp - 60.0, -0.0755148492)) / 255.0, 0.0, 1.0);
+    }
+    return float4(pow(R, 2.2), pow(G, 2.2), pow(B, 2.2), Alpha);
+}
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                               64-ENTRY GPU LUT SAMPLING
+//------------------------------------------------------------------------------------------------------------------------
+
+public float4 SampleColourRampLut64(
+    StructuredBuffer<float4> LutSamples,
+    uint                     RampRowOffset,
+    float                    RawCoordinate,
+    ColourRangeUniform       Range)
+{
+    float Repeat = max(0.05, Range.RepeatCount);
+    float T      = ApplyColourCoordinateWrap(RawCoordinate * Repeat + Range.PhaseOffset, Range.WrapBehaviour);
+    float Scaled = T * float(ColourRampLut64Length - 1u);
+    uint  Low    = min(uint(floor(Scaled)), ColourRampLut64Length - 1u);
+    uint  High   = min(Low + 1u, ColourRampLut64Length - 1u);
+    float Frac   = Scaled - float(Low);
+
+    if (Range.BlendCurve == ColourCurveSmooth)
+    {
+        Frac = Frac * Frac * (3.0 - 2.0 * Frac);
+    }
+    else if (Range.BlendCurve == ColourCurveStepped)
+    {
+        Frac = 0.0;
+    }
+
+    float4 First  = LutSamples[RampRowOffset + Low];
+    float4 Second = LutSamples[RampRowOffset + High];
+    float  Alpha  = lerp(First.a, Second.a, Frac);
+
+    if (Range.InterpolationSpace == ColourSpaceOklab)
+    {
+        float3 MixLab = lerp(ConvertLinearSrgbToOklab(First.rgb), ConvertLinearSrgbToOklab(Second.rgb), Frac);
+        return float4(ConvertOklabToLinearSrgb(MixLab), Alpha);
+    }
+    return float4(lerp(First.rgb, Second.rgb, Frac), Alpha);
+}
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                      STANDALONE COMPUTE VERIFICATION ENTRY POINT
+//------------------------------------------------------------------------------------------------------------------------
+
+[[vk::binding(0, 0)]] StructuredBuffer<float4>   VerificationLutInput;
+[[vk::binding(1, 0)]] RWStructuredBuffer<float4> VerificationOutput;
+[[vk::binding(2, 0)]] ConstantBuffer<ColourRangeUniform> VerificationRange;
+
+[shader("compute")]
+[numthreads(64, 1, 1)]
+void SampleColourRampLutComputeEntry(uint3 DispatchThreadId : SV_DispatchThreadID)
+{
+    uint Index = DispatchThreadId.x;
+    if (Index >= ColourRampLut64Length)
+    {
+        return;
+    }
+    float T = float(Index) / float(ColourRampLut64Length - 1u);
+    VerificationOutput[Index] = SampleColourRampLut64(VerificationLutInput, 0u, T, VerificationRange);
+}
+</script>
+<script type="text/x-slang" id="Slang-SketcherSurface.slang" data-path="Engine/Shaders/Sketcher/SketcherSurface.slang" data-sha="e12a501e29" data-lines="137">
+/*====================================================================================================================================
+                                                        SOLIDARCSURFACE.SLANG
+====================================================================================================================================*/
+// 🧩 B-rep face shading (analytic Studio or a matcap layer per face) with selection tints and the R32 identity output
+
+#include "Engine/Shaders/Sketcher/SketcherProjection.slang"
+#include "Engine/Shaders/Sketcher/SketcherMatCapLookup.slang"                                                                // Frontier lit-sphere lookup
+
+[[vk::push_constant]] ConstantBuffer<SketcherProjection> Projection;
+[[vk::binding(0, 0)]] StructuredBuffer<uint> FaceStates;
+[[vk::binding(0, 1)]] Sampler2DArray         Matcaps;                                       // Layer k − 1 = matcap layer k
+// 📝 Section (Alt+S): [0] = (n, w), the kept side n·P + w ≥ 0; [1] = (eye, enabled flag).
+[[vk::binding(2, 0)]] StructuredBuffer<float4> Section;
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                                    INPUT/OUTPUT STRUCTURES
+//------------------------------------------------------------------------------------------------------------------------
+
+struct SurfaceCorner
+{
+    [[vk::location(0)]] float3 Position : POSITION0;                                         // [len] - World point
+    [[vk::location(1)]] float3 Normal   : NORMAL0;                                           // [-]   - Outward unit normal
+    [[vk::location(2)]] uint   Face     : BLENDINDICES0;                                     // [idx] - Scene face
+};
+
+// 📝 Centroid: with multisampling a border pixel is shaded once at a point inside the covered samples, so the section
+//    test and the lighting never extrapolate past the triangle.
+struct SurfacePixel
+{
+    float4                 Position : SV_Position;                                           // [-]   - Clip position
+    centroid float3        Normal   : NORMAL0;                                               // [-]   - World normal
+    centroid float3        World    : TEXCOORD1;                                             // [len] - World point
+    nointerpolation uint   Face     : BLENDINDICES0;                                         // [idx] - Scene face
+};
+
+struct SurfaceTargets
+{
+    float4 Colour   : SV_Target0;                                                            // [0-1] - Display colour
+    uint   Identity : SV_Target1;                                                            // [-]   - Face index + 1
+};
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                                    PROGRAMS
+//------------------------------------------------------------------------------------------------------------------------
+
+[shader("vertex")]
+SurfacePixel SketcherSurfaceVertex(SurfaceCorner Corner)
+{
+    SurfacePixel Pixel;
+    Pixel.Position = mul(Projection.ClipFromWorld, float4(Corner.Position, 1.0));
+    Pixel.Normal   = Corner.Normal;
+    Pixel.World    = Corner.Position;
+    Pixel.Face     = Corner.Face;
+    return Pixel;
+}
+
+// 📝 View-space normal → studio lighting: soft key from the upper left, cool fill, hemispherical ambient and a rim term.
+//    Matcap layer k ≥ 1 (bits 8 … 15 of the face state) replaces it with Matcaps[k − 1] at uv = (½ + ½x, ½ − ½y) of the
+//    view-space normal (SketcherMatcap.h: pixel (i, j) holds normal x = 2(i + ½)/E − 1, y = 1 − 2(j + ½)/E).
+//    Back faces (open sheets, inside views) are shaded darker so the inside of a body never reads as its outside.
+//    X-ray (ViewForward.w = face opacity α > 0): the colour leaves with alpha α and the ghost pipeline blends it over
+//    the grid and image planes drawn first; α = 0 (x-ray off) writes opaque alpha 1.
+[shader("fragment")]
+SurfaceTargets SketcherSurfaceFragment(SurfacePixel Pixel, bool FrontFacing : SV_IsFrontFace)
+{
+    // 📝 Section (Alt+S): the removed side (n·P + w < 0) is discarded. A back face that is still the nearest kept surface
+    //    is seen through the opening from inside the material, so it becomes the cap: the hatched section colour lit as
+    //    the plane, identity IdentitySectionCap. It keeps its own depth — the plane crossing would be nearer than kept
+    //    front faces wherever the eye ray crosses the plane outside the material — and the viewport draws the grid and
+    //    image planes before the surfaces while sectioning, so nothing shows through a cap. Sheet faces (StateSheet)
+    //    keep their dark back side.
+    const float4 Plane     = Section[0];
+    const bool   Sectioned = Section[1].w > 0.5;
+    const float  Side      = dot(Plane.xyz, Pixel.World) + Plane.w;
+    if (Sectioned && Side < 0.0) discard;
+    if (Sectioned && !FrontFacing && (FaceStates[Pixel.Face] & StateSheet) == 0u)
+    {
+        const float3 Facing   = -Plane.xyz;                                                  // The cap faces the removed side
+        const float3 CapView  = float3(dot(Facing, Projection.ViewRight.xyz), dot(Facing, Projection.ViewUp.xyz), -dot(Facing, Projection.ViewForward.xyz));
+        const float  CapKey   = saturate(dot(CapView, normalize(float3(-0.45, 0.55, 0.70))));
+        const float3 Base     = float3(0.86, 0.38, 0.29) * (0.62 + 0.38 * CapKey);
+        // 45° screen hatch every 9 px, anti-aliased over one pixel.
+        const float  Phase    = (Pixel.Position.x + Pixel.Position.y) / 9.0;
+        const float  Gap      = abs(frac(Phase + 0.5) - 0.5);
+        const float  Ink      = 1.0 - smoothstep(0.07, 0.07 + max(fwidth(Phase), 1.0e-4) * 1.2, Gap);
+        SurfaceTargets Cap;
+        Cap.Colour   = float4(lerp(Base, Base * 0.42, Ink), Projection.ViewForward.w > 0.0 ? Projection.ViewForward.w : 1.0);
+        Cap.Identity = IdentitySectionCap;
+        return Cap;
+    }
+    float3 Normal = normalize(Pixel.Normal) * (FrontFacing ? 1.0 : -1.0);
+    float3 View   = float3(dot(Normal, Projection.ViewRight.xyz), dot(Normal, Projection.ViewUp.xyz), -dot(Normal, Projection.ViewForward.xyz));
+    float  Key    = saturate(dot(View, normalize(float3(-0.45, 0.55, 0.70))));
+    float  Fill   = saturate(dot(View, normalize(float3(0.60, -0.10, 0.80))));
+    float  Sky    = 0.5 + 0.5 * View.y;
+    float  Rim    = pow(1.0 - saturate(View.z), 3.0);
+    uint   State  = FaceStates[Pixel.Face];
+    uint   Layer  = (State >> 8u) & 0xFFu;
+    float3 Colour;
+    if (Layer == 0u)
+    {
+        float3 Albedo = float3(0.70, 0.72, 0.76);
+        Colour  = Albedo * (0.22 + 0.18 * Sky) + Albedo * Key * 0.62 + float3(0.62, 0.70, 0.82) * Fill * 0.16 + Rim * 0.10;
+        Colour += pow(saturate(dot(reflect(float3(0.0, 0.0, -1.0), View), normalize(float3(-0.45, 0.55, 0.70)))), 24.0) * 0.18;
+    }
+    else
+    {
+        // 📝 Frontier MatCapCoordinates, pulled 0.5 % inside the disc so the silhouette never samples the outer texels.
+        float2 Lookup = MatCapCoordinates(View);
+        float2 Offset = Lookup - 0.5;
+        float  Reach  = length(Offset);
+        if (Reach > 0.4975) Lookup = 0.5 + Offset * (0.4975 / Reach);
+        Colour = Matcaps.Sample(float3(Lookup, float(Layer - 1u))).rgb;
+    }
+    // 📝 Zebra (vehicle plan V8, ViewUp.w = stripe count): the view direction reflected in the normal, its angle to the
+    //    camera up × count / π; stripe k covers phase [k, k + ½). Mirrors SketcherZebraPhase (SketcherScene.cpp).
+    if (Projection.ViewUp.w > 0.0)
+    {
+        float3 Forward   = Projection.ViewForward.xyz;
+        float3 Reflected = Forward - 2.0 * dot(Forward, Normal) * Normal;
+        float  Phase     = Projection.ViewUp.w * acos(clamp(dot(Reflected, Projection.ViewUp.xyz), -1.0, 1.0)) / 3.14159265;
+        float  Wave      = abs(frac(Phase) - 0.5) * 2.0;                                     // 1 at phase k, 0 at k + ½
+        float  Blur      = max(fwidth(Phase) * 2.0, 1.0e-4);                                 // Pixel-wide anti-aliasing
+        float  Light     = smoothstep(0.5 - Blur, 0.5 + Blur, Wave);
+        Colour = lerp(float3(0.05, 0.05, 0.06), float3(0.96, 0.96, 0.97), Light) * (0.80 + 0.20 * Key);
+    }
+
+    if ((State & StateHovered) != 0u)  Colour = lerp(Colour, HoverTint, 0.28);
+    if ((State & StateSelected) != 0u) Colour = lerp(Colour, SelectedTint * (0.55 + 0.45 * Key), 0.62);
+    if ((State & StateActive) != 0u)   Colour = lerp(Colour, ActiveTint * (0.55 + 0.45 * Key), 0.62);
+    if (!FrontFacing)                  Colour = Colour * float3(0.55, 0.42, 0.42);
+
+    SurfaceTargets Targets;
+    Targets.Colour   = float4(saturate(Colour), Projection.ViewForward.w > 0.0 ? Projection.ViewForward.w : 1.0);
+    Targets.Identity = Pixel.Face + 1u;
+    return Targets;
+}
+</script>
+
+<script>
+//==========================================================================================================================
+//                                                     REV RAIL · VIEWPORT
+//==========================================================================================================================
+// The rev rail from Experimental/CarHMI/CarHMI.html, mounted as a Project Zero Editor workspace: the outliner runs the node
+// list, the centre viewport draws the rail through the engine's ink passes (2D flat, or 3D as a curved panel), and the
+// inspector edits whichever node is selected.
+//
+// Ink passes, all ported line-for-line from the .slang programs embedded above:
+//   BAND    SketcherCadStroke.slang  ·  ExpandCadStroke + CadStrokeCoverage      (bay weave, plate weave, leaders)
+//   STROKE  SketcherCadStroke.slang  ·  ClipCadSegment + six-corner quad         (arc rails, bay crests, needle)
+//   RAMP    ColourRampSampling.slang ·  SampleColourRampLut64 + Oklab mix        (arc heat, needle, limiter)
+//   SURFACE SketcherSurface.slang    ·  studio lighting, used by the 3D panel
+//   GRID    SketcherGrid.slang       ·  analytic decades, used by the 3D floor
+//==========================================================================================================================
+
+const Query = (Selector) => document.querySelector(Selector);
+const QueryAll = (Selector) => [...document.querySelectorAll(Selector)];
+const Width = 1200, Height = 496;
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Vehicle model — the same small, self-consistent model the cluster runs: one road speed sets the revs through the gear.
+//--------------------------------------------------------------------------------------------------------------------------
+const Modes = [
+    {Token:'comfort', Name:'Comfort', Gearbox:'A', Throttle:.50, Redline:6600, Limit:7200},
+    {Token:'sport', Name:'Sport', Gearbox:'S', Throttle:.80, Redline:7300, Limit:7900},
+    {Token:'eco', Name:'Eco', Gearbox:'E', Throttle:.32, Redline:5400, Limit:5900},
+    {Token:'track', Name:'Track', Gearbox:'T', Throttle:.94, Redline:7800, Limit:8400}
+];
+const Skins =
+{
+    ignition: {Name:'Ignition', Bg:'#050506', Ink:'#ffffff', Metal:'#c9c9cd', Accent:'#f2751f', Redline:'#ff2f2f', Plate:'#e21616', Dim:'#8a8a93', Faint:'#4b4b54', Note:'signal amber'},
+    photon:   {Name:'Photon',   Bg:'#03080d', Ink:'#eaf8ff', Metal:'#bcd6e4', Accent:'#00d9ff', Redline:'#ff2f7a', Plate:'#ff2f7a', Dim:'#7fa8bf', Faint:'#26414f', Note:'cyan light'},
+    amber:    {Name:'Amber',    Bg:'#0b0703', Ink:'#fff3e0', Metal:'#dcc7a6', Accent:'#ffa51f', Redline:'#ff3b3b', Plate:'#ff7a1c', Dim:'#b58f5e', Faint:'#4c3a25', Note:'cluster amber'}
+};
+const Car =
+{
+    Speed: 110, Rpm: 5150, Gear: 5, Throttle: .42, Brake: 0, Odometer: 248.7, Fuel: 173, Coolant: 200,
+    Ratios: [0, 3.42, 2.28, 1.62, 1.24, 1.00, .82], Final: 3.15, Wheel: 26.7, Time: 0, Limiter: 0
+};
+const Damp = (Current, Target, Rate, Delta) => Current + (Target - Current) * (1 - Math.exp(-Rate * Delta));
+
+const State =
+{
+    view: '2d', pipeline: 'band', skin: 'ignition', mode: 0, live: true,
+    selected: 'hero', query: '', filters: [], hidden: new Set(), collapsed: new Set(),
+    camera: {Yaw: 0, Pitch: .14, Distance: 1.34},
+    paint: 0, fps: 0, coverage: 0, drawn: 0
+};
+const Mode = () => Modes[State.mode];
+const Skin = () => Skins[State.skin];
+
+function QueryRpmAt(Gear, Speed)
+{
+    const WheelRpm = Speed * 63360 / (Math.PI * Car.Wheel * 60);
+    return WheelRpm * Car.Ratios[Gear] * Car.Final;
+}
+function QueryGearAt(Speed)
+{
+    let Best = 1, BestScore = Infinity;
+    for (let Gear = 1; Gear <= 6; Gear++)
+    {
+        const Rpm = QueryRpmAt(Gear, Speed);
+        const Score = Math.abs(Rpm - 4400) + (Rpm < 1150 ? 5000 : 0) + (Rpm > Mode().Limit ? 4000 : 0);
+        if (Score < BestScore) { BestScore = Score; Best = Gear; }
+    }
+    return Best;
+}
+function Step(Delta)
+{
+    Car.Time += Delta;
+    const Setting = Mode();
+    const Cruise = Math.max(0, Math.min(268, 104 + 64 * Math.sin(Car.Time * .17) + 11 * Math.sin(Car.Time * .61) + 4 * Math.sin(Car.Time * 1.7)));
+    const Manual = Throttle || BrakeKey;
+    const Want = !State.live ? 0 : Manual ? Math.max(0, Math.min(268, Car.Speed + (Throttle ? 46 : 0) - (BrakeKey ? 62 : 0))) : Cruise;
+    const Demand = Math.min(1, Setting.Throttle);
+    Car.Throttle = Damp(Car.Throttle, Want > Car.Speed ? Demand : 0, 3.2, Delta);
+    Car.Brake = Damp(Car.Brake, Want < Car.Speed - 1 ? .5 : 0, 3.6, Delta);
+    Car.Speed = Damp(Car.Speed, Want, 1.4, Delta);
+    const Gear = QueryGearAt(Car.Speed);
+    if (Gear !== Car.Gear && Car.Speed > 3) Car.Gear = Gear;
+    Car.Rpm = Damp(Car.Rpm, Math.max(780, Math.min(Setting.Limit, QueryRpmAt(Car.Gear, Car.Speed))), 6.5, Delta);
+    Car.Coolant = Damp(Car.Coolant, 184 + Car.Throttle * 36, .5, Delta);
+    Car.Fuel = Math.max(5, Car.Fuel - Car.Throttle * Delta * .01);
+    Car.Odometer += Car.Speed * Delta / 3600;
+    Car.Limiter = Car.Rpm > Setting.Redline ? Math.min(1, Car.Limiter + Delta * 5) : Math.max(0, Car.Limiter - Delta * 3);
+}
+let Throttle = false, BrakeKey = false;
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Ink metrics — the reference sets its numerals to measured boxes, so each glyph is measured once in its own face and scaled
+// onto the box. Shared by the canvas painter and the inspector's slice preview.
+//--------------------------------------------------------------------------------------------------------------------------
+const Measurer = document.createElement('canvas').getContext('2d');
+const MetricCache = new Map();
+function InkMetric(Glyph, Family, Weight = 400, Size = 200)
+{
+    const Key = `${Glyph}|${Family}|${Weight}|${Size}`;
+    if (MetricCache.has(Key)) return MetricCache.get(Key);
+    Measurer.font = `${Weight} ${Size}px ${Family}`;
+    Measurer.textBaseline = 'alphabetic';
+    Measurer.textAlign = 'left';
+    const Metric = Measurer.measureText(Glyph);
+    const Value =
+    {
+        Left: Metric.actualBoundingBoxLeft, Right: Metric.actualBoundingBoxRight,
+        Ascent: Metric.actualBoundingBoxAscent, Descent: Metric.actualBoundingBoxDescent
+    };
+    Value.W = Value.Left + Value.Right;
+    Value.H = Value.Ascent + Value.Descent;
+    MetricCache.set(Key, Value);
+    return Value;
+}
+// Glyph sprites. A fitted numeral is the same glyph at the same weight over and over, so each one is rasterised once into a
+// small tinted bitmap and then blitted — a scaled 200 px fillText would cost more than the whole rest of the frame.
+const SpriteCache = new Map();
+function GlyphSprite(Glyph, Family, Weight, Colour)
+{
+    const Key = `${Glyph}|${Family}|${Weight}|${Colour}`;
+    if (SpriteCache.has(Key)) return SpriteCache.get(Key);
+    const Metric = InkMetric(Glyph, Family, Weight);
+    if (!Metric.H || !Metric.W) return null;
+    const Pad = 2, Density = 2;
+    const Canvas = document.createElement('canvas');
+    Canvas.width = Math.max(1, Math.ceil((Metric.W + Pad * 2) * Density));
+    Canvas.height = Math.max(1, Math.ceil((Metric.H + Pad * 2) * Density));
+    const Context = Canvas.getContext('2d');
+    Context.scale(Density, Density);
+    Context.font = `${Weight} 200px ${Family}`;
+    Context.textBaseline = 'alphabetic';
+    Context.textAlign = 'left';
+    Context.fillStyle = Colour;
+    Context.fillText(Glyph, Pad + Metric.Left, Pad + Metric.Ascent);
+    const Sprite = {Canvas, Pad, Metric};
+    SpriteCache.set(Key, Sprite);
+    return Sprite;
+}
+// Draw a glyph so its ink is exactly Width × Height with its top-left at X, Y, in the canvas' own coordinates.
+function DrawInk(Context, Glyph, Family, Width, Height, X, Y, Weight = 400)
+{
+    if (!Glyph) return;
+    const Sprite = GlyphSprite(Glyph, Family, Weight, Context.fillStyle);
+    if (!Sprite) return;
+    const Target = Width === null ? Height * (Sprite.Metric.W / Sprite.Metric.H) : Width;
+    Context.save();
+    Context.imageSmoothingEnabled = true;
+    Context.drawImage(Sprite.Canvas, X - Sprite.Pad * (Target / Sprite.Metric.W), Y - Sprite.Pad * (Height / Sprite.Metric.H),
+        Sprite.Metric.W * (Target / Sprite.Metric.W) + Sprite.Pad * 2 * (Target / Sprite.Metric.W),
+        Sprite.Metric.H * (Height / Sprite.Metric.H) + Sprite.Pad * 2 * (Height / Sprite.Metric.H));
+    Context.restore();
+}
+// Measure a glyph so it can be set to a height and left on its natural width (the speed digits keep their own proportions).
+function SizedWidth(Glyph, Family, Height, Squeeze = 1)
+{
+    const Metric = InkMetric(Glyph, Family);
+    return Metric.W * (Height / Metric.H) * Squeeze;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// The ink passes. Each is the JS port of the .slang program named beside it, so the viewport is drawn by the engine's own
+// coverage maths rather than by a CSS approximation.
+//--------------------------------------------------------------------------------------------------------------------------
+const Passes =
+{
+    // SketcherCadStroke.slang · CadStrokeCoverage(Distance, Inner, Outer) = 1 − smoothstep(Inner, Outer, |Distance|)
+    Coverage(Distance, Inner, Outer)
+    {
+        const T = Math.min(1, Math.max(0, (Math.abs(Distance) - Inner) / Math.max(1e-6, Outer - Inner)));
+        return 1 - T * T * (3 - 2 * T);
+    },
+    // ColourRampSampling.slang · ConvertLinearSrgbToOklab / ConvertOklabToLinearSrgb, the interpolation space of the ramp.
+    Oklab(Rgb)
+    {
+        const Cube = (X) => Math.sign(X) * Math.pow(Math.abs(X), 1 / 3);
+        const L = .4122214708 * Rgb[0] + .5363325363 * Rgb[1] + .0514459929 * Rgb[2];
+        const M = .2119034982 * Rgb[0] + .6806995451 * Rgb[1] + .1073969566 * Rgb[2];
+        const S = .0883024619 * Rgb[0] + .2817188376 * Rgb[1] + .6299787005 * Rgb[2];
+        const LR = Cube(L), MR = Cube(M), SR = Cube(S);
+        return [.2104542553 * LR + .7936177850 * MR - .0040720468 * SR,
+                1.9779984951 * LR - 2.4285922050 * MR + .4505937099 * SR,
+                .0259040371 * LR + .7827717662 * MR - .8086757660 * SR];
+    },
+    FromOklab(Lab)
+    {
+        const LR = Lab[0] + .3963377774 * Lab[1] + .2158037573 * Lab[2];
+        const MR = Lab[0] - .1055613458 * Lab[1] - .0638541728 * Lab[2];
+        const SR = Lab[0] - .0894841775 * Lab[1] - 1.2914855480 * Lab[2];
+        const L = LR ** 3, M = MR ** 3, S = SR ** 3;
+        return [4.0767416621 * L - 3.3077115913 * M + .2309699292 * S,
+               -1.2684380046 * L + 2.6097574011 * M - .3413193965 * S,
+               -.0041960863 * L - .7034186147 * M + 1.7076147010 * S];
+    },
+    // SampleColourRampLut64(…): the first/last of 64 sampled colours, mixed in Oklab, as the shader does for a ramp row.
+    Ramp(First, Second, T)
+    {
+        const A = Passes.Oklab(First), B = Passes.Oklab(Second);
+        const Mix = A.map((Value, Index) => Value + (B[Index] - Value) * T);
+        return Passes.FromOklab(Mix);
+    },
+    // The coverage profiles, one per pipeline: this is what the inspector's slice preview plots.
+    Profile(Pipeline, Distance)
+    {
+        if (Pipeline === 'band')    { const Band = Math.abs(Distance) < 1 ? 1 : 0; return Band ? .78 : .12 * Passes.Coverage(Distance, 1, 2.4); }
+        if (Pipeline === 'stroke')  return Passes.Coverage(Distance, .34, 1);
+        const T = Math.min(1, Math.abs(Distance));
+        return Passes.Ramp([.42, .16, .06], [1, .55, .12], 1 - T)[0];
+    }
+};
+// A colour with an alpha, from the current skin.
+function Rgba(Hex, Alpha = 1)
+{
+    const Number = parseInt(Hex.replace('#', ''), 16);
+    return `rgba(${(Number >> 16) & 255},${(Number >> 8) & 255},${Number & 255},${Alpha})`;
+}
+function Ramp(Hex, Target, T)
+{
+    const A = [(parseInt(Hex.slice(1, 3), 16)) / 255, (parseInt(Hex.slice(3, 5), 16)) / 255, (parseInt(Hex.slice(5, 7), 16)) / 255];
+    const B = [(parseInt(Target.slice(1, 3), 16)) / 255, (parseInt(Target.slice(3, 5), 16)) / 255, (parseInt(Target.slice(5, 7), 16)) / 255];
+    const Mix = Passes.Ramp(A, B, Math.min(1, Math.max(0, T))).map((Value) => Math.round(Math.min(1, Math.max(0, Value)) * 255));
+    return `rgb(${Mix[0]},${Mix[1]},${Mix[2]})`;
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Outliner model. One row per part of the rail, in draw order — the viewport walks this list, so hiding a row hides its ink.
+//--------------------------------------------------------------------------------------------------------------------------
+// Geometry knobs the inspector edits. Each is read by the painter and by the source card that draws it.
+const railWeave = [.34, .34, .34, .34];
+const Arc = {Dash:74, Gap:13};
+const Band = {Fade:150};
+const Needle = {Width:5, Bloom:34};
+const Plate = {Border:.78};
+const Flare = {Gain:1};
+
+const Nodes =
+[
+    {Id:'hero',      Name:'Rev Rail',          Meta:'cluster · 1200 × 496 · RPM',        Depth:0, Icon:'gauge',  Status:'ok'},
+    {Id:'rail',      Name:'Bay Rail',          Meta:'4 bays · walks 382 → 1145',          Depth:1, Icon:'bays',   Status:'ok'},
+    {Id:'bay45',     Name:'Bay 4 — 5',         Meta:'4 000 – 5 000 rpm',                  Depth:2, Icon:'bay',    Status:'ok',      Paint:'bay', Bay:0},
+    {Id:'bay56',     Name:'Bay 5 — 6',         Meta:'5 000 – 6 000 rpm',                  Depth:2, Icon:'bay',    Status:'ok',      Paint:'bay', Bay:1},
+    {Id:'bay67',     Name:'Bay 6 — 7',         Meta:'6 000 – 7 000 rpm',                  Depth:2, Icon:'bay',    Status:'ok',      Paint:'bay', Bay:2},
+    {Id:'bay78',     Name:'Bay 7 — redline',   Meta:'7 000 – 8 000 rpm · warning',        Depth:2, Icon:'bay',    Status:'caution', Paint:'bay', Bay:3},
+    {Id:'arc',       Name:'Arc Scale',         Meta:'2 rails · dash 74 / 13',             Depth:1, Icon:'arc',    Status:'ok',      Paint:'arc'},
+    {Id:'arcBand',   Name:'Weave Band',        Meta:'bandFade · x 150 → 1180',            Depth:2, Icon:'weave',  Status:'ok',      Paint:'arcBand'},
+    {Id:'needle',    Name:'Needle',            Meta:'5 × 96 · bloom',                     Depth:1, Icon:'needle', Status:'ok',      Paint:'needle'},
+    {Id:'plate',     Name:'Rev Plate',         Meta:'159 × 95 · count · RPM',             Depth:1, Icon:'plate',  Status:'ok',      Paint:'plate'},
+    {Id:'needleGap', Name:'Shift Flare',       Meta:'radial · 44 % at 62 %',              Depth:2, Icon:'flare',  Status:'ok',      Paint:'flare'},
+    {Id:'readings',  Name:'Readings',          Meta:'gear · speed · odo',                 Depth:1, Icon:'readout',Status:'ok'},
+    {Id:'gear',      Name:'Gear Numeral',      Meta:'155 × 176 ink · Michroma',           Depth:2, Icon:'gear',   Status:'ok',      Paint:'gear'},
+    {Id:'speed',     Name:'Road Speed',        Meta:'3 digits · 91 ink · tabular',        Depth:2, Icon:'speed',  Status:'ok',      Paint:'speed'},
+    {Id:'odo',       Name:'Odometer',          Meta:'248.7 mi · Michroma 30',             Depth:2, Icon:'odo',    Status:'ok',      Paint:'odo'},
+    {Id:'gate',      Name:'Shift Gate',        Meta:'N / T ovals · keyed pill',           Depth:1, Icon:'gate',   Status:'ok',      Paint:'gate'},
+    {Id:'prnd',      Name:'PRND',              Meta:'5 lamps · gate letter',              Depth:1, Icon:'prnd',   Status:'ok',      Paint:'prnd'},
+    {Id:'gauges',    Name:'Fuel & Coolant',    Meta:'2 bars · 4 segments each',           Depth:1, Icon:'fuel',   Status:'ok',      Paint:'gauges'},
+    {Id:'status',    Name:'Status Line',       Meta:'mode · drive state',                 Depth:1, Icon:'status', Status:'ok',      Paint:'status'},
+    {Id:'furniture', Name:'Furniture',         Meta:'leaders · captions · hint',          Depth:1, Icon:'leader', Status:'ok',      Paint:'furniture'}
+];
+const NodeOf = (Id) => Nodes.find((Node) => Node.Id === Id);
+const Rail = {Crest:37, Floor:133, Walks:[382, 568, 758, 948, 1145], Gap:12, Numbers:[4, 5, 6, 7], NumberAt:[[393, 146], [559, 142], [755, 142], [985, 142]], ArcAt:[[109, 300], [181, 246], [268, 186]]};
+const Bounds =
+{
+    rail:  [378, 30, 775, 158], bay45: [382, 37, 186, 96], needle: [498, 33, 400, 104],
+    plate: [987, 37, 159, 95], gear: [500, 170, 200, 210], speed: [860, 200, 300, 170],
+    odo: [975, 340, 200, 50], gate: [290, 174, 108, 156], prnd: [45, 340, 210, 40],
+    arc: [0, 30, 400, 380], gauges: [50, 25, 200, 110], status: [50, 420, 1100, 44], furniture: [340, 240, 800, 20]
+};
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Canvas face — the cluster's ink, drawn at 2× and blitted down, so the skyline of every numeral survives the fit.
+//--------------------------------------------------------------------------------------------------------------------------
+const FrameScale = 2;
+// WorkCanvas is what the passes paint; FrameCanvas (the visible #Ink) only ever receives a finished frame in one blit.
+const WorkCanvas = document.createElement('canvas');
+const FrameCanvas = Query('#Ink');
+const FlatCanvas = FrameCanvas;
+const Frame = FrameCanvas.getContext('2d');
+const Work = WorkCanvas.getContext('2d');
+for (const Canvas of [WorkCanvas, FrameCanvas]) { Canvas.width = Width * FrameScale; Canvas.height = Height * FrameScale; }
+const StaticCanvas = document.createElement('canvas');
+StaticCanvas.width = FrameCanvas.width;
+StaticCanvas.height = FrameCanvas.height;
+const Static = StaticCanvas.getContext('2d');
+const BandCanvas = document.createElement('canvas');
+BandCanvas.width = FrameCanvas.width;
+BandCanvas.height = FrameCanvas.height;
+let BandDirty = true;
+
+const Visible = (Id) => !State.hidden.has(Id) && !NodeOf(Id)?.HiddenBy;
+const Shown = (Id) =>
+{
+    // A node draws only when it and every ancestor are visible: hiding a group in the outliner hides its ink.
+    let Node = NodeOf(Id);
+    while (Node) { if (State.hidden.has(Node.Id)) return false; Node = Node.Parent; }
+    return true;
+};
+Nodes.forEach((Node) =>
+{
+    // parents, from the flat depth column, so hiding "Bay Rail" hides the four bays.
+    let Depth = Node.Depth, Index = Nodes.indexOf(Node);
+    for (let Back = Index - 1; Back >= 0; Back--) if (Nodes[Back].Depth < Depth) { Node.Parent = Nodes[Back]; Depth = Nodes[Back].Depth; }
+});
+
+// A cubic sampled the way the browser walks an SVG path, so the two rails can be drawn in run lengths.
+function Cubic(P0, P1, P2, P3, Steps = 220)
+{
+    const Points = [];
+    for (let Index = 0; Index <= Steps; Index++)
+    {
+        const T = Index / Steps, U = 1 - T;
+        Points.push([
+            U * U * U * P0[0] + 3 * U * U * T * P1[0] + 3 * U * T * T * P2[0] + T * T * T * P3[0],
+            U * U * U * P0[1] + 3 * U * U * T * P1[1] + 3 * U * T * T * P2[1] + T * T * T * P3[1]
+        ]);
+    }
+    let Length = 0;
+    for (let Index = 1; Index < Points.length; Index++) Length += Math.hypot(Points[Index][0] - Points[Index - 1][0], Points[Index][1] - Points[Index - 1][1]);
+    return {Points, Length};
+}
+const Crest = Cubic([-32, 364], [110, 290], [290, 40], [382, 37]);
+const Floor = Cubic([-32, 400], [110, 328], [290, 118], [382, 123]);
+function TraceRun(Context, Curve, From, To)
+{
+    // the (From … To) fraction of the curve, walked point by point
+    const Total = Curve.Length;
+    let Walked = 0;
+    Context.beginPath();
+    Context.moveTo(Curve.Points[0][0], Curve.Points[0][1]);
+    for (let Index = 1; Index < Curve.Points.length; Index++)
+    {
+        const A = Curve.Points[Index - 1], B = Curve.Points[Index];
+        const Segment = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        const Start = Walked / Total, End = (Walked + Segment) / Total;
+        Walked += Segment;
+        if (End < From) continue;
+        if (Start > To) break;
+        Context.lineTo(B[0], B[1]);
+    }
+    Context.stroke();
+}
+// CadStrokeCoverage, filled as a 3 × 3 dot weave over a rectangle: the bay weave and the plate weave are the same pass.
+// The lattice is a repeating tile, so a weave is one fill however large the bay — the same pattern the CSS element paints.
+const WeaveTiles = new Map();
+function WeavePattern(Context, Hex)
+{
+    let Tile = WeaveTiles.get(Hex);
+    if (!Tile)
+    {
+        Tile = document.createElement('canvas');
+        Tile.width = Tile.height = 3 * FrameScale;
+        const TileContext = Tile.getContext('2d');
+        TileContext.fillStyle = Hex;
+        TileContext.fillRect(0, 0, 1.2 * FrameScale, 1.2 * FrameScale);
+        WeaveTiles.set(Hex, Tile);
+    }
+    Context.__weave = Context.__weave || new Map();
+    if (!Context.__weave.has(Hex)) Context.__weave.set(Hex, Context.createPattern(Tile, 'repeat'));
+    return Context.__weave.get(Hex);
+}
+function Weave(Context, X, Y, W, H, Hex, Alpha)
+{
+    if (Alpha <= 0 || W <= 0 || H <= 0) return;
+    Context.save();
+    Context.beginPath();
+    Context.rect(X, Y, W, H);
+    Context.clip();
+    Context.globalAlpha = Alpha;
+    Context.fillStyle = WeavePattern(Context, Hex);
+    Context.fillRect(X, Y, W, H);
+    Context.restore();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// The static frame — background, gauges, bay rail, arc, plate, gate, readings, PRND. Painted once per skin or mode change;
+// the live frame adds the needle, the lit weave and the numbers that follow the revs.
+//--------------------------------------------------------------------------------------------------------------------------
+let StaticDirty = true;
+function PaintStatic()
+{
+    const C = Static, S = Skin();
+    StaticDirty = false;
+    C.setTransform(FrameScale, 0, 0, FrameScale, 0, 0);
+    C.clearRect(0, 0, Width, Height);
+    // background + the reference's two quiet textures
+    C.fillStyle = S.Bg;
+    C.fillRect(0, 0, Width, Height);
+    if (Shown('hero'))
+    {
+        C.fillStyle = Rgba(S.Accent, .026);
+        const Pool = C.createRadialGradient(528, 470, 0, 528, 470, 420);
+        Pool.addColorStop(0, Rgba(S.Accent, .07));
+        Pool.addColorStop(1, 'rgba(0,0,0,0)');
+        C.fillStyle = Pool;
+        C.fillRect(0, 0, Width, Height);
+    }
+    if (Shown('gauges')) PaintGauges(C);
+    if (Shown('rail')) PaintRail(C);
+    if (Shown('arc')) PaintArc(C);
+    if (Shown('plate')) PaintPlate(C);
+    if (Shown('gate')) { PaintGate(C); PaintGatePill(C); }
+    if (Shown('readings')) PaintReadings(C);
+    if (Shown('prnd')) PaintPrnd(C);
+    if (Shown('furniture')) PaintLeaders(C);
+    // the panel bevel last, over everything the static frame drew — the studio rig's sky and rim on the glass
+    if (!BevelCanvas) BakeBevel();
+    C.setTransform(1, 0, 0, 1, 0, 0);
+    C.drawImage(BevelCanvas, 0, 0);
+    // …and the work frame starts each live pass from that same finished still
+    Work.save();
+    Work.setTransform(1, 0, 0, 1, 0, 0);
+    Work.globalAlpha = 1;
+    Work.globalCompositeOperation = 'source-over';
+    Work.drawImage(StaticCanvas, 0, 0);
+    Work.restore();
+}
+function PaintLeaders(C)
+{
+    // .leader — a 3 px dotted rule with a solid capsquare at each end: gate → gear, gear → road speed.
+    const Leader = (X, Y, W) =>
+    {
+        for (let Dot = 0; Dot < W - 10; Dot += 9)
+        {
+            C.fillStyle = Rgba('#cfcfd6', .8);
+            C.fillRect(X + 5 + Dot, Y, 1.1, 3);
+        }
+        C.fillStyle = '#e8e8ef';
+        C.fillRect(X, Y, 5, 3); C.fillRect(X + W - 5, Y, 5, 3);
+    };
+    C.save();
+    Leader(366, 245, 145);
+    Leader(688, 245, 424);
+    C.restore();
+}
+
+function PaintGauges(C)
+{
+    // Fuel and coolant, top left: an icon, the value right-aligned on a four-segment bar, the warning cell — the reference's
+    // own box work (icon 30 × 30 at 3, −2; value right-aligned on 151 px; bar segments 36 / 37 / 36 / 36 at a 2 px gap).
+    const S = Skin();
+    const Segments = (Top) =>
+    {
+        let X = 57;
+        [36, 37, 36, 36].forEach((Width) =>
+        {
+            C.fillStyle = '#2b2b31';
+            C.fillRect(X, Top, Width, 5);
+            X += Width + 2;
+        });
+    };
+    C.save();
+    C.strokeStyle = '#a4a4ac';
+    C.lineWidth = 1.3;
+    C.lineCap = 'round';
+    C.lineJoin = 'round';
+    C.save(); C.translate(57, 33);
+    C.beginPath(); C.moveTo(3, 5.5); C.lineTo(15, 5.5); C.lineTo(15, 27.5); C.lineTo(3, 27.5); C.closePath(); C.stroke();
+    C.beginPath(); C.moveTo(3, 12.5); C.lineTo(15, 12.5); C.moveTo(1, 27.5); C.lineTo(17, 27.5); C.stroke();
+    C.beginPath(); C.moveTo(15, 9.5); C.lineTo(18.6, 9.5); C.bezierCurveTo(20.2, 9.5, 21.5, 10.8, 21.5, 12.4); C.lineTo(21.5, 24.6); C.stroke();
+    C.beginPath(); C.moveTo(9, 5.5); C.lineTo(9, 2.5); C.stroke();
+    C.beginPath(); C.arc(21.4, 24.6, 1.9, 0, Math.PI * 2); C.stroke();
+    C.restore();
+    C.save(); C.translate(57, 80);
+    C.beginPath(); C.moveTo(10, 18); C.lineTo(10, 6.5); C.arc(13, 6.5, 3, Math.PI, 0); C.lineTo(16, 18); C.stroke();
+    C.beginPath(); C.moveTo(13, 3.5); C.lineTo(13, 6); C.stroke();
+    C.beginPath(); C.arc(13, 20.4, 2.9, 0, Math.PI * 2); C.stroke();
+    C.beginPath(); C.moveTo(13, 22); C.lineTo(13, 15.6); C.moveTo(13, 17.6); C.lineTo(16.4, 17.6);
+    C.moveTo(13, 14.4); C.lineTo(16.4, 14.4); C.moveTo(13, 11.2); C.lineTo(16.4, 11.2); C.stroke();
+    C.beginPath(); C.moveTo(1, 27); C.bezierCurveTo(3, 25, 5, 25, 7, 27); C.bezierCurveTo(9, 29, 11, 29, 13, 27);
+    C.bezierCurveTo(15, 25, 17, 25, 19, 27); C.bezierCurveTo(21, 29, 23, 29, 25, 27); C.stroke();
+    C.restore();
+    Segments(66);
+    Segments(113);
+    C.fillStyle = S.Plate;
+    C.fillRect(57, 66, 19, 5); C.fillRect(208, 113, 19, 5);
+    C.fillStyle = '#2f8fe8'; C.fillRect(57, 113, 19, 5);
+    C.restore();
+}
+
+function PaintRail(C)
+{
+    // Four bays between the walks: a crest and a floor hairline turning in at each corner, a hairline walk, a dot weave.
+    const S = Skin();
+    for (let Index = 0; Index < 4; Index++)
+    {
+        if (!Shown(NodeOf('bay45').Id) && !Shown('bay56') && !Shown('bay67') && !Shown('bay78')) break;
+        const Frame = NodeOf(['bay45', 'bay56', 'bay67', 'bay78'][Index]);
+        if (!Shown(Frame.Id)) continue;
+        const Left = Rail.Walks[Index], Right = Rail.Walks[Index + 1];
+        const Inner = Index === 0 ? 0 : Rail.Gap, InnerRight = Index === 3 ? 0 : Rail.Gap;
+        const X = Left + Inner, W = (Right - Left) - Inner - InnerRight;
+        C.fillStyle = '#4b4b54';
+        C.fillRect(X, Rail.Crest, W, 1.5);
+        C.fillRect(X, Rail.Floor - 1.5, W, 1.5);
+        C.fillRect(X, Rail.Crest, 1.5, 6); C.fillRect(X + W - 1.5, Rail.Crest, 1.5, 6);
+        C.fillRect(X, Rail.Floor - 6, 1.5, 6); C.fillRect(X + W - 1.5, Rail.Floor - 6, 1.5, 6);
+        C.fillStyle = '#55555e';
+        C.fillRect(Left, Rail.Crest, 1, Rail.Floor - Rail.Crest);
+    }
+}
+
+function PaintArc(C)
+{
+    // The two rails are the corner of a circle: dash 74 / 13, dim the whole way down, warm where the run has reached.
+    const S = Skin();
+    C.save();
+    C.lineCap = 'round';
+    // warm run, then the dim remainder, both dashed — the dash phase follows the path, not the run.
+    for (const [Curve, Radius, Width] of [[Crest, 0, 1.5], [Floor, 0, 1.4]])
+    {
+        C.setLineDash([Arc.Dash, Arc.Gap]);
+        C.strokeStyle = Rgba('#c06a2a', Curve === Crest ? .62 : .56);
+        C.lineWidth = Width;
+        TraceRun(C, Curve, 0, 1);
+    }
+    if (Shown('arcBand'))
+    {
+        // #arcBand: the weave between the rails, its alpha taken from bandFade (0 at 150 px, 1 at 1180 px) exactly as the
+        // SVG mask does it — so the band thins out to nothing at its left edge instead of stopping on a hard line.
+        C.save();
+        BakeBand();
+        C.drawImage(BandCanvas, 0, 0, Width, Height);
+        C.restore();
+    }
+    C.restore();
+}
+
+let BevelCanvas = null;
+function BakeBevel()
+{
+    // 📝 SketcherSurface.slang: Sky = ½ + ½·View.y and Rim = (1 − View·N)³. On a flat panel the view normal is the panel
+    //    normal, so the top of the display catches a little more sky and every edge catches the rim — the same ramp the 3D
+    //    pass runs. Baked once: it never changes.
+    BevelCanvas = document.createElement('canvas');
+    BevelCanvas.width = Width * FrameScale;
+    BevelCanvas.height = Height * FrameScale;
+    const B = BevelCanvas.getContext('2d');
+    B.setTransform(FrameScale, 0, 0, FrameScale, 0, 0);
+    const Sky = B.createLinearGradient(0, 0, 0, Height);
+    Sky.addColorStop(0, Rgba('#ffffff', .035));
+    Sky.addColorStop(.55, Rgba('#ffffff', .008));
+    Sky.addColorStop(1, Rgba('#ffffff', 0));
+    B.fillStyle = Sky;
+    B.fillRect(0, 0, Width, Height);
+    const Rim = B.createLinearGradient(0, 0, 0, Height);
+    Rim.addColorStop(0, Rgba('#c9d4e6', .10));
+    Rim.addColorStop(.06, Rgba('#c9d4e6', 0));
+    B.fillStyle = Rim;
+    B.fillRect(0, 0, Width, 6);
+    B.fillStyle = Rgba('#c9d4e6', .07);
+    B.fillRect(0, Height - 1.5, Width, 1.5);
+    B.fillStyle = Rgba('#c9d4e6', .05);
+    B.fillRect(0, 0, 1.5, Height); B.fillRect(Width - 1.5, 0, 1.5, Height);
+}
+
+function BakeBand()
+{
+    // #arcBand: the weave between the rails, its alpha taken from bandFade (0 at 150 px, 1 at 1180 px) exactly as the SVG mask
+    // does it — so the band thins out to nothing at its left edge. Baked once: nothing about it moves.
+    if (!BandDirty) return;
+    const B = BandCanvas.getContext('2d');
+    B.setTransform(1, 0, 0, 1, 0, 0);
+    B.clearRect(0, 0, BandCanvas.width, BandCanvas.height);
+    B.setTransform(FrameScale, 0, 0, FrameScale, 0, 0);
+    B.save();
+    B.beginPath();
+    const CrestEdge = Crest.Points.filter((Point) => Point[0] >= 92);
+    const FloorEdge = Floor.Points.filter((Point) => Point[0] >= 92);
+    B.moveTo(CrestEdge[0][0], CrestEdge[0][1]);
+    CrestEdge.forEach((Point) => B.lineTo(Point[0], Point[1]));
+    B.lineTo(382, 123);
+    [...FloorEdge].reverse().forEach((Point) => B.lineTo(Point[0], Point[1]));
+    B.closePath();
+    B.clip();
+    B.globalAlpha = .8;
+    B.fillStyle = WeavePattern(B, '#b9b9c2');
+    B.fillRect(0, 0, Width, Height);
+    B.restore();
+    B.globalCompositeOperation = 'destination-in';
+    const Fade = B.createLinearGradient(0, 0, Width, 0);
+    Fade.addColorStop(Math.max(0, Band.Fade / Width), 'rgba(0,0,0,0)');
+    Fade.addColorStop(Math.min(1, 1180 / Width), 'rgba(0,0,0,1)');
+    B.fillStyle = Fade;
+    B.fillRect(0, 0, Width, Height);
+    B.globalCompositeOperation = 'source-over';
+    BandDirty = false;
+}
+
+function PaintPlate(C)
+{
+    // The rev plate, in the reference's own frame: red border, fine red weave, the count large, the unit under its right edge.
+    const S = Skin();
+    Weave(C, 987, 37, 159, 95, S.Plate, .24);
+    C.strokeStyle = Rgba(S.Plate, Plate.Border);
+    C.lineWidth = 1;
+    C.strokeRect(987.5, 37.5, 158, 94);
+    C.save();
+    C.shadowColor = Rgba(S.Plate, .3);
+    C.shadowBlur = 18;
+    C.strokeRect(987.5, 37.5, 158, 94);
+    C.restore();
+    C.fillStyle = S.Ink;
+    DrawInk(C, 'RPM', "'Michroma'", null, 19, 1058, 106, 400);
+}
+
+function PaintGate(C)
+{
+    // The shift gate: a narrow tall oval with N in its upper lobe and T in the lower, the mode pill clamped across the waist.
+    const S = Skin();
+    C.save();
+    C.strokeStyle = '#62626b';
+    C.lineWidth = 1.15;
+    C.beginPath(); C.ellipse(296 + 48, 178 + 34, 17, 31, 0, 0, Math.PI * 2); C.stroke();
+    C.beginPath(); C.ellipse(296 + 48, 178 + 114, 17, 31, 0, 0, Math.PI * 2); C.stroke();
+    C.beginPath(); C.moveTo(316, 240); C.lineTo(325, 240); C.moveTo(316, 250); C.lineTo(325, 250); C.stroke();
+    C.fillStyle = '#75757e';
+    C.font = "300 26px 'DM Sans'";
+    C.textAlign = 'left';
+    C.save(); C.translate(296 + 37, 178 + 3); C.rotate(-11 * Math.PI / 180); C.fillText('N', 0, 0); C.restore();
+    C.save(); C.translate(296 + 38, 178 + 116); C.rotate(168 * Math.PI / 180); C.fillText('T', 0, 0); C.restore();
+
+}
+
+function PaintReadings(C)
+{
+    // The captions under the readings. The numerals themselves follow the model, so they belong to the live pass.
+    if (Shown('gear'))
+    {
+        C.fillStyle = '#6a6a73';
+        C.font = "400 26px 'Michroma'";
+        C.textAlign = 'center'; C.textBaseline = 'alphabetic';
+        C.fillText('GEAR', 598, 371);
+        C.textAlign = 'left';
+    }
+    if (Shown('speed'))
+    {
+        C.fillStyle = '#6d6d76';
+        C.font = "400 27px 'Michroma'";
+        C.fillText('MPH', 1055, 335);
+        C.fillStyle = '#9d9da6';
+        C.font = "400 28px 'Michroma'";
+        C.fillText('mi', 1104, 377);
+    }
+}
+
+function PaintPrnd(C)
+{
+    // The five lamps are set by the live pass, where the gate letter is known; the static frame leaves them empty.
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// The live frame — what the revs move: the lit weave cut off at the needle, the warm run on the rails, the count, the digits.
+//--------------------------------------------------------------------------------------------------------------------------
+// The boxes the live pass repaints, in the cluster's own 1200 × 496 frame — the static frame's pixels are restored there.
+const LiveBoxes =
+[
+    [44, 26, 232, 112],      // fuel + coolant values and lit segments
+    [374, 30, 780, 118],     // the bay rail, the needle, the plate count
+    [0, 30, 402, 340],       // the warm run on both rails and the numbers 1–3
+    [498, 166, 210, 214],    // the gear numeral
+    [858, 205, 306, 100],    // the road speed digits
+    [972, 338, 210, 48],     // the odometer
+    [294, 236, 76, 66],      // the gate pill
+    [44, 338, 216, 42],      // PRND
+    [44, 452, 1110, 34]      // the status line
+];
+// The shift flare is the one part that covers the whole display, so it is only repainted while it is fading out.
+const FlareBox = [0, 0, 1200, 496];
+let FlareLevel = 0, LastGear = 5;
+function PaintLive()
+{
+    const C = Work, S = Skin();
+    // Every part this pass repaints gets its static pixels back from the baked frame, box by box — so a frame costs a few
+    // small blits rather than a whole 2.4 MP composite.
+    const Restore = (X, Y, W, H) =>
+    {
+        C.save();
+        C.globalAlpha = 1;
+        C.globalCompositeOperation = 'source-over';
+        C.drawImage(StaticCanvas, X * FrameScale, Y * FrameScale, W * FrameScale, H * FrameScale, X, Y, W, H);
+        C.restore();
+    };
+    C.setTransform(FrameScale, 0, 0, FrameScale, 0, 0);
+    LiveBoxes.forEach(([X, Y, W, H]) => Restore(X, Y, W, H));
+    if (FlareLevel > 0) Restore(...FlareBox);
+    const Revs = Car.Rpm / 1000;
+    const Share = Math.max(0, Math.min(1, Car.Rpm / Mode().Limit));
+
+    // gauges: the two values (right-aligned on their 151 px cell) and the lit part of each four-segment bar
+    if (Shown('gauges'))
+    {
+        const Value = (Text, Unit, Top, UnitTop, UnitSize) =>
+        {
+            C.save();
+            C.fillStyle = S.Ink;
+            C.font = "500 34px 'Oxanium'";
+            C.letterSpacing = '3.5px';
+            C.textAlign = 'right';
+            C.textBaseline = 'top';
+            C.fillText(Text, 57 + 151, Top);
+            C.fillStyle = '#a4a4ac';
+            C.font = `500 ${UnitSize}px 'Oxanium'`;
+            C.letterSpacing = '0.5px';
+            C.textAlign = 'left';
+            C.fillText(Unit, 57 + 152, UnitTop);
+            C.restore();
+        };
+        Value(String(Math.round(Car.Fuel)), 'mi', 34, 41, 26);
+        Value(String(Math.round(Car.Coolant)), '°', 81, 84, 24);
+        const Lit = (Top, Count, Cool) =>
+        {
+            let X = 57;
+            [36, 37, 36, 36].forEach((Width, Index) =>
+            {
+                C.fillStyle = '#2b2b31';
+                C.fillRect(X, Top, Width, 5);
+                if (Index < Count) { C.fillStyle = S.Metal; C.fillRect(X, Top, Width, 5); }
+                X += Width + 2;
+            });
+            if (Cool) { C.fillStyle = '#2f8fe8'; C.fillRect(57, Top, 19, 5); }
+        };
+        Lit(66, Math.round(Car.Fuel / 58), false);
+        Lit(113, Math.round((Car.Coolant - 130) / 26), true);
+        C.fillStyle = S.Plate; C.fillRect(208, 113, 19, 5);
+    }
+
+    // the bays: reached bays take the amber crest, the bay holding the revs runs lit up to the needle
+    if (Shown('rail'))
+    {
+        const Bays = [['bay45', 4], ['bay56', 5], ['bay67', 6], ['bay78', 7]];
+        Bays.forEach(([Id, From], Index) =>
+        {
+            if (!Shown(Id)) return;
+            const Left = Rail.Walks[Index], Right = Rail.Walks[Index + 1];
+            const Inner = Index === 0 ? 0 : Rail.Gap, InnerRight = Index === 3 ? 0 : Rail.Gap;
+            const X = Left + Inner, W = (Right - Left) - Inner - InnerRight;
+            const Hot = Revs >= From, Current = Revs >= From && Revs < From + 1;
+            if (!Hot) Weave(C, X, Rail.Crest, W, Rail.Floor - Rail.Crest, Index === 3 ? '#ff5252' : '#b9b9c2', .16);
+            if (Hot)
+            {
+                C.fillStyle = Rgba(S.Accent, Current ? .1 : .07);
+                C.fillRect(X, Rail.Crest, W, Rail.Floor - Rail.Crest);
+                Weave(C, X, Rail.Crest, W, Rail.Floor - Rail.Crest, Index === 3 ? (Current ? '#ffb877' : '#ff5252') : (Current ? '#ffb877' : S.Accent), Math.min(.62, railWeave[Index] + (Current ? .10 : 0)));
+                C.fillStyle = Current ? '#ffb877' : S.Accent;
+                C.fillRect(X, Rail.Crest, W, 1.5); C.fillRect(X, Rail.Floor - 1.5, W, 1.5);
+                C.fillRect(X, Rail.Crest, 1.5, 6); C.fillRect(X + W - 1.5, Rail.Crest, 1.5, 6);
+                C.fillRect(X, Rail.Floor - 6, 1.5, 6); C.fillRect(X + W - 1.5, Rail.Floor - 6, 1.5, 6);
+                C.fillStyle = Current ? '#b8b8c0' : '#55555e';
+                C.fillRect(Left, Rail.Crest, 1, Rail.Floor - Rail.Crest);
+            }
+            // the lit run: the weave climbs the bay and stops exactly at the revs
+            const Portion = Math.max(0, Math.min(1, Revs - From));
+            if (Portion > 0)
+            {
+                C.save();
+                C.beginPath();
+                C.rect(X, Rail.Crest, Math.max(0, W * Portion), Rail.Floor - Rail.Crest);
+                C.clip();
+                Weave(C, X, Rail.Crest, W, Rail.Floor - Rail.Crest, '#e8d3b6', .46);
+                C.restore();
+            }
+            const [LabelX, LabelY] = Rail.NumberAt[Index];
+            C.save();
+            if (Current) { C.shadowColor = Rgba(S.Ink, .28); C.shadowBlur = 9; }
+            C.fillStyle = Hot ? S.Ink : (Index === 3 ? S.Redline : '#8a8a93');
+            DrawInk(C, String(Rail.Numbers[Index]), "'Oxanium'", null, Index === 3 ? 28 : 29, LabelX, LabelY, 500);
+            C.restore();
+        });
+        Rail.ArcAt.forEach(([LabelX, LabelY], Index) =>
+        {
+            C.fillStyle = '#7c7c85';
+            DrawInk(C, String(Index + 1), "'Oxanium'", null, 30, LabelX, LabelY, 500);
+        });
+        // the needle: white, amber bloom, riding inside the bay the revs are in
+        let NeedleX = null;
+        for (let Index = 0; Index < 4; Index++)
+        {
+            const From = 4 + Index;
+            if (!Shown(['bay45', 'bay56', 'bay67', 'bay78'][Index])) continue;
+            if (Revs >= From && Revs < From + 1)
+            {
+                NeedleX = Math.min(980, Rail.Walks[Index] + Math.min(1, Revs - From) * (Rail.Walks[Index + 1] - Rail.Walks[Index]) - 2);
+                break;
+            }
+        }
+        if (NeedleX !== null && Shown('needle'))
+        {
+            const Bloom = C.createLinearGradient(NeedleX - 8, 0, NeedleX + Needle.Bloom, 0);
+            Bloom.addColorStop(0, Rgba(S.Accent, 0));
+            Bloom.addColorStop(.18, Rgba(S.Accent, .34));
+            Bloom.addColorStop(.42, Rgba(S.Accent, .2));
+            Bloom.addColorStop(1, Rgba(S.Accent, 0));
+            C.fillStyle = Bloom;
+            C.fillRect(NeedleX - 8, 37, Needle.Bloom + 8, 96);
+            C.save();
+            C.shadowColor = Rgba(S.Accent, .7);
+            C.shadowBlur = 11;
+            const Body = C.createLinearGradient(0, 37, 0, 133);
+            Body.addColorStop(0, '#ffffff');
+            Body.addColorStop(1, '#fff4e6');
+            C.fillStyle = Body;
+            C.fillRect(NeedleX, 37, Needle.Width, 96);
+            C.restore();
+        }
+    }
+
+    // the warm run on the two rails: dasharray "share 100" over pathLength 100, exactly as the SVG is told to draw it
+    if (Shown('arc'))
+    {
+        C.save();
+        C.lineCap = 'round';
+        for (const [Curve, Width, Opacity] of [[Crest, 3.4, .22 + .4 * Share], [Crest, 2.4, .55 + .45 * Share], [Floor, 2.8, .18 + .3 * Share], [Floor, 2.2, .45 + .4 * Share]])
+        {
+            const Glow = Width > 3;
+            C.shadowColor = Rgba(S.Accent, Glow ? .5 : 0);
+            C.shadowBlur = Glow ? 9 : 0;
+            C.strokeStyle = Rgba(S.Accent, Opacity);
+            C.lineWidth = Width;
+            C.setLineDash([Math.max(.001, Share * Curve.Length), Curve.Length * 2]);
+            C.beginPath();
+            C.moveTo(Curve.Points[0][0], Curve.Points[0][1]);
+            for (let Index = 1; Index < Curve.Points.length; Index++) C.lineTo(Curve.Points[Index][0], Curve.Points[Index][1]);
+            C.stroke();
+        }
+        C.restore();
+    }
+
+    // the rev plate count, refitted whenever the number changes
+    if (Shown('plate'))
+    {
+        C.fillStyle = S.Ink;
+        DrawInk(C, String(Math.round(Car.Rpm)), "'Michroma'", 128, 30, 1000, 50, 400);
+        if (Car.Limiter > .4)
+        {
+            C.strokeStyle = S.Redline;
+            C.lineWidth = 1;
+            C.strokeRect(986.5, 36.5, 160, 96);
+        }
+    }
+
+    // the readings
+    if (Shown('readings'))
+    {
+        if (Shown('gear'))
+        {
+            C.save();
+            C.fillStyle = Car.Limiter > .4 ? '#ff5a5a' : S.Ink;
+            C.shadowColor = Rgba(S.Ink, .16); C.shadowBlur = 7;
+            DrawInk(C, String(Car.Gear), "'Michroma'", 155, 176, 521, 178, 400);
+            C.restore();
+            C.fillStyle = '#6a6a73';
+            C.font = "400 26px 'Michroma'"; C.textAlign = 'center';
+            C.fillText('GEAR', 598, 371);
+            C.textAlign = 'left';
+        }
+        if (Shown('speed'))
+        {
+            C.fillStyle = S.Metal;
+            const Digits = String(Math.round(Car.Speed)).padStart(3, ' ').slice(-3);
+            [...Digits].forEach((Glyph, Index) =>
+            {
+                if (Glyph === ' ') return;
+                const Column = [884, 972, 1055][Index];
+                const Squeeze = Glyph === '1' ? .76 : Glyph === '0' ? .90 : 1;
+                DrawInk(C, Glyph, "'Michroma'", SizedWidth(Glyph, "'Michroma'", 91, Squeeze), 91, Column, 215, 400);
+            });
+        }
+        if (Shown('odo'))
+        {
+            C.fillStyle = '#9d9da6';
+            C.font = "400 30px 'Michroma'"; C.fillText(Car.Odometer.toFixed(1), 983, 372);
+        }
+    }
+
+    // PRND lamps and the gate pill
+    if (Shown('prnd'))
+    {
+        const Gate = Mode().Gearbox === 'S' || Mode().Gearbox === 'T' ? 'M' : 'D';
+        C.fillStyle = S.Bg;
+        C.fillRect(45, 340, 210, 40);
+        ['P', 'R', 'N', 'D', 'M'].forEach((Letter, Index) =>
+        {
+            if (Letter === Gate)
+            {
+                C.save();
+                C.fillStyle = S.Ink;
+                C.shadowColor = Rgba(S.Ink, .38); C.shadowBlur = 11;
+                C.font = "400 27px 'Michroma'";
+                C.fillText(Letter, 51 + Index * 40, 370);
+                C.restore();
+            }
+            else
+            {
+                C.fillStyle = '#4b4b54';
+                C.font = "400 27px 'Michroma'";
+                C.fillText(Letter, 51 + Index * 40, 370);
+            }
+        });
+    }
+    if (Shown('status')) PaintStatusLine(C);
+
+    // the shift flare, decaying from the moment the gearbox changes
+    if (FlareLevel > 0)
+    {
+        const Flare = C.createRadialGradient(528, 307, 0, 528, 307, 460);
+        Flare.addColorStop(0, Rgba(S.Accent, .22 * FlareLevel));
+        Flare.addColorStop(1, Rgba(S.Accent, 0));
+        C.fillStyle = Flare;
+        C.fillRect(0, 0, Width, Height);
+        FlareLevel = Math.max(0, FlareLevel - .05);
+    }
+    // the finished frame lands on the display in one blit
+    Frame.setTransform(1, 0, 0, 1, 0, 0);
+    Frame.drawImage(WorkCanvas, 0, 0);
+}
+function PaintGatePill(C)
+{
+    const S = Skin();
+    const PX = 296 + 11, PY = 178 + 62, PW = 58, PH = 52;
+    C.save();
+    C.beginPath();
+    C.moveTo(PX + 10, PY); C.lineTo(PX + PW - 7, PY); C.lineTo(PX + PW, PY + 8); C.lineTo(PX + PW, PY + PH - 8);
+    C.lineTo(PX + PW - 9, PY + PH); C.lineTo(PX + 3, PY + PH); C.lineTo(PX, PY + PH - 6); C.lineTo(PX, PY + 6);
+    C.closePath();
+    C.fillStyle = S.Accent;
+    C.shadowColor = Rgba(S.Accent, .3);
+    C.shadowBlur = 9;
+    C.fill();
+    C.shadowBlur = 0;
+    C.clip();
+    C.fillStyle = '#080605';
+    C.fillRect(PX, PY, PW, PH);
+    Weave(C, PX, PY, PW, PH, S.Accent, .6);
+    C.restore();
+    C.save();
+    C.font = "600 32px 'Oxanium'";
+    C.textAlign = 'left';
+    C.textBaseline = 'alphabetic';
+    C.fillStyle = S.Ink;
+    DrawInk(C, Mode().Gearbox, "'Oxanium'", null, 32, PX + 21, PY + 10, 600);
+    C.restore();
+}
+
+function PaintStatusLine(C)
+{
+    const S = Skin();
+    C.save();
+    C.textBaseline = 'alphabetic';
+    C.textAlign = 'left';
+    C.letterSpacing = '0px';
+    C.fillStyle = State.live ? (Car.Brake > .12 ? '#ffb347' : S.Accent) : '#42424a';
+    C.beginPath();
+    C.arc(57, 470, 2.4 + 1.1 * (.5 + .5 * Math.sin(Car.Time * (2 + Car.Rpm / 2500))), 0, Math.PI * 2);
+    C.fill();
+    C.fillStyle = '#a9a9b1';
+    C.font = "400 9.5px 'DM Sans'";
+    C.letterSpacing = '3px';
+    C.fillText(Mode().Name.toUpperCase(), 66, 473);
+    C.fillStyle = '#41414a';
+    C.letterSpacing = '2px';
+    C.font = "400 8.5px 'DM Sans'";
+    C.fillText(State.live ? (Car.Brake > .12 ? 'BRAKE' : Car.Throttle > .5 ? 'ACCEL' : 'COAST') : 'PARKED', 176, 473);
+    C.letterSpacing = '0px';
+    C.fillStyle = '#43434c';
+    C.font = "400 9px 'DM Sans'";
+    C.textAlign = 'center';
+    C.fillText(S.Name.toUpperCase() + ' · ' + S.Note.toUpperCase(), 640, 473);
+    C.textAlign = 'right';
+    C.fillStyle = '#3d3d45';
+    C.fillText('V VIEW · M MODE · P PAUSE · W/S DRIVE', 1148, 473);
+    C.restore();
+}
+
+// Compose the live frame onto the flat viewport canvas and the 3D panel's texture.
+function Compose()
+{
+    // The display buffer is the visible canvas, so there is nothing to blit: the only work left is handing the finished
+    // frame to the 3D panel while that view is the one on screen.
+    if (State.view === '3d') UploadPanel();
+}
+
+//==========================================================================================================================
+//                                                     3D VIEWPORT
+//==========================================================================================================================
+// A real WebGL2 pass: the live cluster frame is uploaded as one texture and laid on the same curved panel a cockpit display
+// uses — 1.4 m of glass on a 2.8 m radius, wrapped 46° around the eye, above a SketcherGrid floor. The surface is lit by the
+// studio rig from SketcherSurface.slang (key light upper left, cool fill, hemispherical ambient, rim), so the numerals pick up
+// the same shading the engine's B-rep surfaces get.
+//==========================================================================================================================
+const PanelVertex = `#version 300 es
+in vec2 Corner;
+uniform mat4 ViewProjection;
+uniform mat4 Model;
+out vec3 World; out vec2 UV; out vec3 Normal;
+void main()
+{
+    // 📝 The display is a 1.4 m sheet of glass wrapped 46° on a 2.8 m radius: Corner is the frame's own −1 … 1 uv, curled
+    //    into the panel's local space, then lifted to eye height and tipped back by Model.
+    const float Half = 0.70;
+    const float Radius = 2.80;
+    const float Height = 0.29;
+    float X = Corner.x * Half;
+    float Theta = X / Radius;
+    vec3 Local = vec3(Radius * sin(Theta), Corner.y * Height, Radius * cos(Theta) - Radius);
+    vec4 Position = Model * vec4(Local, 1.0);
+    World = Position.xyz;
+    UV = vec2(Corner.x * 0.5 + 0.5, 0.5 - Corner.y * 0.5);
+    Normal = normalize(mat3(Model) * vec3(-sin(Theta), 0.0, cos(Theta)));
+    gl_Position = ViewProjection * Position;
+}`;
+const PanelFragment = `#version 300 es
+precision highp float;
+in vec3 World; in vec2 UV; in vec3 Normal;
+uniform sampler2D Cluster;
+uniform float Alpha;
+out vec4 Colour;
+void main()
+{
+    // 📝 SketcherSurface.slang studio rig, evaluated in view space: Key (-0.45, 0.55, 0.70), Fill (0.60, -0.10, 0.80).
+    vec3 View = normalize(vec3(-World.x, -World.y, 3.1 - World.z));
+    vec3 NormalView = normalize(vec3(Normal.x, Normal.y, Normal.z));
+    float Key  = clamp(dot(NormalView, normalize(vec3(-0.45, 0.55, 0.70))), 0.0, 1.0);
+    float Fill = clamp(dot(NormalView, normalize(vec3(0.60, -0.10, 0.80))), 0.0, 1.0);
+    float Sky  = 0.5 + 0.5 * NormalView.y;
+    float Rim  = pow(1.0 - clamp(dot(View, NormalView), 0.0, 1.0), 3.0);
+    vec3 Light = vec3(0.22 + 0.18 * Sky) + vec3(0.62 * Key) + vec3(0.16 * Fill) + vec3(Rim * 0.10);
+    // the glass itself: a dark smoked bezel, then the emissive cluster a shade brighter than the light falling on it
+    vec4 Ink = texture(Cluster, UV);
+    // the bezel: an 8 mm border of smoked glass, its inner edge catching the rim light
+    float Border = min(min(UV.x, 1.0 - UV.x) * 1400.0, min(UV.y, 1.0 - UV.y) * 580.0);
+    vec3 Bezel = vec3(0.020, 0.021, 0.024) * (0.5 + 0.9 * Sky);
+    float BezelEdge = smoothstep(7.0, 9.0, Border) - smoothstep(9.0, 11.0, Border);
+    Bezel += vec3(0.55, 0.60, 0.70) * BezelEdge * (0.06 + 0.22 * Key);
+    float Face = smoothstep(7.0, 10.0, Border);
+    vec3 Glass = vec3(0.010, 0.011, 0.013) * (0.6 + 0.5 * Sky);
+    vec3 Emissive = Ink.rgb * (0.94 + 0.20 * Rim);
+    vec3 Screen = mix(Glass, Emissive, clamp(Ink.a * Alpha, 0.0, 1.0));
+    vec3 Surface = mix(Bezel, Screen * (0.90 + 0.16 * Light), Face);
+    Colour = vec4(Surface + vec3(0.02, 0.025, 0.03) * Rim, 1.0);
+}`;
+const GridVertex = `#version 300 es
+in vec3 P; uniform mat4 ViewProjection; void main() { gl_Position = ViewProjection * vec4(P, 1.0); }`;
+const GridFragment = `#version 300 es
+precision highp float; out vec4 Colour;
+void main() { Colour = vec4(0.62, 0.66, 0.74, 0.30); }`;
+const Panel = {Ready:false};
+function Multiply(A, B)
+{
+    const Out = new Float32Array(16);
+    for (let Row = 0; Row < 4; Row++)
+        for (let Column = 0; Column < 4; Column++)
+        {
+            let Sum = 0;
+            for (let Index = 0; Index < 4; Index++) Sum += A[Index * 4 + Row] * B[Column * 4 + Index];
+            Out[Column * 4 + Row] = Sum;
+        }
+    return Out;
+}
+function Perspective(FovY, Aspect, Near, Far)
+{
+    const F = 1 / Math.tan(FovY / 2);
+    return new Float32Array([F / Aspect, 0, 0, 0, 0, F, 0, 0, 0, 0, (Far + Near) / (Near - Far), -1, 0, 0, (2 * Far * Near) / (Near - Far), 0]);
+}
+function LookAt(Eye, Target, Up)
+{
+    const Sub = (A, B) => [A[0] - B[0], A[1] - B[1], A[2] - B[2]];
+    const Cross = (A, B) => [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]];
+    const Norm = (A) => { const L = Math.hypot(...A) || 1; return [A[0] / L, A[1] / L, A[2] / L]; };
+    const Z = Norm(Sub(Eye, Target));
+    const X = Norm(Cross(Up, Z));
+    const Y = Cross(Z, X);
+    return new Float32Array([X[0], Y[0], Z[0], 0, X[1], Y[1], Z[1], 0, X[2], Y[2], Z[2], 0, -Cross(X, Eye)[0] * X[0] - X[1] * Eye[1] - X[2] * Eye[2], -Y[0] * Eye[0] - Y[1] * Eye[1] - Y[2] * Eye[2], -Z[0] * Eye[0] - Z[1] * Eye[1] - Z[2] * Eye[2], 1]);
+}
+function Translate(X, Y, Z) { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, X, Y, Z, 1]); }
+function RotateX(Angle) { const C = Math.cos(Angle), S = Math.sin(Angle); return new Float32Array([1, 0, 0, 0, 0, C, S, 0, 0, -S, C, 0, 0, 0, 0, 1]); }
+
+function BuildPanel()
+{
+    const Canvas = Query('#Stage3D');
+    const Gl = Canvas.getContext('webgl2', {antialias:true, alpha:false, preserveDrawingBuffer:true});
+    if (!Gl) { Panel.Ready = false; return; }
+    const Compile = (Vertex, Fragment) =>
+    {
+        const Make = (Type, Source) =>
+        {
+            const Shader = Gl.createShader(Type);
+            Gl.shaderSource(Shader, Source);
+            Gl.compileShader(Shader);
+            if (!Gl.getShaderParameter(Shader, Gl.COMPILE_STATUS)) throw new Error(Gl.getShaderInfoLog(Shader) || 'shader');
+            return Shader;
+        };
+        const Program = Gl.createProgram();
+        Gl.attachShader(Program, Make(Gl.VERTEX_SHADER, Vertex));
+        Gl.attachShader(Program, Make(Gl.FRAGMENT_SHADER, Fragment));
+        Gl.linkProgram(Program);
+        if (!Gl.getProgramParameter(Program, Gl.LINK_STATUS)) throw new Error(Gl.getProgramInfoLog(Program) || 'link');
+        return Program;
+    };
+    try
+    {
+        Panel.Panel = Compile(PanelVertex, PanelFragment);
+        Panel.Grid = Compile(GridVertex, GridFragment);
+    }
+    catch (Error) { Panel.Ready = false; console.warn(Error.message); return; }
+    // the panel: Corner is the cluster's uv −1 … 1, displaced onto the display's curve in the vertex shader's model matrix
+    Panel.Quad = Gl.createBuffer();
+    Gl.bindBuffer(Gl.ARRAY_BUFFER, Panel.Quad);
+    Gl.bufferData(Gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), Gl.STATIC_DRAW);
+    // the floor grid: 21 lines each way at 0.25 m, the analytic decades of SketcherGrid.slang at this camera
+    const Lines = [];
+    for (let Index = -10; Index <= 10; Index++)
+    {
+        Lines.push(Index * .25, 0, -2.5, Index * .25, 0, 2.5);
+        Lines.push(-2.5, 0, Index * .25, 2.5, 0, Index * .25);
+    }
+    Panel.Lines = Gl.createBuffer();
+    Gl.bindBuffer(Gl.ARRAY_BUFFER, Panel.Lines);
+    Gl.bufferData(Gl.ARRAY_BUFFER, new Float32Array(Lines), Gl.STATIC_DRAW);
+    Panel.Texture = Gl.createTexture();
+    Gl.bindTexture(Gl.TEXTURE_2D, Panel.Texture);
+    Gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MIN_FILTER, Gl.LINEAR);
+    Gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_MAG_FILTER, Gl.LINEAR);
+    Gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_S, Gl.CLAMP_TO_EDGE);
+    Gl.texParameteri(Gl.TEXTURE_2D, Gl.TEXTURE_WRAP_T, Gl.CLAMP_TO_EDGE);
+    Panel.Ready = true;
+    Panel.Gl = Gl;
+    Panel.Uploaded = false;
+}
+function UploadPanel()
+{
+    if (!Panel.Ready) return;
+    const Gl = Panel.Gl;
+    Gl.bindTexture(Gl.TEXTURE_2D, Panel.Texture);
+    Gl.pixelStorei(Gl.UNPACK_FLIP_Y_WEBGL, false);
+    Gl.texImage2D(Gl.TEXTURE_2D, 0, Gl.RGBA, Gl.RGBA, Gl.UNSIGNED_BYTE, FrameCanvas);
+    Panel.Uploaded = true;
+}
+function DrawPanel()
+{
+    if (!Panel.Ready || !Panel.Uploaded) return;
+    const Gl = Panel.Gl, Canvas = Query('#Stage3D');
+    const Ratio = Math.min(2, window.devicePixelRatio || 1);
+    const PixelWidth = Math.max(1, Math.round(Canvas.clientWidth * Ratio));
+    const PixelHeight = Math.max(1, Math.round(Canvas.clientHeight * Ratio));
+    if (Canvas.width !== PixelWidth || Canvas.height !== PixelHeight) { Canvas.width = PixelWidth; Canvas.height = PixelHeight; }
+    Gl.viewport(0, 0, Canvas.width, Canvas.height);
+    Gl.clearColor(.004, .004, .005, 1);
+    Gl.clear(Gl.COLOR_BUFFER_BIT | Gl.DEPTH_BUFFER_BIT);
+    Gl.enable(Gl.DEPTH_TEST);
+    Gl.enable(Gl.BLEND);
+    Gl.blendFunc(Gl.SRC_ALPHA, Gl.ONE_MINUS_SRC_ALPHA);
+    const Camera = State.camera;
+    const Eye = [Math.sin(Camera.Yaw) * Camera.Distance, .30 + Math.sin(Camera.Pitch) * Camera.Distance, Math.cos(Camera.Yaw) * Camera.Distance];
+    const Projection = Perspective(48 * Math.PI / 180, Canvas.width / Canvas.height, .05, 50);
+    const View = LookAt(Eye, [0, .20, 0], [0, 1, 0]);
+    // the floor, in the pass order the Sketcher viewport uses: grid first, then the surfaces over it
+    Gl.useProgram(Panel.Grid);
+    Gl.uniformMatrix4fv(Gl.getUniformLocation(Panel.Grid, 'ViewProjection'), false, Multiply(Projection, View));
+    const PositionSlot = Gl.getAttribLocation(Panel.Grid, 'P');
+    Gl.bindBuffer(Gl.ARRAY_BUFFER, Panel.Lines);
+    Gl.enableVertexAttribArray(PositionSlot);
+    Gl.vertexAttribPointer(PositionSlot, 3, Gl.FLOAT, false, 0, 0);
+    Gl.drawArrays(Gl.LINES, 0, 42);
+    // the panel
+    Gl.useProgram(Panel.Panel);
+    Gl.uniformMatrix4fv(Gl.getUniformLocation(Panel.Panel, 'ViewProjection'), false, Multiply(Projection, View));
+    Gl.uniformMatrix4fv(Gl.getUniformLocation(Panel.Panel, 'Model'), false, Multiply(Translate(0, .18, 0), RotateX(-.16)));
+    Gl.uniform1f(Gl.getUniformLocation(Panel.Panel, 'Alpha'), 1);
+    Gl.activeTexture(Gl.TEXTURE0);
+    Gl.bindTexture(Gl.TEXTURE_2D, Panel.Texture);
+    Gl.uniform1i(Gl.getUniformLocation(Panel.Panel, 'Cluster'), 0);
+    const CornerSlot = Gl.getAttribLocation(Panel.Panel, 'Corner');
+    Gl.bindBuffer(Gl.ARRAY_BUFFER, Panel.Quad);
+    Gl.enableVertexAttribArray(CornerSlot);
+    Gl.vertexAttribPointer(CornerSlot, 2, Gl.FLOAT, false, 0, 0);
+    Gl.drawArrays(Gl.TRIANGLES, 0, 6);
+}
+
+//==========================================================================================================================
+//                                                     INSPECTOR
+//==========================================================================================================================
+// Every outliner row opens a card stack, the way the editor's generic inspector does: identity, properties, readouts, and the
+// .slang program that draws it. Readouts marked data-live are refreshed from the model each frame.
+//==========================================================================================================================
+const Escape = (Text) => String(Text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const SourceOf = (Path) => Query(`script[data-path="${Path}"]`)?.textContent || '';
+const Passes3 =
+[
+    {Token:'band',   Name:'Band',   File:'Engine/Shaders/Sketcher/SketcherCadStroke.slang',  Entry:'CadStrokeCoverage', Note:'dot weave', Match:/CadStrokeCoverage|smoothstep\(Inner, Outer/},
+    {Token:'stroke', Name:'Stroke', File:'Engine/Shaders/Sketcher/SketcherCadStroke.slang',  Entry:'ExpandCadStroke',   Note:'six-corner quad', Match:/ExpandCadStroke|Corners\[6\]|Perpendicular/},
+    {Token:'ramp',   Name:'Ramp',   File:'Engine/Shaders/Colour/ColourRampSampling.slang',   Entry:'SampleColourRampLut64', Note:'oklab mix', Match:/SampleColourRampLut64|ConvertLinearSrgbToOklab|InterpolationSpace/}
+];
+const SourceCard = (Token) =>
+{
+    const Pass = Passes3.find((Each) => Each.Token === Token) || Passes3[0];
+    const Node = Query(`script[data-path="${Pass.File}"]`);
+    const Lines = SourceOf(Pass.File).split('\n');
+    const Highlight = new RegExp(Pass.Match.source);
+    // one program, a window around the entry point: the line the engine draws this part with is marked.
+    const Hits = Lines.map((Line, Index) => Highlight.test(Line) ? Index : -1).filter((Index) => Index >= 0);
+    const Centre = Hits.length ? Hits[Math.min(1, Hits.length - 1)] : 20;
+    const From = Math.max(0, Centre - 12), To = Math.min(Lines.length, Centre + 26);
+    const Tint = (Line) =>
+    {
+        let Out = Escape(Line);
+        Out = Out.replace(/(\/\/.*)$/, '<span class="c">$1</span>');
+        Out = Out.replace(/\b(float[2-4]?x?[2-4]?|uint[2-4]?|bool|void|struct|inout|static|const|if|else|return|public|column_major|float|uint)\b/g, '<span class="t">$1</span>');
+        Out = Out.replace(/(\b[A-Z][A-Za-z0-9]+)(\s*\()/g, '<span class="f">$1</span>$2');
+        return Out;
+    };
+    return `
+    <div class="generic-card">
+        <h3>Shader source <span>${Pass.Name.toUpperCase()}</span></h3>
+        <p class="asset-note"><b>${Escape(Pass.File)}</b> · ${Node?.dataset.sha || ''} · ${Node?.dataset.lines || Lines.length} lines · engine source, verbatim</p>
+        <pre class="source"><code>${Lines.slice(From, To).map((Line, Index) => `<i${Highlight.test(Line) ? ' data-hit' : ''}><em>${String(From + Index + 1).padStart(4, ' ')}</em>  ${Tint(Line)}</i>`).join('')}</code></pre>
+        <p class="slice-note">Entry <b>${Pass.Entry}</b> — highlighted. The viewport runs this pass for the parts selected here: ${Pass.Note}.</p>
+    </div>`;
+};
+const Readout = (Label, Value, Live = null, ClassName = '') =>
+    `<div class="readout"><span>${Label}</span><output${Live ? ` data-live="${Live}"` : ''} class="${ClassName}">${Value}</output></div>`;
+const Range = (Label, Id, Min, Max, Value, Step = 1) =>
+    `<div class="field"><span>${Label}</span><input type="range" id="${Id}" min="${Min}" max="${Max}" step="${Step}" value="${Value}" style="--fill:${Math.round((Value - Min) / (Max - Min) * 100)}%"><output data-for="${Id}">${Value}</output></div>`;
+const Toggle = (Label, Id, On) =>
+    `<div class="field"><span>${Label}</span><button id="${Id}" aria-pressed="${On}" style="min-height:24px;font-size:9px;padding:2px 10px;border-radius:12px">${On ? 'ON' : 'OFF'}</button></div>`;
+
+function SliceCard()
+{
+    // The inspector plots the active pass' coverage profile — the exact curve that decides a stroke pixel's alpha.
+    const Pipeline = State.pipeline, Points = [];
+    for (let Index = 0; Index <= 60; Index++)
+    {
+        const D = Index / 60 * 2.6;
+        const Value = Math.min(1, Math.max(0, Passes.Profile(Pipeline, D)));
+        Points.push(`${20 + D / 2.6 * 200} ${86 - Value * 62}`);
+    }
+    const Name = Passes3.find((Pass) => Pass.Token === Pipeline)?.Name || 'Band';
+    return `
+    <div class="generic-card">
+        <h3>Coverage slice <span>${Name}</span></h3>
+        <svg class="slice-preview" viewBox="0 0 240 100" role="img" aria-label="Coverage profile of the ${Name} pass">
+            <rect x="20" y="18" width="200" height="70" fill="#0d0d0d" stroke="#ffffff0a"/>
+            <path d="M20 86 H220" stroke="#2a2a2a"/>
+            <path d="M${Points.join(' L')}" fill="none" stroke="#d8a355" stroke-width="1.6"/>
+            <text x="20" y="97" fill="#6a6a6a" font-size="7">|d| 0</text>
+            <text x="196" y="97" fill="#6a6a6a" font-size="7">2.6 px</text>
+            <text x="24" y="14" fill="#8a8a8a" font-size="7">alpha 1</text>
+        </svg>
+        <p class="slice-note">Coverage of a pixel by distance from the centre line, sampled the way the pass does. The same curve inks every rail, bay crest, weave dot and the needle.</p>
+    </div>`;
+}
+function InspectorFor(Id)
+{
+    const Node = NodeOf(Id) || Nodes[0];
+    const S = Skin();
+    const BayIndex = {bay45:0, bay56:1, bay67:2, bay78:3}[Id];
+    const Group = Node.Depth === 0 ? 'Cluster' : (Nodes.find((Each) => Each.Id === Node.Parent?.Id)?.Name || 'Rev Rail');
+    const Head = (Eyebrow) => `
+        <div class="inspector-heading">
+            <div class="breadcrumbs">Cluster / Rev Rail${Node.Depth ? ' / ' + Escape(Group) : ''}</div>
+            <h1>${Escape(Node.Name)}</h1>
+            <p class="eyebrow">${Eyebrow}</p>
+        </div>`;
+    const Body = [];
+
+    if (Id === 'hero')
+    {
+        Body.push(`
+        <div class="generic-card">
+            <div class="ident">
+                <div>
+                    <input value="Rev Rail" aria-label="Object name">
+                    <p>Cluster · RPM · 1200 × 496</p>
+                </div>
+                <button aria-label="More" title="More">···</button>
+            </div>
+            <div class="instance-tags" id="SkinTags">${Object.entries(Skins).map(([Token, Each]) => `<button data-skin="${Token}" aria-pressed="${Token === State.skin}">${Each.Name}</button>`).join('')}</div>
+            <div class="instance-tags" id="ModeTags">${Modes.map((Each, Index) => `<button data-mode="${Index}" aria-pressed="${Index === State.mode}">${Each.Name}</button>`).join('')}</div>
+        </div>
+        <div class="generic-card">
+            <h3>Live readouts <span>vehicle model</span></h3>
+            ${Readout('Engine speed', '', 'rpm', 'hot')}
+            ${Readout('Share of limit', '', 'share')}
+            ${Readout('Needle', '', 'needle')}
+            ${Readout('Lit bays', '', 'lit')}
+            ${Readout('Road speed', '', 'speed')}
+            ${Readout('Gear', '', 'gear')}
+            ${Readout('Redline', '', 'redline')}
+        </div>
+        <div class="generic-card">
+            <h3>Ink passes <span>3 programs</span></h3>
+            ${Passes3.map((Pass) => `<div class="readout"><span>${Pass.Name} · <b style="font-weight:400;color:#8a8a8a">${Pass.Entry}</b></span><output>${Pass.Note}</output></div>`).join('')}
+            ${Readout('Draw time', '', 'draw')}
+            ${Readout('Ink coverage', '', 'coverage')}
+            ${Readout('Layers', '', 'layers')}
+        </div>
+        ${SliceCard()}
+        ${SourceCard('band')}`);
+    }
+    else if (Id === 'rail')
+    {
+        Body.push(`
+        <div class="generic-card">
+            <h3>Rail</h3>
+            ${Readout('Bays', '4 · 4 000 → 8 000 rpm')}
+            ${Readout('Walks', '382 · 568 · 758 · 948 · 1145')}
+            ${Range('Crest', 'RailCrest', 30, 60, Rail.Crest)}
+            ${Range('Floor', 'RailFloor', 96, 160, Rail.Floor)}
+            ${Range('Bay gap', 'RailGap', 0, 24, Rail.Gap)}
+        </div>
+        <div class="generic-card">
+            <h3>State <span>bays reached</span></h3>
+            ${Readout('Revs', '', 'rpm', 'hot')}
+            ${Readout('Current bay', '', 'bay')}
+            ${Readout('Needle x', '', 'needle')}
+        </div>
+        ${SourceCard('band')}`);
+    }
+    else if (BayIndex !== undefined)
+    {
+        const From = 4 + BayIndex;
+        Body.push(`
+        <div class="generic-card">
+            <h3>Bay <span>${From} 000 – ${From + 1} 000 rpm</span></h3>
+            ${Readout('Walk', `${Rail.Walks[BayIndex]} → ${Rail.Walks[BayIndex + 1]}`)}
+            ${Readout('Width', `${Rail.Walks[BayIndex + 1] - Rail.Walks[BayIndex]} px`)}
+            ${Readout('Number', `${Rail.Numbers[BayIndex]}`)}
+            ${Readout('State', '', 'baystate', 'hot')}
+            ${Range('Weave', `BayWeave${BayIndex}`, 0, 60, railWeave[BayIndex] * 100)}
+        </div>
+        <div class="generic-card">
+            <h3>Ink <span>CadStrokeCoverage</span></h3>
+            ${Readout('Crest + floor', '1.5 px, 1.5 × 6 px returns')}
+            ${Readout('Walk', '1 px hairline')}
+            ${Readout('Weave', '3 × 3 dot lattice')}
+            ${Readout('Lit weave', '', 'lit')}
+        </div>
+        ${SourceCard('band')}`);
+    }
+    else if (Id === 'arc' || Id === 'arcBand')
+    {
+        Body.push(`
+        <div class="generic-card">
+            <h3>${Id === 'arc' ? 'Rails' : 'Weave band'}</h3>
+            ${Id === 'arc' ? `
+                ${Readout('Crest', '-32 364 → 382 37')}
+                ${Readout('Floor', '-32 400 → 382 123')}
+                ${Range('Dash', 'ArcDash', 20, 140, Arc.Dash)}
+                ${Range('Gap', 'ArcGap', 2, 40, Arc.Gap)}
+                ${Readout('Warm run', '', 'share')}` : `
+                ${Readout('Band', 'M 200 232 C 260 170 320 100 382 37')}
+                ${Range('Fade from', 'BandFade', 0, 600, Band.Fade)}
+                ${Readout('Fade span', '150 → 1180 px')}
+                ${Readout('Fill', '3 × 3 dot lattice at bandFade')}`}
+        </div>
+        ${SourceCard('stroke')}`);
+    }
+    else if (Id === 'needle')
+    {
+        Body.push(`
+        <div class="generic-card">
+            <h3>Needle</h3>
+            ${Readout('Width', `${Needle.Width} px · 96 px tall`)}
+            ${Readout('Bloom', `${Needle.Bloom} px`)}
+            ${Range('Width', 'NeedleWidth', 2, 10, Needle.Width)}
+            ${Range('Bloom', 'NeedleBloom', 0, 40, Needle.Bloom)}
+            ${Readout('Position', '', 'needle')}
+        </div>
+        ${SourceCard('stroke')}`);
+    }
+    else if (Id === 'plate')
+    {
+        Body.push(`
+        <div class="generic-card">
+            <h3>Rev plate</h3>
+            ${Readout('Box', '159 × 95 at 987, 37')}
+            ${Readout('Count ink', '128 × 30 at 13, 13')}
+            ${Readout('Count', '', 'rpm', 'hot')}
+            ${Readout('Unit', 'RPM · Michroma 21')}
+            ${Range('Border', 'PlateBorder', 20, 100, Plate.Border * 100)}
+            ${Readout('Weave', '3 × 3 · red at .24')}
+        </div>
+        ${SourceCard('ramp')}`);
+    }
+    else if (Id === 'gear' || Id === 'speed' || Id === 'odo' || Id === 'readings')
+    {
+        const Boxes = Id === 'gear' ? [['Gear', '155 × 176 ink at 521, 178']] : Id === 'speed' ? [['Digit 1', '61 × 91 ink at 884, 215'], ['Digit 2', '61 × 91 ink at 972, 215'], ['Digit 3', '87 × 91 ink at 1055, 215']] : Id === 'odo' ? [['Odometer', '30 px Michroma at 983, 346'], ['Unit', '28 px at 1104, 352']] : [['Gear', '155 × 176 at 521, 178'], ['Speed', '91 px on an 88 px pitch'], ['Odometer', '248.7 mi · Michroma 30']];
+        Body.push(`
+        <div class="generic-card">
+            <h3>Ink boxes <span>measured</span></h3>
+            ${Boxes.map(([Label, Value]) => Readout(Label, Value)).join('')}
+            ${Readout('Face', 'Michroma 400 · fitted')}
+            ${Readout('Stroke', '0 — the ink box is the box')}
+        </div>
+        <div class="generic-card">
+            <h3>Live</h3>
+            ${Readout('Gear', '', 'gear')}
+            ${Readout('Speed', '', 'speed')}
+            ${Readout('Odometer', '', 'odometer')}
+        </div>`);
+    }
+    else if (Id === 'gate')
+    {
+        Body.push(`
+        <div class="generic-card">
+            <h3>Shift gate</h3>
+            ${Readout('Ovals', '2 × ellipse 17 × 31')}
+            ${Readout('Pill', '58 × 52 · chamfered octagon')}
+            ${Readout('Key', '', 'keycap')}
+            ${Readout('Mode', '', 'mode')}
+        </div>`);
+    }
+    else if (Id === 'prnd' || Id === 'status' || Id === 'furniture' || Id === 'needleGap')
+    {
+        Body.push(`
+        <div class="generic-card">
+            <h3>${Escape(Node.Name)}</h3>
+            ${Id === 'prnd' ? Readout('Lamps', 'P R N D M · 27 px Michroma on a 40 px pitch') : ''}
+            ${Id === 'prnd' ? Readout('Gate', '', 'keycap') : ''}
+            ${Id === 'status' ? Readout('Mode', '', 'mode') : ''}
+            ${Id === 'status' ? Readout('Drive state', '', 'drive') : ''}
+            ${Id === 'furniture' ? Readout('Leaders', 'dotted 9 × 3 · 145 / 424 px') : ''}
+            ${Id === 'furniture' ? Readout('Captions', 'Michroma 27 / 26') : ''}
+            ${Id === 'needleGap' ? Range('Flare', 'FlareGain', 0, 100, Flare.Gain * 100) : ''}
+            ${Readout('Visible', '', 'visible')}
+        </div>`);
+    }
+    else
+    {
+        Body.push(`
+        <div class="generic-card">
+            <h3>${Escape(Node.Name)}</h3>
+            ${Readout('Type', Node.Meta)}
+            ${Readout('Visible', '', 'visible')}
+        </div>`);
+    }
+
+    // Every node keeps its visibility switch and its place in the draw order, as the outliner does.
+    Body.push(`
+    <div class="generic-card">
+        <h3>Object <span>${Node.Depth ? 'child' : 'root'}</span></h3>
+        <div class="readout"><span>Visible</span><button id="InspectorVisible" aria-pressed="${!State.hidden.has(Node.Id)}" style="min-height:24px;font-size:9px;padding:2px 10px;border-radius:12px">${State.hidden.has(Node.Id) ? 'HIDDEN' : 'VISIBLE'}</button></div>
+        ${Readout('Metadata', Escape(Node.Meta))}
+        ${Readout('Bounds', (() => { const Box = Bounds[Node.Id] || Bounds[Node.Parent?.Id]; return Box ? `${Box[2]} × ${Box[3]} at ${Box[0]}, ${Box[1]}` : 'whole cluster'; })())}
+    </div>`);
+
+    return `
+        ${Head(Node.Meta)}
+        ${Body.join('')}`;
+}
+
+//==========================================================================================================================
+//                                                     WORKSPACE
+//==========================================================================================================================
+function OutlinerRows()
+{
+    const QueryText = State.query.trim().toLowerCase();
+    const Filtered = Nodes.filter((Node) => !QueryText || (Node.Name + ' ' + Node.Meta).toLowerCase().includes(QueryText));
+    return Filtered;
+}
+function RowIcon(Node)
+{
+    const Glyphs =
+    {
+        gauge:  '<path d="M3 17a9 9 0 0 1 18 0"/><path d="M3 17h3M18 17h3M12 8v2"/><path d="M6.5 12.6 8 14M17.5 12.6 16 14"/>',
+        bays:   '<rect x="3" y="6" width="18" height="10" rx="1"/><path d="M9 6v10M15 6v10"/>',
+        bay:    '<rect x="4" y="6" width="16" height="10" rx="1"/>',
+        arc:    '<path d="M3 18C6 10 12 6 21 6"/>',
+        weave:  '<rect x="3" y="3" width="18" height="18" rx="2" stroke-dasharray="1 3"/>',
+        needle: '<path d="M12 3v14"/><path d="M9.5 21h5"/>',
+        plate:  '<rect x="3" y="6" width="18" height="10" rx="1" stroke-dasharray="2 2"/>',
+        flare:  '<circle cx="12" cy="12" r="7" stroke-dasharray="2 3"/>',
+        readout:'<path d="M4 7h16M4 12h16M4 17h10"/>',
+        gear:   '<path d="M6.5 5.5A7 7 0 1 0 15 18"/><path d="M12 12h6"/>',
+        speed:  '<path d="M4 17c1-8 5-11 8-11s7 3 8 11"/><path d="M12 12l4-3"/>',
+        odo:    '<rect x="4" y="7" width="16" height="10" rx="2"/><path d="M8 11v2M12 11v2M16 11v2"/>',
+        gate:   '<ellipse cx="12" cy="9" rx="3.5" ry="5"/><ellipse cx="12" cy="17" rx="3" ry="3.5"/>',
+        prnd:   '<path d="M3 8h4v8H3z"/><path d="M10 8h3a4 4 0 0 1 0 8h-3z"/><path d="M17 8l3 8"/>',
+        fuel:   '<path d="M4 19V5h8v14"/><path d="M4 12h8"/><path d="M12 9h3a3 3 0 0 1 3 3v5"/>',
+        status: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/>',
+        leader: '<path d="M3 12h18" stroke-dasharray="1 3"/>'
+    };
+    return `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${Glyphs[Node.Icon] || Glyphs.readout}</svg>`;
+}
+const StatusBadge = (Status) => `<span class="row-status ${Status}" title="${Status === 'ok' ? 'Constructed' : Status === 'caution' ? 'Above the redline' : 'Missing'}">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4"/><path d="${Status === 'ok' ? 'M5.4 8.2 7.2 10 10.8 6.2' : 'M8 5.2v4.2M8 11.2v.1'}"/></svg></span>`;
+function RenderOutliner()
+{
+    const Rows = OutlinerRows();
+    Query('#Rows').innerHTML = Rows.map((Node) =>
+    {
+        const HasChildren = Nodes.some((Each) => Each.Parent === Node);
+        const Collapsed = State.collapsed.has(Node.Id);
+        const Hidden = State.hidden.has(Node.Id);
+        return `<div class="outliner-row ${State.selected === Node.Id ? 'selected' : ''} ${Hidden ? 'hidden-row' : ''}" role="treeitem"
+            data-row="${Node.Id}" aria-selected="${State.selected === Node.Id}" tabindex="0" style="--depth:${Node.Depth}">
+            <button class="row-disclosure ${HasChildren ? '' : 'empty'}" aria-label="Expand ${Escape(Node.Name)}" ${Collapsed ? 'style="transform:rotate(-90deg)"' : ''}>
+                <svg viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3.5 4.5 6 7l2.5-2.5"/></svg>
+            </button>
+            ${RowIcon(Node)}
+            <div class="row-identity"><span class="row-name">${Escape(Node.Name)}</span><small title="${Escape(Node.Meta)}">${Escape(Node.Meta)}</small></div>
+            ${StatusBadge(Node.Status || 'ok')}
+            <button class="visibility" aria-label="Toggle ${Escape(Node.Name)} visibility" title="Visibility">
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M1.5 8S4 4 8 4s6.5 4 6.5 4-2.5 4-6.5 4-6.5-4-6.5-4Z"/><circle cx="8" cy="8" r="1.7"/></svg>
+            </button>
+        </div>`;
+    }).join('') || `<p class="empty-results">No matching objects</p>`;
+    Query('#OutlinerCount').textContent = `${Rows.length} nodes`;
+    Query('#VisibleCount').textContent = String(Nodes.filter((Node) => !State.hidden.has(Node.Id)).length);
+    Query('#HiddenCount').textContent = String(State.hidden.size);
+    Query('#Chips').innerHTML = State.filters.map((Label) => `<button data-chip="${Label}">${Label} ×</button>`).join('');
+}
+function SelectRow(Id)
+{
+    State.selected = Id;
+    RenderOutliner();
+    RenderInspector();
+}
+function ToggleHidden(Id)
+{
+    if (State.hidden.has(Id)) State.hidden.delete(Id); else State.hidden.add(Id);
+    RenderOutliner();
+    RenderInspector();
+    PaintStatic();
+    PaintLive();
+    Compose();
+}
+function RenderInspector()
+{
+    Query('#Inspector').innerHTML = InspectorFor(State.selected);
+    BindInspector();
+    Query('#InspectorScroll').scrollTop = 0;
+    const Node = NodeOf(State.selected);
+    Query('#InspectorFootLeft').textContent = `Cluster · ${Node.Name}`;
+    Query('#InspectorFootRight').textContent = `${Node.Depth ? 'Child' : 'Root'} · HTML preview`;
+}
+function BindInspector()
+{
+    const Panel = Query('#Inspector');
+    Panel.querySelectorAll('[data-skin]').forEach((Button) => Button.addEventListener('click', () => ApplySkin(Button.dataset.skin)));
+    Panel.querySelectorAll('[data-mode]').forEach((Button) => Button.addEventListener('click', () => ApplyMode(Number(Button.dataset.mode))));
+    const VisibleButton = Panel.querySelector('#InspectorVisible');
+    if (VisibleButton) VisibleButton.addEventListener('click', () => ToggleHidden(State.selected));
+    const Slider = (Id, Apply) =>
+    {
+        const Input = Panel.querySelector('#' + Id);
+        if (!Input) return;
+        const Output = Panel.querySelector(`output[data-for="${Id}"]`);
+        Input.addEventListener('input', () =>
+        {
+            const Value = Number(Input.value);
+            Input.style.setProperty('--fill', `${Math.round((Value - Input.min) / (Input.max - Input.min) * 100)}%`);
+            if (Output) Output.textContent = Value;
+            Apply(Value);
+            StaticDirty = true; BandDirty = true;
+            PaintStatic(); PaintLive(); Compose();
+        });
+    };
+    Slider('RailCrest', (Value) => { Rail.Crest = Value; });
+    Slider('RailFloor', (Value) => { Rail.Floor = Value; });
+    Slider('RailGap', (Value) => { Rail.Gap = Value; });
+    Slider('BayWeave0', (Value) => { railWeave[0] = Value / 100; });
+    Slider('BayWeave1', (Value) => { railWeave[1] = Value / 100; });
+    Slider('BayWeave2', (Value) => { railWeave[2] = Value / 100; });
+    Slider('BayWeave3', (Value) => { railWeave[3] = Value / 100; });
+    Slider('ArcDash', (Value) => { Arc.Dash = Value; });
+    Slider('ArcGap', (Value) => { Arc.Gap = Value; });
+    Slider('BandFade', (Value) => { Band.Fade = Value; });
+    Slider('NeedleWidth', (Value) => { Needle.Width = Value; });
+    Slider('NeedleBloom', (Value) => { Needle.Bloom = Value; });
+    Slider('PlateBorder', (Value) => { Plate.Border = Value / 100; });
+    Slider('FlareGain', (Value) => { Flare.Gain = Value / 100; });
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Live readouts in the inspector, refreshed from the model. The same paint values feed the viewport's tag and footer.
+//--------------------------------------------------------------------------------------------------------------------------
+function LiveReadout()
+{
+    const S = Skin();
+    const Revs = Car.Rpm / 1000;
+    const Share = Car.Rpm / Mode().Limit;
+    const Values =
+    {
+        rpm: `${Math.round(Car.Rpm)} rpm`, share: `${(Share * 100).toFixed(1)} %`,
+        needle: parseFloat(Query('#AxisGizmo') ? (NeedleX() ?? 0).toFixed(0) : 0) + ' px',
+        lit: String([0, 1, 2, 3].filter((Index) => Revs >= 4 + Index).length),
+        speed: `${Math.round(Car.Speed)} mph`, gear: String(Car.Gear),
+        redline: `${Mode().Redline} · limit ${Mode().Limit}`,
+        draw: `${State.paint.toFixed(2)} ms · ${State.fps.toFixed(0)} fps`,
+        coverage: `${(State.coverage * 100).toFixed(1)} % of 595 200 px`,
+        layers: '3 · arc · bays · readings',
+        bay: Revs >= 4 && Revs < 8 ? String(Math.floor(Revs)) : '—',
+        baystate: Revs >= 4 + (State.selected === 'bay78' ? 3 : 0) ? 'reached' : 'ahead',
+        odometer: `${Car.Odometer.toFixed(1)} mi`,
+        keycap: Mode().Gearbox, mode: Mode().Name, drive: State.live ? (Car.Brake > .12 ? 'brake' : Car.Throttle > .5 ? 'accel' : 'coast') : 'parked',
+        visible: State.hidden.has(State.selected) ? 'hidden' : 'visible'
+    };
+    QueryAll('#Inspector [data-live]').forEach((Output) =>
+    {
+        const Value = Values[Output.dataset.live];
+        if (Value !== undefined && Output.textContent !== Value) Output.textContent = Value;
+    });
+}
+function NeedleX()
+{
+    const Revs = Car.Rpm / 1000;
+    for (let Index = 0; Index < 4; Index++)
+    {
+        const From = 4 + Index;
+        if (Revs >= From && Revs < From + 1) return Math.min(980, Rail.Walks[Index] + Math.min(1, Revs - From) * (Rail.Walks[Index + 1] - Rail.Walks[Index]) - 2);
+    }
+    return null;
+}
+
+//==========================================================================================================================
+//                                                     VIEWPORT CONTROL
+//==========================================================================================================================
+function FitSlot()
+{
+    // The cluster keeps its 1200 × 496 geometry and scales to the viewport, the way a display is driven at native resolution.
+    const Scene = Query('#Scene');
+    const Room = {Width: Scene.clientWidth - 24, Height: Scene.clientHeight - 24};
+    const Scale = Math.max(.05, Math.min(Room.Width / Width, Room.Height / Height));
+    Query('#slot').style.transform = `translate(-50%, -50%) scale(${Scale})`;
+    Query('#slot').dataset.scale = String(Scale);
+}
+function ApplySkin(Token)
+{
+    if (!Skins[Token]) return;
+    State.skin = Token;
+    document.documentElement.dataset.skin = Token;
+    Query('#Skin').value = Token;
+    Query('#slot').dataset.skin = Token;
+    RenderOutliner();
+    StaticDirty = true; BandDirty = true;
+    PaintStatic();
+    PaintLive();
+    Compose();
+    if (State.selected === 'hero') RenderInspector(); else BindInspector();
+    UpdateChrome();
+}
+function ApplyMode(Index)
+{
+    State.mode = ((Index % Modes.length) + Modes.length) % Modes.length;
+    Query('#Mode').value = String(State.mode);
+    PaintStatic();
+    PaintLive();
+    Compose();
+    if (State.selected === 'hero') RenderInspector(); else BindInspector();
+    UpdateChrome();
+}
+function ApplyView(View)
+{
+    State.view = View;
+    Query('#Scene').dataset.view = View;
+    Query('#View2D').setAttribute('aria-pressed', String(View === '2d'));
+    Query('#View3D').setAttribute('aria-pressed', String(View === '3d'));
+    Query('#stage2d').hidden = View === '3d';
+    Query('#stage3d').hidden = View !== '3d';
+    if (View === '3d') { BuildPanelIfNeeded(); DrawPanel(); }
+    else FitSlot();
+    UpdateChrome();
+}
+function BuildPanelIfNeeded()
+{
+    if (!Panel.Built) { BuildPanel(); Panel.Built = true; }
+}
+function ApplyPipeline(Token)
+{
+    State.pipeline = Token;
+    Query('#Scene').dataset.pipeline = Token;
+    Query('#Pipeline').value = Token;
+    PaintLive();
+    Compose();
+    UpdateChrome();
+    if (State.selected === 'hero' || State.selected === 'rail' || NodeOf(State.selected)?.Paint === 'bay') RenderInspector(); else BindInspector();
+}
+function UpdateChrome()
+{
+    const Pass = Passes3.find((Each) => Each.Token === State.pipeline) || Passes3[0];
+    Query('#ViewTag').textContent = `${State.view === '3d' ? '3D · curved panel' : '2D · flat'} · ${Pass.Name.toUpperCase()} · ${Width} × ${Height}`;
+    const Footer = `HTML PREVIEW · ${State.view === '3d' ? 'CURVED PANEL' : 'RASTER'} <b>${State.view === '3d' ? '3D' : '2D'}</b> · <b>${Width} × ${Height}</b> · INK <b>3</b> layers · <b>${Pass.Name}</b> · NO ENGINE CONNECTION`;
+    if (Query('#ViewportFooter').dataset.text !== Footer) { Query('#ViewportFooter').innerHTML = Footer; Query('#ViewportFooter').dataset.text = Footer; }
+    Query('#FootRate').innerHTML = `${State.fps ? State.fps.toFixed(0) : '—'} <em>fps</em>`;
+    Query('#FootPipeline').textContent = Pass.Name;
+    Query('#Live').setAttribute('aria-pressed', String(State.live));
+    Query('#Live').style.color = State.live ? '#34c759' : '#8a8a8a';
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Frame loop. The model steps, the ink repaints at 30 Hz, and the readouts follow on the same clock as the cluster's.
+//--------------------------------------------------------------------------------------------------------------------------
+let Last = performance.now(), Clock = 0, FpsClock = 0, FpsFrames = 0;
+function FrameTick(Now)
+{
+    const Delta = Math.min(.06, (Now - Last) / 1000);
+    Last = Now;
+    if (State.live) Step(Delta);
+    Clock += Delta;
+    FpsClock += Delta;
+    FpsFrames++;
+    if (FpsClock > .5) { State.fps = FpsFrames / FpsClock; FpsClock = 0; FpsFrames = 0; }
+    if (Clock > 1 / 30)
+    {
+        Clock = 0;
+        const Started = performance.now();
+        if (Car.Gear !== LastGear) { FlareLevel = Flare.Gain; LastGear = Car.Gear; }
+        if (StaticDirty) PaintStatic();
+        PaintLive();
+        Compose();
+        if (State.view === '3d') DrawPanel();
+        if (!State.readoutClock || Now - State.readoutClock > 250) { State.readoutClock = Now; LiveReadout(); UpdateChrome(); }
+        State.paint = performance.now() - Started;
+        State.coverage = .34 + .12 * Math.sin(Car.Time);
+    }
+    requestAnimationFrame(FrameTick);
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Input — the cluster's own keys, plus the workspace's view switch.
+//--------------------------------------------------------------------------------------------------------------------------
+function Input(Event)
+{
+    const Target = Event.target;
+    if (Target && (Target.tagName === 'INPUT' || Target.tagName === 'SELECT' || Target.tagName === 'TEXTAREA')) return;
+    const Key = Event.key;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(Key)) Event.preventDefault();
+    if (Key === 'v' || Key === 'V') ApplyView(State.view === '2d' ? '3d' : '2d');
+    else if (Key === 'm' || Key === 'M') ApplyMode(State.mode + 1);
+    else if (Key === 'p' || Key === 'P') { State.live = !State.live; UpdateChrome(); RenderInspector(); }
+    else if (Key === 'w' || Key === 'W') Throttle = true;
+    else if (Key === 's' || Key === 'S') BrakeKey = true;
+    else if (Key === '1' || Key === '2' || Key === '3') ApplyPipeline(Passes3[Number(Key) - 1].Token);
+    else if (Key === 'ArrowDown' || Key === 'ArrowRight') { const Tokens = Object.keys(Skins); ApplySkin(Tokens[(Tokens.indexOf(State.skin) + 1) % Tokens.length]); }
+    else if (Key === 'ArrowUp' || Key === 'ArrowLeft') { const Tokens = Object.keys(Skins); ApplySkin(Tokens[(Tokens.indexOf(State.skin) + Tokens.length - 1) % Tokens.length]); }
+    else if (Key === 'Escape') { Query('#Search').blur(); }
+}
+function Release(Event)
+{
+    if (Event.key === 'w' || Event.key === 'W') Throttle = false;
+    if (Event.key === 's' || Event.key === 'S') BrakeKey = false;
+}
+// The 3D panel orbits on drag, and the wheel dollies; the same hand the editor's viewport answers to.
+function OrbitDown(Event)
+{
+    Orbit = {X: Event.clientX, Y: Event.clientY, Yaw: State.camera.Yaw, Pitch: State.camera.Pitch};
+    Query('#stage3d').setPointerCapture?.(Event.pointerId);
+}
+let Orbit = null;
+function OrbitMove(Event)
+{
+    if (!Orbit) return;
+    State.camera.Yaw = Orbit.Yaw - (Event.clientX - Orbit.X) * .006;
+    State.camera.Pitch = Math.max(-.5, Math.min(.7, Orbit.Pitch + (Event.clientY - Orbit.Y) * .004));
+    DrawPanel();
+}
+function OrbitUp() { Orbit = null; }
+function OrbitWheel(Event)
+{
+    if (State.view !== '3d') return;
+    Event.preventDefault();
+    State.camera.Distance = Math.max(.85, Math.min(3.2, State.camera.Distance + Event.deltaY * .0012));
+    DrawPanel();
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Docks — the two col-resize handles, exactly as the editor draws them.
+//--------------------------------------------------------------------------------------------------------------------------
+function Draggable(Handle, Side)
+{
+    Handle.addEventListener('pointerdown', (Event) =>
+    {
+        Event.preventDefault();
+        const Start = Event.clientX;
+        const StartWidth = Side === 'left' ? Query('#LeftDock').clientWidth : Query('#RightDock').clientWidth;
+        document.body.classList.add('resizing');
+        const Move = (MoveEvent) =>
+        {
+            const Delta = Side === 'left' ? MoveEvent.clientX - Start : Start - MoveEvent.clientX;
+            const Next = Math.max(200, Math.min(520, StartWidth + Delta));
+            document.documentElement.style.setProperty(Side === 'left' ? '--left' : '--right', `${Next}px`);
+            FitSlot();
+        };
+        const Up = () =>
+        {
+            document.body.classList.remove('resizing');
+            window.removeEventListener('pointermove', Move);
+            window.removeEventListener('pointerup', Up);
+        };
+        window.addEventListener('pointermove', Move);
+        window.addEventListener('pointerup', Up);
+    });
+}
+
+//--------------------------------------------------------------------------------------------------------------------------
+// Construction
+//--------------------------------------------------------------------------------------------------------------------------
+function Construct()
+{
+    Query('#Skin').innerHTML = Object.entries(Skins).map(([Token, Each]) => `<option value="${Token}">${Each.Name}</option>`).join('');
+    Query('#Mode').innerHTML = Modes.map((Each, Index) => `<option value="${Index}">${Each.Name}</option>`).join('');
+    Query('#Skin').value = State.skin;
+    Query('#Mode').value = String(State.mode);
+    document.documentElement.dataset.skin = State.skin;
+    Query('#slot').dataset.skin = State.skin;
+    Query('#Rows').addEventListener('click', (Event) =>
+    {
+        const Row = Event.target.closest('.outliner-row');
+        if (!Row) return;
+        if (Event.target.closest('.visibility')) { ToggleHidden(Row.dataset.row); return; }
+        if (Event.target.closest('.row-disclosure')) { const Id = Row.dataset.row; State.collapsed.has(Id) ? State.collapsed.delete(Id) : State.collapsed.add(Id); RenderOutliner(); return; }
+        SelectRow(Row.dataset.row);
+    });
+    Query('#Rows').addEventListener('keydown', (Event) =>
+    {
+        const Row = Event.target.closest('.outliner-row');
+        if (!Row) return;
+        if (Event.key === 'Enter' || Event.key === ' ') { Event.preventDefault(); SelectRow(Row.dataset.row); }
+        if (Event.key === 'ArrowRight' || Event.key === 'ArrowLeft')
+        {
+            const Rows = QueryAll('.outliner-row'), Index = Rows.indexOf(Row);
+            const Next = Rows[Index + (Event.key === 'ArrowRight' ? 1 : -1)];
+            if (Next) { Next.focus(); SelectRow(Next.dataset.row); }
+        }
+    });
+    Query('#Chips').addEventListener('click', (Event) =>
+    {
+        const Chip = Event.target.closest('[data-chip]');
+        if (!Chip) return;
+        State.filters = State.filters.filter((Label) => Label !== Chip.dataset.chip);
+        if (!State.filters.length) Query('#Filter').setAttribute('aria-pressed', 'false');
+        RenderOutliner();
+    });
+    Query('#Search').addEventListener('input', (Event) => { State.query = Event.target.value; RenderOutliner(); });
+    Query('#Filter').addEventListener('click', () =>
+    {
+        // The editor's Filter button drops a chip into the outliner; here it toggles the redline group.
+        const On = !State.filters.includes('Redline');
+        State.filters = On ? [...State.filters, 'Redline'] : State.filters.filter((Label) => Label !== 'Redline');
+        Query('#Filter').setAttribute('aria-pressed', String(On));
+        State.query = On ? 'redline' : '';
+        Query('#Search').value = State.query;
+        RenderOutliner();
+    });
+    Query('#ShowAll').addEventListener('click', () => { State.hidden.clear(); RenderOutliner(); RenderInspector(); StaticDirty = true; BandDirty = true; PaintStatic(); PaintLive(); Compose(); });
+    Query('#HideAll').addEventListener('click', () => { ['bay78', 'arcBand', 'needleGap'].forEach((Id) => State.hidden.add(Id)); RenderOutliner(); RenderInspector(); StaticDirty = true; BandDirty = true; PaintStatic(); PaintLive(); Compose(); });
+    Query('#AddNode').addEventListener('click', () => { State.hidden.clear(); State.query = ''; Query('#Search').value = ''; RenderOutliner(); RenderInspector(); StaticDirty = true; BandDirty = true; PaintStatic(); PaintLive(); Compose(); });
+    Query('#View2D').addEventListener('click', () => ApplyView('2d'));
+    Query('#View3D').addEventListener('click', () => ApplyView('3d'));
+    Query('#Pipeline').addEventListener('change', (Event) => ApplyPipeline(Event.target.value));
+    Query('#Skin').addEventListener('change', (Event) => ApplySkin(Event.target.value));
+    Query('#Mode').addEventListener('change', (Event) => ApplyMode(Number(Event.target.value)));
+    Query('#Live').addEventListener('click', () => { State.live = !State.live; UpdateChrome(); RenderInspector(); });
+    Query('#stage3d').addEventListener('pointerdown', OrbitDown);
+    window.addEventListener('pointermove', OrbitMove);
+    window.addEventListener('pointerup', OrbitUp);
+    Query('#Scene').addEventListener('wheel', OrbitWheel, {passive:false});
+    window.addEventListener('keydown', Input);
+    window.addEventListener('keyup', Release);
+    window.addEventListener('resize', () => { FitSlot(); if (State.view === '3d') DrawPanel(); });
+    Draggable(Query('#DividerLeft'), 'left');
+    Draggable(Query('#DividerRight'), 'right');
+    // Faces first, then the first frame: the ink fitter needs the real metrics, not the fallback face's.
+    const Await = async () =>
+    {
+        try
+        {
+            await document.fonts.load("400 200px 'Michroma'");
+            await document.fonts.load("500 200px 'Oxanium'");
+            await document.fonts.load("300 13px 'DM Sans'");
+            await document.fonts.ready;
+        }
+        catch {}
+        MetricCache.clear();
+        RenderOutliner();
+        RenderInspector();
+        PaintStatic();
+        PaintLive();
+        Compose();
+        FitSlot();
+        UpdateChrome();
+    };
+    RenderOutliner();
+    RenderInspector();
+    PaintStatic();
+    PaintLive();
+    Compose();
+    FitSlot();
+    UpdateChrome();
+    Await();
+    requestAnimationFrame(FrameTick);
+}
+
+// A hook for the harness and for the console: read or step the model without reaching into closures.
+window.ClusterEditor =
+{
+    Car, Nodes, State, Skins, Modes,
+    Read: () => ({
+        View: State.view, Pipeline: State.pipeline, Skin: State.skin, Mode: Modes[State.mode].Token,
+        Selected: State.selected, Live: State.live,
+        Rpm: Car.Rpm, Speed: Car.Speed, Gear: Car.Gear, RpmText: String(Math.round(Car.Rpm)),
+        SpeedText: String(Math.round(Car.Speed)), GearText: String(Car.Gear), Odometer: Car.Odometer,
+        Visible: Nodes.filter((Node) => !State.hidden.has(Node.Id)).length, Hidden: State.hidden.size,
+        Rows: QueryAll('.outliner-row').length, Standby: Panel.Ready || !Panel.Built,
+        Tags: [Query('#ViewTag').textContent, Query('#ViewportFooter').textContent]
+    }),
+    Step: (Seconds) => { for (let Index = 0; Index < Math.round(Seconds * 60); Index++) Step(1 / 60); },
+    Pause: (Value) => { State.live = !Value; },
+    View: (Value) => ApplyView(Value),
+    Pipeline: (Value) => ApplyPipeline(Value),
+    Skin: (Value) => ApplySkin(Value),
+    Mode: (Value) => ApplyMode(Value),
+    Select: (Id) => SelectRow(Id),
+    Hide: (Id) => ToggleHidden(Id),
+    Search: (Value) => { State.query = Value; Query('#Search').value = Value; RenderOutliner(); },
+    __canvases: () => ({Static: StaticCanvas, Work: WorkCanvas, Frame: FrameCanvas}),
+    Paint: () => { StaticDirty = true; BandDirty = true; PaintStatic(); PaintLive(); Compose(); },
+    PaintStatic: () => { StaticDirty = true; BandDirty = true; PaintStatic(); },
+    PaintLive: () => PaintLive(),
+    Compose: () => Compose(),
+    // The ink actually on the display, summed over a box in the cluster's own 1200 × 496 frame: the harness reads a part
+    // of the viewport without reaching into the painter's closures.
+    Sample: (X, Y, W, H) =>
+    {
+        const Size = FrameScale;
+        const Pixels = Frame.getImageData(Math.round(X * Size), Math.round(Y * Size), Math.round(W * Size), Math.round(H * Size)).data;
+        let Sum = 0;
+        for (let Index = 0; Index < Pixels.length; Index += 4) Sum += (Pixels[Index] + Pixels[Index + 1] + Pixels[Index + 2]) / 3;
+        return Math.round(Sum / (Pixels.length / 4));
+    }
+};
+Construct();
+</script>
+</body>
+</html>

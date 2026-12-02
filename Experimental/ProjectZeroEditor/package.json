@@ -55,7 +55,8 @@
     "test:scene-camera-foliage": "node CheckSceneCameraFoliage.mjs",
     "test:outliner-layer-controls": "node CheckOutlinerLayerControls.mjs",
     "test:project-browser": "node CheckProjectBrowser.mjs",
-    "test:car-hmi": "node CheckCarHMI.mjs"
+    "test:car-hmi": "node CheckCarHMI.mjs",
+    "test:cluster-editor": "node CheckClusterEditor.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.0",
