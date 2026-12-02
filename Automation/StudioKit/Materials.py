@@ -1,0 +1,37 @@
+#==========================================================================================================================================
+#                                                           MATERIALS.PY
+#==========================================================================================================================================
+# 🧩 Shared finish table: one key drives the SolidArc matcap, the glTF metallic-roughness factors and the OBJ library.
+
+StudioFinishes = {
+    'CameraShell':     {'Matcap': 'GunmetalAnodized', 'BaseColour': (0.150, 0.155, 0.166), 'Metallic': 1.00, 'Roughness': 0.46},
+    'AnodizedBlack':   {'Matcap': 'GunmetalAnodized', 'BaseColour': (0.082, 0.085, 0.092), 'Metallic': 1.00, 'Roughness': 0.38},
+    'SatinAluminium':  {'Matcap': 'SatinAluminium',   'BaseColour': (0.790, 0.805, 0.840), 'Metallic': 1.00, 'Roughness': 0.34},
+    'BrushedSteel':    {'Matcap': 'BrushedSteel',     'BaseColour': (0.660, 0.672, 0.700), 'Metallic': 1.00, 'Roughness': 0.26},
+    'PolishedChrome':  {'Matcap': 'ClassAChrome',     'BaseColour': (0.952, 0.958, 0.972), 'Metallic': 1.00, 'Roughness': 0.055},
+    'TurnedBrass':     {'Matcap': 'TurnedBrass',      'BaseColour': (0.862, 0.682, 0.336), 'Metallic': 1.00, 'Roughness': 0.30},
+    'CarbonFibre':     {'Matcap': 'CarbonFibre',      'BaseColour': (0.062, 0.064, 0.070), 'Metallic': 0.25, 'Roughness': 0.33},
+    'MattPlastic':     {'Matcap': 'GlossBlackPlastic', 'BaseColour': (0.044, 0.045, 0.050), 'Metallic': 0.00, 'Roughness': 0.47},
+    'GripRubber':      {'Matcap': 'VulcanRubber',     'BaseColour': (0.052, 0.052, 0.056), 'Metallic': 0.00, 'Roughness': 0.86},
+    'LensGlass':       {'Matcap': 'ClassAChrome',     'BaseColour': (0.021, 0.038, 0.062), 'Metallic': 0.20, 'Roughness': 0.045},
+    'FresnelGlass':    {'Matcap': 'Ceramic',          'BaseColour': (0.880, 0.905, 0.930), 'Metallic': 0.00, 'Roughness': 0.12,
+                        'Opacity': 0.42, 'DoubleSided': True, 'Emissive': (0.240, 0.222, 0.188)},
+    'LampEmissive':    {'Matcap': 'Ceramic',          'BaseColour': (0.980, 0.962, 0.920), 'Metallic': 0.00, 'Roughness': 0.28,
+                        'Emissive': (1.000, 0.934, 0.796)},
+    'DiffusionCloth':  {'Matcap': 'RipstopNylon',     'BaseColour': (0.918, 0.926, 0.940), 'Metallic': 0.00, 'Roughness': 0.92,
+                        'DoubleSided': True, 'Emissive': (0.120, 0.114, 0.100)},
+    'SilverFabric':    {'Matcap': 'WovenFabric',      'BaseColour': (0.735, 0.748, 0.775), 'Metallic': 0.62, 'Roughness': 0.44,
+                        'DoubleSided': True},
+    'BlackFabric':     {'Matcap': 'VelvetSuede',      'BaseColour': (0.034, 0.034, 0.038), 'Metallic': 0.00, 'Roughness': 0.95,
+                        'DoubleSided': True},
+    'Plywood':         {'Matcap': 'CadClay',          'BaseColour': (0.576, 0.420, 0.238), 'Metallic': 0.00, 'Roughness': 0.72},
+    'SignalRed':       {'Matcap': 'RedPlastic',       'BaseColour': (0.620, 0.062, 0.048), 'Metallic': 0.00, 'Roughness': 0.34},
+    'ScreenPanel':     {'Matcap': 'GlossBlackPlastic', 'BaseColour': (0.058, 0.070, 0.090), 'Metallic': 0.00, 'Roughness': 0.09,
+                        'Emissive': (0.085, 0.120, 0.165)},
+    'TrussAluminium':  {'Matcap': 'CncAluminium',     'BaseColour': (0.700, 0.712, 0.735), 'Metallic': 1.00, 'Roughness': 0.40},
+    'CableJacket':     {'Matcap': 'VulcanRubber',     'BaseColour': (0.038, 0.038, 0.042), 'Metallic': 0.00, 'Roughness': 0.78},
+}
+
+
+def Matcap(Key):
+    return StudioFinishes[Key]['Matcap']

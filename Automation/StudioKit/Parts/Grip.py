@@ -1,0 +1,489 @@
+#==========================================================================================================================================
+#                                                             GRIP.PY
+#==========================================================================================================================================
+# 🧩 Grip and rigging department: century stand, reflector, solid flag, overhead truss, apple box, sandbag, cable
+#    coil and the video-village cart.
+
+import math
+
+from Assembly import Part
+from Geometry import ArcTo, FloorFrame, Frame, FrameAt, LineTo, Normalize, PolygonLoop, RoundCorners
+from Parts.Common import (
+    Castor, GripHead, Knob, Lathe, LevellingFoot, PowerCable, RoundedLathe, ThumbScrew,
+)
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                      CENTURY STAND
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildCenturyStand():
+    Kit = Part(
+        'CenturyStand',
+        'Century Stand with Gobo Arm',
+        'Forty-inch C-stand · staggered turtle base · two chrome risers · gobo arm on two grip heads · counterweight',
+        'Grip workhorse: turtle base, risers, gobo arm, grip heads and counterweight bag.')
+
+    Column = Kit.Parameter('Stand.ColumnHeight', 1.620, 0.900, 2.900, 'floor to the top grip head')
+    ArmReach = Kit.Parameter('Stand.ArmReach', 1.020, 0.400, 1.400, 'gobo arm length')
+
+    Height = Column.Current
+    Reach = ArmReach.Current
+
+    #-- Staggered turtle base -------------------------------------------------------------------------------------------
+    Kit.Revolve('Base.Hub', 'AnodizedBlack', FloorFrame((0.0, 0.0, 0.052)), RoundedLathe(
+        [(0.0, 0.0), (0.044, 0.0), (0.044, 0.084), (0.0, 0.084)], 0.006, Skip=(0, 3)), 28)
+    for Step, Lift in enumerate((0.030, 0.062, 0.096)):
+        Angle = 2.0 * math.pi * Step / 3 + math.pi / 2.0
+        Outward = (math.cos(Angle), math.sin(Angle), 0.0)
+        Toe = (0.470 * Outward[0], 0.470 * Outward[1], 0.030)
+        Kit.Pipe('Base.Leg%d' % (Step + 1), 'AnodizedBlack',
+                 [(0.030 * Outward[0], 0.030 * Outward[1], 0.052 + Lift), Toe], 0.0115, 12)
+        Kit.Revolve('Base.LegKnuckle%d' % (Step + 1), 'AnodizedBlack',
+                    FrameAt((0.030 * Outward[0], 0.030 * Outward[1], 0.052 + Lift), Outward),
+                    Lathe([(0.0, 0.0), (0.020, 0.0), (0.020, 0.024), (0.0, 0.024)]), 18)
+        Kit.Revolve('Base.Foot%d' % (Step + 1), 'GripRubber', FloorFrame((Toe[0], Toe[1], 0.0)), RoundedLathe(
+            [(0.0, 0.0), (0.021, 0.004), (0.017, 0.030), (0.0, 0.030)], 0.004, Skip=(0, 3)), 16)
+
+    #-- Risers ----------------------------------------------------------------------------------------------------------
+    Kit.Cylinder('Column.Lower', 'AnodizedBlack', FloorFrame((0.0, 0.0, 0.136)), 0.0205,
+                 (Height - 0.136) * 0.52, Segments=22)
+    Lock = 0.136 + (Height - 0.136) * 0.52
+    Kit.Revolve('Column.LowerClamp', 'AnodizedBlack', FloorFrame((0.0, 0.0, Lock)), RoundedLathe(
+        [(0.0, 0.0), (0.029, 0.0), (0.029, 0.034), (0.0, 0.034)], 0.005, Skip=(0, 3)), 22)
+    Knob(Kit, 'Column.LowerKnob', (0.029, 0.0, Lock + 0.017), 0.015, 0.013, (1.0, 0.0, 0.0), 'AnodizedBlack', 8)
+    Kit.Cylinder('Column.Upper', 'PolishedChrome', FloorFrame((0.0, 0.0, Lock + 0.006)), 0.0165,
+                 Height - Lock - 0.040, Segments=20)
+    Kit.Revolve('Column.UpperClamp', 'AnodizedBlack', FloorFrame((0.0, 0.0, Height - 0.058)), RoundedLathe(
+        [(0.0, 0.0), (0.025, 0.0), (0.025, 0.030), (0.0, 0.030)], 0.004, Skip=(0, 3)), 20)
+
+    #-- Grip heads and gobo arm -----------------------------------------------------------------------------------------
+    GripHead(Kit, 'Head.Top', (0.0, 0.0, Height), (0.0, 1.0, 0.0), 0.034)
+    ArmHeight = Height
+    Kit.Cylinder('Arm.Shaft', 'PolishedChrome',
+                 FrameAt((0.040, 0.0, ArmHeight), (1.0, 0.0, 0.0)), 0.0125, ArmReach, Segments=20)
+    Kit.Revolve('Arm.EndStop', 'AnodizedBlack',
+                FrameAt((0.040 + Reach, 0.0, ArmHeight), (1.0, 0.0, 0.0)),
+                Lathe([(0.0, 0.0), (0.018, 0.0), (0.018, 0.012), (0.0, 0.012)]), 18)
+    GripHead(Kit, 'Head.Outer', (0.040 + Reach * 0.72, 0.0, ArmHeight), (0.0, 1.0, 0.0), 0.030)
+
+    #-- Counterweight ---------------------------------------------------------------------------------------------------
+    Kit.Revolve('Counterweight.Bag', 'BlackFabric', FloorFrame((-0.130, 0.0, 0.106)), RoundedLathe(
+        [(0.0, 0.0), (0.072, 0.012), (0.082, 0.072), (0.052, 0.128), (0.0, 0.134)], 0.020, Skip=(0, 4)), 22)
+    Kit.Pipe('Counterweight.Strap', 'BlackFabric', [
+        (-0.130, 0.0, 0.238), (-0.108, 0.0, 0.300), (-0.056, 0.0, 0.330),
+        (-0.012, 0.0, 0.300), (-0.004, 0.0, 0.240)], 0.0085, 8)
+
+    Kit.Note('Stand.ArmReach drives the gobo arm and the outer grip head position together.')
+    return Kit
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                      ROUND REFLECTOR
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildRoundReflector():
+    Kit = Part(
+        'RoundReflector',
+        'Collapsible Round Reflector',
+        'One-point-one metre five-in-one reflector · sprung steel hoop · silver skin · holder arm on a stand',
+        'Bounce: dished reflector disc, hoop, holder clamp and stand.')
+
+    Diameter = Kit.Parameter('Reflector.Radius', 0.560, 0.250, 0.900, 'reflector disc radius')
+    StandHeight = Kit.Parameter('Reflector.StandHeight', 1.180, 0.800, 2.600, 'floor to the holder clamp')
+    Dish = Kit.Parameter('Reflector.Dish', 0.072, 0.000, 0.180, 'bow depth at the centre')
+
+    Radius = Diameter.Current
+    Axis = StandHeight.Current
+    Bow = Dish.Current
+
+    #-- Stand -----------------------------------------------------------------------------------------------------------
+    from Parts.Common import LightStand
+    LightStand(Kit, 'Stand', (0.0, 0.0, 0.0), Axis - 0.060, 3, 0.420, 2, 0.019)
+
+    #-- Holder ----------------------------------------------------------------------------------------------------------
+    Kit.Revolve('Holder.Knuckle', 'AnodizedBlack', FrameAt((0.0, 0.0, Axis), (0.0, 1.0, 0.0)),
+                RoundedLathe([(0.0, -0.014), (0.030, -0.014), (0.030, 0.014), (0.0, 0.014)], 0.005, Skip=(0, 3)), 24)
+    Knob(Kit, 'Holder.Lock', (0.0, 0.030, Axis), 0.017, 0.013, (0.0, 1.0, 0.0), 'AnodizedBlack', 10)
+    Kit.Pipe('Holder.Arm', 'BrushedSteel', [
+        (0.0, 0.0, Axis + 0.014), (0.040, 0.0, Axis + 0.120), (0.052, 0.0, Axis + 0.210)], 0.0082, 10)
+    Kit.Revolve('Holder.Clip', 'MattPlastic', FrameAt((0.052, 0.0, Axis + 0.214), (1.0, 0.0, 0.0)),
+                Lathe([(0.0, 0.0), (0.026, 0.0), (0.026, 0.030), (0.0, 0.030)]), 18)
+
+    #-- Disc ------------------------------------------------------------------------------------------------------------
+    #   The clip grips the hoop at the rim, the way a real reflector holder does, so the disc hangs clear of the
+    #   knuckle and lock knob instead of swallowing them.
+    Normal = Normalize((1.0, 0.0, -0.34))
+    Mount = FrameAt((0.052, 0.0, Axis + 0.214), Normal, (0.0, 0.0, 1.0))
+    Centre = Mount.Place((Radius + 0.012, 0.0, 0.0))
+    Face = FrameAt(Centre, Normal, (0.0, 0.0, 1.0))
+    Sections = 10
+    Front = []
+    for Step in range(Sections + 1):
+        Fraction = Step / Sections
+        Front.append((Radius * Fraction, -Bow * (1.0 - Fraction * Fraction)))
+    Back = [(Point[0], Point[1] - 0.004) for Point in reversed(Front)]
+    Kit.Revolve('Disc.Skin', 'SilverFabric', Face, PolygonLoop(Front + Back), 56)
+    Kit.Revolve('Disc.Hoop', 'BrushedSteel', Face,
+                Lathe([(Radius - 0.002, -0.009), (Radius + 0.009, -0.009), (Radius + 0.009, 0.005),
+                       (Radius - 0.002, 0.005)]), 56)
+    Kit.Revolve('Disc.Grommet', 'MattPlastic', FrameAt(Mount.Place((0.014, 0.0, 0.0)), Face.XAxis),
+                Lathe([(0.012, 0.0), (0.022, 0.0), (0.022, 0.030), (0.012, 0.030)]), 20)
+
+    Kit.Note('Reflector.Dish bows the skin — set it to 0 for a flat bounce.')
+    return Kit
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                        SOLID FLAG
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildSolidFlag():
+    Kit = Part(
+        'SolidFlag',
+        'Solid Flag Cutter',
+        'Twenty-four by thirty-six inch solid · welded steel frame · duvetyne skin · 5/8 inch pin',
+        'Negative fill: duvetyne solid on a welded frame with a grip pin.')
+
+    FlagWidth = Kit.Parameter('Flag.Width', 0.610, 0.300, 1.250, 'frame width (24 inch)')
+    FlagHeight = Kit.Parameter('Flag.Height', 0.915, 0.300, 1.250, 'frame height (36 inch)')
+
+    Width = FlagWidth.Current
+    Height = FlagHeight.Current
+    Base = 0.150
+    HalfWidth = 0.5 * Width
+
+    #-- Pin and corner casting ------------------------------------------------------------------------------------------
+    Kit.Cylinder('Pin.Shaft', 'BrushedSteel', FloorFrame((0.0, 0.0, 0.0)), 0.0079, Base, Segments=18)
+    Kit.Revolve('Pin.Collar', 'AnodizedBlack', FloorFrame((0.0, 0.0, Base - 0.030)),
+                Lathe([(0.0, 0.0), (0.016, 0.0), (0.016, 0.030), (0.0, 0.030)]), 20)
+    Kit.Block('Frame.Corner', 'AnodizedBlack', FloorFrame((0.0, 0.0, Base)), 0.044, 0.030, 0.038, 0.006)
+
+    #-- Welded frame ----------------------------------------------------------------------------------------------------
+    FrameBase = Base + 0.038
+    Kit.Pipe('Frame.Tube', 'AnodizedBlack', [
+        (-HalfWidth, 0.0, FrameBase), (HalfWidth, 0.0, FrameBase),
+        (HalfWidth, 0.0, FrameBase + Height), (-HalfWidth, 0.0, FrameBase + Height),
+        (-HalfWidth, 0.0, FrameBase)], 0.0072, 10, Closed=True)
+
+    #-- Duvetyne skin ---------------------------------------------------------------------------------------------------
+    Kit.Profile('Skin.Duvetyne', 'BlackFabric',
+                Frame((0.0, 0.0, FrameBase + Height * 0.5), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)),
+                PolygonLoop([(-HalfWidth, -Height * 0.5), (HalfWidth, -Height * 0.5),
+                             (HalfWidth, Height * 0.5), (-HalfWidth, Height * 0.5)]), 0.0016, Start=-0.0016)
+    Tie = Kit.Revolve('Skin.Tie', 'BlackFabric',
+                      FrameAt((-HalfWidth, 0.0, FrameBase + 0.080), (0.0, 1.0, 0.0)),
+                      Lathe([(0.0085, -0.004), (0.0125, -0.004), (0.0125, 0.004), (0.0085, 0.004)]), 14)
+    Kit.Linear(Tie, 5, (0.0, 0.0, 1.0), (Height - 0.160) / 4.0)
+
+    Kit.Note('The pin drops into the Century Stand grip head; frame size is parametric for a 18x24 or 4x4 solid.')
+    return Kit
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                      LIGHTING TRUSS
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildLightingTruss():
+    Kit = Part(
+        'LightingTruss',
+        'Square Lighting Truss Section',
+        'Three-metre 290 mm square aluminium truss · four chords · laced diagonals · conical end connectors',
+        'Overhead rig: truss section with chords, lacing and end connectors.')
+
+    Span = Kit.Parameter('Truss.Span', 3.000, 1.000, 6.000, 'section length along +x')
+    Side = Kit.Parameter('Truss.Side', 0.290, 0.150, 0.520, 'chord centre to chord centre')
+    Bays = Kit.Parameter('Truss.BayCount', 8.0, 3.0, 20.0, 'diagonal lacing bays')
+
+    Length = Span.Current
+    Gauge = Side.Current
+    BayCount = int(Bays.Current)
+    Half = 0.5 * Gauge
+    ChordRadius = 0.025
+    Rest = ChordRadius
+
+    Corners = [(-Half, Rest), (Half, Rest), (Half, Rest + Gauge), (-Half, Rest + Gauge)]
+
+    #-- Chords ----------------------------------------------------------------------------------------------------------
+    for Index, (Across, Lift) in enumerate(Corners):
+        Kit.Cylinder('Chord%d' % (Index + 1), 'TrussAluminium',
+                     FrameAt((-0.5 * Length, Across, Lift), (1.0, 0.0, 0.0)), ChordRadius, Span, Segments=20)
+
+    #-- Lacing: one bay authored, then stepped down the section ---------------------------------------------------------
+    BayLength = Length / BayCount
+    for Index in range(4):
+        Low = Corners[Index]
+        High = Corners[(Index + 1) % 4]
+        Start = (-0.5 * Length, Low[0], Low[1])
+        Apex = (-0.5 * Length + BayLength * 0.5, High[0], High[1])
+        End = (-0.5 * Length + BayLength, Low[0], Low[1])
+        Brace = Kit.Pipe('Lace%d' % (Index + 1), 'TrussAluminium', [Start, Apex, End], 0.0105, 8)
+        Kit.Linear(Brace, BayCount, (1.0, 0.0, 0.0), BayLength)
+
+    #-- End connectors --------------------------------------------------------------------------------------------------
+    for Side_, Sign in (('Start', -1.0), ('End', 1.0)):
+        for Index, (Across, Lift) in enumerate(Corners):
+            Kit.Revolve('%sFork%d' % (Side_, Index + 1), 'BrushedSteel',
+                        FrameAt((Sign * 0.5 * Length, Across, Lift), (Sign, 0.0, 0.0)),
+                        Lathe([(0.0, 0.0), (ChordRadius + 0.006, 0.0), (ChordRadius + 0.006, 0.018),
+                               (ChordRadius * 0.62, 0.036), (ChordRadius * 0.62, 0.060), (0.0, 0.060)]), 20)
+            Kit.Cylinder('%sPin%d' % (Side_, Index + 1), 'PolishedChrome',
+                         FrameAt((Sign * (0.5 * Length + 0.046), Across, Lift - 0.030), (0.0, 0.0, 1.0)),
+                         0.0068, 0.060, Segments=12)
+
+    Kit.Note('Truss.BayCount drives a LinearArray of the lacing — set the bay density without redrawing it.')
+    return Kit
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                        APPLE BOX
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildAppleBox():
+    Kit = Part(
+        'AppleBox',
+        'Full Apple Box',
+        'Twenty by twelve by eight inch full apple · 18 mm birch ply · routed hand holes · rebated corners',
+        'Set furniture: full apple box in birch ply with hand holes.')
+
+    Length = Kit.Parameter('Apple.Length', 0.508, 0.200, 0.700, 'box length (20 inch)')
+    Width = Kit.Parameter('Apple.Width', 0.305, 0.150, 0.500, 'box width (12 inch)')
+    Height = Kit.Parameter('Apple.Height', 0.203, 0.040, 0.400, 'box height (8 inch)')
+
+    Long = Length.Current
+    Across = Width.Current
+    Tall = Height.Current
+    Ply = 0.018
+
+    #-- Top and bottom --------------------------------------------------------------------------------------------------
+    Kit.Block('Panel.Bottom', 'Plywood', FloorFrame((0.0, 0.0, 0.0)), Long, Across, Ply)
+    Kit.Block('Panel.Top', 'Plywood', FloorFrame((0.0, 0.0, Tall - Ply)), Long, Across, Ply)
+
+    #-- Ends ------------------------------------------------------------------------------------------------------------
+    for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        Kit.Block('Panel.%sEnd' % Side, 'Plywood',
+                  FrameAt((Sign * (0.5 * Long - 0.5 * Ply), 0.0, Ply), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)),
+                  Across, Ply, Tall - 2.0 * Ply)
+
+    #-- Sides with routed hand holes ------------------------------------------------------------------------------------
+    HoleWidth = min(0.130, Long * 0.30)
+    HoleHeight = min(0.046, Tall * 0.30)
+    for Side, Sign in (('Near', -1.0), ('Far', 1.0)):
+        Panel = Frame((0.0, Sign * (0.5 * Across - 0.5 * Ply), Ply),
+                      (-Sign, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, Sign, 0.0))
+        Kit.Profile('Panel.%sSide' % Side, 'Plywood', Panel,
+                    PolygonLoop([(-0.5 * Long + Ply, 0.0), (0.5 * Long - Ply, 0.0),
+                                 (0.5 * Long - Ply, Tall - 2.0 * Ply), (-0.5 * Long + Ply, Tall - 2.0 * Ply)]),
+                    Ply, Start=-0.5 * Ply,
+                    Inner=RoundCorners([(-0.5 * HoleWidth, 0.5 * (Tall - 2.0 * Ply) - 0.5 * HoleHeight),
+                                        (0.5 * HoleWidth, 0.5 * (Tall - 2.0 * Ply) - 0.5 * HoleHeight),
+                                        (0.5 * HoleWidth, 0.5 * (Tall - 2.0 * Ply) + 0.5 * HoleHeight),
+                                        (-0.5 * HoleWidth, 0.5 * (Tall - 2.0 * Ply) + 0.5 * HoleHeight)],
+                                       HoleHeight * 0.49))
+
+    #-- Internal braces -------------------------------------------------------------------------------------------------
+    Brace = Kit.Block('Brace', 'Plywood',
+                      FrameAt((-Long * 0.22, 0.0, Ply), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0)),
+                      Across - 2.0 * Ply, Ply, Tall - 2.0 * Ply)
+    Kit.Linear(Brace, 2, (1.0, 0.0, 0.0), Long * 0.44)
+
+    Kit.Note('Change Apple.Height to 0.102 for a half apple or 0.051 for a quarter.')
+    return Kit
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                         SANDBAG
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildSandBag():
+    Kit = Part(
+        'SandBag',
+        'Saddle Sandbag',
+        'Fifteen pound saddle sandbag · twin filled lobes · webbing saddle · reinforced grab handle',
+        'Rigging ballast: twin-lobe saddle sandbag with a webbing handle.')
+
+    Load = Kit.Parameter('Sandbag.LobeRadius', 0.118, 0.060, 0.200, 'filled lobe radius')
+    Gap = Kit.Parameter('Sandbag.Saddle', 0.072, 0.030, 0.160, 'saddle width between the lobes')
+
+    Radius = Load.Current
+    Saddle = Gap.Current
+
+    for Side, Sign in (('Near', -1.0), ('Far', 1.0)):
+        Centre = Sign * (0.5 * Saddle + Radius * 0.86)
+        Lobe = FrameAt((0.0, Centre, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0))
+        Kit.Revolve('Lobe%s.Fill' % Side, 'BlackFabric', Lobe, RoundedLathe([
+            (0.0, 0.004), (Radius * 0.92, 0.010), (Radius, 0.052), (Radius * 0.80, 0.104),
+            (0.0, 0.118)], 0.030, Skip=(0,)), 26)
+        Kit.Revolve('Lobe%s.Seam' % Side, 'BlackFabric', FrameAt((0.0, Centre, 0.050), (0.0, 0.0, 1.0)),
+                    Lathe([(Radius * 0.96, -0.006), (Radius * 1.02, -0.006), (Radius * 1.02, 0.006),
+                           (Radius * 0.96, 0.006)]), 26)
+
+    Kit.Profile('Saddle.Webbing', 'BlackFabric',
+                Frame((0.0, 0.0, 0.040), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
+                RoundCorners([(-0.5 * Saddle - Radius * 0.60, -0.082), (0.5 * Saddle + Radius * 0.60, -0.082),
+                              (0.5 * Saddle + Radius * 0.60, 0.082), (-0.5 * Saddle - Radius * 0.60, 0.082)],
+                             0.024), 0.012)
+    Kit.Pipe('Saddle.Handle', 'BlackFabric', [
+        (0.0, -0.5 * Saddle, 0.052), (0.0, -0.030, 0.104), (0.0, 0.030, 0.104), (0.0, 0.5 * Saddle, 0.052)],
+        0.0105, 10)
+    Kit.Block('Saddle.Label', 'SignalRed',
+              Frame((0.052, 0.0, 0.0515), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), 0.044, 0.026, 0.0015)
+
+    Kit.Note('Two lobes drape either side of a stand leg; Sandbag.Saddle sets the gap they straddle.')
+    return Kit
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                        CABLE COIL
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildCableCoil():
+    Kit = Part(
+        'CableCoil',
+        'Coiled Mains Cable',
+        'Twenty-metre 16 A rubber cable · over-under coil · moulded connectors · hook-and-loop tie',
+        'Set dressing: coiled mains cable with moulded connectors and a tie.')
+
+    CoilRadius = Kit.Parameter('Coil.Radius', 0.215, 0.100, 0.400, 'coil mean radius')
+    Turns = Kit.Parameter('Coil.Turns', 4.0, 1.0, 9.0, 'number of wraps')
+    Jacket = Kit.Parameter('Coil.JacketRadius', 0.0105, 0.004, 0.020, 'cable jacket radius')
+
+    Radius = CoilRadius.Current
+    Wraps = Turns.Current
+    Tube = Jacket.Current
+    Pitch = Tube * 2.05
+
+    Points = []
+    Steps = int(48 * Wraps)
+    for Step in range(Steps + 1):
+        Angle = 2.0 * math.pi * Wraps * Step / Steps
+        Lift = Tube + Pitch * (Step / Steps) * Wraps * 0.5
+        Wobble = 1.0 + 0.030 * math.sin(3.0 * Angle)
+        Points.append((Radius * Wobble * math.cos(Angle), Radius * Wobble * math.sin(Angle), Lift))
+    Kit.Pipe('Cable.Coil', 'CableJacket', Points, Jacket, 12)
+
+    #-- Tails and connectors --------------------------------------------------------------------------------------------
+    Head = Points[-1]
+    Kit.Pipe('Cable.PlugTail', 'CableJacket', [
+        Head, (Head[0] * 1.10, Head[1] * 1.10, Head[2] + 0.010),
+        (Radius * 1.46, Radius * 0.18, Tube), (Radius * 1.74, -Radius * 0.10, Tube)], Jacket, 10)
+    Kit.Revolve('Cable.Plug', 'SignalRed',
+                FrameAt((Radius * 1.74, -Radius * 0.10, Tube), (1.0, -0.30, 0.0)), RoundedLathe(
+                    [(0.0, 0.0), (0.021, 0.004), (0.024, 0.030), (0.024, 0.086), (0.0, 0.092)], 0.008,
+                    Skip=(0, 4)), 24)
+    Tail = Points[0]
+    Kit.Pipe('Cable.SocketTail', 'CableJacket', [
+        Tail, (Tail[0] * 1.16, Tail[1] * 1.16, Tube), (Radius * 1.50, -Radius * 0.52, Tube)], Jacket, 10)
+    Kit.Revolve('Cable.Socket', 'MattPlastic',
+                FrameAt((Radius * 1.50, -Radius * 0.52, Tube), (0.72, -0.69, 0.0)), RoundedLathe(
+                    [(0.0, 0.0), (0.024, 0.004), (0.027, 0.034), (0.027, 0.088), (0.0, 0.092)], 0.008,
+                    Skip=(0, 4)), 24)
+
+    #-- Hook-and-loop tie -----------------------------------------------------------------------------------------------
+    Kit.Revolve('Cable.Tie', 'SignalRed',
+                FrameAt((Radius, 0.0, Tube + Pitch * Wraps * 0.25), (0.0, 1.0, 0.0)),
+                Lathe([(Tube * 1.05, -0.010), (Tube * 2.6, -0.010), (Tube * 2.6, 0.010), (Tube * 1.05, 0.010)]), 20)
+
+    Kit.Note('Coil.Turns drives the helix directly — fewer wraps for a short tail on the floor.')
+    return Kit
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                    VIDEO VILLAGE CART
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildVideoVillageCart():
+    Kit = Part(
+        'VideoVillageCart',
+        'Video Village Monitor Cart',
+        'Four-castor production cart · tubular frame · two ply shelves · 24 inch monitor on a yoke · sunhood · distro',
+        'Video village: rolling cart, monitor with sunhood, recorder and power distribution.')
+
+    DeckHeight = Kit.Parameter('Cart.DeckHeight', 0.880, 0.600, 1.200, 'floor to the top shelf')
+    DeckLength = Kit.Parameter('Cart.DeckLength', 0.760, 0.400, 1.200, 'shelf length')
+    DeckWidth = Kit.Parameter('Cart.DeckWidth', 0.520, 0.300, 0.800, 'shelf width')
+
+    Deck = DeckHeight.Current
+    Long = DeckLength.Current
+    Across = DeckWidth.Current
+    HalfLong, HalfAcross = 0.5 * Long - 0.040, 0.5 * Across - 0.040
+
+    #-- Castors and frame -----------------------------------------------------------------------------------------------
+    for Index, (SignX, SignY) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+        Castor(Kit, 'Castor%d' % (Index + 1), (SignX * HalfLong, SignY * HalfAcross, 0.0), 0.050, 0.030)
+        Kit.Cylinder('Frame.Post%d' % (Index + 1), 'TrussAluminium',
+                     FloorFrame((SignX * HalfLong, SignY * HalfAcross, 0.120)), 0.016, Deck - 0.120, Segments=16)
+
+    Kit.Pipe('Frame.LowerRail', 'TrussAluminium', [
+        (-HalfLong, -HalfAcross, 0.300), (HalfLong, -HalfAcross, 0.300),
+        (HalfLong, HalfAcross, 0.300), (-HalfLong, HalfAcross, 0.300),
+        (-HalfLong, -HalfAcross, 0.300)], 0.013, 10, Closed=True)
+    Kit.Pipe('Frame.TopRail', 'TrussAluminium', [
+        (-HalfLong, -HalfAcross, Deck), (HalfLong, -HalfAcross, Deck),
+        (HalfLong, HalfAcross, Deck), (-HalfLong, HalfAcross, Deck),
+        (-HalfLong, -HalfAcross, Deck)], 0.013, 10, Closed=True)
+
+    Kit.Block('Shelf.Lower', 'Plywood', FloorFrame((0.0, 0.0, 0.306)), Long - 0.030, Across - 0.030, 0.016, 0.010)
+    Kit.Block('Shelf.Top', 'Plywood', FloorFrame((0.0, 0.0, Deck + 0.006)), Long, Across, 0.018, 0.012)
+
+    #-- Push handle -----------------------------------------------------------------------------------------------------
+    Kit.Pipe('Frame.PushHandle', 'TrussAluminium', [
+        (-HalfLong, -HalfAcross, Deck), (-HalfLong, -HalfAcross, Deck + 0.300),
+        (-HalfLong - 0.040, 0.0, Deck + 0.330), (-HalfLong, HalfAcross, Deck + 0.300),
+        (-HalfLong, HalfAcross, Deck)], 0.013, 10)
+    Kit.Revolve('Frame.HandleGrip', 'GripRubber',
+                FrameAt((-HalfLong - 0.036, -0.086, Deck + 0.324), (0.0, 1.0, 0.0)),
+                Lathe([(0.0, 0.0), (0.017, 0.0), (0.017, 0.172), (0.0, 0.172)]), 20)
+
+    #-- Monitor ---------------------------------------------------------------------------------------------------------
+    ScreenWidth, ScreenHeight = 0.540, 0.330
+    Pivot = (0.040, 0.0, Deck + 0.024)
+    Kit.Cylinder('Monitor.Column', 'AnodizedBlack', FloorFrame(Pivot), 0.022, 0.300, Segments=18)
+    Kit.Revolve('Monitor.Knuckle', 'AnodizedBlack',
+                FrameAt((Pivot[0], 0.0, Pivot[2] + 0.300), (0.0, 1.0, 0.0)),
+                Lathe([(0.0, -0.016), (0.030, -0.016), (0.030, 0.016), (0.0, 0.016)]), 22)
+    Screen = FrameAt((Pivot[0] + 0.030, 0.0, Pivot[2] + 0.300 + ScreenHeight * 0.5),
+                     Normalize((-1.0, 0.0, 0.16)), (0.0, 0.0, 1.0))
+    Kit.Profile('Monitor.Chassis', 'AnodizedBlack', FrameAt(Screen.Place((0.0, 0.0, -0.046)), Screen.ZAxis),
+                RoundCorners([(-ScreenHeight * 0.5, -ScreenWidth * 0.5), (ScreenHeight * 0.5, -ScreenWidth * 0.5),
+                              (ScreenHeight * 0.5, ScreenWidth * 0.5), (-ScreenHeight * 0.5, ScreenWidth * 0.5)],
+                             0.014), 0.046)
+    Kit.Profile('Monitor.Screen', 'ScreenPanel', FrameAt(Screen.Place((0.0, 0.0, 0.0)), Screen.ZAxis),
+                PolygonLoop([(-ScreenHeight * 0.44, -ScreenWidth * 0.46), (ScreenHeight * 0.44, -ScreenWidth * 0.46),
+                             (ScreenHeight * 0.44, ScreenWidth * 0.46), (-ScreenHeight * 0.44, ScreenWidth * 0.46)]),
+                0.003, Start=-0.001)
+    for Tag, Axis_, Reach in (('Top', Screen.XAxis, ScreenHeight * 0.5), ('Bottom', Screen.XAxis, -ScreenHeight * 0.5)):
+        Hood = FrameAt(Screen.Place((Reach, 0.0, 0.004)),
+                       Normalize((Axis_[0] * (1.0 if Tag == 'Top' else -1.0) * 1.0 + Screen.ZAxis[0] * 0.22,
+                                  Axis_[1] * (1.0 if Tag == 'Top' else -1.0) * 1.0 + Screen.ZAxis[1] * 0.22,
+                                  Axis_[2] * (1.0 if Tag == 'Top' else -1.0) * 1.0 + Screen.ZAxis[2] * 0.22)),
+                       Screen.ZAxis)
+        Kit.Profile('Monitor.%sHood' % Tag, 'MattPlastic', Hood,
+                    PolygonLoop([(0.0, -ScreenWidth * 0.5), (0.135, -ScreenWidth * 0.5),
+                                 (0.135, ScreenWidth * 0.5), (0.0, ScreenWidth * 0.5)]), 0.0022)
+    for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        Kit.Profile('Monitor.%sHood' % Side, 'MattPlastic',
+                    FrameAt(Screen.Place((0.0, Sign * ScreenWidth * 0.5, 0.004)),
+                            Normalize((Screen.YAxis[0] * Sign + Screen.ZAxis[0] * 0.20,
+                                       Screen.YAxis[1] * Sign + Screen.ZAxis[1] * 0.20,
+                                       Screen.YAxis[2] * Sign + Screen.ZAxis[2] * 0.20)), Screen.XAxis),
+                    PolygonLoop([(-ScreenHeight * 0.5, 0.0), (ScreenHeight * 0.5, 0.0),
+                                 (ScreenHeight * 0.5, 0.135), (-ScreenHeight * 0.5, 0.135)]), 0.0022)
+
+    #-- Recorder, distro and dressing -----------------------------------------------------------------------------------
+    Kit.Block('Deck.Recorder', 'AnodizedBlack', FloorFrame((-0.190, -0.100, Deck + 0.024)), 0.180, 0.140, 0.052, 0.006)
+    Kit.Block('Deck.RecorderFace', 'ScreenPanel', FloorFrame((-0.190, -0.100, Deck + 0.076)), 0.140, 0.100, 0.002)
+    Knob(Kit, 'Deck.RecorderDial', (-0.108, -0.100, Deck + 0.078), 0.014, 0.012, (0.0, 0.0, 1.0), 'AnodizedBlack', 8)
+    Kit.Block('Deck.Distro', 'SignalRed', FloorFrame((-0.190, 0.130, Deck + 0.024)), 0.220, 0.092, 0.062, 0.008)
+    Socket = Kit.Revolve('Deck.DistroSocket', 'MattPlastic',
+                         FrameAt((-0.268, 0.130, Deck + 0.086), (0.0, 0.0, 1.0)),
+                         Lathe([(0.0, 0.0), (0.019, 0.0), (0.019, 0.008), (0.0, 0.008)]), 16)
+    Kit.Linear(Socket, 4, (1.0, 0.0, 0.0), 0.052)
+    PowerCable(Kit, 'Deck.MonitorFeed', (-0.268, 0.130, Deck + 0.094),
+               (Pivot[0], 0.040, Pivot[2] + 0.280), 0.14, 0.0052)
+    Kit.Pipe('Shelf.SpareCable', 'CableJacket', [
+        (0.120 + 0.130 * math.cos(2.0 * math.pi * Step / 24), 0.070 + 0.130 * math.sin(2.0 * math.pi * Step / 24),
+         0.330 + 0.004 * Step / 24) for Step in range(25)], 0.0098, 10)
+
+    Kit.Note('Cart.DeckHeight raises the shelf, frame and monitor column as one parametric group.')
+    return Kit

@@ -1,0 +1,250 @@
+#==========================================================================================================================================
+#                                                           LIGHTING.PY
+#==========================================================================================================================================
+# 🧩 Lighting department: tungsten fresnel key, parabolic softbox and bi-colour LED panel, each complete on its stand.
+
+import math
+
+from Assembly import Part
+from Geometry import ArcTo, FloorFrame, Frame, FrameAt, LineTo, Normalize, PolygonLoop, RoundCorners
+from Parts.Common import (
+    BarnDoors, Knob, Lathe, LightStand, PowerCable, RoundedLathe, ThumbScrew, Yoke,
+)
+
+
+def BeamFrame(Origin, Elevation, Bearing=0.0):
+    """A frame whose +z is the beam direction, tipped `Elevation` below horizontal."""
+    Pitch = math.radians(Elevation)
+    Yaw = math.radians(Bearing)
+    Direction = (math.cos(Pitch) * math.cos(Yaw), math.cos(Pitch) * math.sin(Yaw), math.sin(Pitch))
+    return FrameAt(Origin, Direction, (0.0, 0.0, 1.0))
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                    FRESNEL SPOT LIGHT
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildFresnelSpotLight():
+    Kit = Part(
+        'FresnelSpotLight',
+        'Fresnel Spot Light',
+        'Two-kilowatt tungsten fresnel · stepped lens · four-leaf barn doors · yoke · spot-flood focus · stand',
+        'Key light: fresnel head, barn doors, yoke, focus knob, stand and mains tail.')
+
+    StandHeight = Kit.Parameter('Fresnel.StandHeight', 1.880, 1.000, 3.200, 'floor to the tilt axis')
+    LensRadius = Kit.Parameter('Fresnel.LensRadius', 0.1270, 0.080, 0.220, 'fresnel lens radius')
+    Elevation = Kit.Parameter('Fresnel.Elevation', -16.0, -60.0, 30.0, 'beam tilt below horizontal (degrees)')
+
+    Mast = (0.0, 0.0, 0.0)
+    Axis = StandHeight.Current
+    Spigot = LightStand(Kit, 'Stand', Mast, Axis - 0.118, 3, 0.480, 2, 0.022)
+
+    Radius = LensRadius.Current
+    Tilt = Elevation.Current
+    Head = BeamFrame((0.0, 0.0, Axis), Tilt)
+
+    #-- Housing ---------------------------------------------------------------------------------------------------------
+    Kit.Revolve('Head.Housing', 'AnodizedBlack', Head, RoundedLathe([
+        (0.0, -0.250), (Radius * 0.52, -0.250), (Radius * 0.74, -0.190), (Radius * 0.96, -0.090),
+        (Radius + 0.014, -0.020), (Radius + 0.014, 0.014), (0.0, 0.014)], 0.012, Skip=(0, 6)), 48)
+    Kit.Revolve('Head.FrontRing', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.010)), Head.ZAxis),
+                Lathe([(Radius - 0.004, 0.0), (Radius + 0.019, 0.0), (Radius + 0.019, 0.018),
+                       (Radius - 0.004, 0.018)]), 48)
+    Kit.Revolve('Head.RearCap', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, -0.262)), Head.ZAxis),
+                RoundedLathe([(0.0, 0.0), (Radius * 0.52, 0.0), (Radius * 0.52, 0.016), (0.0, 0.016)], 0.006,
+                             Skip=(0, 3)), 32)
+
+    #-- Fresnel lens: concentric steps in the revolve profile -----------------------------------------------------------
+    StepCount = 7
+    Profile = [(0.0, 0.0)]
+    for Step in range(StepCount):
+        Low = Radius * (Step / StepCount)
+        High = Radius * ((Step + 1) / StepCount)
+        Profile.append((Low, 0.0115))
+        Profile.append((High, 0.0035))
+    Profile.append((Radius, 0.0))
+    Kit.Revolve('Head.FresnelLens', 'FresnelGlass', FrameAt(Head.Place((0.0, 0.0, 0.004)), Head.ZAxis),
+                PolygonLoop(Profile), 56)
+    Kit.Revolve('Head.Lamp', 'LampEmissive', FrameAt(Head.Place((0.0, 0.0, -0.120)), Head.ZAxis),
+                Lathe([(0.0, -0.026), (0.021, -0.026), (0.026, 0.0), (0.021, 0.030), (0.0, 0.034)]), 28)
+
+    #-- Chimney and vents -----------------------------------------------------------------------------------------------
+    Chimney = FrameAt(Head.Place((0.0, 0.0, -0.112)), (0.0, 0.0, 1.0))
+    Kit.Profile('Head.Chimney', 'AnodizedBlack', Chimney,
+                RoundCorners([(-0.062, -0.052), (0.062, -0.052), (0.062, 0.052), (-0.062, 0.052)], 0.014),
+                Radius * 0.72 + 0.062, Start=Radius * 0.40)
+    Vent = Kit.Block('Head.Vent', 'MattPlastic',
+                     FrameAt((Chimney.Origin[0] - 0.040, Chimney.Origin[1], Chimney.Origin[2] + Radius * 0.72 + 0.040),
+                             (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), 0.018, 0.084, 0.004)
+    Kit.Linear(Vent, 5, (1.0, 0.0, 0.0), 0.020)
+
+    #-- Barn doors, yoke, controls --------------------------------------------------------------------------------------
+    BarnDoors(Kit, 'BarnDoors', Head.Place((0.0, 0.0, 0.028)), Radius + 0.019, Head.ZAxis, 'MattPlastic',
+              Radius * 1.45, 0.40)
+    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 2.0 * (Radius + 0.052), 0.118, 'AnodizedBlack', 0.010, 0.036)
+
+    Focus = Head.Place((0.0, 0.0, -0.268))
+    Knob(Kit, 'Head.FocusKnob', Focus, 0.030, 0.024, Normalize((-Head.ZAxis[0], -Head.ZAxis[1], -Head.ZAxis[2])),
+         'AnodizedBlack', 12)
+    Kit.Profile('Head.FocusScale', 'SatinAluminium',
+                FrameAt(Head.Place((Radius * 0.40, 0.0, -0.236)), Head.XAxis, (0.0, 0.0, 1.0)),
+                PolygonLoop([(-0.012, -0.070), (0.012, -0.070), (0.012, 0.070), (-0.012, 0.070)]), 0.0016)
+    Kit.Revolve('Head.CableGland', 'MattPlastic',
+                FrameAt(Head.Place((0.0, -Radius * 0.44, -0.236)), (0.0, -1.0, 0.0)),
+                Lathe([(0.0, 0.0), (0.016, 0.0), (0.016, 0.022), (0.011, 0.034), (0.0, 0.034)]), 18)
+    PowerCable(Kit, 'Head.MainsTail', Head.Place((0.0, -Radius * 0.44 - 0.034, -0.236)),
+               (0.0, -0.360, 0.012), 0.30, 0.0070)
+    PowerCable(Kit, 'Stand.CableWrap', (0.0, -0.360, 0.012), (0.420, -0.520, 0.008), 0.02, 0.0070)
+
+    Kit.Note('Fresnel.Elevation re-aims the head, barn doors and lens as one parametric group.')
+    return Kit
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                    PARABOLIC SOFTBOX
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildParabolicSoftbox():
+    Kit = Part(
+        'ParabolicSoftbox',
+        'Parabolic Softbox',
+        'One-point-three metre parabolic softbox · sixteen rods · speedring · inner baffle · LED monoblock · stand',
+        'Soft key: parabolic skin, rods, diffusion, baffle, monoblock head and stand.')
+
+    StandHeight = Kit.Parameter('Softbox.StandHeight', 1.820, 1.000, 3.000, 'floor to the tilt axis')
+    Mouth = Kit.Parameter('Softbox.MouthRadius', 0.650, 0.300, 1.100, 'front diffusion radius')
+    Depth = Kit.Parameter('Softbox.Depth', 0.520, 0.250, 0.900, 'speedring to diffusion depth')
+    Rods = Kit.Parameter('Softbox.RodCount', 16.0, 8.0, 32.0, 'support rod count')
+
+    Axis = StandHeight.Current
+    LightStand(Kit, 'Stand', (0.0, 0.0, 0.0), Axis - 0.120, 3, 0.520, 2, 0.023)
+
+    Radius = Mouth.Current
+    Reach = Depth.Current
+    Head = BeamFrame((0.0, 0.0, Axis), -22.0)
+
+    #-- Monoblock head and speedring ------------------------------------------------------------------------------------
+    Kit.Revolve('Head.Monoblock', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, -0.210)), Head.ZAxis),
+                RoundedLathe([(0.0, 0.0), (0.072, 0.0), (0.072, 0.190), (0.058, 0.210), (0.0, 0.210)], 0.012,
+                             Skip=(0, 4)), 36)
+    Kit.Revolve('Head.CoolingFin', 'SatinAluminium', FrameAt(Head.Place((0.0, 0.0, -0.188)), Head.ZAxis),
+                Lathe([(0.072, 0.0), (0.086, 0.0), (0.086, 0.006), (0.072, 0.006)]), 36)
+    Fin = Kit.Revolve('Head.CoolingFinStep', 'SatinAluminium', FrameAt(Head.Place((0.0, 0.0, -0.170)), Head.ZAxis),
+                      Lathe([(0.072, 0.0), (0.086, 0.0), (0.086, 0.006), (0.072, 0.006)]), 36)
+    Kit.Linear(Fin, 5, Head.ZAxis, 0.018)
+    Kit.Revolve('Head.Speedring', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.002)), Head.ZAxis),
+                Lathe([(0.072, 0.0), (0.108, 0.0), (0.108, 0.026), (0.072, 0.026)]), 40)
+    Kit.Revolve('Head.Lamp', 'LampEmissive', FrameAt(Head.Place((0.0, 0.0, 0.004)), Head.ZAxis),
+                Lathe([(0.0, 0.0), (0.056, 0.010), (0.056, 0.030), (0.0, 0.042)]), 32)
+
+    #-- Parabolic skin, baffle and diffusion ----------------------------------------------------------------------------
+    Sections = 9
+    Outer = [(0.0, 0.0)]
+    for Step in range(Sections + 1):
+        Fraction = Step / Sections
+        Outer.append((Radius * math.sqrt(Fraction) if Fraction > 0.0 else 0.090, Reach * Fraction))
+    Outer.append((Radius, Reach))
+    Skin = [(Point[0], Point[1]) for Point in Outer]
+    Inner = [(max(Point[0] - 0.010, 0.0), Point[1] + 0.006) for Point in reversed(Skin)]     # never cross the axis
+    Kit.Revolve('Box.Skin', 'BlackFabric', FrameAt(Head.Place((0.0, 0.0, 0.026)), Head.ZAxis),
+                PolygonLoop(Skin + Inner), 48)
+    Kit.Revolve('Box.Diffusion', 'DiffusionCloth', FrameAt(Head.Place((0.0, 0.0, 0.026 + Reach)), Head.ZAxis),
+                Lathe([(0.0, 0.020), (Radius * 0.55, 0.014), (Radius, 0.0), (Radius, -0.006),
+                       (Radius * 0.55, 0.008), (0.0, 0.014)]), 48)
+    Kit.Revolve('Box.Baffle', 'DiffusionCloth', FrameAt(Head.Place((0.0, 0.0, 0.026 + Reach * 0.40)), Head.ZAxis),
+                Lathe([(0.0, 0.010), (Radius * 0.42, 0.004), (Radius * 0.42, 0.0), (0.0, 0.006)]), 36)
+    Kit.Revolve('Box.Rim', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.026 + Reach)), Head.ZAxis),
+                Lathe([(Radius - 0.004, -0.008), (Radius + 0.012, -0.008), (Radius + 0.012, 0.010),
+                       (Radius - 0.004, 0.010)]), 48)
+
+    #-- Support rods ----------------------------------------------------------------------------------------------------
+    RodCount = int(Rods.Current)
+    Rod = Kit.Pipe('Box.Rod', 'BrushedSteel', [
+        Head.Place((0.098, 0.0, 0.016)),
+        Head.Place((Radius * 0.62, 0.0, 0.026 + Reach * 0.52)),
+        Head.Place((Radius - 0.006, 0.0, 0.026 + Reach - 0.004))], 0.0042, 8)
+    Kit.Radial(Rod, RodCount, Head.Origin, Head.ZAxis)
+
+    #-- Yoke and controls -----------------------------------------------------------------------------------------------
+    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 0.230, 0.112, 'AnodizedBlack', 0.010, 0.034)
+    Knob(Kit, 'Head.DimmerKnob', Head.Place((0.050, -0.058, -0.150)), 0.020, 0.016, Head.YAxis, 'AnodizedBlack', 10)
+    Kit.Block('Head.Display', 'ScreenPanel',
+              FrameAt(Head.Place((0.0, -0.072, -0.100)), Head.YAxis, Head.ZAxis), 0.052, 0.026, 0.003)
+    PowerCable(Kit, 'Head.MainsTail', Head.Place((0.0, 0.0, -0.228)), (-0.260, -0.300, 0.010), 0.24, 0.0068)
+
+    Kit.Note('Softbox.RodCount drives a live CircularArray — change it and the rod cage rebuilds.')
+    return Kit
+
+
+#------------------------------------------------------------------------------------------------------------------------
+#                                                   BI-COLOUR LED PANEL
+#------------------------------------------------------------------------------------------------------------------------
+
+def BuildLedPanelLight():
+    Kit = Part(
+        'LedPanelLight',
+        'Bi-Colour LED Panel',
+        'One-by-one bi-colour LED panel · egg-crate grid · V-mount plate · control dial · yoke · stand',
+        'Fill light: LED panel, egg-crate, control box, battery, yoke and stand.')
+
+    StandHeight = Kit.Parameter('Panel.StandHeight', 1.720, 0.900, 2.900, 'floor to the tilt axis')
+    PanelWidth = Kit.Parameter('Panel.Width', 0.330, 0.180, 0.620, 'panel width')
+    GridDepth = Kit.Parameter('Panel.GridDepth', 0.046, 0.020, 0.090, 'egg-crate depth')
+
+    Axis = StandHeight.Current
+    LightStand(Kit, 'Stand', (0.0, 0.0, 0.0), Axis - 0.100, 3, 0.440, 2, 0.020)
+
+    Width = PanelWidth.Current
+    Head = BeamFrame((0.0, 0.0, Axis), -14.0)
+    Half = 0.5 * Width
+
+    #-- Panel body ------------------------------------------------------------------------------------------------------
+    Kit.Profile('Panel.Chassis', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, -0.040)), Head.ZAxis),
+                RoundCorners([(-Half - 0.016, -Half - 0.016), (Half + 0.016, -Half - 0.016),
+                              (Half + 0.016, Half + 0.016), (-Half - 0.016, Half + 0.016)], 0.016), 0.040)
+    Kit.Profile('Panel.Face', 'LampEmissive', FrameAt(Head.Place((0.0, 0.0, 0.0)), Head.ZAxis),
+                RoundCorners([(-Half, -Half), (Half, -Half), (Half, Half), (-Half, Half)], 0.008), 0.004,
+                Start=-0.002)
+    Kit.Profile('Panel.Bezel', 'MattPlastic', FrameAt(Head.Place((0.0, 0.0, 0.002)), Head.ZAxis),
+                RoundCorners([(-Half - 0.014, -Half - 0.014), (Half + 0.014, -Half - 0.014),
+                              (Half + 0.014, Half + 0.014), (-Half - 0.014, Half + 0.014)], 0.014), 0.008,
+                Inner=RoundCorners([(-Half, -Half), (Half, -Half), (Half, Half), (-Half, Half)], 0.008))
+
+    #-- Egg-crate honeycomb ---------------------------------------------------------------------------------------------
+    Cells = 5
+    Pitch = Width / Cells
+    Depth = GridDepth.Current
+    Blade = Kit.Profile('Panel.GridBladeU', 'MattPlastic',
+                        FrameAt(Head.Place((-Half + Pitch, 0.0, 0.010)), Head.XAxis, Head.ZAxis),
+                        PolygonLoop([(-Depth, -Half), (0.0, -Half), (0.0, Half), (-Depth, Half)]), 0.0016,
+                        Start=-0.0008)
+    Kit.Linear(Blade, Cells - 1, Head.XAxis, Pitch)
+    Blade = Kit.Profile('Panel.GridBladeV', 'MattPlastic',
+                        FrameAt(Head.Place((0.0, -Half + Pitch, 0.010)), Head.YAxis, Head.ZAxis),
+                        PolygonLoop([(-Depth, -Half), (0.0, -Half), (0.0, Half), (-Depth, Half)]), 0.0016,
+                        Start=-0.0008)
+    Kit.Linear(Blade, Cells - 1, Head.YAxis, Pitch)
+    Kit.Profile('Panel.GridFrame', 'MattPlastic', FrameAt(Head.Place((0.0, 0.0, 0.010)), Head.ZAxis),
+                RoundCorners([(-Half - 0.004, -Half - 0.004), (Half + 0.004, -Half - 0.004),
+                              (Half + 0.004, Half + 0.004), (-Half - 0.004, Half + 0.004)], 0.008), Depth,
+                Inner=RoundCorners([(-Half, -Half), (Half, -Half), (Half, Half), (-Half, Half)], 0.006))
+
+    #-- Control box and power -------------------------------------------------------------------------------------------
+    Back = FrameAt(Head.Place((0.0, 0.0, -0.040)), (-Head.ZAxis[0], -Head.ZAxis[1], -Head.ZAxis[2]))
+    Kit.Profile('Control.Box', 'AnodizedBlack', Back,
+                RoundCorners([(-0.078, -0.052), (0.078, -0.052), (0.078, 0.052), (-0.078, 0.052)], 0.010), 0.042)
+    Kit.Block('Control.Display', 'ScreenPanel',
+              FrameAt(Back.Place((-0.040, 0.0, 0.042)), Back.ZAxis, Back.XAxis), 0.048, 0.024, 0.003)
+    Knob(Kit, 'Control.Intensity', Back.Place((0.034, -0.024, 0.042)), 0.017, 0.015, Back.ZAxis, 'AnodizedBlack', 10)
+    Knob(Kit, 'Control.Temperature', Back.Place((0.034, 0.024, 0.042)), 0.017, 0.015, Back.ZAxis, 'AnodizedBlack', 10)
+    Kit.Profile('Control.BatteryPlate', 'MattPlastic',
+                FrameAt(Back.Place((-0.004, 0.0, 0.044)), Back.ZAxis),
+                RoundCorners([(-0.050, -0.044), (0.050, -0.044), (0.050, 0.044), (-0.050, 0.044)], 0.008), 0.058)
+    Kit.Block('Control.BatteryLabel', 'SatinAluminium',
+              FrameAt(Back.Place((-0.004, 0.0, 0.103)), Back.ZAxis), 0.052, 0.026, 0.002)
+
+    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), Width + 0.086, 0.100, 'AnodizedBlack', 0.009, 0.030)
+    PowerCable(Kit, 'Control.MainsTail', Back.Place((0.0, -0.050, 0.030)), (0.180, -0.300, 0.010), 0.22, 0.0060)
+
+    Kit.Note('Panel.Width drives the chassis, bezel and the egg-crate pitch together.')
+    return Kit

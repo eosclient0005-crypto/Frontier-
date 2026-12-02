@@ -1,0 +1,1005 @@
+{
+  "Kit": "Frontier Studio Kit",
+  "Units": "metres",
+  "UpAxis": "Z",
+  "Generator": "Automation/StudioKit/BuildStudioKit.py",
+  "Finishes": {
+    "CameraShell": {
+      "Matcap": "GunmetalAnodized",
+      "BaseColour": [
+        0.15,
+        0.155,
+        0.166
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.46
+    },
+    "AnodizedBlack": {
+      "Matcap": "GunmetalAnodized",
+      "BaseColour": [
+        0.082,
+        0.085,
+        0.092
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.38
+    },
+    "SatinAluminium": {
+      "Matcap": "SatinAluminium",
+      "BaseColour": [
+        0.79,
+        0.805,
+        0.84
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.34
+    },
+    "BrushedSteel": {
+      "Matcap": "BrushedSteel",
+      "BaseColour": [
+        0.66,
+        0.672,
+        0.7
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.26
+    },
+    "PolishedChrome": {
+      "Matcap": "ClassAChrome",
+      "BaseColour": [
+        0.952,
+        0.958,
+        0.972
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.055
+    },
+    "TurnedBrass": {
+      "Matcap": "TurnedBrass",
+      "BaseColour": [
+        0.862,
+        0.682,
+        0.336
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.3
+    },
+    "CarbonFibre": {
+      "Matcap": "CarbonFibre",
+      "BaseColour": [
+        0.062,
+        0.064,
+        0.07
+      ],
+      "Metallic": 0.25,
+      "Roughness": 0.33
+    },
+    "MattPlastic": {
+      "Matcap": "GlossBlackPlastic",
+      "BaseColour": [
+        0.044,
+        0.045,
+        0.05
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.47
+    },
+    "GripRubber": {
+      "Matcap": "VulcanRubber",
+      "BaseColour": [
+        0.052,
+        0.052,
+        0.056
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.86
+    },
+    "LensGlass": {
+      "Matcap": "ClassAChrome",
+      "BaseColour": [
+        0.021,
+        0.038,
+        0.062
+      ],
+      "Metallic": 0.2,
+      "Roughness": 0.045
+    },
+    "FresnelGlass": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.88,
+        0.905,
+        0.93
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.12,
+      "Opacity": 0.42,
+      "DoubleSided": true,
+      "Emissive": [
+        0.24,
+        0.222,
+        0.188
+      ]
+    },
+    "LampEmissive": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.98,
+        0.962,
+        0.92
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.28,
+      "Emissive": [
+        1.0,
+        0.934,
+        0.796
+      ]
+    },
+    "DiffusionCloth": {
+      "Matcap": "RipstopNylon",
+      "BaseColour": [
+        0.918,
+        0.926,
+        0.94
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.92,
+      "DoubleSided": true,
+      "Emissive": [
+        0.12,
+        0.114,
+        0.1
+      ]
+    },
+    "SilverFabric": {
+      "Matcap": "WovenFabric",
+      "BaseColour": [
+        0.735,
+        0.748,
+        0.775
+      ],
+      "Metallic": 0.62,
+      "Roughness": 0.44,
+      "DoubleSided": true
+    },
+    "BlackFabric": {
+      "Matcap": "VelvetSuede",
+      "BaseColour": [
+        0.034,
+        0.034,
+        0.038
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.95,
+      "DoubleSided": true
+    },
+    "Plywood": {
+      "Matcap": "CadClay",
+      "BaseColour": [
+        0.576,
+        0.42,
+        0.238
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.72
+    },
+    "SignalRed": {
+      "Matcap": "RedPlastic",
+      "BaseColour": [
+        0.62,
+        0.062,
+        0.048
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.34
+    },
+    "ScreenPanel": {
+      "Matcap": "GlossBlackPlastic",
+      "BaseColour": [
+        0.058,
+        0.07,
+        0.09
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.09,
+      "Emissive": [
+        0.085,
+        0.12,
+        0.165
+      ]
+    },
+    "TrussAluminium": {
+      "Matcap": "CncAluminium",
+      "BaseColour": [
+        0.7,
+        0.712,
+        0.735
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.4
+    },
+    "CableJacket": {
+      "Matcap": "VulcanRubber",
+      "BaseColour": [
+        0.038,
+        0.038,
+        0.042
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.78
+    }
+  },
+  "Parts": [
+    {
+      "Name": "CinemaCameraBody",
+      "Title": "Cinema Camera Body",
+      "Department": "Camera",
+      "Description": "Super-35 cine camera \u00b7 PL mount zoom \u00b7 15 mm LWS rods \u00b7 matte box \u00b7 follow focus \u00b7 EVF \u00b7 V-mount battery",
+      "Summary": "Hero camera: body, lens train, matte box, follow focus, top handle, viewfinder and power.",
+      "Notes": [
+        "Lens axis sits 94 mm above the base plate; the 15 mm rods are on the ARRI LWS centre line."
+      ],
+      "Document": "Content/SolidArc/StudioKit/CinemaCameraBody.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/CinemaCameraBody.glb",
+      "Wavefront": "Content/Geometry/StudioKit/CinemaCameraBody.obj",
+      "Bodies": 55,
+      "Steps": 110,
+      "Modifiers": 6,
+      "Parameters": [
+        {
+          "Name": "Camera.BodyLength",
+          "Value": 0.262,
+          "Low": 0.2,
+          "High": 0.34,
+          "Description": "body length along the optical axis"
+        },
+        {
+          "Name": "Camera.LensReach",
+          "Value": 0.288,
+          "Low": 0.18,
+          "High": 0.42,
+          "Description": "mount flange to front element"
+        },
+        {
+          "Name": "Camera.RodLength",
+          "Value": 0.54,
+          "Low": 0.3,
+          "High": 0.8,
+          "Description": "15 mm LWS rod length"
+        }
+      ],
+      "Triangles": 17600,
+      "Vertices": 13622,
+      "Extent": [
+        839.2,
+        287.6,
+        249.5
+      ],
+      "Minimum": [
+        -0.209,
+        -0.1367,
+        -0.009
+      ],
+      "Maximum": [
+        0.6302,
+        0.1509,
+        0.2405
+      ]
+    },
+    {
+      "Name": "CameraTripod",
+      "Title": "Camera Tripod with Fluid Head",
+      "Department": "Camera",
+      "Description": "Two-stage carbon tripod \u00b7 100 mm levelling bowl \u00b7 fluid head with counterbalance, pan bar and sliding plate",
+      "Summary": "Tripod: legs, spreader, bowl, fluid head and pan bar.",
+      "Notes": [
+        "Bowl height is parametric: drag Tripod.BowlHeight to re-solve the leg splay for a seated or high shot."
+      ],
+      "Document": "Content/SolidArc/StudioKit/CameraTripod.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/CameraTripod.glb",
+      "Wavefront": "Content/Geometry/StudioKit/CameraTripod.obj",
+      "Bodies": 87,
+      "Steps": 174,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Tripod.BowlHeight",
+          "Value": 1.265,
+          "Low": 0.7,
+          "High": 1.62,
+          "Description": "floor to the top of the levelling bowl"
+        },
+        {
+          "Name": "Tripod.FootRadius",
+          "Value": 0.56,
+          "Low": 0.28,
+          "High": 0.82,
+          "Description": "foot circle radius (leg splay)"
+        },
+        {
+          "Name": "Tripod.LegRadius",
+          "Value": 0.0205,
+          "Low": 0.012,
+          "High": 0.03,
+          "Description": "upper leg stage radius"
+        }
+      ],
+      "Triangles": 20676,
+      "Vertices": 14262,
+      "Extent": [
+        1013.9,
+        883.4,
+        1412.0
+      ],
+      "Minimum": [
+        -0.5069,
+        -0.3014,
+        0.0
+      ],
+      "Maximum": [
+        0.5069,
+        0.582,
+        1.412
+      ]
+    },
+    {
+      "Name": "CameraSliderTrack",
+      "Title": "Camera Slider Track Rig",
+      "Department": "Camera",
+      "Description": "Two-metre twin-rail slider \u00b7 eight-wheel carriage \u00b7 100 mm bowl \u00b7 adjustable end stands \u00b7 flywheel drag",
+      "Summary": "Lobby dolly move: track, carriage, bowl, drag flywheel and two levelling stands.",
+      "Notes": [
+        "Carriage travel is driven by Slider.CarriageOffset \u2014 animate it for the lobby push-in."
+      ],
+      "Document": "Content/SolidArc/StudioKit/CameraSliderTrack.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/CameraSliderTrack.glb",
+      "Wavefront": "Content/Geometry/StudioKit/CameraSliderTrack.obj",
+      "Bodies": 76,
+      "Steps": 152,
+      "Modifiers": 1,
+      "Parameters": [
+        {
+          "Name": "Slider.TrackLength",
+          "Value": 2.0,
+          "Low": 0.8,
+          "High": 3.2,
+          "Description": "rail length along +x"
+        },
+        {
+          "Name": "Slider.StandHeight",
+          "Value": 0.42,
+          "Low": 0.18,
+          "High": 0.9,
+          "Description": "floor to the rail centre line"
+        },
+        {
+          "Name": "Slider.CarriageOffset",
+          "Value": -0.3,
+          "Low": -1.4,
+          "High": 1.4,
+          "Description": "carriage position along the track"
+        }
+      ],
+      "Triangles": 15956,
+      "Vertices": 11180,
+      "Extent": [
+        2060.0,
+        288.9,
+        485.5
+      ],
+      "Minimum": [
+        -1.03,
+        -0.1857,
+        0.0
+      ],
+      "Maximum": [
+        1.03,
+        0.1032,
+        0.4855
+      ]
+    },
+    {
+      "Name": "FresnelSpotLight",
+      "Title": "Fresnel Spot Light",
+      "Department": "Lighting",
+      "Description": "Two-kilowatt tungsten fresnel \u00b7 stepped lens \u00b7 four-leaf barn doors \u00b7 yoke \u00b7 spot-flood focus \u00b7 stand",
+      "Summary": "Key light: fresnel head, barn doors, yoke, focus knob, stand and mains tail.",
+      "Notes": [
+        "Fresnel.Elevation re-aims the head, barn doors and lens as one parametric group."
+      ],
+      "Document": "Content/SolidArc/StudioKit/FresnelSpotLight.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/FresnelSpotLight.glb",
+      "Wavefront": "Content/Geometry/StudioKit/FresnelSpotLight.obj",
+      "Bodies": 101,
+      "Steps": 202,
+      "Modifiers": 1,
+      "Parameters": [
+        {
+          "Name": "Fresnel.StandHeight",
+          "Value": 1.88,
+          "Low": 1.0,
+          "High": 3.2,
+          "Description": "floor to the tilt axis"
+        },
+        {
+          "Name": "Fresnel.LensRadius",
+          "Value": 0.127,
+          "Low": 0.08,
+          "High": 0.22,
+          "Description": "fresnel lens radius"
+        },
+        {
+          "Name": "Fresnel.Elevation",
+          "Value": -16.0,
+          "Low": -60.0,
+          "High": 30.0,
+          "Description": "beam tilt below horizontal (degrees)"
+        }
+      ],
+      "Triangles": 20100,
+      "Vertices": 14660,
+      "Extent": [
+        784.8,
+        958.1,
+        2077.7
+      ],
+      "Minimum": [
+        -0.2883,
+        -0.5263,
+        -0.0134
+      ],
+      "Maximum": [
+        0.4965,
+        0.4317,
+        2.0643
+      ]
+    },
+    {
+      "Name": "ParabolicSoftbox",
+      "Title": "Parabolic Softbox",
+      "Department": "Lighting",
+      "Description": "One-point-three metre parabolic softbox \u00b7 sixteen rods \u00b7 speedring \u00b7 inner baffle \u00b7 LED monoblock \u00b7 stand",
+      "Summary": "Soft key: parabolic skin, rods, diffusion, baffle, monoblock head and stand.",
+      "Notes": [
+        "Softbox.RodCount drives a live CircularArray \u2014 change it and the rod cage rebuilds."
+      ],
+      "Document": "Content/SolidArc/StudioKit/ParabolicSoftbox.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/ParabolicSoftbox.glb",
+      "Wavefront": "Content/Geometry/StudioKit/ParabolicSoftbox.obj",
+      "Bodies": 91,
+      "Steps": 182,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Softbox.StandHeight",
+          "Value": 1.82,
+          "Low": 1.0,
+          "High": 3.0,
+          "Description": "floor to the tilt axis"
+        },
+        {
+          "Name": "Softbox.MouthRadius",
+          "Value": 0.65,
+          "Low": 0.3,
+          "High": 1.1,
+          "Description": "front diffusion radius"
+        },
+        {
+          "Name": "Softbox.Depth",
+          "Value": 0.52,
+          "Low": 0.25,
+          "High": 0.9,
+          "Description": "speedring to diffusion depth"
+        },
+        {
+          "Name": "Softbox.RodCount",
+          "Value": 16.0,
+          "Low": 8.0,
+          "High": 32.0,
+          "Description": "support rod count"
+        }
+      ],
+      "Triangles": 19296,
+      "Vertices": 14490,
+      "Extent": [
+        1040.0,
+        1324.0,
+        2232.3
+      ],
+      "Minimum": [
+        -0.2765,
+        -0.662,
+        0.0
+      ],
+      "Maximum": [
+        0.7635,
+        0.662,
+        2.2323
+      ]
+    },
+    {
+      "Name": "LedPanelLight",
+      "Title": "Bi-Colour LED Panel",
+      "Department": "Lighting",
+      "Description": "One-by-one bi-colour LED panel \u00b7 egg-crate grid \u00b7 V-mount plate \u00b7 control dial \u00b7 yoke \u00b7 stand",
+      "Summary": "Fill light: LED panel, egg-crate, control box, battery, yoke and stand.",
+      "Notes": [
+        "Panel.Width drives the chassis, bezel and the egg-crate pitch together."
+      ],
+      "Document": "Content/SolidArc/StudioKit/LedPanelLight.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/LedPanelLight.glb",
+      "Wavefront": "Content/Geometry/StudioKit/LedPanelLight.obj",
+      "Bodies": 101,
+      "Steps": 202,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Panel.StandHeight",
+          "Value": 1.72,
+          "Low": 0.9,
+          "High": 2.9,
+          "Description": "floor to the tilt axis"
+        },
+        {
+          "Name": "Panel.Width",
+          "Value": 0.33,
+          "Low": 0.18,
+          "High": 0.62,
+          "Description": "panel width"
+        },
+        {
+          "Name": "Panel.GridDepth",
+          "Value": 0.046,
+          "Low": 0.02,
+          "High": 0.09,
+          "Description": "egg-crate depth"
+        }
+      ],
+      "Triangles": 14612,
+      "Vertices": 11166,
+      "Extent": [
+        692.9,
+        794.2,
+        1905.3
+      ],
+      "Minimum": [
+        -0.2365,
+        -0.3971,
+        0.0
+      ],
+      "Maximum": [
+        0.4565,
+        0.3971,
+        1.9053
+      ]
+    },
+    {
+      "Name": "CenturyStand",
+      "Title": "Century Stand with Gobo Arm",
+      "Department": "Grip",
+      "Description": "Forty-inch C-stand \u00b7 staggered turtle base \u00b7 two chrome risers \u00b7 gobo arm on two grip heads \u00b7 counterweight",
+      "Summary": "Grip workhorse: turtle base, risers, gobo arm, grip heads and counterweight bag.",
+      "Notes": [
+        "Stand.ArmReach drives the gobo arm and the outer grip head position together."
+      ],
+      "Document": "Content/SolidArc/StudioKit/CenturyStand.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/CenturyStand.glb",
+      "Wavefront": "Content/Geometry/StudioKit/CenturyStand.obj",
+      "Bodies": 53,
+      "Steps": 106,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Stand.ColumnHeight",
+          "Value": 1.62,
+          "Low": 0.9,
+          "High": 2.9,
+          "Description": "floor to the top grip head"
+        },
+        {
+          "Name": "Stand.ArmReach",
+          "Value": 1.02,
+          "Low": 0.4,
+          "High": 1.4,
+          "Description": "gobo arm length"
+        }
+      ],
+      "Triangles": 13916,
+      "Vertices": 8443,
+      "Extent": [
+        1499.5,
+        745.9,
+        1654.0
+      ],
+      "Minimum": [
+        -0.4275,
+        -0.2555,
+        0.0
+      ],
+      "Maximum": [
+        1.072,
+        0.4905,
+        1.654
+      ]
+    },
+    {
+      "Name": "RoundReflector",
+      "Title": "Collapsible Round Reflector",
+      "Department": "Grip",
+      "Description": "One-point-one metre five-in-one reflector \u00b7 sprung steel hoop \u00b7 silver skin \u00b7 holder arm on a stand",
+      "Summary": "Bounce: dished reflector disc, hoop, holder clamp and stand.",
+      "Notes": [
+        "Reflector.Dish bows the skin \u2014 set it to 0 for a flat bounce."
+      ],
+      "Document": "Content/SolidArc/StudioKit/RoundReflector.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/RoundReflector.glb",
+      "Wavefront": "Content/Geometry/StudioKit/RoundReflector.obj",
+      "Bodies": 50,
+      "Steps": 100,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Reflector.Radius",
+          "Value": 0.56,
+          "Low": 0.25,
+          "High": 0.9,
+          "Description": "reflector disc radius"
+        },
+        {
+          "Name": "Reflector.StandHeight",
+          "Value": 1.18,
+          "Low": 0.8,
+          "High": 2.6,
+          "Description": "floor to the holder clamp"
+        },
+        {
+          "Name": "Reflector.Dish",
+          "Value": 0.072,
+          "Low": 0.0,
+          "High": 0.18,
+          "Description": "bow depth at the centre"
+        }
+      ],
+      "Triangles": 10732,
+      "Vertices": 7158,
+      "Extent": [
+        662.9,
+        1138.0,
+        2477.2
+      ],
+      "Minimum": [
+        -0.2265,
+        -0.569,
+        0.0
+      ],
+      "Maximum": [
+        0.4365,
+        0.569,
+        2.4772
+      ]
+    },
+    {
+      "Name": "SolidFlag",
+      "Title": "Solid Flag Cutter",
+      "Department": "Grip",
+      "Description": "Twenty-four by thirty-six inch solid \u00b7 welded steel frame \u00b7 duvetyne skin \u00b7 5/8 inch pin",
+      "Summary": "Negative fill: duvetyne solid on a welded frame with a grip pin.",
+      "Notes": [
+        "The pin drops into the Century Stand grip head; frame size is parametric for a 18x24 or 4x4 solid."
+      ],
+      "Document": "Content/SolidArc/StudioKit/SolidFlag.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/SolidFlag.glb",
+      "Wavefront": "Content/Geometry/StudioKit/SolidFlag.obj",
+      "Bodies": 6,
+      "Steps": 12,
+      "Modifiers": 1,
+      "Parameters": [
+        {
+          "Name": "Flag.Width",
+          "Value": 0.61,
+          "Low": 0.3,
+          "High": 1.25,
+          "Description": "frame width (24 inch)"
+        },
+        {
+          "Name": "Flag.Height",
+          "Value": 0.915,
+          "Low": 0.3,
+          "High": 1.25,
+          "Description": "frame height (36 inch)"
+        }
+      ],
+      "Triangles": 968,
+      "Vertices": 991,
+      "Extent": [
+        628.5,
+        32.0,
+        1107.0
+      ],
+      "Minimum": [
+        -0.3175,
+        -0.016,
+        0.0
+      ],
+      "Maximum": [
+        0.311,
+        0.016,
+        1.107
+      ]
+    },
+    {
+      "Name": "LightingTruss",
+      "Title": "Square Lighting Truss Section",
+      "Department": "Grip",
+      "Description": "Three-metre 290 mm square aluminium truss \u00b7 four chords \u00b7 laced diagonals \u00b7 conical end connectors",
+      "Summary": "Overhead rig: truss section with chords, lacing and end connectors.",
+      "Notes": [
+        "Truss.BayCount drives a LinearArray of the lacing \u2014 set the bay density without redrawing it."
+      ],
+      "Document": "Content/SolidArc/StudioKit/LightingTruss.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/LightingTruss.glb",
+      "Wavefront": "Content/Geometry/StudioKit/LightingTruss.obj",
+      "Bodies": 24,
+      "Steps": 48,
+      "Modifiers": 4,
+      "Parameters": [
+        {
+          "Name": "Truss.Span",
+          "Value": 3.0,
+          "Low": 1.0,
+          "High": 6.0,
+          "Description": "section length along +x"
+        },
+        {
+          "Name": "Truss.Side",
+          "Value": 0.29,
+          "Low": 0.15,
+          "High": 0.52,
+          "Description": "chord centre to chord centre"
+        },
+        {
+          "Name": "Truss.BayCount",
+          "Value": 8.0,
+          "Low": 3.0,
+          "High": 20.0,
+          "Description": "diagonal lacing bays"
+        }
+      ],
+      "Triangles": 3472,
+      "Vertices": 3600,
+      "Extent": [
+        3120.0,
+        352.0,
+        352.0
+      ],
+      "Minimum": [
+        -1.56,
+        -0.176,
+        -0.006
+      ],
+      "Maximum": [
+        1.56,
+        0.176,
+        0.346
+      ]
+    },
+    {
+      "Name": "AppleBox",
+      "Title": "Full Apple Box",
+      "Department": "Grip",
+      "Description": "Twenty by twelve by eight inch full apple \u00b7 18 mm birch ply \u00b7 routed hand holes \u00b7 rebated corners",
+      "Summary": "Set furniture: full apple box in birch ply with hand holes.",
+      "Notes": [
+        "Change Apple.Height to 0.102 for a half apple or 0.051 for a quarter."
+      ],
+      "Document": "Content/SolidArc/StudioKit/AppleBox.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/AppleBox.glb",
+      "Wavefront": "Content/Geometry/StudioKit/AppleBox.obj",
+      "Bodies": 7,
+      "Steps": 14,
+      "Modifiers": 1,
+      "Parameters": [
+        {
+          "Name": "Apple.Length",
+          "Value": 0.508,
+          "Low": 0.2,
+          "High": 0.7,
+          "Description": "box length (20 inch)"
+        },
+        {
+          "Name": "Apple.Width",
+          "Value": 0.305,
+          "Low": 0.15,
+          "High": 0.5,
+          "Description": "box width (12 inch)"
+        },
+        {
+          "Name": "Apple.Height",
+          "Value": 0.203,
+          "Low": 0.04,
+          "High": 0.4,
+          "Description": "box height (8 inch)"
+        }
+      ],
+      "Triangles": 464,
+      "Vertices": 536,
+      "Extent": [
+        508.0,
+        323.0,
+        203.0
+      ],
+      "Minimum": [
+        -0.254,
+        -0.1615,
+        0.0
+      ],
+      "Maximum": [
+        0.254,
+        0.1615,
+        0.203
+      ]
+    },
+    {
+      "Name": "SandBag",
+      "Title": "Saddle Sandbag",
+      "Department": "Grip",
+      "Description": "Fifteen pound saddle sandbag \u00b7 twin filled lobes \u00b7 webbing saddle \u00b7 reinforced grab handle",
+      "Summary": "Rigging ballast: twin-lobe saddle sandbag with a webbing handle.",
+      "Notes": [
+        "Two lobes drape either side of a stand leg; Sandbag.Saddle sets the gap they straddle."
+      ],
+      "Document": "Content/SolidArc/StudioKit/SandBag.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/SandBag.glb",
+      "Wavefront": "Content/Geometry/StudioKit/SandBag.obj",
+      "Bodies": 7,
+      "Steps": 14,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Sandbag.LobeRadius",
+          "Value": 0.118,
+          "Low": 0.06,
+          "High": 0.2,
+          "Description": "filled lobe radius"
+        },
+        {
+          "Name": "Sandbag.Saddle",
+          "Value": 0.072,
+          "Low": 0.03,
+          "High": 0.16,
+          "Description": "saddle width between the lobes"
+        }
+      ],
+      "Triangles": 4328,
+      "Vertices": 2540,
+      "Extent": [
+        240.7,
+        513.9,
+        109.2
+      ],
+      "Minimum": [
+        -0.1204,
+        -0.257,
+        0.004
+      ],
+      "Maximum": [
+        0.1204,
+        0.257,
+        0.1132
+      ]
+    },
+    {
+      "Name": "CableCoil",
+      "Title": "Coiled Mains Cable",
+      "Department": "Grip",
+      "Description": "Twenty-metre 16 A rubber cable \u00b7 over-under coil \u00b7 moulded connectors \u00b7 hook-and-loop tie",
+      "Summary": "Set dressing: coiled mains cable with moulded connectors and a tie.",
+      "Notes": [
+        "Coil.Turns drives the helix directly \u2014 fewer wraps for a short tail on the floor."
+      ],
+      "Document": "Content/SolidArc/StudioKit/CableCoil.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/CableCoil.glb",
+      "Wavefront": "Content/Geometry/StudioKit/CableCoil.obj",
+      "Bodies": 6,
+      "Steps": 12,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Coil.Radius",
+          "Value": 0.215,
+          "Low": 0.1,
+          "High": 0.4,
+          "Description": "coil mean radius"
+        },
+        {
+          "Name": "Coil.Turns",
+          "Value": 4.0,
+          "Low": 1.0,
+          "High": 9.0,
+          "Description": "number of wraps"
+        },
+        {
+          "Name": "Coil.JacketRadius",
+          "Value": 0.0105,
+          "Low": 0.004,
+          "High": 0.02,
+          "Description": "cable jacket radius"
+        }
+      ],
+      "Triangles": 7188,
+      "Vertices": 3775,
+      "Extent": [
+        689.2,
+        451.0,
+        89.8
+      ],
+      "Minimum": [
+        -0.2261,
+        -0.2319,
+        -0.0165
+      ],
+      "Maximum": [
+        0.4631,
+        0.219,
+        0.0733
+      ]
+    },
+    {
+      "Name": "VideoVillageCart",
+      "Title": "Video Village Monitor Cart",
+      "Department": "Grip",
+      "Description": "Four-castor production cart \u00b7 tubular frame \u00b7 two ply shelves \u00b7 24 inch monitor on a yoke \u00b7 sunhood \u00b7 distro",
+      "Summary": "Video village: rolling cart, monitor with sunhood, recorder and power distribution.",
+      "Notes": [
+        "Cart.DeckHeight raises the shelf, frame and monitor column as one parametric group."
+      ],
+      "Document": "Content/SolidArc/StudioKit/VideoVillageCart.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/VideoVillageCart.glb",
+      "Wavefront": "Content/Geometry/StudioKit/VideoVillageCart.obj",
+      "Bodies": 49,
+      "Steps": 98,
+      "Modifiers": 1,
+      "Parameters": [
+        {
+          "Name": "Cart.DeckHeight",
+          "Value": 0.88,
+          "Low": 0.6,
+          "High": 1.2,
+          "Description": "floor to the top shelf"
+        },
+        {
+          "Name": "Cart.DeckLength",
+          "Value": 0.76,
+          "Low": 0.4,
+          "High": 1.2,
+          "Description": "shelf length"
+        },
+        {
+          "Name": "Cart.DeckWidth",
+          "Value": 0.52,
+          "Low": 0.3,
+          "High": 0.8,
+          "Description": "shelf width"
+        }
+      ],
+      "Triangles": 10052,
+      "Vertices": 7013,
+      "Extent": [
+        783.0,
+        570.8,
+        1635.2
+      ],
+      "Minimum": [
+        -0.393,
+        -0.2722,
+        0.0004
+      ],
+      "Maximum": [
+        0.39,
+        0.2986,
+        1.6356
+      ]
+    }
+  ]
+}

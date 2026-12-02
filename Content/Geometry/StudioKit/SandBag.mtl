@@ -1,0 +1,19 @@
+# Frontier Studio Kit material library — SandBag
+
+newmtl BlackFabric
+Kd 0.0340 0.0340 0.0380
+Ka 0.0017 0.0017 0.0019
+Ks 0.5000 0.5000 0.5000
+Ns 2.25
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl SignalRed
+Kd 0.6200 0.0620 0.0480
+Ka 0.0310 0.0031 0.0024
+Ks 0.5000 0.5000 0.5000
+Ns 392.04
+Ni 1.45
+d 1.000
+illum 2

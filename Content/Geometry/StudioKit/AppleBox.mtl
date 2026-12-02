@@ -1,0 +1,10 @@
+# Frontier Studio Kit material library — AppleBox
+
+newmtl Plywood
+Kd 0.5760 0.4200 0.2380
+Ka 0.0288 0.0210 0.0119
+Ks 0.5000 0.5000 0.5000
+Ns 70.56
+Ni 1.45
+d 1.000
+illum 2

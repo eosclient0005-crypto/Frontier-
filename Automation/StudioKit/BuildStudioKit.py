@@ -1,0 +1,153 @@
+#==========================================================================================================================================
+#                                                        BUILDSTUDIOKIT.PY
+#==========================================================================================================================================
+# 🧩 Generate the camera, lighting and grip asset kit: parametric .solidarc documents plus tessellated .glb/.obj
+#    meshes, then validate every document against the Sketcher decoder rules.
+#
+#    python3 Automation/StudioKit/BuildStudioKit.py [--only Name] [--skip-mesh] [--crease 42]
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+ToolRoot = Path(__file__).resolve().parent
+RepositoryRoot = ToolRoot.parents[1]
+sys.path.insert(0, str(ToolRoot))
+
+import MeshKit                                                                               # noqa: E402
+from Materials import StudioFinishes                                                         # noqa: E402
+from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod, BuildCinemaCamera        # noqa: E402
+from Parts.Grip import (                                                                     # noqa: E402
+    BuildAppleBox, BuildCableCoil, BuildCenturyStand, BuildLightingTruss, BuildRoundReflector,
+    BuildSandBag, BuildSolidFlag, BuildVideoVillageCart,
+)
+from Parts.Lighting import BuildFresnelSpotLight, BuildLedPanelLight, BuildParabolicSoftbox   # noqa: E402
+from ValidateSolidArc import ValidateDocument                                                # noqa: E402
+
+DocumentRoot = RepositoryRoot / 'Content' / 'SolidArc' / 'StudioKit'
+MeshRoot = RepositoryRoot / 'Content' / 'Geometry' / 'StudioKit'
+
+KitCatalogue = [
+    ('Camera', BuildCinemaCamera),
+    ('Camera', BuildCameraTripod),
+    ('Camera', BuildCameraSliderTrack),
+    ('Lighting', BuildFresnelSpotLight),
+    ('Lighting', BuildParabolicSoftbox),
+    ('Lighting', BuildLedPanelLight),
+    ('Grip', BuildCenturyStand),
+    ('Grip', BuildRoundReflector),
+    ('Grip', BuildSolidFlag),
+    ('Grip', BuildLightingTruss),
+    ('Grip', BuildAppleBox),
+    ('Grip', BuildSandBag),
+    ('Grip', BuildCableCoil),
+    ('Grip', BuildVideoVillageCart),
+]
+
+
+def FormatBounds(Low, High):
+    return '%.0f x %.0f x %.0f mm' % tuple((High[Axis] - Low[Axis]) * 1000.0 for Axis in range(3))
+
+
+def Main():
+    Parser = argparse.ArgumentParser(description='Build the Frontier studio asset kit.')
+    Parser.add_argument('--only', default='', help='build a single part by name')
+    Parser.add_argument('--skip-mesh', action='store_true', help='author the .solidarc documents only')
+    Parser.add_argument('--crease', type=float, default=42.0, help='smoothing crease angle in degrees')
+    Options = Parser.parse_args()
+
+    DocumentRoot.mkdir(parents=True, exist_ok=True)
+    MeshRoot.mkdir(parents=True, exist_ok=True)
+
+    Manifest = []
+    FaultCount = 0
+    Started = time.time()
+    Width = max(len(Builder.__name__) for _Department, Builder in KitCatalogue)
+
+    print('Frontier Studio Kit — camera, lighting and grip assets (metres, Z up)')
+    print('-' * 118)
+    print('%-26s %-9s %7s %7s %9s %9s %-22s %s' %
+          ('PART', 'DEPT', 'BODIES', 'PARAMS', 'TRIS', 'VERTS', 'BOUNDS', 'SOLIDARC'))
+    print('-' * 118)
+
+    for Department, Builder in KitCatalogue:
+        Kit = Builder()
+        if Options.only and Options.only.lower() not in Kit.Name.lower():
+            continue
+
+        Document = Kit.Author()
+        DocumentPath = DocumentRoot / ('%s.solidarc' % Kit.Name)
+        Document.Write(DocumentPath)
+
+        Faults, Facts = ValidateDocument(DocumentPath)
+        FaultCount += len(Faults)
+
+        Triangles = Vertices = 0
+        Low = High = (0.0, 0.0, 0.0)
+        if not Options.skip_mesh:
+            Mesh = Kit.Tessellate()
+            Low, High = Mesh.Bounds()
+            MeshKit.WriteBinaryGltf(Mesh, StudioFinishes, MeshRoot / ('%s.glb' % Kit.Name), Kit.Name, Options.crease)
+            Vertices, Triangles = MeshKit.WriteWavefront(
+                Mesh, StudioFinishes, MeshRoot / ('%s.obj' % Kit.Name), MeshRoot / ('%s.mtl' % Kit.Name),
+                Kit.Name, Options.crease)
+
+        Verdict = 'ok' if not Faults else '%d FAULT(S)' % len(Faults)
+        print('%-26s %-9s %7d %7d %9d %9d %-22s %s' %
+              (Kit.Name, Department, Facts.get('Bodies', 0), Facts.get('Parameters', 0),
+               Triangles, Vertices, FormatBounds(Low, High), Verdict))
+        for Fault in Faults:
+            print('    ✗ %s' % Fault)
+
+        Manifest.append({
+            'Name': Kit.Name,
+            'Title': Kit.Title,
+            'Department': Department,
+            'Description': Kit.Description,
+            'Summary': Kit.Summary,
+            'Notes': Kit.Notes,
+            'Document': str(DocumentPath.relative_to(RepositoryRoot)).replace('\\', '/'),
+            'Mesh': 'Content/Geometry/StudioKit/%s.glb' % Kit.Name,
+            'Wavefront': 'Content/Geometry/StudioKit/%s.obj' % Kit.Name,
+            'Bodies': Facts.get('Bodies', 0),
+            'Steps': Facts.get('Steps', 0),
+            'Modifiers': Facts.get('Modifiers', 0),
+            'Parameters': [
+                {'Name': Entry.Name, 'Value': Entry.Value, 'Low': Entry.Low, 'High': Entry.High,
+                 'Description': Entry.Description}
+                for Entry in Document.Parameters],
+            'Triangles': Triangles,
+            'Vertices': Vertices,
+            'Extent': [round((High[Axis] - Low[Axis]) * 1000.0, 1) for Axis in range(3)],
+            'Minimum': [round(Low[Axis], 4) for Axis in range(3)],
+            'Maximum': [round(High[Axis], 4) for Axis in range(3)],
+        })
+
+    print('-' * 118)
+    Totals = (sum(Entry['Triangles'] for Entry in Manifest), sum(Entry['Bodies'] for Entry in Manifest),
+              sum(Entry['Modifiers'] for Entry in Manifest))
+    print('%d parts · %d bodies · %d live modifiers · %d triangles · %.1f s'
+          % (len(Manifest), Totals[1], Totals[2], Totals[0], time.time() - Started))
+
+    ManifestPath = MeshRoot / 'StudioKitManifest.json'
+    ManifestPath.write_text(json.dumps({
+        'Kit': 'Frontier Studio Kit',
+        'Units': 'metres',
+        'UpAxis': 'Z',
+        'Generator': 'Automation/StudioKit/BuildStudioKit.py',
+        'Finishes': StudioFinishes,
+        'Parts': Manifest,
+    }, indent=2), encoding='utf-8')
+    print('Manifest → %s' % ManifestPath.relative_to(RepositoryRoot))
+
+    if FaultCount:
+        print('\n%d validation fault(s) — the documents above would be refused by the Sketcher decoder.' % FaultCount)
+        return 1
+    print('Every document passes the Sketcher decoder rules.')
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(Main())
