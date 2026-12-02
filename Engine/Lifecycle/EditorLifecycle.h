@@ -263,6 +263,7 @@ private:
     std::vector<uint8_t>                                             CachedWorldRgba8     {}; // [-] - Clean world RGBA8 buffer before gizmo overlay rasterization
     uint32_t                                                         CachedWorldWidthPx   = 0u;
     uint32_t                                                         CachedWorldHeightPx  = 0u;
+    uint32_t                                                         CachedWorldFrameSerial = 0u; // [-] - WorldViewportFrameCounter of the cached frame (0 = stale/none)
     VkImageView                                                      LastWorldImageView   = VK_NULL_HANDLE;
     uint32_t                                                         LastTargetWidthPx        = 0u;
     uint32_t                                                         LastTargetHeightPx       = 0u;

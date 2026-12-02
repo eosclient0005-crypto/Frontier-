@@ -435,8 +435,9 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
     ShowcaseBundle     = std::make_unique<GeometricRaster::ShowcaseWorldSceneBundle>();
     ShowcaseRenderer   = std::make_unique<GeometricRaster::TieredWorldRenderSequence>();
     CachedWorldRgba8.clear();
-    CachedWorldWidthPx  = 0u;
-    CachedWorldHeightPx = 0u;
+    CachedWorldWidthPx   = 0u;
+    CachedWorldHeightPx  = 0u;
+    CachedWorldFrameSerial = 0u;
     WorldTransformGizmo.ConfigureDimensionMode(Editor::GizmoDimensionMode::Spatial3D);
     WorldTransformGizmo.ConfigureHandleFilter(Editor::GizmoHandleFilter::Universal);
 
@@ -3502,9 +3503,10 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
 
     if (!GpuCompositeDone)
     {
-        CachedWorldRgba8    = CleanWorldRgba;
-        CachedWorldWidthPx  = OutWidthPx;
-        CachedWorldHeightPx = OutHeightPx;
+        CachedWorldRgba8      = CleanWorldRgba;
+        CachedWorldWidthPx    = OutWidthPx;
+        CachedWorldHeightPx   = OutHeightPx;
+        CachedWorldFrameSerial = WorldViewportFrameCounter;
 
         SynchronizeShowcaseGizmoAnchor();
         const auto GizmoStart = std::chrono::steady_clock::now();
@@ -4766,7 +4768,22 @@ bool EditorLifecycle::CaptureAndSaveActiveLevelScreenshot()
     uint32_t RawW = 0u;
     uint32_t RawH = 0u;
 
-    if (GpuReady && Panes != nullptr)
+    // Prefer the last presented viewport frame. Every switch/exit caller (ProjectBrowser launch directive,
+    // editor "Projects" button, Finalize) runs with a live ImGui frame or mid-teardown, where a second
+    // synchronous world dispatch re-enters the renderer, advances its temporal frame index and resets history.
+    // A fresh render is issued only when no frame of the current level has been cached yet.
+    const bool CachedFrameCurrent =
+        (CachedWorldFrameSerial != 0u) &&
+        (CachedWorldFrameSerial == WorldViewportFrameCounter) &&
+        (CachedWorldWidthPx >= 16u) && (CachedWorldHeightPx >= 16u) &&
+        (CachedWorldRgba8.size() >= static_cast<std::size_t>(CachedWorldWidthPx) * CachedWorldHeightPx * 4u);
+    if (CachedFrameCurrent)
+    {
+        RawW    = CachedWorldWidthPx;
+        RawH    = CachedWorldHeightPx;
+        RawRgba = CachedWorldRgba8;
+    }
+    else if (GpuReady && Panes != nullptr)
     {
         const auto& DisplayCfg = Panes->Viewport.QueryDisplaySettings();
         GeometricRaster::PerspectiveCameraBasis ShotCam = ShowcaseBundle->EditorCamera;

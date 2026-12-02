@@ -57,6 +57,7 @@
 #include <exception>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -709,6 +710,12 @@ int LaunchDesktopWorkspace(
     bool                                               ComponentEditorHostReady  = false;
     bool                                               ProjectBrowserInitialized = false;
     bool                                               SharedThemeInitialized    = false;
+    // Host-surface transitions (browser -> editor level, editor -> browser) are queued here and executed at
+    // the top of the host loop, outside the ImGui::NewFrame()..ImGui::Render() span in which the ProjectBrowser
+    // or the editor "Projects" button raises them. Executing inline tore the active scene, BVH/BLAS caches and
+    // GPU targets down while the raising UI frame (and its thumbnail texture uploads) was still live.
+    bool                                                                    PendingReturnToProjectBrowser = false;
+    std::optional<Editor::Explorer::BrowserWorkspaceLaunchDirective>       PendingBrowserLaunchDirective {};
 
     auto EnsureSharedControlCentreReady = [&]()
     {
@@ -806,13 +813,7 @@ int LaunchDesktopWorkspace(
             EditorLoopPtr->AssignReturnToProjectBrowserCallback(
                 [&]()
                 {
-                    EnsureProjectBrowserReady();
-                    if (HostProjectBrowserPtr)
-                    {
-                        HostProjectBrowserPtr->RefreshEntryThumbnailsFromDisk();
-                    }
-                    DesktopWindow.ApplyTitle(InitialOptions.WindowTitle);
-                    CurrentSurface = ActiveHostSurface::ProjectBrowserSurface;
+                    PendingReturnToProjectBrowser = true;
                 });
             auto& EditorBrowserPanel = EditorLoopPtr->AccessContentBrowser().AccessPanel();
             EditorBrowserPanel.ConfigureShelfExtent(
@@ -1131,16 +1132,9 @@ int LaunchDesktopWorkspace(
         return true;
     };
 
-    auto BindProjectBrowserLaunchCallback = [&]()
+    auto ExecuteBrowserLaunchDirective = [&](const Editor::Explorer::BrowserWorkspaceLaunchDirective& Directive)
     {
-        if (!HostProjectBrowserPtr)
-        {
-            return;
-        }
-        HostProjectBrowserPtr->AssignLaunchWorkspaceCallback(
-            [&](const Editor::Explorer::BrowserWorkspaceLaunchDirective& Directive)
-            {
-                if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::BakingWorkspace)
+        if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::BakingWorkspace)
                 {
                     if (EnsureBakingHostReady(Directive.SelectedFilePath))
                     {
@@ -1216,7 +1210,51 @@ int LaunchDesktopWorkspace(
                         CurrentSurface = ActiveHostSurface::WorldEditorSurface;
                     }
                 }
+    };
+
+    auto BindProjectBrowserLaunchCallback = [&]()
+    {
+        if (!HostProjectBrowserPtr)
+        {
+            return;
+        }
+        HostProjectBrowserPtr->AssignLaunchWorkspaceCallback(
+            [&](const Editor::Explorer::BrowserWorkspaceLaunchDirective& Directive)
+            {
+                PendingBrowserLaunchDirective = Directive;
             });
+    };
+
+    auto ExecutePendingSurfaceTransitions = [&]() -> bool
+    {
+        if (!PendingReturnToProjectBrowser && !PendingBrowserLaunchDirective.has_value())
+        {
+            return false;
+        }
+        // Drain every in-flight world dispatch before any scene, asset cache or GPU target is torn down.
+        if (DeviceInterchange.Ready())
+        {
+            (void)vkDeviceWaitIdle(DeviceInterchange.AccessDevice());
+        }
+        if (PendingReturnToProjectBrowser)
+        {
+            PendingReturnToProjectBrowser = false;
+            EnsureProjectBrowserReady();
+            BindProjectBrowserLaunchCallback();
+            if (HostProjectBrowserPtr)
+            {
+                HostProjectBrowserPtr->RefreshEntryThumbnailsFromDisk();
+            }
+            DesktopWindow.ApplyTitle(InitialOptions.WindowTitle);
+            CurrentSurface = ActiveHostSurface::ProjectBrowserSurface;
+        }
+        if (PendingBrowserLaunchDirective.has_value())
+        {
+            const auto Directive = std::move(*PendingBrowserLaunchDirective);
+            PendingBrowserLaunchDirective.reset();
+            ExecuteBrowserLaunchDirective(Directive);
+        }
+        return true;
     };
 
     if (CurrentSurface == ActiveHostSurface::ProjectBrowserSurface)
@@ -1432,6 +1470,15 @@ int LaunchDesktopWorkspace(
         {
             break;
         }
+
+#if FRONTIER_EDITOR_ENABLED
+        // Host-surface transitions raised from inside the previous ImGui frame run here, with the GPU idle
+        // and no ImGui frame open.
+        if (ExecutePendingSurfaceTransitions())
+        {
+            SettleTicksRemaining = 3u;
+        }
+#endif
 
         bool ContinuousRefreshRequired = false;
 #if FRONTIER_EDITOR_ENABLED
