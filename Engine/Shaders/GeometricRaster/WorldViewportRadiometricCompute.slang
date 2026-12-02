@@ -3480,8 +3480,8 @@ float3 EvaluateMatCapSurface(RayHitReading Hit)
 
     // Key light = sun when the level has one (world-fixed, so the cast shadow never swings with the camera);
     // sunless studio levels keep the camera-relative studio key.
-    bool   HasSun     = max(WorldUniforms.SolarIrradiancePad.x, max(WorldUniforms.SolarIrradiancePad.y, WorldUniforms.SolarIrradiancePad.z)) > 1.0e-4;
-    float3 KeyWorld   = HasSun ? normalize(WorldUniforms.SunDirConeTan.xyz) : StudioKeyWorld;
+    bool   SunKeyPresent     = max(WorldUniforms.SolarIrradiancePad.x, max(WorldUniforms.SolarIrradiancePad.y, WorldUniforms.SolarIrradiancePad.z)) > 1.0e-4;
+    float3 KeyWorld   = SunKeyPresent ? normalize(WorldUniforms.SunDirConeTan.xyz) : StudioKeyWorld;
     float3 ViewDir    = normalize(WorldUniforms.CameraOriginTanX.xyz - Hit.Position);
 
     float SunVis   = SampleMatCapKeyShadow(Hit.Position, Hit.GeomNormal, N, KeyWorld);
@@ -3500,12 +3500,12 @@ float3 EvaluateMatCapSurface(RayHitReading Hit)
     }
 
     float SpecPow  = lerp(96.0, 6.0, Rough);
-    float KeyDiff  = HasSun
+    float KeyDiff  = SunKeyPresent
         ? max(0.0, dot(N, KeyWorld))
         : max(0.0, dot(Vn, KeyDir));
     float FillDiff = max(0.0, dot(Vn, FillDir));
     float RimGlow  = pow(saturate(1.0 - Vn.z), 2.6) * (0.35 + 0.65 * max(0.0, dot(Vn, RimDir))) * (RimBoost / 0.35);
-    float KeySpecRaw = HasSun
+    float KeySpecRaw = SunKeyPresent
         ? pow(max(0.0, dot(N, normalize(KeyWorld + ViewDir))), SpecPow)
         : pow(max(0.0, dot(Vn, normalize(KeyDir + float3(0.0, 0.0, 1.0)))), SpecPow);
     float KeySpec  = KeySpecRaw * (0.22 + 0.78 * SunVis);

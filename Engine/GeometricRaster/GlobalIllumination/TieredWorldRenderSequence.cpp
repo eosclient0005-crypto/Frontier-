@@ -341,17 +341,17 @@ struct CpuDownsampledCloudField
     const float ClampedVis = std::clamp(SunVis, 0.0f, 1.0f);
     // A world key (the level sun) drives the key term in world space so the lit side agrees with the cast
     // shadow; sunless studio levels keep the camera-relative studio key (GPU parity: EvaluateMatCapSurface).
-    const bool HasWorldKey = Mathematics::EvaluateDot(WorldKeyDir, WorldKeyDir) > 1.0e-6f;
-    const float KeyDiff  = (HasWorldKey ? std::max(0.0f, Mathematics::EvaluateDot(WorldNormal, WorldKeyDir))
+    const bool WorldKeyPresent = Mathematics::EvaluateDot(WorldKeyDir, WorldKeyDir) > 1.0e-6f;
+    const float KeyDiff  = (WorldKeyPresent ? std::max(0.0f, Mathematics::EvaluateDot(WorldNormal, WorldKeyDir))
                                         : std::max(0.0f, Mathematics::EvaluateDot(Vn, KeyDir))) * (0.28f + 0.72f * ClampedVis);
     const float FillDiff = std::max(0.0f, Mathematics::EvaluateDot(Vn, FillDir));
     const float RimGlow  = std::pow(std::clamp(1.0f - Vn.Z, 0.0f, 1.0f), 2.6f) * (0.35f + 0.65f * std::max(0.0f, Mathematics::EvaluateDot(Vn, RimDir)));
 
-    const Mathematics::Axis3D HalfKey = HasWorldKey
+    const Mathematics::Axis3D HalfKey = WorldKeyPresent
         ? Mathematics::NormalizeAxis(WorldKeyDir + ViewDirWorld, { 0.0f, 0.0f, 1.0f })
         : Mathematics::NormalizeAxis(KeyDir + Mathematics::Axis3D{ 0.0f, 0.0f, 1.0f });
     const float SpecPow  = std::lerp(96.0f, 6.0f, std::clamp(Mat.Specular.Roughness, 0.02f, 1.0f));
-    const float KeySpecRaw = HasWorldKey
+    const float KeySpecRaw = WorldKeyPresent
         ? std::pow(std::max(0.0f, Mathematics::EvaluateDot(WorldNormal, HalfKey)), SpecPow)
         : std::pow(std::max(0.0f, Mathematics::EvaluateDot(Vn, HalfKey)), SpecPow);
     const float KeySpec  = KeySpecRaw * (0.22f + 0.78f * ClampedVis);
