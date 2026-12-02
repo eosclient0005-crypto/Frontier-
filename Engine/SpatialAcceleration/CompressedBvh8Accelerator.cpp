@@ -113,16 +113,46 @@ void BuildCwbvh8FromVertexBuffer(
         return;
     }
 
-    tinybvh::BVH8_CWBVH Tree;
-    Tree.threadedBuild = false; // Deterministic single-pass build across all worker threads
-    if (EnableSpatialSplits && TriCount >= 16u)
+    // BVH8_CWBVH::Build runs BVH::SplitLeafs(3), which only splits leaves holding more than 3 primitives, and
+    // BVH8_CWBVH::ConvertFrom then hard-exits on a single-node BVH. A 1-3 triangle mesh is therefore lifted
+    // to 4 primitives with zero-area triangles at Vertices[0]: Det == 0 in Moeller-Trumbore, no AABB growth,
+    // and the packing loop below tags every primitive index >= TriCount non-opaque so no traversal can report
+    // a hit on padding geometry.
+    std::vector<tinybvh::bvhvec4> PaddedVertices {};
+    const tinybvh::bvhvec4*       BuildVertices  = Vertices.data();
+    uint32_t                      BuildTriCount  = TriCount;
+    if (TriCount < 4u)
     {
-        Tree.BuildHQ(Vertices.data(), TriCount);
+        PaddedVertices = Vertices;
+        const tinybvh::bvhvec4 Corner = Vertices.front();
+        for (uint32_t Pad = TriCount; Pad < 4u; ++Pad)
+        {
+            PaddedVertices.push_back(Corner);
+            PaddedVertices.push_back(Corner);
+            PaddedVertices.push_back(Corner);
+        }
+        BuildVertices = PaddedVertices.data();
+        BuildTriCount = 4u;
+    }
+
+    tinybvh::BVH8_CWBVH Tree;
+    // Serial build on the calling thread. The Frontier BLAS bake already fans out across assets on its own
+    // BakeLanes worker threads; tinybvh's process-wide JobSystem pool would otherwise be entered from several
+    // host threads at once (UseThreads() only needs >= MT_BUILD_THRESHOLD primitives, the deprecated
+    // threadedBuild flag does not gate it) and its spawn/barrier groups are not re-entrant across hosts.
+    Tree.context.spawn              = nullptr;
+    Tree.context.barrier            = nullptr;
+    Tree.context.parallel_for       = nullptr;
+    Tree.settings.enableThreading   = false;
+    Tree.threadedBuild              = false;
+    if (EnableSpatialSplits && BuildTriCount >= 16u)
+    {
+        Tree.BuildHQ(BuildVertices, BuildTriCount);
         OutBlas.UsedSpatialSplits = true;
     }
     else
     {
-        Tree.Build(Vertices.data(), TriCount);
+        Tree.Build(BuildVertices, BuildTriCount);
     }
 
     if (Tree.bvh8Data == nullptr || Tree.usedBlocks == 0u || Tree.bvh8Tris == nullptr || Tree.usedTriBlocks == 0u)
@@ -143,7 +173,11 @@ void BuildCwbvh8FromVertexBuffer(
     {
         float& PrimFloat = OutBlas.TrisFloat4[K * 3u + 2u][3];
         const uint32_t OrigPrim = std::bit_cast<uint32_t>(PrimFloat) & 0x7FFFFFFFu;
-        const bool IsOpaque = (OrigPrim < OpaqueFlags.size()) ? (OpaqueFlags[OrigPrim] != 0u) : true;
+        // Padding primitives (index >= real TriCount) are always non-opaque; real primitives default to opaque
+        // when the caller supplied no flag entry.
+        const bool IsOpaque = (OrigPrim >= TriCount)
+            ? false
+            : ((OrigPrim < OpaqueFlags.size()) ? (OpaqueFlags[OrigPrim] != 0u) : true);
         const uint32_t Tagged = OrigPrim | (IsOpaque ? kCwbvhOpaqueShadowBit : 0u);
         PrimFloat = std::bit_cast<float>(Tagged);
     }
@@ -1047,7 +1081,9 @@ void BuildCompressedBvh8Tlas(
             continue;
         }
         const CompressedBvh8Blas* Blas = BlasTable[P.BlasIndex];
-        if (Blas->NodeCount == 0u && Blas->TriangleCount == 0u)
+        // A BLAS without packed nodes (failed/empty bake) has no traversable root: its node base would alias the
+        // next asset's region or run past the end of the combined node buffer, so it must never enter the TLAS.
+        if (Blas->NodeCount == 0u)
         {
             continue;
         }
