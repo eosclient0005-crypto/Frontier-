@@ -54,6 +54,7 @@ const ICONS: Record<string, string> = {
   turntable: 'M12 4a8 8 0 1 1-7.5 5M4 4v5h5',
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17l9 5 9-5',
   ground: 'M3 17h18M6 17c0-3 2-5 6-5s6 2 6 5M9 8h.01M15 6h.01',
+  fungi: 'M4 15c0-4.4 3.6-8 8-8s8 3.6 8 8H4zM10 15v4a2 2 0 0 0 4 0v-4M7.5 10.5h.01M12 8h.01M16.5 10.5h.01M4 15c3.5-1 5.5-1 8-1s4.5 0 8 1',
 };
 
 export function icon(name: string, cls = 'i'): SVGSVGElement {

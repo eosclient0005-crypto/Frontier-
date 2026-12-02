@@ -137,7 +137,7 @@ uniform vec3 uFillDir;
 uniform vec3 uRimDir;
 uniform float uExposure;
 uniform int uMode;       // 0 shaded, 1 clay, 2 wire-ghost, 3 anatomy, 4 detail, 5 wind
-uniform int uProfile;    // 0 botanical, 1 moss, 2 hair, 3 substrate
+uniform int uProfile;    // 0 botanical, 1 moss, 2 hair, 3 substrate, 4 floral, 5 fungal
 uniform float uDimFactor;    // 1.0 normal, <1.0 dimmed when another Outliner node is isolated/highlighted
 uniform float uSelectPulse;  // >0.0 subtle cyan selection rim when selected in Outliner
 
@@ -243,6 +243,9 @@ void main() {
     } else if (uProfile == 4) {
       // Vibrant floral petal venation & nectar-papilla relief heatmap
       detCol = mix(vec3(0.18, 0.04, 0.14), vec3(1.0, 0.48, 0.78), pow(detailMetric, 0.72));
+    } else if (uProfile == 5) {
+      // Fungal hymenophore relief & spore-density heatmap (lamellae, pores, warts)
+      detCol = mix(vec3(0.03, 0.03, 0.05), vec3(1.0, 0.78, 0.30), pow(detailMetric, 0.68));
     } else {
       detCol = mix(vec3(0.06, 0.15, 0.12), vec3(0.55, 0.98, 0.64), pow(detailMetric, 0.75));
     }
@@ -386,6 +389,36 @@ void main() {
                 + sss
                 + keyCol * (silkSpec + microSpec)
                 + rimTint * velvetRim * 0.34;
+
+  } else if (uProfile == 5) {
+    // === FUNGAL FLESH: Waxy Hygrophanous Pileus, Spore-Tinted Subsurface & Velvet Fibrils ===
+    float ndlKey = max(dot(N, Lkey), 0.0);
+    float wrapKey = clamp((dot(N, Lkey) + 0.32) / 1.32, 0.0, 1.0);
+    float wrapFill = clamp((dot(N, Lfill) + 0.30) / 1.30, 0.0, 1.0);
+    vec3 H = normalize(Lkey + V);
+
+    // Thin waxy cuticle: broad sheen plus a tight dew highlight on humid pilei
+    float waxShin = mix(54.0, 15.0, rough);
+    float waxSpec = pow(max(dot(N, H), 0.0), waxShin) * mix(0.34, 0.05, rough);
+    float fres = 0.045 + 0.955 * pow(1.0 - max(dot(H, V), 0.0), 4.0);
+
+    // Spore-tinted subsurface transmission through lamellae, jelly and thin flesh
+    float back = max(dot(-N, Lkey), 0.0) * (0.40 + 0.60 * pow(max(dot(V, -Lkey), 0.0), 2.2));
+    vec3 fleshSss = max(albedo, vec3(0.02)) * keyCol * (back * 0.90 + wrapKey * 0.16) * translucency;
+
+    // Velvet fibrillose rim: stipe bloom, lichen soredia and spore dust
+    float graze = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+    vec3 velvet = mix(albedo, vec3(1.0), 0.22) * graze * (0.10 + 0.50 * ndlKey) * (1.0 - translucency * 0.5);
+
+    // Bioluminescent / iridescent emission on ghost gills, jack-o'-lantern flesh & biofilms
+    float glow = smoothstep(0.52, 0.98, translucency) * (0.35 + 0.65 * dot(albedo, vec3(0.3333)));
+    vec3 bio = albedo * (1.5 + 0.7 * glow) * glow * 0.62;
+
+    colorLinear = albedo * (skyAmb * 0.90 + keyCol * mix(ndlKey, wrapKey, 0.55) * 1.02 + fillCol * wrapFill * 0.42)
+                + fleshSss * 0.55
+                + keyCol * waxSpec * fres
+                + velvet * 0.22
+                + bio;
 
   } else {
     // === HOST SUBSTRATE: Moist Granite / Furrowed Bark / Satin Bust ===

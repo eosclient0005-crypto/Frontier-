@@ -1,6 +1,6 @@
 # Frontier
 
-Procedural 3D botanical & groom studio for **Topologically Welded Woody Trees**, **Fruiting & Dichotomous Palm Trees**, **Gigantic 3D Sculpted Vibrant Flowers**, **Cloud-Forest Pillow & Velvet Carpet Moss**, **Welded Giant Tropical Megaphylls**, **High-Poly Ferns & Broadleaf Plants**, and **Studio Fur & Hair Grooms**, built with the SolidArc floating-glass workspace (**Outliner · Viewport · Inspector**).
+Procedural 3D botanical & groom studio for **Topologically Welded Woody Trees**, **Fruiting & Dichotomous Palm Trees**, **Gigantic 3D Sculpted Vibrant Flowers**, **Cloud-Forest Pillow & Velvet Carpet Moss**, **Welded Giant Tropical Megaphylls**, **High-Poly Ferns & Broadleaf Plants**, **Reef Corals, Anemones & Marine Species**, **High-Detail Fungi, Lichen & Microbial Colonies**, and **Studio Fur & Hair Grooms**, built with the SolidArc floating-glass workspace (**Outliner · Viewport · Inspector**).
 
 ## Capabilities
 
@@ -24,8 +24,14 @@ Procedural 3D botanical & groom studio for **Topologically Welded Woody Trees**,
 6. **Isometric `SO(3)` Rodrigues Wind Engine (`src/viewer/shaders.ts`)**
    - **Zero Edge-Length Scaling (`0.000%` Stretch)**: Pure `SO(3)` Rodrigues axis-angle rotations (`pitch`, cross-eddy `roll`, and torsional spine `flap`) around welded root/branch/tuft pivots preserve exact organ edge lengths while animating branches, fronds, petals, fruits, wind-split banana ribbons, and moss velvet.
 
-7. **High-Poly Ferns, Broadleafs & Studio Fur/Hair Grooms (58 Curated Presets across 9 Groups)**
-   - Multi-layer composition (`+ Tree`, `+ Palm`, `+ Flower`, `+ Moss`, `+ Tropical`, `+ Fern`, `+ Hair`), per-organ Outliner selection, visibility, Solo isolation, 6 display modes (`Shaded`, `Clay`, `Wire`, `Anatomy`, `Veins / Locks`, `Wind`), `Macro` framing (`M`), and off-thread quad `OBJ` & multi-node `GLB` export.
+7. **High-Detail Fungi, Lichen & Microbial Colonies (`src/generators/fungiMesher.ts`, `src/generators/fungiParams.ts`)**
+   - **20 Species across 3 Clades**: 12 macrofungi — `Scarlet Fly Agaric` (*Amanita muscaria*), `Golden Chanterelle` (*Cantharellus cibarius*), `Honeycomb Morel` (*Morchella esculenta*), `Pearl Oyster Shelf` (*Pleurotus ostreatus*), `Lion's Mane` (*Hericium erinaceus*), `Turkey Tail` (*Trametes versicolor*), `Shaggy Mane Inkcap` (*Coprinus comatus*), `Bioluminescent Ghost Fungus` (*Omphalotus nidiformis*), `Lacquered Reishi` (*Ganoderma lucidum*), `Golden Coral Fungus` (*Ramaria aurea*), `Gem-Studded Puffball` (*Lycoperdon perlatum*), and `Fluted Bird's Nest` (*Cyathus striatus*); 4 lichens — `Reindeer Lichen` (*Cladonia rangiferina*), `Pixie Cup Lichen` (*Cladonia asahinae*), `Map Lichen` (*Rhizocarpon geographicum*), and `Pendulous Beard Lichen` (*Usnea longissima*); and 4 microbes — `Stromatolite Cyanobacteria`, `Nostoc Star-Jelly`, `Iridescent Biofilm`, and `Physarum Slime-Mold`.
+   - **True Hymenophore & Ornament Anatomy**: Watertight `emitPileus` pilei with scalloped margins, decurrent/free lamellae with long/short lamellulae, alveolar morel pits, icicle teeth, shelves with concentric growth zonation, universal-veil warts, skirt-like annuli, volvas, peridioles, lenticel gemmae, coral branch tips, and areolate crust cracks — tracked live as `fruitingBodies`, `capsOrShelves`, `gillsOrTeeth`, and `sporesOrOrnaments`.
+   - **Fungal Flesh Shader (`uProfile == 5`) & 21 Colorways + Custom Pigments**: Waxy subsurface flesh with spore-glow emissive driven by translucency, per-zone pigment pickers for pileus, margin, lamellae, warts/teeth, stipe, mycelium, cortina and spores, plus a heatmap/anatomy read-out mode.
+   - **Stiff-Flesh C0 Micro-Breeze**: Fungal flesh, bracket conks and crusts hold their form while fruticose lichen thalli comply — an honest `closedManifold` flag reports crusts and biofilms as open sheets instead of pretending they are watertight.
+
+8. **High-Poly Ferns, Broadleafs & Studio Fur/Hair Grooms (125 Curated Presets across 16 Groups)**
+   - Multi-layer composition (`+ Tree`, `+ Palm`, `+ Flower`, `+ Moss`, `+ Tropical`, `+ Fern`, `+ Marine`, `+ Fungi`, `+ Hair`), per-organ Outliner selection, visibility, Solo isolation, 6 display modes (`Shaded`, `Clay`, `Wire`, `Anatomy`, `Veins / Locks`, `Wind`), `Macro` framing (`M`), and off-thread quad `OBJ` & multi-node `GLB` export.
 
 ## Development
 

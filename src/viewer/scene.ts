@@ -29,6 +29,7 @@ const PROFILE_INDEX: Record<ShadingProfile, number> = {
   hair: 2,
   substrate: 3,
   flower: 4,
+  fungi: 5,
 };
 
 interface RenderedPart {

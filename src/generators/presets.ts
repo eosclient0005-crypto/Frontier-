@@ -11,6 +11,14 @@ import {
   FlowerParams,
   FlowerSpecies,
 } from './flowerParams';
+import {
+  applyFungiPalette,
+  applyFungiSpeciesDefaults,
+  DEFAULT_FUNGI_PARAMS,
+  FungiColorPalette,
+  FungiParams,
+  FungiSpecies,
+} from './fungiParams';
 import { DEFAULT_HAIR_PARAMS, HairParams } from './hairParams';
 import {
   applyMarinePalette,
@@ -116,6 +124,31 @@ function marineLayer(
   };
 }
 
+function fungiLayer(
+  id: string,
+  name: string,
+  seed: number,
+  species: FungiSpecies,
+  palette?: FungiColorPalette,
+  overrides: Partial<FungiParams> = {},
+  xform: Partial<LayerTransform> = {},
+): GeneratorLayer {
+  const fp: FungiParams = { ...DEFAULT_FUNGI_PARAMS };
+  applyFungiSpeciesDefaults(fp, species);
+  if (palette) applyFungiPalette(fp, palette);
+  Object.assign(fp, overrides);
+  return {
+    id,
+    name,
+    kind: 'fungi',
+    seed,
+    visible: true,
+    locked: false,
+    transform: { ...IDENT_XFORM, ...xform },
+    fungi: fp,
+  };
+}
+
 function fernLayer(id: string, name: string, seed: number, overrides: Partial<FernParams>, xform: Partial<LayerTransform> = {}): GeneratorLayer {
   return {
     id,
@@ -194,6 +227,9 @@ export const PRESET_GROUPS: { label: string; icon: string; accent: string }[] = 
   { label: 'Giant Tropical · Megaphylls', icon: 'tropical', accent: '#7ee058' },
   { label: 'Ferns · Woodland & Tropical', icon: 'fern', accent: '#34c759' },
   { label: 'Plants · Sculpted Broadleaf', icon: 'leaf', accent: '#7cd957' },
+  { label: 'Fungi · Mushrooms, Brackets & Coral', icon: 'fungi', accent: '#e0a33a' },
+  { label: 'Lichen · Crustose, Foliose & Fruticose', icon: 'fungi', accent: '#b9c47a' },
+  { label: 'Microbes · Bacteria, Biofilm & Slime', icon: 'fungi', accent: '#63d7b4' },
   { label: 'Fur & Hair · Studio Grooms', icon: 'fur', accent: '#ffb454' },
   { label: 'Ecosystems · Multi-Layer', icon: 'layers', accent: '#4fd8e0' },
 ];
@@ -2976,6 +3012,445 @@ export const PRESETS: PresetDefinition[] = [
   },
 
   // ---------------------------------------------------------------------------
+
+  // ---------------------------------------------------------------------------
+  // F. FUNGI · PILEI, HYMENOPHORES, BRACKETS & CORAL FRUITING BODIES
+  // ---------------------------------------------------------------------------
+  {
+    name: 'Scarlet Fly Agaric Trio',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Scarlet pilei · ivory warts · skirt annulus · bulbous volva',
+    accent: '#e0302a',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Scarlet Fly Agaric Trio',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('forest_carpet', 0.54, 0.55, 0.72, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Scarlet Fly Agaric', 2101, 'fly_agaric_amanita', 'amanita_scarlet_ivory', {
+          detailTier: 3,
+          colonyHeight: 0.30,
+          colonyCount: 3,
+          capDiameter: 1.08,
+          ornamentDensity: 1.35,
+          breezeSway: 0.10,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Golden Chanterelle Grove',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Apricot funnel pilei · forked decurrent ridges · waxy bloom',
+    accent: '#f0a52a',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Golden Chanterelle Grove',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('forest_carpet', 0.31, 0.52, 0.68, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Golden Chanterelle', 2102, 'golden_chanterelle', 'chanterelle_apricot_gold', {
+          detailTier: 3,
+          colonyHeight: 0.17,
+          colonyCount: 6,
+          canopySpread: 1.15,
+          gillDensity: 1.7,
+          marginWave: 0.85,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Honeycomb Morel Cluster',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Elongated pitted pilei · alveolar crests · spore-dusted floors',
+    accent: '#b39058',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Honeycomb Morel Cluster',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('humus_mound', 0.49, 0.5, 0.62, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Honeycomb Morel', 2103, 'honeycomb_morel', 'morel_ash_blonde', {
+          detailTier: 3,
+          colonyHeight: 0.27,
+          colonyCount: 4,
+          gillDensity: 1.6,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Pearl Oyster Shelf Stack',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Overlapping pearl shelves · decurrent cream lamellae · bark boss',
+    accent: '#cfc9ba',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Pearl Oyster Shelf Stack',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('nurse_log', 0.43, 0.62, 0.7, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Pearl Oyster Shelf', 2104, 'oyster_shelf', 'oyster_pearl_slate', {
+          detailTier: 3,
+          colonyHeight: 0.24,
+          colonyCount: 10,
+          canopySpread: 1.4,
+        }),
+      ],
+    },
+  },
+  {
+    name: "Lion's Mane Icicle Cascade",
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Rounded ivory mass · cascading icicle teeth · frosted tips',
+    accent: '#ffc27a',
+    icon: 'fungi',
+    scene: {
+      presetName: "Lion's Mane Icicle Cascade",
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('nurse_log', 0.47, 0.58, 0.72, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', "Lion's Mane Fungus", 2105, 'lions_mane', 'lions_mane_ivory_tangerine', {
+          detailTier: 3,
+          colonyHeight: 0.26,
+          colonyCount: 2,
+          ornamentDensity: 1.6,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Turkey Tail Bracket Rosette',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Concentric rust & verdigris zones · velvet brackets · micro-pores',
+    accent: '#4f7d7a',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Turkey Tail Bracket Rosette',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('nurse_log', 0.23, 0.6, 0.6, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Turkey Tail Bracket', 2106, 'turkey_tail', 'turkey_tail_rainbow', {
+          detailTier: 3,
+          colonyHeight: 0.13,
+          colonyCount: 14,
+          marginWave: 1.1,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Shaggy Mane Inkcap Sentinels',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Tall shaggy bells · movable rings · deliquescing ink lamellae',
+    accent: '#8d8478',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Shaggy Mane Inkcap Sentinels',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('forest_carpet', 0.61, 0.5, 0.7, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Shaggy Mane Inkcap', 2107, 'shaggy_inkcap', 'inkcap_charcoal_ivory', {
+          detailTier: 3,
+          colonyHeight: 0.34,
+          colonyCount: 4,
+          ornamentDensity: 1.5,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Bioluminescent Ghost Fungus',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Ghost funnel rosette · phosphorescent gills · luminous rhizomorphs',
+    accent: '#74ffd1',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Bioluminescent Ghost Fungus',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('humus_mound', 0.38, 0.52, 0.8, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Ghost Fungus Rosette', 2108, 'biolum_ghost_fungus', 'ghost_biolum_teal', {
+          detailTier: 3,
+          colonyHeight: 0.21,
+          colonyCount: 6,
+          sporeGlow: 1.4,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Lacquered Reishi Conk',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Mahogany lacquer · concentric growth zones · ivory growing margin',
+    accent: '#c25a12',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Lacquered Reishi Conk',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('nurse_log', 0.29, 0.58, 0.55, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Lacquered Reishi Conk', 2109, 'reishi_varnish', 'reishi_lacquer_amber', {
+          detailTier: 3,
+          colonyHeight: 0.16,
+          colonyCount: 5,
+          canopySpread: 1.1,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Golden Coral Fungus Thicket',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Dichotomous saffron branches · pale spore-frosted apices',
+    accent: '#e5a521',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Golden Coral Fungus Thicket',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('forest_carpet', 0.41, 0.5, 0.66, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Golden Coral Fungus', 2110, 'golden_coral_fungus', 'coral_fungus_saffron', {
+          detailTier: 3,
+          colonyHeight: 0.23,
+          colonyCount: 6,
+          branchOrder: 4,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Gem-Studded Puffball Colony',
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Globose glebae · gem spines · apical pore ostioles',
+    accent: '#c0a47c',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Gem-Studded Puffball Colony',
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('forest_carpet', 0.23, 0.52, 0.62, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Gem-Studded Puffball', 2111, 'gem_studded_puffball', 'puffball_umbra_spore', {
+          detailTier: 3,
+          colonyHeight: 0.13,
+          colonyCount: 7,
+          ornamentDensity: 1.6,
+        }),
+      ],
+    },
+  },
+  {
+    name: "Fluted Bird's Nest Cups",
+    group: 'Fungi · Mushrooms, Brackets & Coral',
+    subtitle: 'Woolly fluted splash cups · glossy peridiole eggs · rim hairs',
+    accent: '#d9c7a6',
+    icon: 'fungi',
+    scene: {
+      presetName: "Fluted Bird's Nest Cups",
+      groupLabel: 'Fungi · Mushrooms, Brackets & Coral',
+      substrate: sub('humus_mound', 0.20, 0.48, 0.74, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', "Fluted Bird's Nest", 2112, 'fluted_birds_nest', 'birds_nest_flax_seed', {
+          detailTier: 3,
+          colonyHeight: 0.11,
+          colonyCount: 8,
+          ornamentDensity: 1.3,
+        }),
+      ],
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // G. LICHEN · SYMBIOTIC CRUSTOSE, FOLIOSE & FRUTICOSE THALLI
+  // ---------------------------------------------------------------------------
+  {
+    name: 'Reindeer Lichen Hoar Carpet',
+    group: 'Lichen · Crustose, Foliose & Fruticose',
+    subtitle: 'Dichotomous fruticose podetia · hoar-ash tips · apothecial knobs',
+    accent: '#b7b8a8',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Reindeer Lichen Hoar Carpet',
+      groupLabel: 'Lichen · Crustose, Foliose & Fruticose',
+      substrate: sub('boulder', 0.45, 0.62, 0.4, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Reindeer Lichen Carpet', 2121, 'reindeer_lichen', 'reindeer_ash_lichen', {
+          detailTier: 3,
+          colonyHeight: 0.25,
+          colonyCount: 24,
+          canopySpread: 1.4,
+          branchOrder: 4,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Pixie Cup Lichen Colony',
+    group: 'Lichen · Crustose, Foliose & Fruticose',
+    subtitle: 'Verdigris goblet podetia · brown apothecia discs · soredia dust',
+    accent: '#8fae86',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Pixie Cup Lichen Colony',
+      groupLabel: 'Lichen · Crustose, Foliose & Fruticose',
+      substrate: sub('boulder', 0.18, 0.6, 0.46, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Pixie Cup Lichen', 2122, 'pixie_cup_lichen', 'pixie_cup_verdigris', {
+          detailTier: 3,
+          colonyHeight: 0.10,
+          colonyCount: 18,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Map Lichen Granite Mosaic',
+    group: 'Lichen · Crustose, Foliose & Fruticose',
+    subtitle: 'Chartreuse areolate crust · obsidian cracks · ink-dot apothecia',
+    accent: '#c8d13a',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Map Lichen Granite Mosaic',
+      groupLabel: 'Lichen · Crustose, Foliose & Fruticose',
+      substrate: sub('boulder', 0.10, 0.66, 0.36, 72),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Map Lichen Crust', 2123, 'map_lichen', 'map_lichen_chartreuse_obsidian', {
+          detailTier: 3,
+          colonyHeight: 0.04,
+          canopySpread: 1.5,
+          ornamentDensity: 1.5,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Pendulous Beard Lichen Drape',
+    group: 'Lichen · Crustose, Foliose & Fruticose',
+    subtitle: 'Pendulous sage strands · elastic chondroid cords · fibril fringes',
+    accent: '#9aa886',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Pendulous Beard Lichen Drape',
+      groupLabel: 'Lichen · Crustose, Foliose & Fruticose',
+      substrate: sub('boulder', 0.65, 0.6, 0.5, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Beard Lichen Drape', 2124, 'beard_lichen', 'beard_lichen_sage', {
+          detailTier: 3,
+          colonyHeight: 0.36,
+          colonyCount: 14,
+          breezeSway: 0.9,
+        }),
+      ],
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // H. MICROBES · CYANOBACTERIA, BIOFILM & SLIME MOLDS
+  // ---------------------------------------------------------------------------
+  {
+    name: 'Stromatolite Cyanobacterial Reef',
+    group: 'Microbes · Bacteria, Biofilm & Slime',
+    subtitle: 'Accreting wavy columns · ochre laminae · teal bacterial sheen',
+    accent: '#3f8b7e',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Stromatolite Cyanobacterial Reef',
+      groupLabel: 'Microbes · Bacteria, Biofilm & Slime',
+      substrate: sub('wet_basalt_crag', 0.31, 0.62, 0.95, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Stromatolite Reef', 2131, 'stromatolite_cyanobacteria', 'stromatolite_ochre_teal', {
+          detailTier: 3,
+          colonyHeight: 0.17,
+          colonyCount: 8,
+          canopySpread: 1.25,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Nostoc Star-Jelly Colony',
+    group: 'Microbes · Bacteria, Biofilm & Slime',
+    subtitle: 'Olive gelatinous lobes · internal granules · amber dew beads',
+    accent: '#8a9440',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Nostoc Star-Jelly Colony',
+      groupLabel: 'Microbes · Bacteria, Biofilm & Slime',
+      substrate: sub('humus_mound', 0.10, 0.5, 0.92, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Nostoc Star-Jelly', 2132, 'nostoc_star_jelly', 'nostoc_olive_amber', {
+          detailTier: 3,
+          colonyHeight: 0.055,
+          colonyCount: 16,
+          canopySpread: 1.35,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Iridescent Biofilm Colony',
+    group: 'Microbes · Bacteria, Biofilm & Slime',
+    subtitle: 'Concentric colony domes · thin-film iridescence · growth-ring lamellae',
+    accent: '#e8b7e0',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Iridescent Biofilm Colony',
+      groupLabel: 'Microbes · Bacteria, Biofilm & Slime',
+      substrate: sub('wet_basalt_crag', 0.10, 0.55, 0.98, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Iridescent Biofilm', 2133, 'iridescent_biofilm', 'biofilm_iridescent', {
+          detailTier: 3,
+          colonyHeight: 0.014,
+          colonyCount: 28,
+          canopySpread: 1.55,
+          sporeGlow: 0.7,
+        }),
+      ],
+    },
+  },
+  {
+    name: 'Physarum Slime-Mold Network',
+    group: 'Microbes · Bacteria, Biofilm & Slime',
+    subtitle: 'Anastomosing vein network · sulfur sporangia · rose spore dust',
+    accent: '#e8c23a',
+    icon: 'fungi',
+    scene: {
+      presetName: 'Physarum Slime-Mold Network',
+      groupLabel: 'Microbes · Bacteria, Biofilm & Slime',
+      substrate: sub('forest_carpet', 0.12, 0.5, 0.86, 64),
+      substrateVisible: true,
+      layers: [
+        fungiLayer('layer-1', 'Physarum Plasmodium', 2134, 'physarum_slime_mold', 'slime_mold_sulfur_rose', {
+          detailTier: 3,
+          colonyHeight: 0.065,
+          colonyCount: 20,
+          canopySpread: 1.5,
+          branchOrder: 3,
+        }),
+      ],
+    },
+  },
+
   // 5. ECOSYSTEMS · MULTI-LAYER DIORAMAS
   // ---------------------------------------------------------------------------
   {
@@ -3538,6 +4013,118 @@ export const PRESETS: PresetDefinition[] = [
           'tubastraea_solar_cup',
           { detailTier: 2, colonyHeight: 0.46, colonyCount: 20, organLength: 0.13 },
           { x: 0.46, z: 0.42, yaw: -12, scale: 0.98 },
+        ),
+      ],
+    },
+  },
+
+  {
+    name: 'Temperate Forest Fungi Forage',
+    group: 'Ecosystems · Multi-Layer',
+    subtitle: 'Scarlet Fly Agaric + Golden Chanterelle + Honeycomb Morel + Gem Puffball + Golden Coral Fungus',
+    accent: '#e0a33a',
+    icon: 'layers',
+    scene: {
+      presetName: 'Temperate Forest Fungi Forage',
+      groupLabel: 'Ecosystems · Multi-Layer',
+      substrate: sub('forest_carpet', 1.85, 0.58, 0.74, 68),
+      substrateVisible: true,
+      layers: [
+        fungiLayer(
+          'layer-1',
+          'Scarlet Fly Agaric Trio',
+          2141,
+          'fly_agaric_amanita',
+          'amanita_scarlet_ivory',
+          { detailTier: 2, colonyHeight: 0.30, colonyCount: 3, ornamentDensity: 1.35 },
+          { x: -0.42, z: -0.34, yaw: 12, scale: 1.0 },
+        ),
+        fungiLayer(
+          'layer-2',
+          'Golden Chanterelle Grove',
+          2142,
+          'golden_chanterelle',
+          'chanterelle_apricot_gold',
+          { detailTier: 2, colonyHeight: 0.17, colonyCount: 5, marginWave: 0.85 },
+          { x: 0.44, z: -0.28, yaw: -18, scale: 1.05 },
+        ),
+        fungiLayer(
+          'layer-3',
+          'Honeycomb Morel Cluster',
+          2143,
+          'honeycomb_morel',
+          'morel_ash_blonde',
+          { detailTier: 2, colonyHeight: 0.27, colonyCount: 3 },
+          { x: -0.46, z: 0.36, yaw: 34, scale: 0.96 },
+        ),
+        fungiLayer(
+          'layer-4',
+          'Gem-Studded Puffball Colony',
+          2144,
+          'gem_studded_puffball',
+          'puffball_umbra_spore',
+          { detailTier: 2, colonyHeight: 0.13, colonyCount: 6 },
+          { x: 0.46, z: 0.42, yaw: -26, scale: 0.94 },
+        ),
+        fungiLayer(
+          'layer-5',
+          'Golden Coral Fungus Thicket',
+          2145,
+          'golden_coral_fungus',
+          'coral_fungus_saffron',
+          { detailTier: 2, colonyHeight: 0.23, colonyCount: 5, branchOrder: 4 },
+          { x: 0.02, z: 0.62, yaw: 8, scale: 0.9 },
+        ),
+      ],
+    },
+  },
+  {
+    name: 'Cave Stromatolite & Biofilm Shelf',
+    group: 'Ecosystems · Multi-Layer',
+    subtitle: 'Stromatolite Columns + Nostoc Star-Jelly + Iridescent Biofilm + Map Lichen Crust',
+    accent: '#63d7b4',
+    icon: 'layers',
+    scene: {
+      presetName: 'Cave Stromatolite & Biofilm Shelf',
+      groupLabel: 'Ecosystems · Multi-Layer',
+      substrate: sub('wet_basalt_crag', 1.65, 0.68, 0.98, 68),
+      substrateVisible: true,
+      layers: [
+        fungiLayer(
+          'layer-1',
+          'Stromatolite Reef',
+          2151,
+          'stromatolite_cyanobacteria',
+          'stromatolite_ochre_teal',
+          { detailTier: 2, colonyHeight: 0.17, colonyCount: 7 },
+          { x: -0.40, z: -0.36, yaw: 18, scale: 1.0 },
+        ),
+        fungiLayer(
+          'layer-2',
+          'Nostoc Star-Jelly Pool',
+          2152,
+          'nostoc_star_jelly',
+          'nostoc_olive_amber',
+          { detailTier: 2, colonyHeight: 0.055, colonyCount: 14 },
+          { x: 0.42, z: 0.30, yaw: -24, scale: 1.0 },
+        ),
+        fungiLayer(
+          'layer-3',
+          'Iridescent Biofilm Sheet',
+          2153,
+          'iridescent_biofilm',
+          'biofilm_iridescent',
+          { detailTier: 2, colonyHeight: 0.014, colonyCount: 24, canopySpread: 1.5 },
+          { x: -0.42, z: 0.38, yaw: 30, scale: 1.0 },
+        ),
+        fungiLayer(
+          'layer-4',
+          'Map Lichen Crust',
+          2154,
+          'map_lichen',
+          'map_lichen_chartreuse_obsidian',
+          { detailTier: 2, colonyHeight: 0.04, canopySpread: 1.25 },
+          { x: 0.44, z: -0.40, yaw: -10, scale: 1.0 },
         ),
       ],
     },

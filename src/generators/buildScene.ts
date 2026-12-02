@@ -9,6 +9,8 @@ import { HostSubstrate, SUBSTRATE_NAMES } from '../substrates/substrate';
 import { DEFAULT_FERN_PARAMS } from './fernParams';
 import { FernMesher } from './fernMesher';
 import { DEFAULT_FLOWER_PARAMS } from './flowerParams';
+import { DEFAULT_FUNGI_PARAMS } from './fungiParams';
+import { FungiMesher } from './fungiMesher';
 import { FlowerMesher } from './flowerMesher';
 import { DEFAULT_HAIR_PARAMS } from './hairParams';
 import { HairMesher } from './hairMesher';
@@ -172,6 +174,44 @@ export function buildSceneRaw(scene: SceneSpec): BuiltSceneRaw {
         vertices: lVerts,
       });
       macroTarget = [x, y + terrainDy + mrp.colonyHeight * 0.56 * scale, z, Math.max(0.32, mrp.colonyHeight * 0.45 * scale)];
+    } else if (layer.kind === 'fungi') {
+      const fgp = layer.fungi ?? { ...DEFAULT_FUNGI_PARAMS };
+      const built = new FungiMesher(fgp, layer.seed, substrate).build(layer.id);
+      const S = Math.max(0.1, scene.substrate.size);
+      const uLoc = Math.max(0.05, Math.min(0.95, 0.5 + x / (2.3 * S)));
+      const vLoc = Math.max(0.05, Math.min(0.95, 0.5 + z / (2.3 * S)));
+      const terrainDy =
+        x !== 0 || z !== 0
+          ? substrate.sampleSurface(uLoc, vLoc).pos.y - substrate.sampleSurface(0.5, 0.5).pos.y
+          : 0;
+      let lTris = 0;
+      let lVerts = 0;
+      for (const pm of built.parts) {
+        if (needsTransform || terrainDy !== 0) pm.applyTransform(x, y + terrainDy, z, yaw, scale);
+        lTris += pm.renderedTriangles;
+        lVerts += pm.vertexCount;
+        rawParts.push(pm);
+      }
+      layerReports.push({
+        layerId: layer.id,
+        kind: 'fungi',
+        fungi: built.stats,
+        triangles: lTris,
+        vertices: lVerts,
+      });
+      // Aim macro target onto the pileus / colony dome.
+      const capMesh = built.parts.find((m) => m.id.endsWith(':cap') && m.vertexCount > 12);
+      if (capMesh) {
+        const mid = Math.floor(capMesh.vertexCount * 0.45) * 3;
+        macroTarget = [
+          capMesh.positions[mid],
+          capMesh.positions[mid + 1],
+          capMesh.positions[mid + 2],
+          Math.max(0.06, fgp.colonyHeight * 0.55 * scale),
+        ];
+      } else {
+        macroTarget = [x, y + terrainDy + fgp.colonyHeight * 0.5 * scale, z, Math.max(0.08, fgp.colonyHeight * scale)];
+      }
     } else if (layer.kind === 'fern') {
       const fp = layer.fern ?? { ...DEFAULT_FERN_PARAMS };
       const built = new FernMesher(fp, layer.seed, substrate).build(layer.id);
@@ -362,7 +402,9 @@ function buildOutlinerTree(
                   ? 'tropical'
                   : layer.kind === 'moss'
                     ? 'moss'
-                    : 'fur';
+                    : layer.kind === 'fungi'
+                      ? 'fungi'
+                      : 'fur';
     const layerAccent =
       layer.kind === 'tree'
         ? '#52d17c'
@@ -378,7 +420,9 @@ function buildOutlinerTree(
                   ? '#7ee058'
                   : layer.kind === 'moss'
                     ? '#86c232'
-                    : '#ffb454';
+                    : layer.kind === 'fungi'
+                      ? (layer.fungi?.hueCap ?? '#e0a33a')
+                      : '#ffb454';
     const layerMeta =
       layer.kind === 'tree' && rep?.tree
         ? `${rep.tree.weldedJunctions} collars · ${rep.tree.leaves.toLocaleString('en-US')} leaves`
@@ -394,7 +438,9 @@ function buildOutlinerTree(
                   ? `${rep.tropical.leaves} paddles · ${rep.tropical.weldedJunctions ?? 0} collars`
                   : layer.kind === 'moss' && rep?.moss
                     ? `${rep.moss.shoots.toLocaleString('en-US')} shoots · ${rep.moss.sporophytes} caps`
-                    : layer.kind === 'hair' && rep?.hair
+                    : layer.kind === 'fungi' && rep?.fungi
+                      ? `${rep.fungi.fruitingBodies} bodies · ${rep.fungi.gillsOrTeeth.toLocaleString('en-US')} hymenophore organs`
+                      : layer.kind === 'hair' && rep?.hair
                       ? `${rep.hair.totalStrands.toLocaleString('en-US')} strands`
                       : '';
 
