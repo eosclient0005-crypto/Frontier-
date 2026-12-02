@@ -325,7 +325,9 @@ struct CpuDownsampledCloudField
     const OrthonormalCameraBasis&         CameraBasis,
     Mathematics::Axis3D                   WorldNormal,
     const MaterialSpace::SurfaceMaterial& Mat,
-    float                                 SunVis = 1.0f) noexcept
+    float                                 SunVis = 1.0f,
+    Mathematics::Axis3D                   WorldKeyDir  = Mathematics::Axis3D { 0.0f, 0.0f, 0.0f },
+    Mathematics::Axis3D                   ViewDirWorld = Mathematics::Axis3D { 0.0f, 0.0f, 1.0f }) noexcept
 {
     const float Vx = Mathematics::EvaluateDot(WorldNormal, CameraBasis.RightAxis);
     const float Vy = Mathematics::EvaluateDot(WorldNormal, CameraBasis.UpAxis);
@@ -337,13 +339,22 @@ struct CpuDownsampledCloudField
     const Mathematics::Axis3D RimDir  = Mathematics::NormalizeAxis({ 0.0f, 0.85f, 0.52f });
 
     const float ClampedVis = std::clamp(SunVis, 0.0f, 1.0f);
-    const float KeyDiff  = std::max(0.0f, Mathematics::EvaluateDot(Vn, KeyDir)) * (0.28f + 0.72f * ClampedVis);
+    // A world key (the level sun) drives the key term in world space so the lit side agrees with the cast
+    // shadow; sunless studio levels keep the camera-relative studio key (GPU parity: EvaluateMatCapSurface).
+    const bool HasWorldKey = Mathematics::EvaluateDot(WorldKeyDir, WorldKeyDir) > 1.0e-6f;
+    const float KeyDiff  = (HasWorldKey ? std::max(0.0f, Mathematics::EvaluateDot(WorldNormal, WorldKeyDir))
+                                        : std::max(0.0f, Mathematics::EvaluateDot(Vn, KeyDir))) * (0.28f + 0.72f * ClampedVis);
     const float FillDiff = std::max(0.0f, Mathematics::EvaluateDot(Vn, FillDir));
     const float RimGlow  = std::pow(std::clamp(1.0f - Vn.Z, 0.0f, 1.0f), 2.6f) * (0.35f + 0.65f * std::max(0.0f, Mathematics::EvaluateDot(Vn, RimDir)));
 
-    const Mathematics::Axis3D HalfKey = Mathematics::NormalizeAxis(KeyDir + Mathematics::Axis3D{ 0.0f, 0.0f, 1.0f });
+    const Mathematics::Axis3D HalfKey = HasWorldKey
+        ? Mathematics::NormalizeAxis(WorldKeyDir + ViewDirWorld, { 0.0f, 0.0f, 1.0f })
+        : Mathematics::NormalizeAxis(KeyDir + Mathematics::Axis3D{ 0.0f, 0.0f, 1.0f });
     const float SpecPow  = std::lerp(96.0f, 6.0f, std::clamp(Mat.Specular.Roughness, 0.02f, 1.0f));
-    const float KeySpec  = std::pow(std::max(0.0f, Mathematics::EvaluateDot(Vn, HalfKey)), SpecPow) * (0.22f + 0.78f * ClampedVis);
+    const float KeySpecRaw = HasWorldKey
+        ? std::pow(std::max(0.0f, Mathematics::EvaluateDot(WorldNormal, HalfKey)), SpecPow)
+        : std::pow(std::max(0.0f, Mathematics::EvaluateDot(Vn, HalfKey)), SpecPow);
+    const float KeySpec  = KeySpecRaw * (0.22f + 0.78f * ClampedVis);
     const float SpecGain = std::lerp(1.45f, 0.18f, std::clamp(Mat.Specular.Roughness, 0.0f, 1.0f));
 
     const float Metal   = Mat.Specular.Metalness;
@@ -781,6 +792,8 @@ WorldRenderOutput TieredWorldRenderSequence::RenderWorldFrameWithEngine(
                     float CavityFactor = 1.0f;
                     if (Config.MatcapCavityEnabled && Config.MatcapCavityStrength > 1.0e-3f && Config.DebugChannel == 0u)
                     {
+                        // Crevice / contact cavity probes stay at the contact scale (<= 9 cm) so seams, panel gaps
+                        // and wheel-arch contacts darken without projecting blotches onto nearby floors.
                         float Unoccluded = 0.0f;
                         const Mathematics::Axis3D CavOrigin = Hit.WorldPosition + Hit.TangentFrame.NormalZ * 0.005f;
                         constexpr std::array<Mathematics::Axis3D, 4u> LocalDirs {{
@@ -795,7 +808,7 @@ WorldRenderOutput TieredWorldRenderSequence::RenderWorldFrameWithEngine(
                             CavQ.Origin          = CavOrigin;
                             CavQ.UnitDirection   = Hit.TangentFrame.LocalToWorld(LDir);
                             CavQ.MinimumDistance = 0.004f;
-                            CavQ.MaximumDistance = 0.55f;
+                            CavQ.MaximumDistance = 0.09f;
                             Unoccluded += PreparedScene.SceneTree.TraceClosestRay(CavQ, true).HitConfirmed ? 0.0f : 1.0f;
                         }
                         const float CreviceVis = Unoccluded * 0.25f;
@@ -807,9 +820,14 @@ WorldRenderOutput TieredWorldRenderSequence::RenderWorldFrameWithEngine(
                         const float CavS = std::clamp(Config.MatcapCavityStrength, 0.0f, 2.0f);
                         CavityFactor = std::clamp(std::lerp(1.0f, CreviceVis, std::min(1.0f, 0.68f * CavS)) + Ridge * 0.18f * CavS, 0.15f, 1.30f);
                     }
+                    const Mathematics::Axis3D MatCapViewDir = Mathematics::NormalizeAxis(
+                        CurBasis.CameraOrigin - Hit.WorldPosition, { 0.0f, 0.0f, 1.0f });
                     OutHdr = (Config.DebugChannel != 0u)
                         ? EvaluateDebugChannelColor(Config.DebugChannel, CurBasis.CameraOrigin, Hit, Mat, ResolveHitLodLevel(PreparedScene, Hit), Hit.InstanceOrdinal * 4096u + Hit.ClusterOrdinal)
-                        : (EvaluateMatCapShading(CurBasis, Hit.TangentFrame.NormalZ, Mat, SunVis) * CavityFactor);
+                        : (EvaluateMatCapShading(
+                               CurBasis, Hit.TangentFrame.NormalZ, Mat, SunVis,
+                               HasSun ? ShadowDir : Mathematics::Axis3D { 0.0f, 0.0f, 0.0f },
+                               MatCapViewDir) * CavityFactor);
                 }
                 else if (QueryAnyEnvironmentBodyActive(PreparedScene.Atmosphere) && Config.DebugChannel == 0u)
                 {

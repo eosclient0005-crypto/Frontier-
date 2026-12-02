@@ -3388,8 +3388,10 @@ float3 ShadeSecondaryBounce(float3 RayOrigin, float3 RayDir)
 }
 
 // Live GPU BVH dynamic shadow ray + optional soft 4-tap cone for MatCap (Engine 0):
-// Ensures dynamic moving objects (gizmo drags, vehicles, physics bodies) cast crisp real-time shadows!
-float SampleMatCapCheapShadow(float3 WorldPos, float3 GeomN, float3 ShadingN, float3 FallbackStudioKeyWorld)
+// Traces toward the SAME world direction that drives the key shading term (the sun when the scene carries
+// one, otherwise the camera-relative studio key), so one light source explains both the lit side and the
+// cast shadow instead of two disagreeing directions reading as "several lights".
+float SampleMatCapKeyShadow(float3 WorldPos, float3 GeomN, float3 ShadingN, float3 KeyDirWorld)
 {
     uint MatCapPacked = WorldUniforms.GiControlParams.x;
     uint ShadowMode   = (MatCapPacked >> 3u) & 0x3u;
@@ -3397,8 +3399,7 @@ float SampleMatCapCheapShadow(float3 WorldPos, float3 GeomN, float3 ShadingN, fl
     {
         return 1.0;
     }
-    bool   HasSun    = max(WorldUniforms.SolarIrradiancePad.x, max(WorldUniforms.SolarIrradiancePad.y, WorldUniforms.SolarIrradiancePad.z)) > 1.0e-4;
-    float3 ShadowDir = HasSun ? normalize(WorldUniforms.SunDirConeTan.xyz) : FallbackStudioKeyWorld;
+    float3 ShadowDir = normalize(KeyDirWorld);
     if (dot(ShadingN, ShadowDir) <= -0.04)
     {
         return 0.0;
@@ -3421,6 +3422,10 @@ float SampleMatCapCheapShadow(float3 WorldPos, float3 GeomN, float3 ShadingN, fl
     return Vis;
 }
 
+// Crevice / contact cavity: five short-range occlusion probes around the shading normal.
+// The probe range is the contact scale (<= 9 cm), never the "under-chassis" scale, so cavity darkening stays
+// inside seams, panel gaps, wheel-arch and floor contacts instead of projecting dark blotches onto floors and
+// neighbouring bodies (which read as extra shadows from other lights).
 float EvaluateMatCapCavityFactor(RayHitReading Hit, float CavityStrength)
 {
     float3 N      = Hit.ShadingNormal;
@@ -3429,14 +3434,14 @@ float EvaluateMatCapCavityFactor(RayHitReading Hit, float CavityStrength)
     float3 B      = cross(N, T);
     float3 Origin = Hit.Position + Hit.GeomNormal * 0.005;
 
-    // 4 short-range crevice rays + 1 tight contact ray capture seams, panel gaps, wheel wells & floor contact
     const float C45 = 0.70710678;
+    const float CreviceRangeM = 0.09;
     float Unoccluded = 0.0;
-    Unoccluded += TraceSceneAnyHit(Origin, N * C45 + T * C45, 0.004, 0.55) ? 0.0 : 1.0;
-    Unoccluded += TraceSceneAnyHit(Origin, N * C45 - T * C45, 0.004, 0.55) ? 0.0 : 1.0;
-    Unoccluded += TraceSceneAnyHit(Origin, N * C45 + B * C45, 0.004, 0.55) ? 0.0 : 1.0;
-    Unoccluded += TraceSceneAnyHit(Origin, N * C45 - B * C45, 0.004, 0.55) ? 0.0 : 1.0;
-    float TightContact = TraceSceneAnyHit(Origin, N, 0.004, 0.18) ? 0.35 : 1.0;
+    Unoccluded += TraceSceneAnyHit(Origin, N * C45 + T * C45, 0.004, CreviceRangeM) ? 0.0 : 1.0;
+    Unoccluded += TraceSceneAnyHit(Origin, N * C45 - T * C45, 0.004, CreviceRangeM) ? 0.0 : 1.0;
+    Unoccluded += TraceSceneAnyHit(Origin, N * C45 + B * C45, 0.004, CreviceRangeM) ? 0.0 : 1.0;
+    Unoccluded += TraceSceneAnyHit(Origin, N * C45 - B * C45, 0.004, CreviceRangeM) ? 0.0 : 1.0;
+    float TightContact = TraceSceneAnyHit(Origin, N, 0.004, 0.05) ? 0.35 : 1.0;
     float CreviceVis   = (Unoccluded * 0.25) * TightContact;
 
     // Analytical ridge accent from geometric-vs-smooth normal bevel curvature
@@ -3473,7 +3478,13 @@ float3 EvaluateMatCapSurface(RayHitReading Hit)
     float3 RimDir  = normalize(float3(0.0, 0.85, 0.52));
     float3 StudioKeyWorld = normalize(CamR * KeyDir.x + CamU * KeyDir.y - CamFwd * KeyDir.z);
 
-    float SunVis   = SampleMatCapCheapShadow(Hit.Position, Hit.GeomNormal, N, StudioKeyWorld);
+    // Key light = sun when the level has one (world-fixed, so the cast shadow never swings with the camera);
+    // sunless studio levels keep the camera-relative studio key.
+    bool   HasSun     = max(WorldUniforms.SolarIrradiancePad.x, max(WorldUniforms.SolarIrradiancePad.y, WorldUniforms.SolarIrradiancePad.z)) > 1.0e-4;
+    float3 KeyWorld   = HasSun ? normalize(WorldUniforms.SunDirConeTan.xyz) : StudioKeyWorld;
+    float3 ViewDir    = normalize(WorldUniforms.CameraOriginTanX.xyz - Hit.Position);
+
+    float SunVis   = SampleMatCapKeyShadow(Hit.Position, Hit.GeomNormal, N, KeyWorld);
     float Rough    = clamp(Mat.SpecParams.x, 0.02, 1.0);
     float Metal    = saturate(Mat.SpecParams.y);
     float3 Base    = Mat.DiffuseAlbedoRoughness.xyz;
@@ -3488,13 +3499,18 @@ float3 EvaluateMatCapSurface(RayHitReading Hit)
         Metal = max(Metal, 0.92);
     }
 
-    float KeyDiff  = max(0.0, dot(Vn, KeyDir)) * (0.28 + 0.72 * SunVis);
+    float SpecPow  = lerp(96.0, 6.0, Rough);
+    float KeyDiff  = HasSun
+        ? max(0.0, dot(N, KeyWorld))
+        : max(0.0, dot(Vn, KeyDir));
     float FillDiff = max(0.0, dot(Vn, FillDir));
     float RimGlow  = pow(saturate(1.0 - Vn.z), 2.6) * (0.35 + 0.65 * max(0.0, dot(Vn, RimDir))) * (RimBoost / 0.35);
-    float SpecPow  = lerp(96.0, 6.0, Rough);
-    float KeySpec  = pow(max(0.0, dot(Vn, normalize(KeyDir + float3(0.0, 0.0, 1.0)))), SpecPow) * (0.22 + 0.78 * SunVis);
+    float KeySpecRaw = HasSun
+        ? pow(max(0.0, dot(N, normalize(KeyWorld + ViewDir))), SpecPow)
+        : pow(max(0.0, dot(Vn, normalize(KeyDir + float3(0.0, 0.0, 1.0)))), SpecPow);
+    float KeySpec  = KeySpecRaw * (0.22 + 0.78 * SunVis);
     float SpecGain = lerp(1.45, 0.18, saturate(Rough));
-    float StudioL  = 0.14 + 0.88 * KeyDiff + 0.34 * FillDiff;
+    float StudioL  = 0.14 + 0.88 * KeyDiff * (0.28 + 0.72 * SunVis) + 0.34 * FillDiff;
     float Cavity   = (CavityOn && CavityStr > 1.0e-3) ? EvaluateMatCapCavityFactor(Hit, CavityStr) : 1.0;
 
     float3 Shaded = Base * (StudioL * (1.0 - Metal * 0.78) + KeySpec * SpecGain * Metal)
