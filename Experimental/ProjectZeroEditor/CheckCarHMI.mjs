@@ -52,11 +52,10 @@ try
     assert.equal(Settled.GearText, '5', 'the gear numeral matches the model');
     assert.equal(Settled.RpmText, String(Math.round(Settled.Rpm)), 'the rev plate matches the model');
     assert.equal(Settled.SpeedText, String(Math.round(Settled.Speed)), 'the speed numeral matches the model');
-    // At ~4.4k the first three bays are full and the fourth is part-filled: five thousand would light the fifth.
-    const Filled = Settled.Fills.map(Fill => parseFloat(Fill));
-    assert(Filled.slice(0, 3).every(Fill => Fill === 100), 'the ladder fills the bays the revs have passed');
-    assert(Filled[3] > 5 && Filled[3] < 100, 'the ladder part-fills the bay the revs are in');
-    assert.equal(Filled[5], 0, 'a bay the revs have not reached stays empty');
+    // At ~4.4k the rail is lit up to the fourth bay and the needle rides inside it.
+    assert(Settled.Needle, 'the rev needle is live inside the rail');
+    assert(Settled.NeedleLeft > 382 && Settled.NeedleLeft < 568, `the needle sits in the bay the revs are in (${Settled.NeedleLeft})`);
+    assert(Settled.Lit >= 1 && Settled.Lit <= 2, 'the bays the revs have reached are lit, and the ones ahead stay dark');
 
     // 4. The model runs, and the ladder follows it between samples.
     const Before = await State();
@@ -163,7 +162,7 @@ try
     const Boxes = await Page.evaluate(() =>
     {
         const Box = Selector => { const Node = document.querySelector(Selector); const Rect = Node.getBoundingClientRect(); return { Selector, Left: Rect.left, Top: Rect.top, Right: Rect.right, Bottom: Rect.bottom }; };
-        return ['#shift', '#gear', '#speed', '#side', '#tacho', '#top .gauges', '#bottom', '#ladder'].map(Box);
+        return ['#shift', '#gear', '#speed', '#prnd', '#tacho', '#gauges', '#bottom'].map(Box);
     });
     const Overlap = (A, B) => A.Left < B.Right - 1 && B.Left < A.Right - 1 && A.Top < B.Bottom - 1 && B.Top < A.Bottom - 1;
     const Pairs = [];
