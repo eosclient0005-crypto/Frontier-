@@ -1,7 +1,7 @@
 //==========================================================================================================================================
 //                                                            PROJECTDETAILS.JS
 //==========================================================================================================================================
-// 🧩 Page 2 of Overview.md: the project's details as an editable document page — identity and icon, render resolution, the online
+// 🧩 The Project settings page: the project's details as an editable document page — identity and icon, render resolution, the online
 // services (Epic Online Services, Photon) and the terms and conditions. Every edit is kept at once (browser storage, per project) in the
 // shape of Content/Project.json, so testing or packaging the project finds it already filled in. 📝 Browser prototype: the file is
 // offered as a download; writing it into the project's Content folder belongs to the native editor.
@@ -184,8 +184,8 @@ function ConstructProjectDetails(Surface)
     const SelfHosted = Photon.Hosting === 'SelfHosted';
     let Section = 0;
     const Heading = Title => `<h2 class="form-heading"><span>${++Section}</span>${Escape(Title)}</h2>`;
-    Surface.innerHTML = `<form class="project-form" autocomplete="off" aria-label="Project details">
-        <header class="form-title"><h1>Project details</h1><p>What the packaged product is built from. Edits are kept as you type.</p><p class="form-saved" id="ProjectSaved"></p></header>
+    Surface.innerHTML = `<form class="project-form" autocomplete="off" aria-label="Project settings">
+        <header class="form-title"><h1>Project settings</h1><p>What the packaged product is built from. Edits are kept as you type.</p><p class="form-saved" id="ProjectSaved"></p></header>
         ${Heading('Identity')}
         <div class="form-identity">
             <div class="form-icon">${ConstructProjectIcon(Details)}</div>

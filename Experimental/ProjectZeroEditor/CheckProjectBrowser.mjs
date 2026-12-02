@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 
 // The project browser prototype keeps the editor choice fixed by the file format: .projectspace and documents open in Frontier,
 // .assembly and .sketch open in SolidArc. This checks the library, the cards, the reader and the inspector all say the same thing, and
-// that the Project details sheet no longer overflows when it is scaled down to fit a narrower window.
+// that the Project settings sheet no longer overflows when it is scaled down to fit a narrower window.
 const Folder = path.dirname(fileURLToPath(import.meta.url));
 const Root = path.resolve(Folder, '../..');
 const Port = Number(process.env.PROJECT_BROWSER_PORT || 8781);
@@ -113,10 +113,65 @@ try
     assert(Overview.Contents >= 3 && Overview.Files >= 3, 'contents and files list the project pages');
     assert.equal(Overview.History, 1, 'the history lists the one sample revision');
 
-    // Project details at full width: two columns, nothing outside the sheet, and the form paginates over A4 sheets.
-    await Page.locator('#DocumentSequence [data-sheet="1"]').click();
+    // The rail separates the file's own pages: one screenshot per level, Overview.md, then Project settings as its own item.
+    const Rail = await Page.evaluate(() => ({
+        Title: document.querySelector('#RailTitle').textContent.trim(),
+        Count: document.querySelector('#RailCount').textContent.trim(),
+        Levels: [...document.querySelectorAll('#PreviewSequence .preview-thumb')].map(Thumb => ({
+            Level: Thumb.classList.contains('is-level'),
+            Shot: !!Thumb.querySelector('.level-shot img'),
+            Tag: Thumb.querySelector('.level-shot-tag')?.textContent.trim() || '',
+            Name: Thumb.querySelector(':scope > span:last-child')?.textContent.replace(/\s+/g, ' ').trim() || '' })),
+        Documents: [...document.querySelectorAll('#DocumentSequence .preview-thumb')].map(Thumb => Thumb.textContent.replace(/\s+/g, ' ').trim()),
+        Settings: [...document.querySelectorAll('#SettingsSequence .preview-thumb')].map(Thumb => Thumb.textContent.replace(/\s+/g, ' ').trim()),
+        SettingsHidden: document.querySelector('#SettingsRail').hidden }));
+    assert.equal(Rail.Title, Rail.Levels.length === 1 ? 'Level' : 'Levels', 'the rail header names the levels it lists, in the right number');
+    assert.equal(Rail.Count, String(Rail.Levels.length), 'the rail header counts the levels');
+    assert(Rail.Levels.length >= 1 && Rail.Levels.every(Level => Level.Level && Level.Shot), 'every level is a screenshot of the level, not a page mockup');
+    assert.match(Rail.Levels[0].Tag, /^(CAM \d{2}|UV layout|Metadata)$/, 'a level tile names the camera it was rendered from');
+    assert.match(Rail.Levels[0].Name, /^1 ?.+/, 'a level tile numbers and names the level');
+    assert.equal(Rail.Documents.length, 1, 'Overview.md is the only document item');
+    assert.match(Rail.Documents[0], new RegExp(`^${Rail.Levels.length + 1} ?Overview\\.md$`), 'Overview.md follows the levels in the rail');
+    assert.equal(Rail.Settings.length, 1, 'Project settings is a separate rail item, not part of Overview.md');
+    assert.match(Rail.Settings[0], new RegExp(`^${Rail.Levels.length + 2} ?Project settings`), 'the settings item is the settings page, numbered after Overview.md');
+
+    // Picking a level in the rail shows that level: the page names it, the eyebrow names one level, and the tile is marked current.
+    await Page.locator('#PreviewSequence .preview-thumb').first().click();
+    await Page.waitForTimeout(700);
+    const ChosenLevel = await Page.evaluate(() => ({
+        Title: document.querySelector('#PreviewTitle').textContent.trim(),
+        Eyebrow: document.querySelector('#PreviewEyebrow').textContent.trim(),
+        Current: [...document.querySelectorAll('#PreviewSequence .preview-thumb')].findIndex(Thumb => Thumb.getAttribute('aria-current') === 'true'),
+        Position: document.querySelector('#PreviewIndex').textContent.trim() }));
+    assert.equal(ChosenLevel.Title, Rail.Levels[0].Name.replace(/^\d+ ?/, ''), 'the rail selects the level it names');
+    assert.match(ChosenLevel.Eyebrow, /^LEVEL 01 · VERSION \d+$/, 'the eyebrow names one level, not the whole group');
+    assert.equal(ChosenLevel.Current, 0, 'the rail marks the selected level');
+    assert.match(ChosenLevel.Position, /^1 \/ \d+$/, 'the footer reports the level position');
+    assert.equal(Rail.SettingsHidden, false, 'the settings group is shown for a project');
+
+    // Filtering the rail hides the other pages and says so when nothing matches.
+    await Page.fill('#RailFilter', 'settings');
+    await Page.waitForTimeout(400);
+    const Filtered = await Page.evaluate(() => ({
+        Levels: document.querySelectorAll('#PreviewSequence .preview-thumb').length,
+        Documents: document.querySelector('#DocumentRail').hidden,
+        Settings: document.querySelectorAll('#SettingsSequence .preview-thumb').length,
+        Title: document.querySelector('#RailTitle').textContent.trim(),
+        Count: document.querySelector('#RailCount').textContent.trim() }));
+    assert.equal(Filtered.Levels, 0, 'the filter drops levels that do not match');
+    assert.equal(Filtered.Documents, true, 'the filter drops the Overview.md group when it does not match');
+    assert.equal(Filtered.Settings, 1, 'Project settings can be filtered to on its own');
+    assert.deepEqual([Filtered.Title, Filtered.Count], ['Page', '1'], 'the header reports what the filter found, not the levels it hid');
+    await Page.fill('#RailFilter', 'nothing here');
+    await Page.waitForTimeout(300);
+    assert.equal(await Page.locator('#RailEmpty').isVisible(), true, 'an empty filter result says so');
+    await Page.fill('#RailFilter', '');
+    await Page.waitForTimeout(300);
+
+    // Project settings at full width: two columns, nothing outside the sheet, and the form paginates over A4 sheets.
+    await Page.locator('#SettingsSequence [data-sheet="1"]').click();
     await Page.waitForTimeout(1200);
-    await Page.getByRole('button', { name: /Project details/ }).first().click();
+    await Page.getByRole('button', { name: /Project settings/ }).first().click();
     await Page.waitForTimeout(1500);
     const Wide = await FormState();
     assert.equal(Wide.Tight, false, 'a full-size sheet keeps two-column rows');
@@ -148,7 +203,7 @@ try
     assert(Deck.every(Sheet => Sheet.Height === 1123), 'every sheet is a full A4 page');
     assert(Deck.every(Sheet => Sheet.Used <= 1016), 'no sheet is overfull: its sections fit inside the page');
     assert(Deck.every(Sheet => Sheet.Clipped <= 0), 'no sheet clips its content');
-    assert.deepEqual(Deck.map(Sheet => Sheet.Footer), Deck.map((Sheet, Index) => `Project details, sheet ${Index + 1} of ${Deck.length} · Page ${3 + Index} of ${Deck.length + 2}`), 'each sheet prints its own sheet and page count');
+    assert.deepEqual(Deck.map(Sheet => Sheet.Footer), Deck.map((Sheet, Index) => `Project settings, sheet ${Index + 1} of ${Deck.length} · Page ${3 + Index} of ${Deck.length + 2}`), 'each sheet prints its own sheet and page count');
     assert.equal(await Page.locator('.preview-thumb .sheet-count').count(), 1, 'the rail says how many sheets the form prints over');
     // Changing the engine keeps the value and re-paginates without losing the sheet.
     await Page.locator('.engine-picker button', { hasText: 'Path tracer' }).click();
@@ -197,7 +252,7 @@ try
     assert(Icons.Text.every(Text => Text === ''), 'no arrow button falls back to a text glyph');
 
     assert.deepEqual(Errors, [], 'the prototype reports no script errors');
-    console.log('PASS: format-bound editors, format-driven thumbnails, drawn arrow icons, and Project details paginated over A4 sheets.');
+    console.log('PASS: format-bound editors, format-driven thumbnails, drawn arrow icons, a rail of level screenshots with Project settings split out, and the settings form paginated over A4 sheets.');
 }
 catch (Failure)
 {

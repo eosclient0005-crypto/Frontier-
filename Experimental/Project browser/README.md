@@ -41,17 +41,22 @@ python3 -m http.server 8770 --bind 0.0.0.0 --directory 'Experimental/Project bro
 - Collapse choices carry across catalogue/reader transitions; narrow screens use compact collapsed panels.
 - The working version selector has a pill-shaped trigger.
 - Overview Markdown uses a complete 210:297 A4 sheet, laid out at 794 × 1123 px and fitted to available width/height.
-- **Project details paginates over A4 sheets.** The form is a document, not one endless page: its sections are measured at A4 and packed
+- **Project settings paginate over A4 sheets.** The form is a document, not one endless page: its sections are measured at A4 and packed
   into 794 × 1123 px sheets, with the heading of any section that runs on repeated as a "continued" heading. Each sheet carries the running
-  head, the file's footer and its own count ("Project details, sheet 2 of 3 · Page 4 of 5"), the rail entry reports the number of sheets,
+  head, the file's footer and its own count ("Project settings, sheet 2 of 3 · Page 4 of 5"), the rail entry reports the number of sheets,
   and the page arrows turn sheets (pages 3, 4, 5…) before leaving the form. Sheets are packed by measured height, so a section
   taller than one sheet is split at a row boundary and its continuation repeats the heading. Sheets print as separate pages. Re-pagination runs on window
   resize and zoom, and the fields stay editable on whichever sheet holds them.
-- **Project details rows never spill.** Rows use a `minmax()` label column so long IDs and hints ellipsize instead of overflowing, fields
+- **Project settings rows never spill.** Rows use a `minmax()` label column so long IDs and hints ellipsize instead of overflowing, fields
   wrap inside their row, and once the fitted sheet renders below 640 px the page switches to a one-column layout (labels above their
   fields, icon above the identity fields).
 - Document zoom/fit and scrolling preserve the complete sheet instead of clipping it to the renderer rectangle.
 - Long imported Markdown remains scrollable; automatic multi-page pagination is not implemented.
+- **The page rail is honest about what a page is.** The header counts the file's own pages ("Levels 3"). Each level is a **screenshot of that
+  level** in a landscape frame with the camera it was rendered from (`CAM 01`), not a mocked-up document page — so picking one selects the
+  real render. **Overview.md** and **Project settings** sit in separate, labelled groups below the levels, so settings is no longer read as
+  part of the Markdown file. A **filter field** narrows the list as it is typed (`Escape` or the clear button resets it), matching on page
+  name, level number and keywords such as `settings`, `render engine` or `water`, and an empty result says "No page matches that filter".
 - Project levels; CAD assemblies and numbered sketches; geometry, UV, texture and metadata views.
 - Markdown document preview, local notes and selectable sample version history/header version selector.
 - Reference WebGL2 EON/GGX lighting, four surface channels and orthographic drafting/hidden-edge contours.
@@ -122,7 +127,7 @@ LD_LIBRARY_PATH="$PWD/.cache/chromium-runtime/lib" npm --prefix Experimental/Pro
 
 `CheckProjectBrowser.mjs` asserts the format binding, the format-driven thumbnails (CAD contours, project thumbnail, image-icon
 placeholder), the four Overview sections on a single A4 sheet, the render engine and frame-rate controls, the drawn arrow icons, and
-that every Project details sheet is a full A4 page with nothing spilling past its footer at 1440, 1200, 1000 and 760 px.
+that every Project settings sheet is a full A4 page with nothing spilling past its footer at 1440, 1200, 1000 and 760 px.
 
 ## Aligned-panel correction checks
 

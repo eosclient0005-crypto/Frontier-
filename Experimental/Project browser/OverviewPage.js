@@ -52,7 +52,7 @@ function ConstructOverviewPage(Surface)
     const Contents = [
         ...Selected.Views.map((Name, Index) => [Name, `${RailName.replace(/s$/, '')} ${String(Index + 1).padStart(2, '0')}`, Index + 1]),
         ['Overview', 'This page', Levels + 1],
-        ...(Details ? [['Project details', 'Identity, render, online services, terms', DetailsPage]] : [])
+        ...(Details ? [['Project settings', 'Identity, render engine, frame rate, services, terms', DetailsPage]] : [])
     ];
     const Services = Details && QueryOnlineServicesEnabled() ? [['Epic Online Services', Details.Online.Eos.Enabled], ['Photon multiplayer', Details.Online.Photon.Enabled]] : [];
     let Section = 0;

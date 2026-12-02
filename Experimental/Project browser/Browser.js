@@ -145,9 +145,9 @@ let SnapshotFailure = null;
 const SnapshotCache = new Map();
 const SnapshotJobs = new Map();
 let DocumentEnabled = false;
-let DocumentSheet = 0; // 0 Overview, 1 Project details (pages of Overview.md)
-let FormPage = 0;     // the A4 sheet of the Project details form currently shown
-let FormSheets = 0;   // how many A4 sheets the Project details form needs (0 until measured)
+let DocumentSheet = 0; // 0 Overview.md, 1 the Project settings page (the A4 form)
+let FormPage = 0;     // the A4 sheet of the Project settings form currently shown
+let FormSheets = 0;   // how many A4 sheets the Project settings form needs (0 until measured)
 const FormPageRoot = () => Query('#PaperPage');
 let Zoom = 100;
 let ActiveTab = 'details';
@@ -202,6 +202,12 @@ function ConstructCatalogue()
 //                                                     FORMAT-SPECIFIC PREVIEW
 //------------------------------------------------------------------------------------------------------------------------
 
+// What one of this file's own pages is called: a project has levels, an assembly has assemblies, a sketch has sketches.
+function QueryViewKinds()
+{
+    return {project:['Level', 'Levels'], cad:Selected.Extension === '.sketch' ? ['Sketch', 'Sketches'] : ['Assembly', 'Assemblies'], geometry:['View', 'Views'], document:['Page', 'Pages']}[Selected.Category] || ['Page', 'Pages'];
+}
+
 function ActivateFile(Token)
 {
     Selected = Catalogue.find(Entry => Entry.Token === Token);
@@ -220,8 +226,10 @@ function ActivateFile(Token)
     Query('#Reader').hidden = false;
     Query('#ReaderName').textContent = Selected.Title + Selected.Extension;
     Query('#ReaderFormat').textContent = Selected.Extension;
-    Query('#RailTitle').textContent = ({project:'Levels',cad:Selected.Extension === '.sketch' ? 'Sketches' : 'Assembly',geometry:'Views',document:'Document'})[Selected.Category];
-    Query('#RailCount').textContent = Selected.Views.length;
+    // The rail header names what the file's own pages are. A project holds levels; each level is one rail entry with its render, so the
+    // count is a count of pages a reader can pick, not a generic "Levels" label over a document mockup.
+    // ConstructSequence writes the header: "Levels 3" normally, "Pages 1" while a filter is narrowing the list.
+    Query('#RailFilter').value = '';
     ConfigureStarButton();
     ConstructOpenControls();
     ConstructSequence();
@@ -231,14 +239,60 @@ function ActivateFile(Token)
 }
 function ConstructSequence()
 {
-    Query('#PreviewSequence').innerHTML = Selected.Views.map((Title, Index) => `<button class="preview-thumb" data-preview="${Index}" aria-current="${!DocumentEnabled && Index === PreviewIndex}">${ConstructMiniPage(Selected,Index)}<span><b>${Index+1}</b>${Escape(Title)}</span></button>`).join('');
-    // Overview.md as document pages after the levels: page 1 the overview, page 2 the editable project details.
-    const Sheets = Selected.Category === 'document' ? [] : [['text', 'Overview.md'], ...(QueryProjectDetailsEnabled() ? [['form', 'Project details']] : [])];
-    Query('#DocumentRail').hidden = !Sheets.length;
-    // The form occupies one rail entry per A4 sheet, numbered like the pages they are.
-    Query('#DocumentSequence').innerHTML = Sheets.map(([Kind, Title], Sheet) => `<button class="preview-thumb" data-sheet="${Sheet}" aria-current="${DocumentEnabled && DocumentSheet === Sheet}">${ConstructDocumentMiniPage(Kind)}<span><b>${Selected.Views.length+1+Sheet}</b>${Escape(Title)}${Sheet === 1 && FormSheets > 1 ? `<em class="sheet-count">${FormSheets} sheets</em>` : ''}</span></button>`).join('');
+    const Term = (Query('#RailFilter')?.value || '').trim().toLocaleLowerCase();
+    const Match = (Text, Detail = '') => !Term || `${Text} ${Detail}`.toLocaleLowerCase().includes(Term);
+    // Levels are the file's own pages: a wide screenshot of the level, its name, and the camera the render was taken from.
+    const Levels = Selected.Views.map((Title, Index) => ({Index, Title})).filter(({Index, Title}) => Match(Title, `level ${String(Index + 1).padStart(2, '0')}`));
+    Query('#PreviewSequence').innerHTML = Levels.map(({Index, Title}) =>
+        `<button class="preview-thumb is-level" data-preview="${Index}" aria-current="${!DocumentEnabled && Index === PreviewIndex}">
+            ${ConstructLevelShot(Selected, Index)}
+            <span><b>${Index + 1}</b>${Escape(Title)}</span>
+        </button>`).join('');
+    // The markdown pages: the overview of the project, listed under their own heading.
+    const Documents = (Selected.Category === 'document' ? [] : [['text', 'Overview.md', 0]]).filter(([, Title]) => Match(Title, 'overview'));
+    Query('#DocumentRail').hidden = !Documents.length;
+    Query('#DocumentSequence').innerHTML = Documents.map(([Kind, Title, Sheet]) =>
+        `<button class="preview-thumb is-document" data-sheet="${Sheet}" aria-current="${DocumentEnabled && DocumentSheet === Sheet}">
+            ${ConstructDocumentMiniPage(Kind)}
+            <span><b>${Selected.Views.length + 1 + Sheet}</b>${Escape(Title)}</span>
+        </button>`).join('');
+    // Project settings is the editable page, not a Markdown file: it sits under its own heading so it is not read as part of Overview.md.
+    const Settings = QueryProjectDetailsEnabled() && Match('Project settings', 'project details render engine frame rate identity') ? [['form', 'Project settings', 1]] : [];
+    Query('#SettingsRail').hidden = !Settings.length;
+    Query('#SettingsSequence').innerHTML = Settings.map(([Kind, Title, Sheet]) =>
+        `<button class="preview-thumb is-settings" data-sheet="${Sheet}" aria-current="${DocumentEnabled && DocumentSheet === Sheet}">
+            ${ConstructDocumentMiniPage(Kind)}
+            <span><b>${Selected.Views.length + 1 + Sheet}</b>${Escape(Title)}${FormSheets > 1 ? `<em class="sheet-count">${FormSheets} A4 sheets</em>` : ''}</span>
+        </button>`).join('');
+    // A filter with no hits says so instead of leaving an empty rail that looks broken.
+    const Matches = Levels.length + Documents.length + Settings.length;
+    Query('#RailEmpty').hidden = Matches > 0;
+    Query('#RailFilterClear').hidden = !Term;
+    // While filtering, the header counts what the filter found rather than the levels it left out.
+    if (Term)
+    {
+        Query('#RailTitle').textContent = Matches === 1 ? 'Page' : 'Pages';
+        Query('#RailCount').textContent = String(Matches);
+        Query('#RailCount').title = `${Matches} of the file's pages match “${Query('#RailFilter').value.trim()}”`;
+    }
+    else
+    {
+        const [Singular, Plural] = QueryViewKinds();
+        const Total = Selected.Views.length;
+        Query('#RailTitle').textContent = Total === 1 ? Singular : Plural;
+        Query('#RailCount').textContent = String(Total);
+        Query('#RailCount').title = `${Total} ${(Total === 1 ? Singular : Plural).toLowerCase()} in this file`;
+    }
 }
-// The document pages in miniature: running head, a title bar, then text lines (Overview) or form rows with the icon (Project details).
+// A level in the rail is a screenshot of the level, not a page mockup: the render fills a landscape frame and the tile names the
+// camera it was taken from. Selecting a tile shows that level's render, so the rail and the page agree.
+function ConstructLevelShot(Entry, Index)
+{
+    const Title = Entry.Views[Index] || '';
+    return `<span class="level-shot"><span class="level-shot-frame">${ConstructThumbnail(Entry, Index, ActiveRevision)}</span><span class="level-shot-tag">${Escape(Title === 'UV layout' || Title === 'Metadata' ? Title : `CAM ${String(Index + 1).padStart(2, '0')}`)}</span></span>`;
+}
+
+// The document pages in miniature: running head, a title bar, then text lines (Overview.md) or form rows with the icon (Project settings).
 function ConstructDocumentMiniPage(Kind)
 {
     if (Kind === 'form')
@@ -263,7 +317,7 @@ function QueryCurrentPage()
 {
     if (Selected.Category === 'document') return 1;
     if (!DocumentEnabled) return PreviewIndex + 1;
-    // The Project details form starts after the levels and Overview.md, and continues one page per A4 sheet.
+    // The Project settings form starts after the levels and Overview.md, and continues one page per A4 sheet.
     if (DocumentSheet === 1) return Selected.Views.length + 2 + Math.max(0, FormPage);
     return Selected.Views.length + 1 + DocumentSheet;
 }
@@ -274,13 +328,13 @@ function ConstructMiniPage(Entry,Index)
 }
 function QueryPageCount()
 {
-    // Overview is one page; the Project details form is as many A4 sheets as its sections need.
+    // Overview.md is one page; the Project settings form is as many A4 sheets as its sections need.
     return Selected.Category === 'document' ? 1 : Selected.Views.length + 1 + (QueryProjectDetailsEnabled() ? Math.max(1, FormSheets) : 0);
 }
 //------------------------------------------------------------------------------------------------------------------------
 //                                                     A4 PAGINATION · PROJECT DETAILS
 //------------------------------------------------------------------------------------------------------------------------
-// The Project details form is a document measured at A4. When its sections do not fit on one sheet the overflow continues on the
+// The Project settings form is a document measured at A4. When its sections do not fit on one sheet the overflow continues on the
 // next sheet: each sheet is a real A4 page in a deck, and the fields are moved (not cloned) onto them, so everything stays editable.
 const FormSheetContent = 1016;
 function QueryFormSheetCount(){ return DocumentEnabled && DocumentSheet === 1 ? Math.max(1, FormSheets) : 0; }
@@ -406,8 +460,8 @@ function ApplyFormChrome()
         Page.querySelector('.page-head-left').textContent = Query('#PageHeadLeft').textContent;
         Page.querySelector('.page-head-right').textContent = Query('#PageHeadRight').textContent;
         Page.querySelector('.page-foot-left').textContent = Query('#PageFootLeft').textContent;
-        Page.querySelector('.page-foot-number').textContent = FormSheets > 1 ? `Project details, sheet ${Order + 1} of ${FormSheets} · Page ${Number} of ${QueryPageCount()}` : Query('#PageFootNumber').textContent;
-        Page.setAttribute('aria-label', `Project details, sheet ${Order + 1} of ${FormSheets}`);
+        Page.querySelector('.page-foot-number').textContent = FormSheets > 1 ? `Project settings, sheet ${Order + 1} of ${FormSheets} · Page ${Number} of ${QueryPageCount()}` : Query('#PageFootNumber').textContent;
+        Page.setAttribute('aria-label', `Project settings, sheet ${Order + 1} of ${FormSheets}`);
     });
     FormPageRoot().querySelectorAll('.paper-sheet').forEach((Page, Order) => Page.classList.toggle('is-current', Order === FormPage));
 }
@@ -430,7 +484,7 @@ function ConstructPageChrome()
     Query('#PaperPage').classList.toggle('is-form',Form);
     // Only a paginated form uses the deck; every other page keeps the ordinary A4 sheet.
     Query('#PaperPage').classList.toggle('is-deck', Form && FormSheets > 1);
-    Query('#PageHeadLeft').textContent = DocumentEnabled && Selected.Category !== 'document' ? `${Selected.Title} · Overview.md${Form ? ' · Project details' : ''}` : Selected.Title + Selected.Extension;
+    Query('#PageHeadLeft').textContent = DocumentEnabled && Selected.Category !== 'document' ? `${Selected.Title} · ${Form ? 'Project settings' : 'Overview.md'}` : Selected.Title + Selected.Extension;
     Query('#PageHeadRight').textContent = Selected.Imported ? 'Local file' : `Version ${Version}${ActiveRevision===0 ? ' · Current' : ''}`;
     Query('#PageFootLeft').textContent = `${Applications[QueryApplication(Selected)].Title} · ${Selected.Path || 'Local selection'}`;
     Query('#PageFootNumber').textContent = `Page ${Page} of ${QueryPageCount()}`;
@@ -459,8 +513,10 @@ function ConstructMarkdown(Text)
 }
 function ConstructPreview()
 {
-    const Title = DocumentEnabled ? (Selected.Category === 'document' ? Selected.Title : DocumentSheet === 1 ? 'Project details' : 'Overview.md') : Selected.Views[PreviewIndex];
-    Query('#PreviewEyebrow').textContent = DocumentEnabled ? 'DOCUMENT' : `${Query('#RailTitle').textContent.toUpperCase()} ${String(PreviewIndex+1).padStart(2,'0')} · VERSION ${Selected.Revisions.length-ActiveRevision}`;
+    const Title = DocumentEnabled ? (Selected.Category === 'document' ? Selected.Title : DocumentSheet === 1 ? 'Project settings' : 'Overview.md') : Selected.Views[PreviewIndex];
+    const [Singular] = QueryViewKinds();
+    // The eyebrow names one page, so it stays singular even when the rail header is plural ("Levels 3" · "LEVEL 02").
+    Query('#PreviewEyebrow').textContent = DocumentEnabled ? 'DOCUMENT' : `${Singular.toUpperCase()} ${String(PreviewIndex+1).padStart(2,'0')} · VERSION ${Selected.Revisions.length-ActiveRevision}`;
     Query('#PreviewTitle').textContent = Title;
     Query('#PreviewIndex').textContent = DocumentEnabled ? 'Document' : `${PreviewIndex+1} / ${Selected.Views.length}`;
     Query('#PreviewMode').textContent = Selected.Imported ? (Selected.ImageURL ? 'Local image' : Selected.Markdown ? 'Local Markdown' : 'Native preview not connected') : 'Reference WebGL 2';
@@ -473,7 +529,7 @@ function ConstructPreview()
     {
         FormSheets = 0;
         ConstructProjectDetails(Canvas);
-        Query('#PreviewBottom').textContent = 'Project details · kept as you type';
+        Query('#PreviewBottom').textContent = 'Project settings · kept as you type';
     }
     else if (DocumentEnabled && Selected.Category !== 'document' && !Selected.Markdown)
     {
@@ -481,7 +537,7 @@ function ConstructPreview()
     }
     else if (DocumentEnabled)
     {
-        const Text=Selected.Markdown || `# ${Selected.Title}\n\n${Selected.Description}\n\n## Preview sequence\n\n${Selected.Views.map((Name,Index)=>`${Index+1}. ${Name}`).join('\n')}\n\n## Revision ${Selected.Revisions.length-ActiveRevision}\n\n${Selected.Revisions[ActiveRevision] || 'Local document'}\n\n## Preview\n\nThe image below is captured from the same WebGL renderer as the live review. Sample revisions are browser fixtures, not an on-disk history archive.${QueryProjectDetailsEnabled() ? '\n\n## Project details\n\nPage 2 holds the identity and icon, render resolution, online services and terms and conditions. Packaging reads it from Content/Project.json.' : ''}`;
+        const Text=Selected.Markdown || `# ${Selected.Title}\n\n${Selected.Description}\n\n## Preview sequence\n\n${Selected.Views.map((Name,Index)=>`${Index+1}. ${Name}`).join('\n')}\n\n## Revision ${Selected.Revisions.length-ActiveRevision}\n\n${Selected.Revisions[ActiveRevision] || 'Local document'}\n\n## Preview\n\nThe image below is captured from the same WebGL renderer as the live review. Sample revisions are browser fixtures, not an on-disk history archive.${QueryProjectDetailsEnabled() ? '\n\n## Project settings\n\nThe next page holds the identity and icon, the render engine and frame rate, online services and the terms and conditions. Packaging reads it from Content/Project.json.' : ''}`;
         Canvas.innerHTML=`<article class="document-page">${ConstructMarkdown(Text)}${Selected.Imported ? '' : ConstructThumbnail(Selected,0,ActiveRevision)}</article>`;
     }
     else if (Selected.Blank)
@@ -495,7 +551,7 @@ function ConstructPreview()
                 <p>A blank scene with no sample content. ${Escape(Applications[QueryApplication(Selected)].Title)} opens it with an empty level, a default camera and the studio light rig.</p>
                 <ol class="blank-steps">
                     <li><b>Add a level</b><span>Frontier opens an empty level; the first render fills this page.</span></li>
-                    <li><b>Set the build</b><span>Engine, frame rate and resolution live on the Project details page.</span></li>
+                    <li><b>Set the build</b><span>Engine, frame rate and resolution live on the Project settings page.</span></li>
                     <li><b>Save as .projectspace</b><span>Saving to disk is part of the native editor, not this browser.</span></li>
                 </ol>
             </div>
@@ -650,7 +706,14 @@ for (const Surface of ['#LibraryOpenWith','#InspectorContent'])
         if (Event.target.closest('[data-launch-selected]') && Selected) LaunchApplication(Selected, QueryApplication(Selected));
     });
 Query('#PreviewSequence').onclick = Event => { const Button=Event.target.closest('[data-preview]'); if (Button) { PreviewIndex=Number(Button.dataset.preview);DocumentEnabled=false;ConstructPreview(); } };
-Query('#DocumentSequence').onclick = Event => { const Button=Event.target.closest('[data-sheet]'); if (!Button) return; const Sheet=Number(Button.dataset.sheet); DocumentEnabled=true;DocumentSheet=Sheet;FormPage=0;ConstructPreview();ConstructInspector(); };
+// The rail filter narrows the page list as it is typed; it never changes what the reader is showing.
+Query('#RailFilter').oninput = () => ConstructSequence();
+Query('#RailFilterClear').onclick = () => { Query('#RailFilter').value = ''; ConstructSequence(); Query('#RailFilter').focus(); };
+Query('#RailFilter').addEventListener('keydown', Event => { if (Event.key === 'Escape') { Event.stopPropagation(); Query('#RailFilter').value = ''; ConstructSequence(); } });
+// Both rail groups of document pages (Overview.md, Project settings) select themselves the same way.
+const SelectSheet = Event => { const Button=Event.target.closest('[data-sheet]'); if (!Button) return; const Sheet=Number(Button.dataset.sheet); DocumentEnabled=true;DocumentSheet=Sheet;FormPage=0;ConstructPreview();ConstructInspector(); };
+Query('#DocumentSequence').onclick = SelectSheet;
+Query('#SettingsSequence').onclick = SelectSheet;
 function ConfigurePage(Page)
 {
     if (Selected.Category === 'document') return;
