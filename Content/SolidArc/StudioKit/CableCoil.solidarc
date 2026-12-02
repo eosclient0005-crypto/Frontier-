@@ -241,8 +241,8 @@ Caption = 'Cable.PlugTail.Path'
 Points = [
   [ 0.215, -2.10639249e-16, 0.05355 ],
   [ 0.2365, -2.31703174e-16, 0.06355 ],
-  [ 0.3139, 0.0387, 0.0105 ],
-  [ 0.3741, -0.0215, 0.0105 ],
+  [ 0.3139, 0.0387, 0.024 ],
+  [ 0.3741, -0.0215, 0.024 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -261,7 +261,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#5'
 Caption = 'Cable.Plug'
-PlaneOrigin = [ 0.3741, -0.0215, 0.0105 ]
+PlaneOrigin = [ 0.3741, -0.0215, 0.024 ]
 PlaneXAxis = [ 0.287347886, 0.957826285, 0.0 ]
 PlaneYAxis = [ 0.957826285, -0.287347886, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -315,8 +315,8 @@ Label = 'SpaceCurve#7'
 Caption = 'Cable.SocketTail.Path'
 Points = [
   [ 0.215, 0.0, 0.0105 ],
-  [ 0.2494, 0.0, 0.0105 ],
-  [ 0.3225, -0.1118, 0.0105 ],
+  [ 0.2494, 0.0, 0.027 ],
+  [ 0.3225, -0.1118, 0.027 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -335,7 +335,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#9'
 Caption = 'Cable.Socket'
-PlaneOrigin = [ 0.3225, -0.1118, 0.0105 ]
+PlaneOrigin = [ 0.3225, -0.1118, 0.027 ]
 PlaneXAxis = [ 0.691905363, 0.721988205, 0.0 ]
 PlaneYAxis = [ 0.721988205, -0.691905363, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]

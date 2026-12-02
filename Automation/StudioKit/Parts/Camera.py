@@ -107,10 +107,13 @@ def BuildCinemaCamera():
     ThumbScrew(Kit, 'Rods.BridgeLock', (BodyCentre + 0.060, 0.0, RodHeight + 0.030))
 
     MatteRoot = BodyCentre + 0.052 + RodLength.Current - 0.150
+    MatteDrop = min(0.096, LensAxis)                                                         # clear the base plate
     Kit.Profile('MatteBox.Shell', 'MattPlastic',
                 Frame((MatteRoot, 0.0, LensAxis), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
-                RoundCorners([(-0.112, -0.096), (0.112, -0.096), (0.112, 0.100), (-0.112, 0.100)], 0.012), 0.118,
-                Inner=RoundCorners([(-0.098, -0.082), (0.098, -0.082), (0.098, 0.086), (-0.098, 0.086)], 0.010))
+                RoundCorners([(-0.112, -MatteDrop), (0.112, -MatteDrop), (0.112, 0.100), (-0.112, 0.100)],
+                             0.012), 0.118,
+                Inner=RoundCorners([(-0.098, -MatteDrop + 0.014), (0.098, -MatteDrop + 0.014),
+                                    (0.098, 0.086), (-0.098, 0.086)], 0.010))
     Kit.Revolve('MatteBox.Donut', 'GripRubber',
                 FrameAt((MatteRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
                 Lathe([(0.0505, 0.0), (0.085, 0.0), (0.085, 0.016), (0.0505, 0.016)]), 44)
@@ -128,7 +131,7 @@ def BuildCinemaCamera():
               0.046, 0.120, 0.054, 0.007)
 
     #-- Follow focus ----------------------------------------------------------------------------------------------------
-    FollowSpot = (FocusRoot + 0.028, -0.0425, RodHeight)
+    FollowSpot = (FocusRoot + 0.028, -0.0425, RodHeight + 0.013)                             # knob must clear the base plate
     Kit.Block('FollowFocus.Body', 'AnodizedBlack',
               FloorFrame((FollowSpot[0], FollowSpot[1] - 0.020, FollowSpot[2] - 0.028)), 0.070, 0.056, 0.084, 0.008)
     Kit.Revolve('FollowFocus.Gear', 'AnodizedBlack',

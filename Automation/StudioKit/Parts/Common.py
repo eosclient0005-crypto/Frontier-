@@ -184,7 +184,8 @@ def PowerCable(Target, Caption, Start, End, Sag=0.26, Radius=0.0062, Material='C
     for Step in range(Steps + 1):
         Fraction = Step / Steps
         Droop = Sag * math.sin(math.pi * Fraction) * (0.6 + 0.4 * Fraction)
+        Height = Start[2] + (End[2] - Start[2]) * Fraction - Droop
         Points.append((Start[0] + (End[0] - Start[0]) * Fraction,
                        Start[1] + (End[1] - Start[1]) * Fraction,
-                       Start[2] + (End[2] - Start[2]) * Fraction - Droop))
+                       max(Height, Radius)))                                                 # rests on the floor
     Target.Pipe(Caption, Material, Points, Radius, 10)

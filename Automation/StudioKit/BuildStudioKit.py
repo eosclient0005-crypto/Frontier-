@@ -29,6 +29,8 @@ from ValidateSolidArc import ValidateDocument                                   
 DocumentRoot = RepositoryRoot / 'Content' / 'SolidArc' / 'StudioKit'
 MeshRoot = RepositoryRoot / 'Content' / 'Geometry' / 'StudioKit'
 
+GroundTolerance = 0.0005                                                                     # half a millimetre
+
 KitCatalogue = [
     ('Camera', BuildCinemaCamera),
     ('Camera', BuildCameraTripod),
@@ -89,6 +91,10 @@ def Main():
         if not Options.skip_mesh:
             Mesh = Kit.Tessellate()
             Low, High = Mesh.Bounds()
+            #-- Contract: every part stands on z = 0 so it drops into a scene with no fix-up transform -----------
+            if abs(Low[2]) > GroundTolerance:
+                Faults.append('sits %+.1f mm off the floor — the kit contract is min z = 0' % (Low[2] * 1000.0))
+                FaultCount += 1
             MeshKit.WriteBinaryGltf(Mesh, StudioFinishes, MeshRoot / ('%s.glb' % Kit.Name), Kit.Name, Options.crease)
             Vertices, Triangles = MeshKit.WriteWavefront(
                 Mesh, StudioFinishes, MeshRoot / ('%s.obj' % Kit.Name), MeshRoot / ('%s.mtl' % Kit.Name),
@@ -143,9 +149,9 @@ def Main():
     print('Manifest → %s' % ManifestPath.relative_to(RepositoryRoot))
 
     if FaultCount:
-        print('\n%d validation fault(s) — the documents above would be refused by the Sketcher decoder.' % FaultCount)
+        print('\n%d fault(s) — fix these before the kit ships.' % FaultCount)
         return 1
-    print('Every document passes the Sketcher decoder rules.')
+    print('Every document passes the Sketcher decoder rules; every part stands on z = 0.')
     return 0
 
 

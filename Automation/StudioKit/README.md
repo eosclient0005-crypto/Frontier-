@@ -6,6 +6,7 @@ SolidArc's own feature-tree format and tessellated to game-ready meshes.
 ```
 python3 Automation/StudioKit/BuildStudioKit.py          # author documents + meshes, then validate
 python3 Automation/StudioKit/RenderPreview.py --sheet    # software-rendered preview PNGs
+python3 Tools/StudioKitViewer/Serve.py                   # browser viewer on http://localhost:8080
 ```
 
 Everything is pure standard-library Python 3.11 — no numpy, no PIL, no GPU — because the sandbox and CI have
@@ -70,6 +71,28 @@ mesh and the CAD document can therefore never drift apart — there is no separa
 
 Mesh-side invariants are checked too: all 713 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
+
+## Browser viewer
+
+`Tools/StudioKitViewer/` is a three.js page that reads the manifest and loads the generated `.glb` files, so you
+can orbit the kit instead of squinting at stills.
+
+```
+python3 Tools/StudioKitViewer/Serve.py --port 8080
+```
+
+Part list down the side, turntable/wireframe/grid/shadow toggles, orthographic-ish Front/Side/Top presets, a
+metric scale bar, and the part's live slider ranges in the corner. **Full kit** lays all 14 out on a grid. Arrow
+keys step through parts, `W` toggles wireframe, space toggles the turntable.
+
+three.js r169 is vendored into `Tools/StudioKitViewer/vendor/three/` (module build plus GLTFLoader,
+OrbitControls and RoomEnvironment) so the page needs no CDN and works offline. `SmokeTest.mjs` runs the same
+vendored `GLTFLoader` under Node and checks every mesh against the manifest — triangle counts, bounding boxes,
+index ranges, material count and the floor contract:
+
+```
+node --import ./RegisterResolver.mjs SmokeTest.mjs      # from Tools/StudioKitViewer/
+```
 
 ## Editing
 

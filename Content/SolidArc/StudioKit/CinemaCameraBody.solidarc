@@ -926,7 +926,7 @@ PlaneZAxis = [ 1.0, 0.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.112, -0.084 ], [ -0.1, -0.096 ], [ 0.1, -0.096 ], [ 0.112, -0.084 ], [ 0.112, 0.088 ], [ 0.1, 0.1 ], [ -0.1, 0.1 ], [ -0.112, 0.088 ], [ -0.1, -0.084 ], [ 0.1, -0.084 ], [ 0.1, 0.088 ], [ -0.1, 0.088 ], [ -0.098, -0.072 ], [ -0.088, -0.082 ], [ 0.088, -0.082 ], [ 0.098, -0.072 ], [ 0.098, 0.076 ], [ 0.088, 0.086 ], [ -0.088, 0.086 ], [ -0.098, 0.076 ], [ -0.088, -0.072 ], [ 0.088, -0.072 ], [ 0.088, 0.076 ], [ -0.088, 0.076 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.112, -0.0815 ], [ -0.1, -0.0935 ], [ 0.1, -0.0935 ], [ 0.112, -0.0815 ], [ 0.112, 0.088 ], [ 0.1, 0.1 ], [ -0.1, 0.1 ], [ -0.112, 0.088 ], [ -0.1, -0.0815 ], [ 0.1, -0.0815 ], [ 0.1, 0.088 ], [ -0.1, 0.088 ], [ -0.098, -0.0695 ], [ -0.088, -0.0795 ], [ 0.088, -0.0795 ], [ 0.098, -0.0695 ], [ 0.098, 0.076 ], [ 0.088, 0.086 ], [ -0.088, 0.086 ], [ -0.098, 0.076 ], [ -0.088, -0.0695 ], [ 0.088, -0.0695 ], [ 0.088, 0.076 ], [ -0.088, 0.076 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 8, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 2, Identifier = 2, Start = 1, End = 2, Centre = 9, Radius = 1.0, Construction = false },
@@ -947,28 +947,28 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.112, SecondValue = -0.084, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.1, SecondValue = -0.096, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.1, SecondValue = -0.096, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.112, SecondValue = -0.084, Label = 'P4' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.112, SecondValue = -0.0815, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.1, SecondValue = -0.0935, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.1, SecondValue = -0.0935, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.112, SecondValue = -0.0815, Label = 'P4' },
     { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.112, SecondValue = 0.088, Label = 'P5' },
     { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.1, SecondValue = 0.1, Label = 'P6' },
     { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.1, SecondValue = 0.1, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.112, SecondValue = 0.088, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = -0.1, SecondValue = -0.084, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.1, SecondValue = -0.084, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = -0.1, SecondValue = -0.0815, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.1, SecondValue = -0.0815, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.1, SecondValue = 0.088, Label = 'P11' },
     { Kind = 1, First = 12, Second = -1, Third = -1, Value = -0.1, SecondValue = 0.088, Label = 'P12' },
-    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.098, SecondValue = -0.072, Label = 'P13' },
-    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.088, SecondValue = -0.082, Label = 'P14' },
-    { Kind = 1, First = 15, Second = -1, Third = -1, Value = 0.088, SecondValue = -0.082, Label = 'P15' },
-    { Kind = 1, First = 16, Second = -1, Third = -1, Value = 0.098, SecondValue = -0.072, Label = 'P16' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.098, SecondValue = -0.0695, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.088, SecondValue = -0.0795, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = 0.088, SecondValue = -0.0795, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = 0.098, SecondValue = -0.0695, Label = 'P16' },
     { Kind = 1, First = 17, Second = -1, Third = -1, Value = 0.098, SecondValue = 0.076, Label = 'P17' },
     { Kind = 1, First = 18, Second = -1, Third = -1, Value = 0.088, SecondValue = 0.086, Label = 'P18' },
     { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.088, SecondValue = 0.086, Label = 'P19' },
     { Kind = 1, First = 20, Second = -1, Third = -1, Value = -0.098, SecondValue = 0.076, Label = 'P20' },
-    { Kind = 1, First = 21, Second = -1, Third = -1, Value = -0.088, SecondValue = -0.072, Label = 'P21' },
-    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.088, SecondValue = -0.072, Label = 'P22' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = -0.088, SecondValue = -0.0695, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.088, SecondValue = -0.0695, Label = 'P22' },
     { Kind = 1, First = 23, Second = -1, Third = -1, Value = 0.088, SecondValue = 0.076, Label = 'P23' },
     { Kind = 1, First = 24, Second = -1, Third = -1, Value = -0.088, SecondValue = 0.076, Label = 'P24' },
   ]
@@ -1230,7 +1230,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#51'
 Caption = 'FollowFocus.Body'
-PlaneOrigin = [ 0.231, -0.0625, 0.007 ]
+PlaneOrigin = [ 0.231, -0.0625, 0.02 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1321,7 +1321,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#55'
 Caption = 'FollowFocus.Wheel'
-PlaneOrigin = [ 0.231, -0.0905, 0.035 ]
+PlaneOrigin = [ 0.231, -0.0905, 0.048 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -1368,7 +1368,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#57'
 Caption = 'FollowFocus.Wheel.Flute1'
-PlaneOrigin = [ 0.26748, -0.092, 0.035 ]
+PlaneOrigin = [ 0.26748, -0.092, 0.048 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1402,7 +1402,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#59'
 Caption = 'FollowFocus.Wheel.Flute2'
-PlaneOrigin = [ 0.262592607, -0.092, 0.05324 ]
+PlaneOrigin = [ 0.262592607, -0.092, 0.06624 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1436,7 +1436,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#61'
 Caption = 'FollowFocus.Wheel.Flute3'
-PlaneOrigin = [ 0.24924, -0.092, 0.0665926067 ]
+PlaneOrigin = [ 0.24924, -0.092, 0.0795926067 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1470,7 +1470,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#63'
 Caption = 'FollowFocus.Wheel.Flute4'
-PlaneOrigin = [ 0.231, -0.092, 0.07148 ]
+PlaneOrigin = [ 0.231, -0.092, 0.08448 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1504,7 +1504,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#65'
 Caption = 'FollowFocus.Wheel.Flute5'
-PlaneOrigin = [ 0.21276, -0.092, 0.0665926067 ]
+PlaneOrigin = [ 0.21276, -0.092, 0.0795926067 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1538,7 +1538,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#67'
 Caption = 'FollowFocus.Wheel.Flute6'
-PlaneOrigin = [ 0.199407393, -0.092, 0.05324 ]
+PlaneOrigin = [ 0.199407393, -0.092, 0.06624 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1572,7 +1572,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#69'
 Caption = 'FollowFocus.Wheel.Flute7'
-PlaneOrigin = [ 0.19452, -0.092, 0.035 ]
+PlaneOrigin = [ 0.19452, -0.092, 0.048 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1606,7 +1606,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#71'
 Caption = 'FollowFocus.Wheel.Flute8'
-PlaneOrigin = [ 0.199407393, -0.092, 0.01676 ]
+PlaneOrigin = [ 0.199407393, -0.092, 0.02976 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1640,7 +1640,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#73'
 Caption = 'FollowFocus.Wheel.Flute9'
-PlaneOrigin = [ 0.21276, -0.092, 0.00340739327 ]
+PlaneOrigin = [ 0.21276, -0.092, 0.0164073933 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1674,7 +1674,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#75'
 Caption = 'FollowFocus.Wheel.Flute10'
-PlaneOrigin = [ 0.231, -0.092, -0.00148 ]
+PlaneOrigin = [ 0.231, -0.092, 0.01152 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1708,7 +1708,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#77'
 Caption = 'FollowFocus.Wheel.Flute11'
-PlaneOrigin = [ 0.24924, -0.092, 0.00340739327 ]
+PlaneOrigin = [ 0.24924, -0.092, 0.0164073933 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1742,7 +1742,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#79'
 Caption = 'FollowFocus.Wheel.Flute12'
-PlaneOrigin = [ 0.262592607, -0.092, 0.01676 ]
+PlaneOrigin = [ 0.262592607, -0.092, 0.02976 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1776,7 +1776,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#81'
 Caption = 'FollowFocus.MarkingDisc'
-PlaneOrigin = [ 0.231, -0.1125, 0.035 ]
+PlaneOrigin = [ 0.231, -0.1125, 0.048 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]

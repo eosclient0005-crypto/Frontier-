@@ -51,7 +51,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#1'
 Caption = 'Chord1'
-PlaneOrigin = [ -1.5, -0.145, 0.025 ]
+PlaneOrigin = [ -1.5, -0.145, 0.031 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -85,7 +85,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#3'
 Caption = 'Chord2'
-PlaneOrigin = [ -1.5, 0.145, 0.025 ]
+PlaneOrigin = [ -1.5, 0.145, 0.031 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -119,7 +119,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#5'
 Caption = 'Chord3'
-PlaneOrigin = [ -1.5, 0.145, 0.315 ]
+PlaneOrigin = [ -1.5, 0.145, 0.321 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -153,7 +153,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#7'
 Caption = 'Chord4'
-PlaneOrigin = [ -1.5, -0.145, 0.315 ]
+PlaneOrigin = [ -1.5, -0.145, 0.321 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -188,9 +188,9 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#9'
 Caption = 'Lace1.Path'
 Points = [
-  [ -1.5, -0.145, 0.025 ],
-  [ -1.3125, 0.145, 0.025 ],
-  [ -1.125, -0.145, 0.025 ],
+  [ -1.5, -0.145, 0.031 ],
+  [ -1.3125, 0.145, 0.031 ],
+  [ -1.125, -0.145, 0.031 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -210,9 +210,9 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#11'
 Caption = 'Lace2.Path'
 Points = [
-  [ -1.5, 0.145, 0.025 ],
-  [ -1.3125, 0.145, 0.315 ],
-  [ -1.125, 0.145, 0.025 ],
+  [ -1.5, 0.145, 0.031 ],
+  [ -1.3125, 0.145, 0.321 ],
+  [ -1.125, 0.145, 0.031 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -232,9 +232,9 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#13'
 Caption = 'Lace3.Path'
 Points = [
-  [ -1.5, 0.145, 0.315 ],
-  [ -1.3125, -0.145, 0.315 ],
-  [ -1.125, 0.145, 0.315 ],
+  [ -1.5, 0.145, 0.321 ],
+  [ -1.3125, -0.145, 0.321 ],
+  [ -1.125, 0.145, 0.321 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -254,9 +254,9 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#15'
 Caption = 'Lace4.Path'
 Points = [
-  [ -1.5, -0.145, 0.315 ],
-  [ -1.3125, -0.145, 0.025 ],
-  [ -1.125, -0.145, 0.315 ],
+  [ -1.5, -0.145, 0.321 ],
+  [ -1.3125, -0.145, 0.031 ],
+  [ -1.125, -0.145, 0.321 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -275,7 +275,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#17'
 Caption = 'StartFork1'
-PlaneOrigin = [ -1.5, -0.145, 0.025 ]
+PlaneOrigin = [ -1.5, -0.145, 0.031 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ -1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, 1.0 ]
@@ -320,7 +320,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#19'
 Caption = 'StartPin1'
-PlaneOrigin = [ -1.546, -0.145, -0.005 ]
+PlaneOrigin = [ -1.546, -0.145, 0.001 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -354,7 +354,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#21'
 Caption = 'StartFork2'
-PlaneOrigin = [ -1.5, 0.145, 0.025 ]
+PlaneOrigin = [ -1.5, 0.145, 0.031 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ -1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, 1.0 ]
@@ -399,7 +399,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#23'
 Caption = 'StartPin2'
-PlaneOrigin = [ -1.546, 0.145, -0.005 ]
+PlaneOrigin = [ -1.546, 0.145, 0.001 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -433,7 +433,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#25'
 Caption = 'StartFork3'
-PlaneOrigin = [ -1.5, 0.145, 0.315 ]
+PlaneOrigin = [ -1.5, 0.145, 0.321 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ -1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, 1.0 ]
@@ -478,7 +478,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#27'
 Caption = 'StartPin3'
-PlaneOrigin = [ -1.546, 0.145, 0.285 ]
+PlaneOrigin = [ -1.546, 0.145, 0.291 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -512,7 +512,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#29'
 Caption = 'StartFork4'
-PlaneOrigin = [ -1.5, -0.145, 0.315 ]
+PlaneOrigin = [ -1.5, -0.145, 0.321 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ -1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, 1.0 ]
@@ -557,7 +557,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#31'
 Caption = 'StartPin4'
-PlaneOrigin = [ -1.546, -0.145, 0.285 ]
+PlaneOrigin = [ -1.546, -0.145, 0.291 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -591,7 +591,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#33'
 Caption = 'EndFork1'
-PlaneOrigin = [ 1.5, -0.145, 0.025 ]
+PlaneOrigin = [ 1.5, -0.145, 0.031 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -636,7 +636,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#35'
 Caption = 'EndPin1'
-PlaneOrigin = [ 1.546, -0.145, -0.005 ]
+PlaneOrigin = [ 1.546, -0.145, 0.001 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -670,7 +670,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#37'
 Caption = 'EndFork2'
-PlaneOrigin = [ 1.5, 0.145, 0.025 ]
+PlaneOrigin = [ 1.5, 0.145, 0.031 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -715,7 +715,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#39'
 Caption = 'EndPin2'
-PlaneOrigin = [ 1.546, 0.145, -0.005 ]
+PlaneOrigin = [ 1.546, 0.145, 0.001 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -749,7 +749,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#41'
 Caption = 'EndFork3'
-PlaneOrigin = [ 1.5, 0.145, 0.315 ]
+PlaneOrigin = [ 1.5, 0.145, 0.321 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -794,7 +794,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#43'
 Caption = 'EndPin3'
-PlaneOrigin = [ 1.546, 0.145, 0.285 ]
+PlaneOrigin = [ 1.546, 0.145, 0.291 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -828,7 +828,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#45'
 Caption = 'EndFork4'
-PlaneOrigin = [ 1.5, -0.145, 0.315 ]
+PlaneOrigin = [ 1.5, -0.145, 0.321 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -873,7 +873,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#47'
 Caption = 'EndPin4'
-PlaneOrigin = [ 1.546, -0.145, 0.285 ]
+PlaneOrigin = [ 1.546, -0.145, 0.291 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]

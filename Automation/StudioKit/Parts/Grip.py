@@ -200,7 +200,8 @@ def BuildLightingTruss():
     BayCount = int(Bays.Current)
     Half = 0.5 * Gauge
     ChordRadius = 0.025
-    Rest = ChordRadius
+    ForkOverhang = 0.006                                                                     # the conical connectors sit proud of the chord
+    Rest = ChordRadius + ForkOverhang
 
     Corners = [(-Half, Rest), (Half, Rest), (Half, Rest + Gauge), (-Half, Rest + Gauge)]
 
@@ -312,7 +313,7 @@ def BuildSandBag():
         Centre = Sign * (0.5 * Saddle + Radius * 0.86)
         Lobe = FrameAt((0.0, Centre, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0))
         Kit.Revolve('Lobe%s.Fill' % Side, 'BlackFabric', Lobe, RoundedLathe([
-            (0.0, 0.004), (Radius * 0.92, 0.010), (Radius, 0.052), (Radius * 0.80, 0.104),
+            (0.0, 0.000), (Radius * 0.92, 0.010), (Radius, 0.052), (Radius * 0.80, 0.104),
             (0.0, 0.118)], 0.030, Skip=(0,)), 26)
         Kit.Revolve('Lobe%s.Seam' % Side, 'BlackFabric', FrameAt((0.0, Centre, 0.050), (0.0, 0.0, 1.0)),
                     Lathe([(Radius * 0.96, -0.006), (Radius * 1.02, -0.006), (Radius * 1.02, 0.006),
@@ -363,19 +364,23 @@ def BuildCableCoil():
     Kit.Pipe('Cable.Coil', 'CableJacket', Points, Jacket, 12)
 
     #-- Tails and connectors --------------------------------------------------------------------------------------------
+    #   The moulded bodies are wider than the cable, so they lie on their own shell radius rather than the
+    #   jacket radius — otherwise half of each connector sinks through the floor.
+    PlugLift, SocketLift = 0.024, 0.027
     Head = Points[-1]
     Kit.Pipe('Cable.PlugTail', 'CableJacket', [
         Head, (Head[0] * 1.10, Head[1] * 1.10, Head[2] + 0.010),
-        (Radius * 1.46, Radius * 0.18, Tube), (Radius * 1.74, -Radius * 0.10, Tube)], Jacket, 10)
+        (Radius * 1.46, Radius * 0.18, PlugLift), (Radius * 1.74, -Radius * 0.10, PlugLift)], Jacket, 10)
     Kit.Revolve('Cable.Plug', 'SignalRed',
-                FrameAt((Radius * 1.74, -Radius * 0.10, Tube), (1.0, -0.30, 0.0)), RoundedLathe(
+                FrameAt((Radius * 1.74, -Radius * 0.10, PlugLift), (1.0, -0.30, 0.0)), RoundedLathe(
                     [(0.0, 0.0), (0.021, 0.004), (0.024, 0.030), (0.024, 0.086), (0.0, 0.092)], 0.008,
                     Skip=(0, 4)), 24)
     Tail = Points[0]
     Kit.Pipe('Cable.SocketTail', 'CableJacket', [
-        Tail, (Tail[0] * 1.16, Tail[1] * 1.16, Tube), (Radius * 1.50, -Radius * 0.52, Tube)], Jacket, 10)
+        Tail, (Tail[0] * 1.16, Tail[1] * 1.16, SocketLift),
+        (Radius * 1.50, -Radius * 0.52, SocketLift)], Jacket, 10)
     Kit.Revolve('Cable.Socket', 'MattPlastic',
-                FrameAt((Radius * 1.50, -Radius * 0.52, Tube), (0.72, -0.69, 0.0)), RoundedLathe(
+                FrameAt((Radius * 1.50, -Radius * 0.52, SocketLift), (0.72, -0.69, 0.0)), RoundedLathe(
                     [(0.0, 0.0), (0.024, 0.004), (0.027, 0.034), (0.027, 0.088), (0.0, 0.092)], 0.008,
                     Skip=(0, 4)), 24)
 
