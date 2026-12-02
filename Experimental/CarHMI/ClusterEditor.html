@@ -2321,6 +2321,9 @@ function SelectRow(Id)
     State.selected = Id;
     RenderOutliner();
     RenderInspector();
+    // the new inspector's readouts are filled from the model straight away, not on the next quarter-second tick
+    State.readoutClock = 0;
+    LiveReadout();
 }
 function ToggleHidden(Id)
 {

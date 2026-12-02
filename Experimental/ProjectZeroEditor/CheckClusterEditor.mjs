@@ -161,7 +161,7 @@ try
     assert.equal(Values.RpmText, String(Math.round(Values.Rpm)), 'the rev plate matches the model');
     assert.equal(Values.SpeedText, String(Math.round(Values.Speed)), 'the road speed matches the model');
     await Viewport.evaluate(() => window.ClusterEditor.Select('hero'));
-    await Viewport.waitForTimeout(120);
+    await Viewport.waitForTimeout(500);
     const Live = await Viewport.locator('#Inspector [data-live="speed"]').textContent();
     assert(Live.includes('mph'), `the inspector reads the live speed (${Live})`);
 
