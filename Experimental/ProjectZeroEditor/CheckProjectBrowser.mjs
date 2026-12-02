@@ -102,16 +102,22 @@ try
         Sheet: Math.round(document.querySelector('#PaperPage').getBoundingClientRect().height / (Number(document.querySelector('#PaperPage').style.zoom) || 1)),
         Clip: document.querySelector('#PaperPage').scrollHeight - document.querySelector('#PaperPage').clientHeight,
         Plate: !!document.querySelector('.ov-plate'),
-        Sections: [...document.querySelectorAll('.overview-doc .ov-heading')].map(Node => Node.textContent.replace(/\d+/, '').trim()),
+        Sections: [...document.querySelectorAll('.overview-doc .ov-heading')].map(Node => Node.textContent.trim()),
         Contents: document.querySelectorAll('.ov-contents li').length,
-        Files: document.querySelectorAll('.ov-files li').length,
-        History: document.querySelectorAll('.ov-history li').length }));
+        Facts: [...document.querySelectorAll('.ov-facts span')].map(Node => Node.textContent.trim()),
+        History: document.querySelectorAll('.ov-history li').length,
+        // The cover is a report page, not a dashboard: no facts strip, file table or build panel competing with the render.
+        Extras: ['.ov-glance', '.ov-files', '.ov-build', '.ov-cover-facts'].filter(Selector => document.querySelector(Selector)).length }));
     assert.equal(Overview.Sheet, 1123, 'the overview prints on one A4 sheet');
     assert(Overview.Clip <= 0, 'the overview does not overflow its sheet');
     assert(Overview.Plate, 'the overview leads with the project render as a cover plate');
-    assert.deepEqual(Overview.Sections, ['Contents', 'Files', 'Build', 'History'], 'the overview has the four ruled sections');
-    assert(Overview.Contents >= 3 && Overview.Files >= 3, 'contents and files list the project pages');
-    assert.equal(Overview.History, 1, 'the history lists the one sample revision');
+    assert(Overview.Sections[0] === 'In this project', 'the overview opens with the pages the project holds');
+    assert(Overview.Sections.every(Title => Title === 'In this project' || Title === 'Versions'), 'the overview keeps to its short lists');
+    assert.equal(Overview.Extras, 0, 'the cover carries no second facts strip, file table or build panel');
+    assert(Overview.Facts.length >= 3 && Overview.Facts.length <= 4, 'the facts stay on one line');
+    assert(Overview.Contents >= 3, 'contents list the project pages');
+    // One revision is not a history: a project that never changed shows no Versions list at all.
+    assert.equal(Overview.History, 0, 'a single revision does not get a versions list');
 
     // The rail separates the file's own pages: one screenshot per level, Overview.md, then Project settings as its own item.
     const Rail = await Page.evaluate(() => ({
@@ -250,6 +256,33 @@ try
     assert(Icons.Chevrons.every(Name => /^#chevron-(left|right)$/.test(Name)), 'the pane toggles are chevrons, not text glyphs');
     assert(Icons.Browse, 'the browse link uses the drawn up-right arrow');
     assert(Icons.Text.every(Text => Text === ''), 'no arrow button falls back to a text glyph');
+
+    // A project that has changed keeps the versions list; the cover still fills its sheet, and the plate never runs under the footer.
+    await Page.getByRole('button', { name: 'Back to files' }).click();
+    await Page.waitForTimeout(500);
+    await Page.locator('.file-card').filter({ hasText: 'Harbour lights' }).locator('.card-title button').click();
+    await Page.waitForTimeout(2200);
+    await Page.locator('#DocumentSequence [data-sheet="0"]').click();
+    await Page.waitForTimeout(1600);
+    const Changed = await Page.evaluate(() => {
+        const Paper = document.querySelector('#PaperPage');
+        const Zoom = Number(Paper.style.zoom) || 1;
+        const Box = Paper.getBoundingClientRect();
+        const Sections = [...document.querySelectorAll('.overview-doc .ov-heading')].map(Node => Node.textContent.trim());
+        const Versions = [...document.querySelectorAll('.ov-history li')].map(Node => Node.querySelector('b').textContent.trim());
+        const Rows = [...document.querySelectorAll('.overview-doc button')];
+        return {
+            Sections,
+            Versions,
+            Clip: Paper.scrollHeight - Paper.clientHeight,
+            UnderFooter: Rows.some(Row => Row.getBoundingClientRect().bottom > Box.bottom - 40),
+            Captions: [...document.querySelectorAll('.ov-contents .ov-entry small')].map(Node => Node.textContent.trim()) };
+    });
+    assert.deepEqual(Changed.Sections, ['In this project', 'Versions'], 'a project with history lists its versions under the pages');
+    assert.deepEqual(Changed.Versions, ['Version 3', 'Version 2', 'Version 1'], 'every revision is listed, newest first');
+    assert.equal(Changed.Clip <= 0, true, 'the cover fills the sheet without overflowing it');
+    assert.equal(Changed.UnderFooter, false, 'no cover row runs under the sheet footer');
+    assert(Changed.Captions.slice(0, 3).every(Caption => /^Level \d{2}$/.test(Caption)), 'each contents caption names one page, not the group');
 
     assert.deepEqual(Errors, [], 'the prototype reports no script errors');
     console.log('PASS: format-bound editors, format-driven thumbnails, drawn arrow icons, a rail of level screenshots with Project settings split out, and the settings form paginated over A4 sheets.');

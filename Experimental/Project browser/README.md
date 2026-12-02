@@ -70,10 +70,12 @@ python3 -m http.server 8770 --bind 0.0.0.0 --directory 'Experimental/Project bro
   (Contact PCSS, PCSS + plane filter, PCF, BVH ray query), the window mode, the **frame rate** (a cap from 30 to 240 fps or Unlimited, with
   V-Sync and dynamic resolution beside it) and the start level. Values are kept per project under `frontier.browser.projectDetails` and
   reported on the Overview page's Build panel; the browser preview cannot run the engine modes, so they are recorded, never simulated.
-- **The Overview page is a designed cover sheet.** A full-width cover plate carries the project render; the mark, name and counts sit under
-  it; a five-cell facts strip (format, output, renderer, editor, last opened) follows; then Contents with page thumbnails, Files, Build and a
-  dated History timeline. A busier project steps down through two densities so it still prints on one A4 sheet, and the plate takes the room
-  a short project leaves.
+- **The Overview page is a quiet cover sheet, not a dashboard.** A full-width cover plate carries the project render; under it sit the mark,
+  the project's name and one sentence, then a single line of facts (output · size · version · where it opens). Below that, two short lists:
+  **In this project** (every page with its thumbnail and page number) and **Versions** (the dated history, the current one inked). The
+  editing detail — file set, render engine, frame rate, services, terms — lives on the Project settings page instead of being restated here,
+  and the plate takes whatever room the words leave, so a page always fills its sheet without ever overflowing it. A project with many
+  levels or revisions steps down through two densities that close up the gaps rather than adding more panels.
 - **Arrow icons are drawn, not typed.** Page arrows are chevron SVG symbols, pane toggles are chevrons, the browse link and "Edit on page"
   use the drawn arrow, and zoom uses plus/minus symbols — so nothing falls back to a text glyph with the wrong metrics.
 - Capture thumbnail stores the current orbit/zoom/channel frame in the matching file/view/revision cache.
@@ -126,7 +128,7 @@ LD_LIBRARY_PATH="$PWD/.cache/chromium-runtime/lib" npm --prefix Experimental/Pro
 ```
 
 `CheckProjectBrowser.mjs` asserts the format binding, the format-driven thumbnails (CAD contours, project thumbnail, image-icon
-placeholder), the four Overview sections on a single A4 sheet, the render engine and frame-rate controls, the drawn arrow icons, and
+placeholder), the overview staying a cover sheet (two short lists, one line of facts, no build or file table) on a single A4 sheet, the render engine and frame-rate controls, the drawn arrow icons, and
 that every Project settings sheet is a full A4 page with nothing spilling past its footer at 1440, 1200, 1000 and 760 px.
 
 ## Aligned-panel correction checks
