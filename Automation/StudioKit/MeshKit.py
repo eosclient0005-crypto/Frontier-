@@ -157,6 +157,49 @@ def BuildHollowExtrusion(Target, Frame_, OuterLoop, InnerLoop, Height, Material,
         Target.AddQuad(InnerBase[Index], InnerCap[Index], InnerCap[Following], InnerBase[Following], Material)
 
 
+def BuildLoft(Target, Frame_, Sections, Material, ArcSegments=12):
+    """📝 Skin a solid through a stack of closed sections given as (Loop, Height) in frame-local space. Adjacent
+       rings are merge-walked by arc length, so sections may differ in vertex count — that is what lets a small
+       chamfer ring loft onto a large body ring without tearing."""
+    Rings, Parameters = [], []
+    Reference = None
+    for Loop, Height in Sections:
+        Outline = TessellateLoop(Loop, ArcSegments)
+        if len(Outline) < 3:
+            return
+        Outline = Outline if Reference is None else AlignLoop(Reference, Outline)
+        Reference = Reference or Outline
+        Rings.append([Target.AddVertex(Frame_.Place((Point[0], Point[1], Height))) for Point in Outline])
+        Parameters.append((Outline, LoopParameter(Outline)))
+
+    #-- Caps -----------------------------------------------------------------------------------------------------------
+    for Slot, Reverse in ((0, True), (len(Rings) - 1, False)):
+        Outline = Parameters[Slot][0]
+        for (A, B, C) in TriangulatePolygon(Outline):
+            Ring = Rings[Slot]
+            if Reverse:
+                Target.AddTriangle(Ring[A], Ring[C], Ring[B], Material)
+            else:
+                Target.AddTriangle(Ring[A], Ring[B], Ring[C], Material)
+
+    #-- Skin between consecutive sections --------------------------------------------------------------------------
+    for Slot in range(len(Rings) - 1):
+        Lower, Upper = Rings[Slot], Rings[Slot + 1]
+        LowerParameter, UpperParameter = Parameters[Slot][1], Parameters[Slot + 1][1]
+        LowerCount, UpperCount = len(Lower), len(Upper)
+        Step = Rise = 0
+        while Step < LowerCount or Rise < UpperCount:
+            Advance = (Rise >= UpperCount
+                       or (Step < LowerCount and LowerParameter[Step + 1] <= UpperParameter[Rise + 1]))
+            if Advance:
+                Target.AddTriangle(Lower[Step], Lower[(Step + 1) % LowerCount], Upper[Rise % UpperCount], Material)
+                Step += 1
+            else:
+                Target.AddTriangle(Lower[Step % LowerCount], Upper[(Rise + 1) % UpperCount],
+                                   Upper[Rise % UpperCount], Material)
+                Rise += 1
+
+
 def BuildRevolution(Target, Frame_, Profile, Material, Segments=32, ArcSegments=10, Sweep=2.0 * math.pi):
     """📝 Profile loop in (radius, height) revolved about the frame's local z axis. Points on the axis become poles."""
     Outline = TessellateLoop(Profile, ArcSegments)

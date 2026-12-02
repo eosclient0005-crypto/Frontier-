@@ -16,6 +16,7 @@ LastConstraintKind = 24                                                         
 LastCurveKind = 3                                                                            # SketchCurveCategory::Spline
 
 SweepKinds = {1, 2, 16}                                                                      # Extrude, Revolve, Evolution
+LoftKinds = {6, 7}                                                                           # Loft, Network
 BuiltInMatcaps = {
     'Studio', 'CncAluminium', 'Grade5Titanium', 'CadClay', 'ClassAChrome', 'GunmetalAnodized', 'SteelBlue',
     'TurnedBrass', 'ZebraCad', 'VulcanRubber', 'NormalMap', 'CarFlakeBlue', 'CarFlakeRuby', 'CarbonFibre',
@@ -209,6 +210,24 @@ def ValidateDocument(Path):
                                 for Curve in Source.get('Sketch', {}).get('Curves', []))
                     if not Found:
                         Refuse(Faults, '%s: axis line %d not in sketch %s' % (Where, Axis, Profile))
+            BodyKeys.append(Label)
+        elif Kind in LoftKinds:
+            Sections = Step.get('Sections', [])
+            if len(Sections) < 2:
+                Refuse(Faults, '%s: a loft needs at least two sections' % Where)
+            for Section in Sections:
+                if Section not in SketchLabels:
+                    Refuse(Faults, '%s: loft section %s is unavailable' % (Where, Section))
+                else:
+                    Source = next((Entry for Entry in Steps if Entry.get('Label') == Section), None)
+                    Drawn = [Curve for Curve in Source.get('Sketch', {}).get('Curves', [])
+                             if not Curve.get('Construction', False)]
+                    if not Drawn:
+                        Refuse(Faults, '%s: loft section %s has no closed chain' % (Where, Section))
+            if not Step.get('Closed'):
+                Refuse(Faults, '%s: a solid loft must set Closed = true' % Where)
+            if Step.get('Continuity', 0) != 0:
+                Refuse(Faults, '%s: a solid loft must be G0' % Where)
             BodyKeys.append(Label)
         elif Kind == 15:
             Sections = Step.get('Sections', [])

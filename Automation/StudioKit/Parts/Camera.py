@@ -9,7 +9,8 @@ import math
 from Assembly import Part, RoundedRectangle, TaperProfile
 from Geometry import ArcTo, FloorFrame, Frame, FrameAt, LineTo, PolygonLoop, RoundCorners
 from Parts.Common import (
-    BowlAdapter, Castor, GripHead, Knob, Lathe, LevellingFoot, RoundedLathe, RubberFoot, ThumbScrew,
+    BowlAdapter, Castor, ChamferRing, Clevis, FilletRing, GripHead, Knob, Knurl, Lathe, LevellingFoot,
+    RoundedLathe, RubberFoot, Sleeve, ThumbScrew,
 )
 
 
@@ -18,173 +19,374 @@ from Parts.Common import (
 #------------------------------------------------------------------------------------------------------------------------
 
 def BuildCinemaCamera():
+    """📝 Super-35 cine camera, rebuilt around real mechanical joints: a dovetail the camera actually sits on, a
+       chamfered cast shell lofted rather than boxed, a rod train every accessory genuinely clamps to, and a
+       swing-away matte box and viewfinder carried on clevis pivots. Lens axis +x, origin on the floor."""
     Kit = Part(
         'CinemaCameraBody',
         'Cinema Camera Body',
-        'Super-35 cine camera · PL mount zoom · 15 mm LWS rods · matte box · follow focus · EVF · V-mount battery',
-        'Hero camera: body, lens train, matte box, follow focus, top handle, viewfinder and power.')
+        'Super-35 cine camera · PL mount zoom · 15 mm LWS rod train · swing-away matte box · follow focus · EVF',
+        'Hero camera: cast body, lens train, matte box, follow focus, viewfinder and V-mount power.')
 
-    LensAxis = 0.0935
-    BodyLength = Kit.Parameter('Camera.BodyLength', 0.262, 0.200, 0.340, 'body length along the optical axis')
-    LensReach = Kit.Parameter('Camera.LensReach', 0.288, 0.180, 0.420, 'mount flange to front element')
-    RodLength = Kit.Parameter('Camera.RodLength', 0.540, 0.300, 0.800, '15 mm LWS rod length')
+    BodyLength = Kit.Parameter('Camera.BodyLength', 0.196, 0.150, 0.280, 'shell length along the optical axis')
+    LensReach = Kit.Parameter('Camera.LensReach', 0.246, 0.160, 0.400, 'mount flange to front element')
+    RodLength = Kit.Parameter('Camera.RodLength', 0.440, 0.240, 0.700, '15 mm LWS rod length')
 
-    BodyCentre = -0.012
-    BodyFront = BodyCentre + 0.5 * BodyLength.Current
+    #-- Datums: every landmark below is derived from these, so the parameters stay live ---------------------------------
+    Dovetail, Bridge = 0.015, 0.013
+    ShellBase = Dovetail + Bridge                                                            # 0.028
+    ShellHeight = 0.136
+    ShellTop = ShellBase + ShellHeight                                                       # 0.164
+    HalfWidth = 0.0715
+    LensAxis = ShellBase + 0.072                                                             # 0.100
+    RodHeight = LensAxis - 0.063                                                             # 0.037 — 15 mm LWS
+    RodSpread, RodRadius = 0.030, 0.0075
+    RodRoot = -0.014
+    Back, Front = -BodyLength.Current, 0.0
+    Centre = Back * 0.5
+    Chamfer = 0.009
 
-    #-- Base plate and dovetail -----------------------------------------------------------------------------------------
-    Kit.Block('Base.Plate', 'SatinAluminium', FloorFrame((BodyCentre, 0.0, 0.0)), 0.212, 0.108, 0.013, 0.006)
-    Kit.Profile('Base.Dovetail', 'AnodizedBlack',
-                Frame((BodyCentre - 0.105, 0.0, 0.013), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
-                PolygonLoop([(-0.0395, 0.0), (0.0395, 0.0), (0.0315, 0.011), (-0.0315, 0.011)]), 0.210)
+    #======================================================================================================================
+    #  BASE — dovetail, bridge plate, rod clamp
+    #======================================================================================================================
+    Kit.Loft('Base.Dovetail', 'AnodizedBlack', FloorFrame((Centre + 0.010, 0.0, 0.0)), [
+        (RoundedRectangle(0.248, 0.075, 0.006), 0.0),
+        (RoundedRectangle(0.248, 0.085, 0.008), 0.0055),
+        (RoundedRectangle(0.248, 0.064, 0.006), Dovetail)])
+    Rib = Kit.Block('Base.Rib', 'AnodizedBlack',
+                    FloorFrame((Centre - 0.074, 0.0, Dovetail - 0.0015)), 0.010, 0.058, 0.002)
+    Kit.Linear(Rib, 9, (1.0, 0.0, 0.0), 0.021)
 
-    #-- Body shell ------------------------------------------------------------------------------------------------------
-    Kit.Block('Body.Shell', 'CameraShell', FloorFrame((BodyCentre, 0.0, 0.024)), BodyLength, 0.146, 0.132, 0.013)
-    Kit.Block('Body.TopCheesePlate', 'AnodizedBlack', FloorFrame((BodyCentre, 0.0, 0.156)), 0.188, 0.126, 0.008, 0.008)
-    Hole = Kit.Cylinder('Body.CheeseHole', 'MattPlastic',
-                        FloorFrame((BodyCentre - 0.072, -0.042, 0.1555)), 0.0048, 0.009, Segments=10)
-    Hole = Kit.Linear(Hole, 5, (1.0, 0.0, 0.0), 0.036)
-    Kit.Linear(Hole, 3, (0.0, 1.0, 0.0), 0.042)
+    Kit.Loft('Base.BridgePlate', 'SatinAluminium', FloorFrame((Centre + 0.018, 0.0, Dovetail)), [
+        (RoundedRectangle(0.236, 0.096, 0.010), 0.0),
+        (RoundedRectangle(0.244, 0.104, 0.012), 0.0035),
+        (RoundedRectangle(0.244, 0.104, 0.012), Bridge - 0.0035),
+        (RoundedRectangle(0.236, 0.096, 0.010), Bridge)])
 
-    #-- Heat sink fins on the operator side -----------------------------------------------------------------------------
-    Fin = Kit.Block('Body.Fin', 'SatinAluminium', FloorFrame((BodyCentre + 0.012, 0.0735, 0.042)), 0.148, 0.007, 0.096)
-    Kit.Linear(Fin, 6, (0.0, 1.0, 0.0), 0.0044)
+    #-- A genuine split clamp: body, pinch slits, screws, and the rods running through -----------------------------------
+    ClampLength, ClampSpot = 0.052, 0.022
+    Kit.Loft('Rods.ClampBlock', 'AnodizedBlack', FloorFrame((ClampSpot, 0.0, ShellBase)), [
+        (RoundedRectangle(ClampLength, 0.092, 0.006), 0.0),
+        (RoundedRectangle(ClampLength, 0.100, 0.008), 0.004),
+        (RoundedRectangle(ClampLength, 0.100, 0.008), 0.030),
+        (RoundedRectangle(ClampLength - 0.008, 0.092, 0.006), 0.034)])
+    for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        Kit.Block('Rods.ClampSlit%s' % Side, 'MattPlastic',
+                  FloorFrame((ClampSpot, Sign * RodSpread, RodHeight + 0.010)), ClampLength + 0.002, 0.0022, 0.018)
+        ThumbScrew(Kit, 'Rods.ClampScrew%s' % Side,
+                   (ClampSpot, Sign * RodSpread, ShellBase + 0.034), (0.0, 0.0, 1.0), 0.0088)
+        Kit.Cylinder('Rods.%s' % Side, 'PolishedChrome',
+                     FrameAt((RodRoot, Sign * RodSpread, RodHeight), (1.0, 0.0, 0.0)),
+                     RodRadius, RodLength, Segments=18)
+        ChamferRing(Kit, 'Rods.%sTip' % Side,
+                    (RodRoot + RodLength.Current - 0.0025, Sign * RodSpread, RodHeight), (1.0, 0.0, 0.0),
+                    RodRadius, 0.0022, 'PolishedChrome', 18, Inner=0.0)
 
-    #-- PL lens mount ---------------------------------------------------------------------------------------------------
-    Mount = FrameAt((BodyFront, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+    #======================================================================================================================
+    #  SHELL — a lofted casting with a chamfer top and bottom, not a box
+    #======================================================================================================================
+    Kit.Loft('Body.Shell', 'CameraShell', FloorFrame((Centre, 0.0, ShellBase)), [
+        (RoundedRectangle(BodyLength.Current - 2 * Chamfer, 2 * HalfWidth - 2 * Chamfer, 0.012), 0.0),
+        (RoundedRectangle(BodyLength.Current, 2 * HalfWidth, 0.016), Chamfer),
+        (RoundedRectangle(BodyLength.Current, 2 * HalfWidth, 0.016), ShellHeight - Chamfer),
+        (RoundedRectangle(BodyLength.Current - 2 * Chamfer, 2 * HalfWidth - 2 * Chamfer, 0.012), ShellHeight)],
+        ArcSegments=12)
+
+    #-- PL mount boss, blended into the front face with a cast fillet ----------------------------------------------------
+    Kit.Revolve('Body.MountBoss', 'CameraShell', FrameAt((Front, 0.0, LensAxis), (1.0, 0.0, 0.0)),
+                Lathe([(0.0, 0.0), (0.0555, 0.0), (0.0555, 0.0075), (0.0505, 0.010), (0.0, 0.010)]), 40)
+    FilletRing(Kit, 'Body.MountFillet', (Front, 0.0, LensAxis), (1.0, 0.0, 0.0),
+               0.0557, 0.0055, 'CameraShell', 40)
+
+    #-- Operator side: proud bezel, screen inside its window, controls on the skin ---------------------------------------
+    Skin = FrameAt((Centre + 0.012, -HalfWidth, LensAxis + 0.006), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0))
+    Kit.Profile('Body.PanelBezel', 'AnodizedBlack', Skin,
+                RoundedRectangle(0.138, 0.086, 0.009), 0.005, Start=-0.0012,
+                Inner=RoundedRectangle(0.114, 0.064, 0.006))
+    Kit.Profile('Body.Screen', 'ScreenPanel', Skin, RoundedRectangle(0.112, 0.062, 0.005), 0.0032)
+    Button = Kit.Cylinder('Body.Button', 'MattPlastic',
+                          FrameAt(Skin.Place((0.030, -0.054, 0.0)), Skin.ZAxis), 0.0052, 0.0032, Segments=12)
+    Button = Kit.Linear(Button, 3, Skin.Direct((1.0, 0.0, 0.0)), 0.019)
+    Kit.Linear(Button, 2, Skin.Direct((0.0, 1.0, 0.0)), 0.019)
+    Knob(Kit, 'Body.Selector', Skin.Place((-0.052, -0.054, 0.0)), 0.013, 0.008, Skin.ZAxis, 'AnodizedBlack', 10)
+    Kit.Revolve('Body.RecordButton', 'SignalRed', FrameAt(Skin.Place((0.064, 0.050, 0.0)), Skin.ZAxis),
+                RoundedLathe([(0.0, 0.0), (0.0095, 0.0), (0.0095, 0.005), (0.0, 0.005)], 0.002, Skip=(0, 3)), 18)
+
+    #-- Non-operator side: heat sink standing proud of the shell ---------------------------------------------------------
+    Kit.Block('Body.SinkBase', 'SatinAluminium',
+              FloorFrame((Centre + 0.004, HalfWidth + 0.003, ShellBase + 0.034)), 0.140, 0.006, 0.072, 0.004)
+    Fin = Kit.Block('Body.Fin', 'SatinAluminium',
+                    FloorFrame((Centre - 0.062, HalfWidth + 0.013, ShellBase + 0.036)), 0.005, 0.014, 0.068, 0.002)
+    Kit.Linear(Fin, 16, (1.0, 0.0, 0.0), 0.0082)
+
+    #-- Top: cheese plate, then the NATO handle on two risers -------------------------------------------------------------
+    Kit.Loft('Body.CheesePlate', 'AnodizedBlack', FloorFrame((Centre, 0.0, ShellTop)), [
+        (RoundedRectangle(BodyLength.Current - 2 * Chamfer, 2 * HalfWidth - 2 * Chamfer, 0.012), 0.0),
+        (RoundedRectangle(BodyLength.Current - 0.014, 2 * HalfWidth - 0.014, 0.012), 0.004),
+        (RoundedRectangle(BodyLength.Current - 0.014, 2 * HalfWidth - 0.014, 0.012), 0.010)])
+    HandleBase = ShellTop + 0.010
+    for Side, Spot in (('Rear', Centre - 0.054), ('Fore', Centre + 0.054)):
+        Kit.Loft('Handle.%sRiser' % Side, 'AnodizedBlack', FloorFrame((Spot, 0.0, HandleBase)), [
+            (RoundedRectangle(0.030, 0.044, 0.006), 0.0),
+            (RoundedRectangle(0.026, 0.038, 0.006), 0.004),
+            (RoundedRectangle(0.026, 0.038, 0.006), 0.034),
+            (RoundedRectangle(0.030, 0.042, 0.007), 0.038)])
+        FilletRing(Kit, 'Handle.%sFillet' % Side, (Spot, 0.0, HandleBase), (0.0, 0.0, 1.0),
+                   0.0225, 0.005, 'AnodizedBlack', 20)
+    Kit.Loft('Handle.Rail', 'AnodizedBlack', FloorFrame((Centre, 0.0, HandleBase + 0.038)), [
+        (RoundedRectangle(0.160, 0.038, 0.008), 0.0),
+        (RoundedRectangle(0.168, 0.046, 0.010), 0.004),
+        (RoundedRectangle(0.168, 0.046, 0.010), 0.018),
+        (RoundedRectangle(0.160, 0.038, 0.008), 0.022)])
+    Grip = Kit.Block('Handle.Grip', 'GripRubber',
+                     FloorFrame((Centre - 0.042, 0.0, HandleBase + 0.0595)), 0.009, 0.040, 0.004, 0.0015)
+    Kit.Linear(Grip, 9, (1.0, 0.0, 0.0), 0.0102)
+
+    #======================================================================================================================
+    #  REAR — V-mount battery and ports
+    #======================================================================================================================
+    Rear = FrameAt((Back, 0.0, LensAxis - 0.004), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+    Kit.Loft('Power.Plate', 'AnodizedBlack', Rear, [
+        (RoundedRectangle(0.098, 0.098, 0.008), 0.0),
+        (RoundedRectangle(0.092, 0.092, 0.008), 0.006)])
+    for Name, Sign in (('A', -1.0), ('B', 1.0)):
+        Kit.Profile('Power.Rail%s' % Name, 'SatinAluminium',
+                    FrameAt(Rear.Place((0.0, Sign * 0.039, 0.006)), Rear.ZAxis, Rear.XAxis),
+                    PolygonLoop([(-0.044, -0.006), (0.044, -0.006), (0.044, 0.006), (-0.044, 0.006)]), 0.009)
+    Kit.Loft('Power.Battery', 'MattPlastic', FrameAt(Rear.Place((0.0, 0.0, 0.015)), Rear.ZAxis, Rear.XAxis), [
+        (RoundedRectangle(0.092, 0.084, 0.008), 0.0),
+        (RoundedRectangle(0.098, 0.090, 0.010), 0.005),
+        (RoundedRectangle(0.098, 0.090, 0.010), 0.049),
+        (RoundedRectangle(0.088, 0.080, 0.008), 0.054)])
+    Kit.Profile('Power.BatteryLabel', 'SignalRed',
+                FrameAt(Rear.Place((0.0, 0.0, 0.069)), Rear.ZAxis, Rear.XAxis),
+                RoundedRectangle(0.052, 0.018, 0.003), 0.0012)
+    Gauge = Kit.Cylinder('Power.Gauge', 'LampEmissive',
+                         FrameAt(Rear.Place((-0.026, -0.024, 0.069)), Rear.ZAxis), 0.0032, 0.0012, Segments=10)
+    Kit.Linear(Gauge, 4, Rear.Direct((1.0, 0.0, 0.0)), 0.0135)
+    Port = Kit.Cylinder('Rear.Port', 'BrushedSteel',
+                        FrameAt((Back, -0.044, ShellBase + 0.010), (-1.0, 0.0, 0.0)), 0.0068, 0.009, Segments=14)
+    Kit.Linear(Port, 3, (0.0, 1.0, 0.0), 0.021)
+
+    #======================================================================================================================
+    #  PL MOUNT AND LENS
+    #======================================================================================================================
+    Mount = FrameAt((Front + 0.010, 0.0, LensAxis), (1.0, 0.0, 0.0))
     Kit.Revolve('Mount.Flange', 'BrushedSteel', Mount, Lathe([
-        (0.0, 0.0), (0.0455, 0.0), (0.0455, 0.009), (0.0392, 0.009), (0.0392, 0.020), (0.0330, 0.020), (0.0, 0.020)]), 44)
+        (0.0, 0.0), (0.0455, 0.0), (0.0455, 0.0075), (0.0392, 0.0075), (0.0392, 0.017), (0.0, 0.017)]), 44)
     Screw = Kit.Cylinder('Mount.Screw', 'BrushedSteel',
-                         FrameAt(Mount.Place((0.0415, 0.0, -0.001)), (1.0, 0.0, 0.0)), 0.0026, 0.004, Segments=8)
-    Kit.Radial(Screw, 8, (BodyFront, 0.0, LensAxis), (1.0, 0.0, 0.0))
+                         FrameAt(Mount.Place((0.0422, 0.0, 0.0)), (1.0, 0.0, 0.0)), 0.0025, 0.0095, Segments=8)
+    Kit.Radial(Screw, 8, (Front, 0.0, LensAxis), (1.0, 0.0, 0.0))
+    Knurl(Kit, 'Mount.LockRing', Mount.Place((0.0, 0.0, 0.0175)), (1.0, 0.0, 0.0), 0.0488, 0.019, 44, 0.0013,
+          'BrushedSteel')
 
-    #-- Lens train ------------------------------------------------------------------------------------------------------
-    LensRoot = BodyFront + 0.020
     Reach = LensReach.Current
-    Kit.Revolve('Lens.RearBarrel', 'AnodizedBlack', FrameAt((LensRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-                RoundedLathe([(0.0, 0.0), (0.0455, 0.0), (0.0455, 0.064), (0.0, 0.064)], 0.004, Skip=(0, 3)), 44)
+    LensRoot = Front + 0.010 + 0.0365
+    Kit.Revolve('Lens.Barrel', 'AnodizedBlack', FrameAt((LensRoot, 0.0, LensAxis), (1.0, 0.0, 0.0)),
+                RoundedLathe([(0.0, 0.0), (0.0472, 0.0), (0.0472, Reach * 0.30), (0.0, Reach * 0.30)],
+                             0.003, Skip=(0, 3)), 44)
 
-    FocusRoot = LensRoot + 0.064
-    Kit.Revolve('Lens.FocusRing', 'AnodizedBlack',
-                FrameAt((FocusRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-                RoundedLathe([(0.0, 0.0), (0.0522, 0.0), (0.0522, 0.058), (0.0, 0.058)], 0.0035, Skip=(0, 3)), 48)
-    Rib = Kit.Profile('Lens.FocusRib', 'AnodizedBlack',
-                      Frame((FocusRoot + 0.006, 0.0, LensAxis + 0.0522), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0),
-                            (0.0, 0.0, 1.0)),
-                      PolygonLoop([(-0.0032, 0.0), (0.0032, 0.0), (0.0018, 0.046), (-0.0018, 0.046)]), 0.0026,
-                      Start=-0.0004)
-    Kit.Radial(Rib, 30, (FocusRoot, 0.0, LensAxis), (1.0, 0.0, 0.0))
+    #-- Focus ring, its drive gear, and the witness scale ----------------------------------------------------------------
+    FocusRoot = LensRoot + Reach * 0.30
+    FocusSpan = Reach * 0.24
+    Knurl(Kit, 'Lens.FocusRing', (FocusRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), 0.0522, FocusSpan, 54, 0.0014)
+    GearRoot, GearRadius, GearFace = FocusRoot + FocusSpan, 0.0505, 0.010
+    Kit.Revolve('Lens.FocusGear', 'AnodizedBlack', FrameAt((GearRoot, 0.0, LensAxis), (1.0, 0.0, 0.0)),
+                Lathe([(0.0465, 0.0), (GearRadius, 0.0), (GearRadius, GearFace), (0.0465, GearFace)]), 44)
+    Tooth = Kit.Block('Lens.FocusTooth', 'AnodizedBlack',
+                      FrameAt((GearRoot + 0.5 * GearFace, GearRadius, LensAxis), (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)),
+                      GearFace - 0.0015, 0.0022, 0.0018)
+    Kit.Radial(Tooth, 52, (GearRoot, 0.0, LensAxis), (1.0, 0.0, 0.0))
+    Kit.Profile('Lens.WitnessMark', 'SatinAluminium',
+                FrameAt((FocusRoot + 0.004, 0.0, LensAxis + 0.0522), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
+                PolygonLoop([(0.0, -0.0014), (FocusSpan - 0.008, -0.0014),
+                             (FocusSpan - 0.008, 0.0014), (0.0, 0.0014)]), 0.0012)
 
-    MidRoot = FocusRoot + 0.058
-    Kit.Revolve('Lens.MidBarrel', 'AnodizedBlack', FrameAt((MidRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-                Lathe([(0.0, 0.0), (0.0478, 0.0), (0.0478, 0.040), (0.0, 0.040)]), 44)
+    ZoomRoot = GearRoot + GearFace
+    Knurl(Kit, 'Lens.ZoomRing', (ZoomRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), 0.0538, Reach * 0.20, 60, 0.0016)
+    IrisRoot = ZoomRoot + Reach * 0.20
+    Knurl(Kit, 'Lens.IrisRing', (IrisRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), 0.0505, Reach * 0.12, 40, 0.0012)
 
-    IrisRoot = MidRoot + 0.040
-    Kit.Revolve('Lens.IrisRing', 'AnodizedBlack', FrameAt((IrisRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-                Lathe([(0.0, 0.0), (0.0512, 0.0), (0.0512, 0.004), (0.0496, 0.006), (0.0512, 0.008), (0.0496, 0.010),
-                       (0.0512, 0.012), (0.0496, 0.014), (0.0512, 0.016), (0.0512, 0.030), (0.0, 0.030)]), 48)
+    HoodRoot = IrisRoot + Reach * 0.12
+    HoodSpan = Reach * 0.14
+    Kit.Revolve('Lens.Hood', 'AnodizedBlack', FrameAt((HoodRoot, 0.0, LensAxis), (1.0, 0.0, 0.0)),
+                RoundedLathe([(0.0, 0.0), (0.0545, 0.0), (0.0545, HoodSpan), (0.0505, HoodSpan),
+                              (0.0505, 0.004), (0.0, 0.004)], 0.003, Skip=(0, 5)), 48)
+    #-- Front element: a true spherical cap, so the rim and the apex share one centre of curvature ----------------------
+    Rim, Rise = 0.0495, 0.0105
+    Sphere = (Rim * Rim + Rise * Rise) / (2.0 * Rise)
+    Kit.Revolve('Lens.Glass', 'LensGlass', FrameAt((HoodRoot + 0.004, 0.0, LensAxis), (1.0, 0.0, 0.0)),
+                [LineTo((0.0, 0.0)), LineTo((Rim, 0.0)), LineTo((Rim, 0.004)),
+                 ArcTo((0.0, 0.004 + Rise - Sphere), (0.0, 0.004 + Rise), False)], 48, ArcSegments=14)
 
-    FrontRoot = IrisRoot + 0.030
-    FrontLength = max(0.030, Reach - (FrontRoot - BodyFront))
-    Kit.Revolve('Lens.FrontBarrel', 'AnodizedBlack',
-                FrameAt((FrontRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-                RoundedLathe([(0.0, 0.0), (0.0466, 0.0), (0.0466, FrontLength - 0.012),
-                              (0.0497, FrontLength - 0.012), (0.0497, FrontLength), (0.0, FrontLength)],
-                             0.003, Skip=(0, 5)), 48)
-    Glass = BodyFront + Reach - 0.004
-    Kit.Revolve('Lens.FrontElement', 'LensGlass',
-                FrameAt((Glass, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-                Lathe([(0.0, 0.0), (0.0432, -0.004), (0.0432, 0.0035), (0.0, 0.0075)]), 48)
+    #======================================================================================================================
+    #  MATTE BOX — swing-away on a vertical hinge clear of the lens, never through it
+    #======================================================================================================================
+    StageWidth, StageHeight, StageDepth = 0.206, 0.172, 0.112
+    MatteBack = IrisRoot + 0.014                         # the donut lands on the iris ring, clear of the zoom ring
+    HingeY = -0.128                                                                          # outboard of the stage
+    PostSpot = MatteBack + 0.046
 
-    #-- 15 mm LWS rods and matte box ------------------------------------------------------------------------------------
-    RodHeight = LensAxis - 0.0585
+    Kit.Loft('Matte.RodBracket', 'AnodizedBlack', FloorFrame((PostSpot, 0.0, RodHeight - 0.017)), [
+        (RoundedRectangle(0.034, 0.090, 0.006), 0.0),
+        (RoundedRectangle(0.038, 0.098, 0.008), 0.004),
+        (RoundedRectangle(0.038, 0.098, 0.008), 0.030),
+        (RoundedRectangle(0.034, 0.086, 0.006), 0.034)])
+    for Name, Sign in (('A', -1.0), ('B', 1.0)):
+        ThumbScrew(Kit, 'Matte.BracketScrew%s' % Name,
+                   (PostSpot, Sign * RodSpread, RodHeight + 0.017), (0.0, 0.0, 1.0), 0.0082)
+    #-- the arm that reaches outboard, then the hinge post it carries ----------------------------------------------------
+    ArmNear, ArmFar = -0.045, HingeY
+    Kit.Profile('Matte.SwingArm', 'AnodizedBlack',
+                FrameAt((PostSpot, 0.5 * (ArmNear + ArmFar), RodHeight), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0)),
+                RoundedRectangle(0.030, 0.026, 0.007),
+                0.5 * (ArmNear - ArmFar), Start=-0.5 * (ArmNear - ArmFar))
+    PostTop = LensAxis - 0.025                                        # the pin head lands on the post, not in it
+    Kit.Loft('Matte.Post', 'AnodizedBlack', FloorFrame((PostSpot, HingeY, RodHeight - 0.013)), [
+        (RoundedRectangle(0.030, 0.030, 0.008), 0.0),
+        (RoundedRectangle(0.026, 0.026, 0.008), 0.004),
+        (RoundedRectangle(0.026, 0.026, 0.008), PostTop - RodHeight + 0.013)])
+    FilletRing(Kit, 'Matte.PostFillet', (PostSpot, HingeY, RodHeight + 0.004), (0.0, 0.0, 1.0),
+               0.0185, 0.005, 'AnodizedBlack', 18)
+    Clevis(Kit, 'Matte.SwingHinge', (PostSpot, HingeY, LensAxis), (0.0, 0.0, 1.0), (0.0, 1.0, 0.0),
+           abs(HingeY) - 0.5 * StageWidth, 0.014, 0.006, 0.013)
+
+    # x-hint +y so the stage's own width runs across the camera and its height runs up: hinting +z instead
+    # builds the whole matte box on its side.
+    Stage = FrameAt((MatteBack, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    Kit.Profile('Matte.Stage', 'MattPlastic', Stage,
+                RoundedRectangle(StageWidth, StageHeight, 0.012), StageDepth,
+                Inner=RoundedRectangle(StageWidth - 0.024, StageHeight - 0.024, 0.010))
+    Kit.Profile('Matte.FrontRing', 'AnodizedBlack',
+                FrameAt(Stage.Place((0.0, 0.0, StageDepth)), Stage.ZAxis, Stage.XAxis),
+                RoundedRectangle(StageWidth + 0.008, StageHeight + 0.008, 0.014), 0.010,
+                Inner=RoundedRectangle(StageWidth - 0.020, StageHeight - 0.020, 0.010))
+    Kit.Revolve('Matte.Donut', 'GripRubber',
+                FrameAt((MatteBack - 0.014, 0.0, LensAxis), (1.0, 0.0, 0.0)),
+                Lathe([(0.0505, 0.0), (0.0700, 0.0), (0.0700, 0.014), (0.0505, 0.014)]), 44)
+
+    #-- French flag on top, side flags left and right, each on its own pivot ---------------------------------------------
+    FlagRoot = MatteBack + StageDepth + 0.002
+    Barrel, Bore = 0.008, 0.0034
+    FlagTop = LensAxis + 0.5 * (StageHeight + 0.008) - 0.002                # knuckle straddles the ring edge
+
+    #-- French flag: one knuckle along y at the top edge, pinned, with the leaf tangent on top ------------------------
+    Sleeve(Kit, 'Matte.TopKnuckle', (FlagRoot, -0.070, FlagTop), (0.0, 1.0, 0.0),
+           Bore, Barrel, 0.140, 'AnodizedBlack')
+    Kit.Cylinder('Matte.TopPin', 'BrushedSteel',
+                 FrameAt((FlagRoot, -0.074, FlagTop), (0.0, 1.0, 0.0)), 0.0030, 0.148, Segments=12)
+    #-- the leaf laps over the knuckle, the way a hinge leaf does, instead of resting tangent to it ----------------
+    Kit.Profile('Matte.FrenchFlag', 'MattPlastic',
+                FrameAt((FlagRoot + 0.096, 0.0, FlagTop + Barrel - 0.0012), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
+                RoundedRectangle(0.200, 0.150, 0.008), 0.0028)
+
+    #-- Side flags: a vertical knuckle on each side edge, leaf tangent outboard ---------------------------------------
     for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
-        Kit.Cylinder('Rods.%s' % Side, 'BrushedSteel',
-                     FrameAt((BodyCentre + 0.052, Sign * 0.0425, RodHeight), (1.0, 0.0, 0.0)),
-                     0.0075, RodLength, Segments=18)
-    Kit.Block('Rods.Bridge', 'AnodizedBlack', FloorFrame((BodyCentre + 0.060, 0.0, RodHeight - 0.030)),
-              0.052, 0.128, 0.060, 0.008)
-    ThumbScrew(Kit, 'Rods.BridgeLock', (BodyCentre + 0.060, 0.0, RodHeight + 0.030))
+        Hinge = Sign * (0.5 * (StageWidth + 0.008) + Barrel - 0.002)
+        Sleeve(Kit, 'Matte.%sKnuckle' % Side, (FlagRoot, Hinge, LensAxis - 0.075), (0.0, 0.0, 1.0),
+               Bore, Barrel, 0.150, 'AnodizedBlack')
+        Kit.Cylinder('Matte.%sPin' % Side, 'BrushedSteel',
+                     FrameAt((FlagRoot, Hinge, LensAxis - 0.079), (0.0, 0.0, 1.0)), 0.0030, 0.158, Segments=12)
+        Kit.Profile('Matte.%sFlag' % Side, 'MattPlastic',
+                    FrameAt((FlagRoot + 0.080, Hinge + Sign * Barrel, LensAxis), (0.0, Sign, 0.0), (1.0, 0.0, 0.0)),
+                    RoundedRectangle(0.160, 0.150, 0.008), 0.0028)
 
-    MatteRoot = BodyCentre + 0.052 + RodLength.Current - 0.150
-    MatteDrop = min(0.096, LensAxis)                                                         # clear the base plate
-    Kit.Profile('MatteBox.Shell', 'MattPlastic',
-                Frame((MatteRoot, 0.0, LensAxis), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
-                RoundCorners([(-0.112, -MatteDrop), (0.112, -MatteDrop), (0.112, 0.100), (-0.112, 0.100)],
-                             0.012), 0.118,
-                Inner=RoundCorners([(-0.098, -MatteDrop + 0.014), (0.098, -MatteDrop + 0.014),
-                                    (0.098, 0.086), (-0.098, 0.086)], 0.010))
-    Kit.Revolve('MatteBox.Donut', 'GripRubber',
-                FrameAt((MatteRoot, 0.0, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-                Lathe([(0.0505, 0.0), (0.085, 0.0), (0.085, 0.016), (0.0505, 0.016)]), 44)
-    Kit.Profile('MatteBox.TopFlag', 'MattPlastic',
-                FrameAt((MatteRoot + 0.118, 0.0, LensAxis + 0.100),
-                        (-math.sin(math.radians(26.0)), 0.0, math.cos(math.radians(26.0))), (0.0, 1.0, 0.0)),
-                RoundCorners([(-0.118, -0.002), (0.118, -0.002), (0.118, 0.120), (-0.118, 0.120)], 0.010), 0.0025)
-    for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
-        Kit.Profile('MatteBox.%sFlag' % Side, 'MattPlastic',
-                    FrameAt((MatteRoot + 0.118, Sign * 0.112, LensAxis),
-                            (-math.sin(math.radians(24.0)), Sign * math.cos(math.radians(24.0)), 0.0),
-                            (0.0, 0.0, 1.0)),
-                    RoundCorners([(-0.086, -0.002), (0.086, -0.002), (0.086, 0.090), (-0.086, 0.090)], 0.010), 0.0025)
-    Kit.Block('MatteBox.Clamp', 'AnodizedBlack', FloorFrame((MatteRoot + 0.034, 0.0, RodHeight - 0.026)),
-              0.046, 0.120, 0.054, 0.007)
+    #======================================================================================================================
+    #  FOLLOW FOCUS — pinion coaxial with the lens, its tip circle tangent to the focus gear's
+    #======================================================================================================================
+    FollowY, FollowX = -RodSpread, GearRoot - 0.030
+    PinionRadius, ToothRise = 0.0120, 0.0018
+    PinionY = -(GearRadius + ToothRise + PinionRadius + ToothRise)       # tip circles meet, teeth interleave
+    BoxY, WheelY = -0.080, -0.095
+    BoxFront, BoxBack = FollowX + 0.028, FollowX - 0.028
 
-    #-- Follow focus ----------------------------------------------------------------------------------------------------
-    FollowSpot = (FocusRoot + 0.028, -0.0425, RodHeight + 0.013)                             # knob must clear the base plate
-    Kit.Block('FollowFocus.Body', 'AnodizedBlack',
-              FloorFrame((FollowSpot[0], FollowSpot[1] - 0.020, FollowSpot[2] - 0.028)), 0.070, 0.056, 0.084, 0.008)
-    Kit.Revolve('FollowFocus.Gear', 'AnodizedBlack',
-                FrameAt((FollowSpot[0], FollowSpot[1] - 0.004, LensAxis), (0.0, -1.0, 0.0)),
-                Lathe([(0.0, 0.0), (0.0556, 0.0), (0.0556, 0.012), (0.0, 0.012)]), 40)
-    Knob(Kit, 'FollowFocus.Wheel', (FollowSpot[0], FollowSpot[1] - 0.048, FollowSpot[2]), 0.038, 0.022,
-         (0.0, -1.0, 0.0), 'AnodizedBlack', 12)
-    Kit.Revolve('FollowFocus.MarkingDisc', 'SatinAluminium',
-                FrameAt((FollowSpot[0], FollowSpot[1] - 0.070, FollowSpot[2]), (0.0, -1.0, 0.0)),
-                Lathe([(0.0, 0.0), (0.044, 0.0), (0.044, 0.004), (0.0, 0.004)]), 36)
+    Kit.Loft('Follow.RodClamp', 'AnodizedBlack',
+             FrameAt((FollowX, FollowY, RodHeight), (0.0, -1.0, 0.0), (1.0, 0.0, 0.0)), [
+                 (RoundedRectangle(0.042, 0.042, 0.008), -0.023),
+                 (RoundedRectangle(0.046, 0.046, 0.010), -0.019),
+                 (RoundedRectangle(0.046, 0.046, 0.010), 0.019),
+                 (RoundedRectangle(0.042, 0.042, 0.008), 0.023)])
+    ThumbScrew(Kit, 'Follow.ClampScrew', (FollowX, FollowY - 0.023, RodHeight), (0.0, -1.0, 0.0), 0.0085)
 
-    #-- Top handle ------------------------------------------------------------------------------------------------------
-    HandleTop = 0.164 + 0.062
-    Kit.Pipe('Handle.Bar', 'AnodizedBlack', [
-        (BodyCentre - 0.074, 0.0, 0.164), (BodyCentre - 0.074, 0.0, HandleTop - 0.018),
-        (BodyCentre - 0.056, 0.0, HandleTop), (BodyCentre + 0.056, 0.0, HandleTop),
-        (BodyCentre + 0.074, 0.0, HandleTop - 0.018), (BodyCentre + 0.074, 0.0, 0.164)], 0.0105, 14)
-    Kit.Revolve('Handle.Grip', 'GripRubber',
-                FrameAt((BodyCentre - 0.040, 0.0, HandleTop), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-                Lathe([(0.0, 0.0), (0.0145, 0.0), (0.0145, 0.080), (0.0, 0.080)]), 24)
-    for Side, Spot in (('Rear', BodyCentre - 0.074), ('Front', BodyCentre + 0.074)):
-        Kit.Block('Handle.%sFoot' % Side, 'AnodizedBlack', FloorFrame((Spot, 0.0, 0.160)), 0.030, 0.034, 0.012, 0.004)
+    #-- the arm sweeps out and up from the clamp into the gearbox --------------------------------------------------
+    Kit.Pipe('Follow.Arm', 'AnodizedBlack', [
+        (FollowX, FollowY - 0.012, RodHeight),
+        (FollowX, FollowY - 0.030, RodHeight + 0.014),
+        (FollowX, BoxY + 0.012, LensAxis - 0.038)], 0.0090, 14)
+    Kit.Loft('Follow.Gearbox', 'AnodizedBlack',
+             FrameAt((FollowX, BoxY, LensAxis), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)), [
+                 (RoundedRectangle(0.078, 0.044, 0.010), -0.028),
+                 (RoundedRectangle(0.086, 0.052, 0.012), -0.023),
+                 (RoundedRectangle(0.086, 0.052, 0.012), 0.023),
+                 (RoundedRectangle(0.078, 0.044, 0.010), 0.028)])
 
-    #-- Electronic viewfinder -------------------------------------------------------------------------------------------
-    Kit.Pipe('Viewfinder.Arm', 'AnodizedBlack', [
-        (BodyCentre + 0.030, -0.010, 0.166), (BodyCentre + 0.030, -0.082, 0.182),
-        (BodyCentre - 0.030, -0.104, 0.188)], 0.0095, 12)
-    EyeFrame = FrameAt((BodyCentre - 0.030, -0.104, 0.188), (-1.0, 0.18, 0.0), (0.0, 0.0, 1.0))
-    Kit.Profile('Viewfinder.Shell', 'MattPlastic', EyeFrame,
-                RoundCorners([(-0.030, -0.027), (0.030, -0.027), (0.030, 0.027), (-0.030, 0.027)], 0.010), 0.096)
-    Kit.Revolve('Viewfinder.Eyecup', 'GripRubber', FrameAt(EyeFrame.Place((0.0, 0.0, 0.096)), EyeFrame.ZAxis),
-                Lathe([(0.0, 0.0), (0.024, 0.0), (0.033, 0.030), (0.0, 0.030)]), 28)
-    Kit.Revolve('Viewfinder.Diopter', 'AnodizedBlack',
-                FrameAt(EyeFrame.Place((0.0, 0.0, 0.010)), EyeFrame.ZAxis),
-                Lathe([(0.030, 0.0), (0.035, 0.0), (0.035, 0.014), (0.030, 0.014)]), 24)
+    #-- pinion on a stub shaft out of the gearbox, meshed with the lens gear ----------------------------------------
+    Kit.Cylinder('Follow.PinionShaft', 'BrushedSteel',
+                 FrameAt((BoxFront - 0.004, PinionY, LensAxis), (1.0, 0.0, 0.0)), 0.0050,
+                 GearRoot - BoxFront + 0.004, Segments=12)
+    Kit.Revolve('Follow.Pinion', 'SatinAluminium',
+                FrameAt((GearRoot, PinionY, LensAxis), (1.0, 0.0, 0.0)),
+                Lathe([(0.0, 0.0), (PinionRadius, 0.0), (PinionRadius, GearFace), (0.0, GearFace)]), 24)
+    Pin = Kit.Block('Follow.PinionTooth', 'SatinAluminium',
+                    FrameAt((GearRoot + 0.5 * GearFace, PinionY + PinionRadius, LensAxis),
+                            (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)), GearFace - 0.0015, 0.0022, ToothRise)
+    Kit.Radial(Pin, 13, (GearRoot, PinionY, LensAxis), (1.0, 0.0, 0.0))
 
-    #-- Power and interfaces --------------------------------------------------------------------------------------------
-    Rear = BodyCentre - 0.5 * BodyLength.Current
-    Kit.Block('Power.VMountPlate', 'AnodizedBlack', FloorFrame((Rear - 0.010, 0.0, 0.044)), 0.020, 0.102, 0.096, 0.005)
-    Kit.Block('Power.Battery', 'MattPlastic', FloorFrame((Rear - 0.042, 0.0, 0.034), ), 0.046, 0.098, 0.116, 0.008)
-    Kit.Block('Power.BatteryLabel', 'SatinAluminium', FloorFrame((Rear - 0.065, 0.0, 0.070)), 0.002, 0.062, 0.028, 0.004)
-    Port = Kit.Revolve('Body.Port', 'BrushedSteel',
-                       FrameAt((Rear + 0.002, 0.050, 0.126), (-1.0, 0.0, 0.0)),
-                       Lathe([(0.0, 0.0), (0.0085, 0.0), (0.0085, 0.009), (0.0, 0.009)]), 16)
-    Kit.Linear(Port, 4, (0.0, -1.0, 0.0), 0.024)
-    Kit.Block('Body.StatusPanel', 'ScreenPanel', FloorFrame((BodyCentre - 0.045, 0.0735, 0.108)), 0.072, 0.003, 0.036,
-              0.004)
-    Kit.Revolve('Body.RecordButton', 'SignalRed',
-                FrameAt((BodyCentre + 0.070, -0.0735, 0.126), (0.0, -1.0, 0.0)),
-                Lathe([(0.0, 0.0), (0.0115, 0.0), (0.0115, 0.005), (0.0, 0.007)]), 20)
+    #-- marking disc and hand wheel, stepped outboard so they clear the lens barrel ---------------------------------
+    Kit.Revolve('Follow.MarkDisc', 'SatinAluminium',
+                FrameAt((BoxBack, WheelY, LensAxis), (-1.0, 0.0, 0.0)),
+                RoundedLathe([(0.0, 0.0), (0.038, 0.0), (0.038, 0.005), (0.0, 0.005)], 0.0018, Skip=(0, 3)), 36)
+    Tick = Kit.Block('Follow.Tick', 'MattPlastic',
+                     FrameAt((BoxBack - 0.0052, WheelY + 0.034, LensAxis), (-1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+                     0.0012, 0.0010, 0.0014)
+    Kit.Radial(Tick, 24, (BoxBack, WheelY, LensAxis), (1.0, 0.0, 0.0))
+    Knurl(Kit, 'Follow.Wheel', (BoxBack - 0.005, WheelY, LensAxis), (-1.0, 0.0, 0.0), 0.030, 0.015, 30, 0.0014)
+    Knob(Kit, 'Follow.WheelHub', (BoxBack - 0.020, WheelY, LensAxis), 0.011, 0.010,
+         (-1.0, 0.0, 0.0), 'SatinAluminium', 8)
 
-    Kit.Note('Lens axis sits %.0f mm above the base plate; the 15 mm rods are on the ARRI LWS centre line.'
-             % (LensAxis * 1000.0))
+    #======================================================================================================================
+    #  VIEWFINDER — tilt pivot at the body, pan pivot at the elbow, eyecup facing the operator
+    #======================================================================================================================
+    BaseSpot = (Centre + 0.058, -0.034, ShellTop + 0.010)
+    Kit.Loft('Finder.Base', 'AnodizedBlack', FloorFrame(BaseSpot), [
+        (RoundedRectangle(0.034, 0.030, 0.006), 0.0),
+        (RoundedRectangle(0.030, 0.026, 0.006), 0.0035),
+        (RoundedRectangle(0.030, 0.026, 0.006), 0.014)])
+    TiltSpot = (BaseSpot[0], BaseSpot[1], BaseSpot[2] + 0.014)
+    Clevis(Kit, 'Finder.TiltPivot', TiltSpot, (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.020, 0.011, 0.005, 0.011)
+    ElbowSpot = (BaseSpot[0] + 0.004, BaseSpot[1] - 0.010, BaseSpot[2] + 0.062)
+    Kit.Pipe('Finder.Arm', 'AnodizedBlack', [
+        (TiltSpot[0], TiltSpot[1], TiltSpot[2] + 0.016),
+        (TiltSpot[0] + 0.002, TiltSpot[1] - 0.004, TiltSpot[2] + 0.038),
+        ElbowSpot], 0.0088, 14)
+    Clevis(Kit, 'Finder.PanPivot', ElbowSpot, (0.0, 0.0, 1.0), (0.0, -1.0, 0.0), 0.030, 0.011, 0.005, 0.011)
+
+    #-- body hangs off the pan pivot, eyecup trailing back toward the operator --------------------------------------------
+    BodySpot = (ElbowSpot[0] + 0.004, ElbowSpot[1] - 0.052, ElbowSpot[2])  # pan ear reaches 30 mm in
+    Finder = FrameAt(BodySpot, (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+    Kit.Loft('Finder.Body', 'MattPlastic', Finder, [
+        (RoundedRectangle(0.050, 0.044, 0.012), -0.030),
+        (RoundedRectangle(0.056, 0.050, 0.014), -0.025),
+        (RoundedRectangle(0.056, 0.050, 0.014), 0.020),
+        (RoundedRectangle(0.048, 0.042, 0.012), 0.025)])
+    Kit.Revolve('Finder.Eyecup', 'GripRubber', FrameAt(BodySpot, (-1.0, 0.0, 0.0)),
+                RoundedLathe([(0.0, 0.028), (0.019, 0.028), (0.030, 0.056), (0.030, 0.062), (0.0, 0.062)],
+                             0.006, Skip=(0, 4)), 28)
+    Kit.Profile('Finder.Screen', 'ScreenPanel', Finder,
+                RoundedRectangle(0.040, 0.034, 0.004), 0.0275, Start=0.0235)
+    Kit.Revolve('Finder.Diopter', 'AnodizedBlack', FrameAt(BodySpot, (-1.0, 0.0, 0.0)),
+                Lathe([(0.0215, 0.026), (0.0255, 0.026), (0.0255, 0.034), (0.0215, 0.034)]), 24)
+
+    #-- Power tail from the battery to the finder ---------------------------------------------------------------------
+    Kit.Pipe('Finder.Cable', 'CableJacket', [
+        (Back - 0.010, -0.040, LensAxis + 0.022),
+        (Back + 0.012, -0.066, LensAxis + 0.056),
+        (Centre + 0.012, -0.064, ShellTop + 0.030),
+        (BaseSpot[0] - 0.006, -0.050, BaseSpot[2] + 0.018)], 0.0036, 8)
+
+    Kit.Note('Lens axis sits 100 mm above the dovetail; the 15 mm rods are on 60 mm centres, 63 mm below it.')
+    Kit.Note('Camera.LensReach drives the four lens rings together and the follow-focus pinion stays meshed.')
+    Kit.Note('Matte box, French flag, side flags and viewfinder all articulate on clevis-and-pin joints.')
     return Kit
 
 
@@ -235,9 +437,11 @@ def BuildCameraTripod():
             [(0.0, 0.0), (0.030, 0.0), (0.030, 0.044), (0.0, 0.044)], 0.005, Skip=(0, 3)), 22)
         Kit.Block('Leg%d.ClampLever' % (Step + 1), 'MattPlastic',
                   FrameAt(Along(0.575), Unit, Outward).ShiftedLocal((0.040, 0.0, 0.0)), 0.056, 0.016, 0.014, 0.005)
-        Kit.Revolve('Leg%d.Collar' % (Step + 1), 'SatinAluminium', FrameAt(Along(0.995), Unit), Lathe(
-            [(0.0, 0.0), (LegRadius.Current * 0.90, 0.0), (LegRadius.Current * 0.90, 0.020), (0.0, 0.020)]), 18)
-        RubberFoot(Kit, 'Leg%d.Foot' % (Step + 1), (Toe[0], Toe[1], 0.0), 0.022, 0.036)
+        #-- a bored collar wraps the tube; a solid one in the same place cuts straight through it ------------
+        Sleeve(Kit, 'Leg%d.Collar' % (Step + 1), Along(0.93), Unit,
+               LegRadius.Current * 0.80, LegRadius.Current * 1.02, 0.020, 'SatinAluminium')
+        RubberFoot(Kit, 'Leg%d.Foot' % (Step + 1), (Toe[0], Toe[1], 0.0), 0.026, 0.036,
+                   Bore=LegRadius.Current * 0.88)
 
         #-- Mid-level spreader arm --------------------------------------------------------------------------------------
         HubHeight = 0.300
@@ -253,7 +457,7 @@ def BuildCameraTripod():
 
     #-- Levelling bowl --------------------------------------------------------------------------------------------------
     BowlTop = Height.Current
-    BowlAdapter(Kit, 'Bowl.Shell', (0.0, 0.0, BowlTop - 0.012), 0.050)
+    BowlAdapter(Kit, 'Bowl.Shell', (0.0, 0.0, BowlTop - 0.012), 0.050, Bore=0.0145)
     Kit.Cylinder('Bowl.Stem', 'BrushedSteel', FloorFrame((0.0, 0.0, BowlTop - 0.082)), 0.014, 0.052, Segments=16)
     Knob(Kit, 'Bowl.LevelHandle', (0.0, 0.0, BowlTop - 0.112), 0.026, 0.030, (0.0, 0.0, 1.0), 'AnodizedBlack', 10)
 
@@ -272,9 +476,22 @@ def BuildCameraTripod():
         Kit.Profile('Head.%sCheek' % Side, 'AnodizedBlack',
                     Frame((0.0, Sign * 0.052, HeadBase + 0.050), (-Sign, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, Sign, 0.0)),
                     RoundCorners([(-0.052, 0.0), (0.052, 0.0), (0.052, 0.066), (-0.052, 0.066)], 0.016), 0.014)
-    Knob(Kit, 'Head.TiltDrag', (0.0, -0.070, TiltAxis), 0.030, 0.020, (0.0, -1.0, 0.0), 'AnodizedBlack', 12)
-    Knob(Kit, 'Head.TiltLock', (0.0, 0.070, TiltAxis), 0.024, 0.018, (0.0, 1.0, 0.0), 'AnodizedBlack', 10)
-    Knob(Kit, 'Head.PanDrag', (0.064, 0.0, HeadBase + 0.016), 0.022, 0.018, (1.0, 0.0, 0.0), 'AnodizedBlack', 10)
+    Knob(Kit, 'Head.TiltDrag', (0.0, -0.070, TiltAxis), 0.030, 0.020, (0.0, -1.0, 0.0), 'AnodizedBlack', 12,
+         Stem=0.008)
+    Knob(Kit, 'Head.TiltLock', (0.0, 0.070, TiltAxis), 0.024, 0.018, (0.0, 1.0, 0.0), 'AnodizedBlack', 10,
+         Stem=0.008)
+    Knob(Kit, 'Head.PanDrag', (0.064, 0.0, HeadBase + 0.016), 0.022, 0.018, (1.0, 0.0, 0.0), 'AnodizedBlack', 10,
+         Stem=0.006)
+
+    #-- the tilt casting: what the cradle actually rides on, between the cheeks ----------------------------------
+    Kit.Loft('Head.TiltBody', 'AnodizedBlack', FloorFrame((0.0, 0.0, TiltAxis - 0.042)), [
+        (RoundedRectangle(0.090, 0.088, 0.014), 0.0),
+        (RoundedRectangle(0.102, 0.098, 0.016), 0.008),
+        (RoundedRectangle(0.102, 0.098, 0.016), 0.048),
+        (RoundedRectangle(0.094, 0.090, 0.014), 0.056)])
+    for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        Kit.Cylinder('Head.TiltTrunnion%s' % Side, 'BrushedSteel',
+                     FrameAt((0.0, Sign * 0.049, TiltAxis), (0.0, Sign, 0.0)), 0.013, 0.020, Segments=18)
 
     PlateHeight = TiltAxis + 0.028
     Kit.Profile('Head.Cradle', 'AnodizedBlack',
@@ -283,7 +500,7 @@ def BuildCameraTripod():
     Kit.Profile('Head.SlidingPlate', 'SatinAluminium',
                 Frame((0.010, 0.0, PlateHeight), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
                 PolygonLoop([(-0.098, -0.0315), (0.098, -0.0315), (0.098, 0.0315), (-0.098, 0.0315)]), 0.011)
-    ThumbScrew(Kit, 'Head.PlateLock', (-0.082, 0.050, PlateHeight - 0.006), (0.0, 1.0, 0.0), 0.011)
+    ThumbScrew(Kit, 'Head.PlateLock', (-0.060, 0.042, PlateHeight - 0.006), (0.0, 1.0, 0.0), 0.011)
     Kit.Revolve('Head.Bubble', 'FresnelGlass', FloorFrame((0.0, 0.058, HeadBase + 0.052)),
                 Lathe([(0.0, 0.0), (0.011, 0.0), (0.011, 0.006), (0.0, 0.009)]), 20)
 
@@ -335,7 +552,7 @@ def BuildCameraSliderTrack():
         Kit.Block('Track.%sCap' % Side, 'AnodizedBlack',
                   FloorFrame((Spot, 0.0, RailHeight - 0.040), ), 0.026, 0.168, 0.070, 0.008)
         Kit.Revolve('Track.%sBumper' % Side, 'GripRubber',
-                    FrameAt((Spot + (-0.016 if Side == 'Start' else 0.016), 0.0, RailHeight),
+                    FrameAt((Spot + (-0.011 if Side == 'Start' else 0.011), 0.0, RailHeight),
                             (-1.0 if Side == 'Start' else 1.0, 0.0, 0.0)),
                     Lathe([(0.0, 0.0), (0.021, 0.0), (0.021, 0.014), (0.0, 0.014)]), 20)
     Scale = Kit.Block('Track.ScaleTick', 'SatinAluminium',
@@ -362,10 +579,17 @@ def BuildCameraSliderTrack():
     BowlAdapter(Kit, 'Carriage.Bowl', (Spot, 0.0, PlateHeight + 0.016), 0.050)
     Knob(Kit, 'Carriage.Lock', (Spot + 0.090, 0.058, PlateHeight + 0.008), 0.018, 0.014, (0.0, 0.0, 1.0),
          'AnodizedBlack', 10)
+    #-- the drag wheel rides above the spine; at rail height its lower half runs through the beam ---------------
+    DragAxis = PlateHeight + 0.034
     Kit.Revolve('Carriage.DragFlywheel', 'AnodizedBlack',
-                FrameAt((Spot - 0.104, 0.0, RailHeight + 0.004), (-1.0, 0.0, 0.0)),
-                RoundedLathe([(0.0, 0.0), (0.054, 0.0), (0.054, 0.018), (0.0, 0.018)], 0.004, Skip=(0, 3)), 30)
-    Knob(Kit, 'Carriage.DragKnob', (Spot - 0.126, 0.0, RailHeight + 0.004), 0.019, 0.016, (-1.0, 0.0, 0.0),
+                FrameAt((Spot - 0.098, 0.0, DragAxis), (-1.0, 0.0, 0.0)),
+                RoundedLathe([(0.0, 0.0), (0.038, 0.0), (0.038, 0.018), (0.0, 0.018)], 0.004, Skip=(0, 3)), 30)
+    Kit.Loft('Carriage.DragBracket', 'AnodizedBlack',
+             FloorFrame((Spot - 0.086, 0.0, PlateHeight + 0.016)), [
+                 (RoundedRectangle(0.030, 0.052, 0.008), 0.0),
+                 (RoundedRectangle(0.026, 0.046, 0.008), 0.004),
+                 (RoundedRectangle(0.026, 0.046, 0.008), 0.026)])
+    Knob(Kit, 'Carriage.DragKnob', (Spot - 0.113, 0.0, DragAxis), 0.019, 0.016, (-1.0, 0.0, 0.0),
          'BrushedSteel', 8)
 
     #-- End stands ------------------------------------------------------------------------------------------------------

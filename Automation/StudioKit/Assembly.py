@@ -182,6 +182,28 @@ class PrismSolid(Solid):
         return Sweep.Label
 
 
+class LoftSolid(Solid):
+    """📝 A solid skinned through a stack of closed sections — the kit's chamfers and tapers. Sections are
+       (Loop, Height) in frame-local space; each becomes its own sketch and the Loft step names them in order."""
+
+    def __init__(self, Caption, Material, Frame_, Sections, ArcSegments=10):
+        Solid.__init__(self, Caption, Material)
+        self.Frame = Frame_
+        self.Sections = list(Sections)
+        self.ArcSegments = ArcSegments
+
+    def Tessellate(self, Target):
+        MeshKit.BuildLoft(Target, self.Frame, self.Sections, self.Material, self.ArcSegments)
+
+    def Author(self, Document):
+        Labels = []
+        for Index, (Loop, Height) in enumerate(self.Sections):
+            Step = Document.AddSketch(self.Frame, '%s.Section%d' % (self.Caption, Index + 1), Height)
+            AuthorLoop(Step.Sketch, Loop)
+            Labels.append(Step.Label)
+        return Document.AddLoft(Labels, self.Caption).Label
+
+
 class RevolveSolid(Solid):
     """📝 Profile loop in (radius, height) revolved about the frame's local z. The sketch is authored on the plane
        x̂ = frame x̂ (radial), ŷ = frame ẑ (axis), with a construction axis line as curve 1 — the SolidArc convention
@@ -393,6 +415,9 @@ class Part:
 
     def Profile(self, Caption, Material, Frame_, Loop, Height, Start=0.0, Inner=None, ArcSegments=10):
         return self.Add(ProfileSolid(Caption, Material, Frame_, Loop, Height, Start, Inner, ArcSegments))
+
+    def Loft(self, Caption, Material, Frame_, Sections, ArcSegments=10):
+        return self.Add(LoftSolid(Caption, Material, Frame_, Sections, ArcSegments))
 
     def Revolve(self, Caption, Material, Frame_, Profile, Segments=32, ArcSegments=10):
         return self.Add(RevolveSolid(Caption, Material, Frame_, Profile, Segments, ArcSegments))

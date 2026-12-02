@@ -49,11 +49,56 @@ Materials.py         20 named finishes mapped onto the kernel's built-in matcaps
 Assembly.py          the bridge: one solid record both tessellates and authors a feature-tree step
 Parts/               the actual models
 ValidateSolidArc.py  re-reads every document and applies the decoder's refusal rules
+InspectKit.py        audits how the solids of a part sit against each other
 ```
 
 `Assembly.py` is the load-bearing idea. A part is described once, as a list of solid records, and each record
 knows how to do two things: add triangles to a `Mesh`, and emit a sketch + sweep step into a `Document`. The
 mesh and the CAD document can therefore never drift apart — there is no separate export path to keep in sync.
+
+## Joints
+
+Parts are not butted boxes. `Parts/Common.py` carries a small joint vocabulary that the rest of the kit is built
+from, and it exists because of the three ways assemblies go wrong:
+
+```
+FilletRing   concave blend where a shaft meets a flat face — a cast or welded root, not a glued-on stub
+ChamferRing  45 degree lead-in at the mouth of a tube
+Sleeve       a collar BORED to its shaft. Use this wherever a ring sits on a tube
+Clevis       two ears straddling a gap, a pin through both, a head on each end — anything that pivots
+Gusset       triangular web in the corner between two members
+Knurl        a grip band whose ridges are one live circular array, not 28 copied bodies
+```
+
+`Sleeve` is the one that matters most. A solid cylinder drawn over a tube is the single most common modelling
+defect in a kit like this: it reads fine in a silhouette render and shows as a seam through the wall the moment
+anything moves. Every collar, clamp and foot socket in the kit is bored.
+
+Smooth transitions come from `Part.Loft`, which skins a solid through a stack of closed sections and emits a
+real `Loft` step (`FeatureStepKind` 6, `Closed = true`) rather than faking the chamfer with a bevel texture. A
+chamfered housing is four sections: a small one, the full one, the full one again, a small one.
+
+## Checking how the solids sit together
+
+A watertight solid in the right bounding box can still be wrong. `InspectKit.py` tessellates each solid on its
+own and asks four questions about every pair that share space:
+
+```
+FLOATING          nothing within contact tolerance and the part is off the floor
+BURIED            over 93 % of one solid lies inside another — geometry nobody will ever see
+INTERPENETRATING  18-93 % both ways, between different materials — two solids sharing one volume
+DETACHED GROUP    the touch graph has more than one connected component
+```
+
+```
+python3 Automation/StudioKit/InspectKit.py [--only Name] [--contact 0.0015]
+```
+
+Containment is measured from inward-offset face centroids, not vertices. Vertices are the obvious choice and
+the wrong one: a part mounted flush has its whole mating face exactly on its neighbour's surface, where a ray
+cast is a coin toss, and a fixed stride over a lathed ring (four vertices per segment) can land every sample
+on the same face and call the ring 100 % buried. Stepping a face centroid along its own inward normal settles
+both. The exit code is the fault count, so it drops straight into a check.
 
 ## Staying inside what the kernel will accept
 

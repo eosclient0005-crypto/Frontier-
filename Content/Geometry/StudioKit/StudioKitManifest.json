@@ -235,56 +235,58 @@
       "Name": "CinemaCameraBody",
       "Title": "Cinema Camera Body",
       "Department": "Camera",
-      "Description": "Super-35 cine camera \u00b7 PL mount zoom \u00b7 15 mm LWS rods \u00b7 matte box \u00b7 follow focus \u00b7 EVF \u00b7 V-mount battery",
-      "Summary": "Hero camera: body, lens train, matte box, follow focus, top handle, viewfinder and power.",
+      "Description": "Super-35 cine camera \u00b7 PL mount zoom \u00b7 15 mm LWS rod train \u00b7 swing-away matte box \u00b7 follow focus \u00b7 EVF",
+      "Summary": "Hero camera: cast body, lens train, matte box, follow focus, viewfinder and V-mount power.",
       "Notes": [
-        "Lens axis sits 94 mm above the base plate; the 15 mm rods are on the ARRI LWS centre line."
+        "Lens axis sits 100 mm above the dovetail; the 15 mm rods are on 60 mm centres, 63 mm below it.",
+        "Camera.LensReach drives the four lens rings together and the follow-focus pinion stays meshed.",
+        "Matte box, French flag, side flags and viewfinder all articulate on clevis-and-pin joints."
       ],
       "Document": "Content/SolidArc/StudioKit/CinemaCameraBody.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CinemaCameraBody.glb",
       "Wavefront": "Content/Geometry/StudioKit/CinemaCameraBody.obj",
-      "Bodies": 55,
-      "Steps": 110,
-      "Modifiers": 6,
+      "Bodies": 122,
+      "Steps": 286,
+      "Modifiers": 16,
       "Parameters": [
         {
           "Name": "Camera.BodyLength",
-          "Value": 0.262,
-          "Low": 0.2,
-          "High": 0.34,
-          "Description": "body length along the optical axis"
+          "Value": 0.196,
+          "Low": 0.15,
+          "High": 0.28,
+          "Description": "shell length along the optical axis"
         },
         {
           "Name": "Camera.LensReach",
-          "Value": 0.288,
-          "Low": 0.18,
-          "High": 0.42,
+          "Value": 0.246,
+          "Low": 0.16,
+          "High": 0.4,
           "Description": "mount flange to front element"
         },
         {
           "Name": "Camera.RodLength",
-          "Value": 0.54,
-          "Low": 0.3,
-          "High": 0.8,
+          "Value": 0.44,
+          "Low": 0.24,
+          "High": 0.7,
           "Description": "15 mm LWS rod length"
         }
       ],
-      "Triangles": 17600,
-      "Vertices": 13622,
+      "Triangles": 39008,
+      "Vertices": 37062,
       "Extent": [
-        839.2,
-        287.6,
-        240.5
+        828.7,
+        274.9,
+        266.0
       ],
       "Minimum": [
-        -0.209,
-        -0.1367,
+        -0.2662,
+        -0.1511,
         0.0
       ],
       "Maximum": [
-        0.6302,
-        0.1509,
-        0.2405
+        0.5625,
+        0.1238,
+        0.266
       ]
     },
     {
@@ -299,8 +301,8 @@
       "Document": "Content/SolidArc/StudioKit/CameraTripod.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CameraTripod.glb",
       "Wavefront": "Content/Geometry/StudioKit/CameraTripod.obj",
-      "Bodies": 87,
-      "Steps": 174,
+      "Bodies": 93,
+      "Steps": 189,
       "Modifiers": 2,
       "Parameters": [
         {
@@ -325,21 +327,21 @@
           "Description": "upper leg stage radius"
         }
       ],
-      "Triangles": 20676,
-      "Vertices": 14262,
+      "Triangles": 21782,
+      "Vertices": 15528,
       "Extent": [
-        1013.9,
-        883.4,
+        1021.1,
+        891.1,
         1412.0
       ],
       "Minimum": [
-        -0.5069,
-        -0.3014,
+        -0.5105,
+        -0.3056,
         0.0
       ],
       "Maximum": [
-        0.5069,
-        0.582,
+        0.5105,
+        0.5856,
         1.412
       ]
     },
@@ -355,8 +357,8 @@
       "Document": "Content/SolidArc/StudioKit/CameraSliderTrack.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CameraSliderTrack.glb",
       "Wavefront": "Content/Geometry/StudioKit/CameraSliderTrack.obj",
-      "Bodies": 76,
-      "Steps": 152,
+      "Bodies": 77,
+      "Steps": 156,
       "Modifiers": 1,
       "Parameters": [
         {
@@ -381,22 +383,22 @@
           "Description": "carriage position along the track"
         }
       ],
-      "Triangles": 15956,
-      "Vertices": 11180,
+      "Triangles": 16372,
+      "Vertices": 11555,
       "Extent": [
-        2060.0,
+        2050.0,
         288.9,
-        485.5
+        529.3
       ],
       "Minimum": [
-        -1.03,
+        -1.025,
         -0.1857,
         0.0
       ],
       "Maximum": [
-        1.03,
+        1.025,
         0.1032,
-        0.4855
+        0.5293
       ]
     },
     {
@@ -437,8 +439,8 @@
           "Description": "beam tilt below horizontal (degrees)"
         }
       ],
-      "Triangles": 20100,
-      "Vertices": 14660,
+      "Triangles": 22204,
+      "Vertices": 16032,
       "Extent": [
         784.8,
         958.0,
@@ -467,8 +469,8 @@
       "Document": "Content/SolidArc/StudioKit/ParabolicSoftbox.solidarc",
       "Mesh": "Content/Geometry/StudioKit/ParabolicSoftbox.glb",
       "Wavefront": "Content/Geometry/StudioKit/ParabolicSoftbox.obj",
-      "Bodies": 91,
-      "Steps": 182,
+      "Bodies": 92,
+      "Steps": 184,
       "Modifiers": 2,
       "Parameters": [
         {
@@ -500,8 +502,8 @@
           "Description": "support rod count"
         }
       ],
-      "Triangles": 19296,
-      "Vertices": 14490,
+      "Triangles": 19716,
+      "Vertices": 14904,
       "Extent": [
         1040.0,
         1324.0,
@@ -556,8 +558,8 @@
           "Description": "egg-crate depth"
         }
       ],
-      "Triangles": 14612,
-      "Vertices": 11166,
+      "Triangles": 14988,
+      "Vertices": 11532,
       "Extent": [
         692.9,
         794.2,
@@ -586,8 +588,8 @@
       "Document": "Content/SolidArc/StudioKit/CenturyStand.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CenturyStand.glb",
       "Wavefront": "Content/Geometry/StudioKit/CenturyStand.obj",
-      "Bodies": 53,
-      "Steps": 106,
+      "Bodies": 54,
+      "Steps": 108,
       "Modifiers": 0,
       "Parameters": [
         {
@@ -605,8 +607,8 @@
           "Description": "gobo arm length"
         }
       ],
-      "Triangles": 13916,
-      "Vertices": 8443,
+      "Triangles": 13984,
+      "Vertices": 8515,
       "Extent": [
         1499.5,
         745.9,
@@ -635,8 +637,8 @@
       "Document": "Content/SolidArc/StudioKit/RoundReflector.solidarc",
       "Mesh": "Content/Geometry/StudioKit/RoundReflector.glb",
       "Wavefront": "Content/Geometry/StudioKit/RoundReflector.obj",
-      "Bodies": 50,
-      "Steps": 100,
+      "Bodies": 52,
+      "Steps": 104,
       "Modifiers": 0,
       "Parameters": [
         {
@@ -661,8 +663,8 @@
           "Description": "bow depth at the centre"
         }
       ],
-      "Triangles": 10732,
-      "Vertices": 7158,
+      "Triangles": 11416,
+      "Vertices": 7836,
       "Extent": [
         662.9,
         1138.0,
@@ -710,21 +712,21 @@
           "Description": "frame height (36 inch)"
         }
       ],
-      "Triangles": 968,
-      "Vertices": 991,
+      "Triangles": 1152,
+      "Vertices": 1173,
       "Extent": [
         628.5,
-        32.0,
+        31.7,
         1107.0
       ],
       "Minimum": [
         -0.3175,
-        -0.016,
+        -0.0158,
         0.0
       ],
       "Maximum": [
         0.311,
-        0.016,
+        0.0158,
         1.107
       ]
     },

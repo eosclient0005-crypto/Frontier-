@@ -147,7 +147,7 @@ KindLabel = 'Extrude'
 Label = 'Extrude#4'
 Caption = 'Castor1.Fork'
 Profile = 'Sketch#3'
-Extent = { Literal = 0.052 }
+Extent = { Literal = 0.059 }
 Combination = 4
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
@@ -347,7 +347,7 @@ KindLabel = 'Extrude'
 Label = 'Extrude#14'
 Caption = 'Castor2.Fork'
 Profile = 'Sketch#13'
-Extent = { Literal = 0.052 }
+Extent = { Literal = 0.059 }
 Combination = 4
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
@@ -547,7 +547,7 @@ KindLabel = 'Extrude'
 Label = 'Extrude#24'
 Caption = 'Castor3.Fork'
 Profile = 'Sketch#23'
-Extent = { Literal = 0.052 }
+Extent = { Literal = 0.059 }
 Combination = 4
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
@@ -747,7 +747,7 @@ KindLabel = 'Extrude'
 Label = 'Extrude#34'
 Caption = 'Castor4.Fork'
 Profile = 'Sketch#33'
-Extent = { Literal = 0.052 }
+Extent = { Literal = 0.059 }
 Combination = 4
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }

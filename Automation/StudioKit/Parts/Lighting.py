@@ -44,9 +44,12 @@ def BuildFresnelSpotLight():
     Head = BeamFrame((0.0, 0.0, Axis), Tilt)
 
     #-- Housing ---------------------------------------------------------------------------------------------------------
+    # Open at the lens: a lathe that closes across the axis entombs the lamp inside solid metal.
     Kit.Revolve('Head.Housing', 'AnodizedBlack', Head, RoundedLathe([
-        (0.0, -0.250), (Radius * 0.52, -0.250), (Radius * 0.74, -0.190), (Radius * 0.96, -0.090),
-        (Radius + 0.014, -0.020), (Radius + 0.014, 0.014), (0.0, 0.014)], 0.012, Skip=(0, 6)), 48)
+        (Radius * 0.30, -0.250), (Radius * 0.52, -0.250), (Radius * 0.74, -0.190), (Radius * 0.96, -0.090),
+        (Radius + 0.014, -0.020), (Radius + 0.014, 0.014), (Radius - 0.002, 0.014),
+        (Radius * 0.92, -0.086), (Radius * 0.70, -0.184), (Radius * 0.48, -0.242),
+        (Radius * 0.30, -0.242)], 0.010, Skip=(0, 6, 10)), 48)
     Kit.Revolve('Head.FrontRing', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.010)), Head.ZAxis),
                 Lathe([(Radius - 0.004, 0.0), (Radius + 0.019, 0.0), (Radius + 0.019, 0.018),
                        (Radius - 0.004, 0.018)]), 48)
@@ -74,9 +77,10 @@ def BuildFresnelSpotLight():
                 RoundCorners([(-0.062, -0.052), (0.062, -0.052), (0.062, 0.052), (-0.062, 0.052)], 0.014),
                 Radius * 0.72 + 0.062, Start=Radius * 0.40)
     Vent = Kit.Block('Head.Vent', 'MattPlastic',
-                     FrameAt((Chimney.Origin[0] - 0.040, Chimney.Origin[1], Chimney.Origin[2] + Radius * 0.72 + 0.040),
-                             (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), 0.018, 0.084, 0.004)
-    Kit.Linear(Vent, 5, (1.0, 0.0, 0.0), 0.020)
+                     FrameAt((Chimney.Origin[0], Chimney.Origin[1] + 0.052,
+                              Chimney.Origin[2] + Radius * 0.72 - 0.014),
+                             (0.0, 1.0, 0.0), (1.0, 0.0, 0.0)), 0.084, 0.009, 0.004)
+    Kit.Linear(Vent, 5, (0.0, 0.0, 1.0), 0.014)
 
     #-- Barn doors, yoke, controls --------------------------------------------------------------------------------------
     BarnDoors(Kit, 'BarnDoors', Head.Place((0.0, 0.0, 0.028)), Radius + 0.019, Head.ZAxis, 'MattPlastic',
@@ -90,9 +94,9 @@ def BuildFresnelSpotLight():
                 FrameAt(Head.Place((Radius * 0.40, 0.0, -0.236)), Head.XAxis, (0.0, 0.0, 1.0)),
                 PolygonLoop([(-0.012, -0.070), (0.012, -0.070), (0.012, 0.070), (-0.012, 0.070)]), 0.0016)
     Kit.Revolve('Head.CableGland', 'MattPlastic',
-                FrameAt(Head.Place((0.0, -Radius * 0.44, -0.236)), (0.0, -1.0, 0.0)),
+                FrameAt(Head.Place((0.0, -Radius * 0.56, -0.236)), (0.0, -1.0, 0.0)),
                 Lathe([(0.0, 0.0), (0.016, 0.0), (0.016, 0.022), (0.011, 0.034), (0.0, 0.034)]), 18)
-    PowerCable(Kit, 'Head.MainsTail', Head.Place((0.0, -Radius * 0.44 - 0.034, -0.236)),
+    PowerCable(Kit, 'Head.MainsTail', Head.Place((0.0, -Radius * 0.56 - 0.034, -0.236)),
                (0.0, -0.360, 0.012), 0.30, 0.0070)
     PowerCable(Kit, 'Stand.CableWrap', (0.0, -0.360, 0.012), (0.420, -0.520, 0.008), 0.02, 0.0070)
 
@@ -167,7 +171,8 @@ def BuildParabolicSoftbox():
 
     #-- Yoke and controls -----------------------------------------------------------------------------------------------
     Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 0.230, 0.112, 'AnodizedBlack', 0.010, 0.034)
-    Knob(Kit, 'Head.DimmerKnob', Head.Place((0.050, -0.058, -0.150)), 0.020, 0.016, Head.YAxis, 'AnodizedBlack', 10)
+    Knob(Kit, 'Head.DimmerKnob', Head.Place((0.040, -0.078, -0.150)), 0.020, 0.016,
+     tuple(-Value for Value in Head.YAxis), 'AnodizedBlack', 10, Stem=0.008)
     Kit.Block('Head.Display', 'ScreenPanel',
               FrameAt(Head.Place((0.0, -0.072, -0.100)), Head.YAxis, Head.ZAxis), 0.052, 0.026, 0.003)
     PowerCable(Kit, 'Head.MainsTail', Head.Place((0.0, 0.0, -0.228)), (-0.260, -0.300, 0.010), 0.24, 0.0068)
@@ -235,8 +240,10 @@ def BuildLedPanelLight():
                 RoundCorners([(-0.078, -0.052), (0.078, -0.052), (0.078, 0.052), (-0.078, 0.052)], 0.010), 0.042)
     Kit.Block('Control.Display', 'ScreenPanel',
               FrameAt(Back.Place((-0.040, 0.0, 0.042)), Back.ZAxis, Back.XAxis), 0.048, 0.024, 0.003)
-    Knob(Kit, 'Control.Intensity', Back.Place((0.034, -0.024, 0.042)), 0.017, 0.015, Back.ZAxis, 'AnodizedBlack', 10)
-    Knob(Kit, 'Control.Temperature', Back.Place((0.034, 0.024, 0.042)), 0.017, 0.015, Back.ZAxis, 'AnodizedBlack', 10)
+    Knob(Kit, 'Control.Intensity', Back.Place((0.062, -0.028, 0.042)), 0.015, 0.015, Back.ZAxis,
+         'AnodizedBlack', 10)
+    Knob(Kit, 'Control.Temperature', Back.Place((0.062, 0.028, 0.042)), 0.015, 0.015, Back.ZAxis,
+         'AnodizedBlack', 10)
     Kit.Profile('Control.BatteryPlate', 'MattPlastic',
                 FrameAt(Back.Place((-0.004, 0.0, 0.044)), Back.ZAxis),
                 RoundCorners([(-0.050, -0.044), (0.050, -0.044), (0.050, 0.044), (-0.050, 0.044)], 0.008), 0.058)

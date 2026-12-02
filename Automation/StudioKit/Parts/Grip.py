@@ -9,7 +9,7 @@ import math
 from Assembly import Part
 from Geometry import ArcTo, FloorFrame, Frame, FrameAt, LineTo, Normalize, PolygonLoop, RoundCorners
 from Parts.Common import (
-    Castor, GripHead, Knob, Lathe, LevellingFoot, PowerCable, RoundedLathe, ThumbScrew,
+    Castor, GripHead, Knob, Lathe, LevellingFoot, PowerCable, RoundedLathe, Sleeve, ThumbScrew,
 )
 
 
@@ -58,10 +58,12 @@ def BuildCenturyStand():
         [(0.0, 0.0), (0.025, 0.0), (0.025, 0.030), (0.0, 0.030)], 0.004, Skip=(0, 3)), 20)
 
     #-- Grip heads and gobo arm -----------------------------------------------------------------------------------------
-    GripHead(Kit, 'Head.Top', (0.0, 0.0, Height), (0.0, 1.0, 0.0), 0.034)
+    GripHead(Kit, 'Head.Top', (0.0, 0.0, Height), (0.0, 1.0, 0.0), 0.034, Stem=0.030,
+         StemAxis=(0.0, 0.0, -1.0), StemRadius=0.0160)
     ArmHeight = Height
+    #-- the arm starts inside the grip head's knuckle, the way it is really clamped through it ------------------
     Kit.Cylinder('Arm.Shaft', 'PolishedChrome',
-                 FrameAt((0.040, 0.0, ArmHeight), (1.0, 0.0, 0.0)), 0.0125, ArmReach, Segments=20)
+                 FrameAt((0.026, 0.0, ArmHeight), (1.0, 0.0, 0.0)), 0.0125, ArmReach + 0.014, Segments=20)
     Kit.Revolve('Arm.EndStop', 'AnodizedBlack',
                 FrameAt((0.040 + Reach, 0.0, ArmHeight), (1.0, 0.0, 0.0)),
                 Lathe([(0.0, 0.0), (0.018, 0.0), (0.018, 0.012), (0.0, 0.012)]), 18)
@@ -102,9 +104,12 @@ def BuildRoundReflector():
     LightStand(Kit, 'Stand', (0.0, 0.0, 0.0), Axis - 0.060, 3, 0.420, 2, 0.019)
 
     #-- Holder ----------------------------------------------------------------------------------------------------------
+    #-- the holder drops onto the stand spigot through a bored socket, instead of hovering 30 mm over it --------
+    Sleeve(Kit, 'Holder.Socket', (0.0, 0.0, Axis - 0.070), (0.0, 0.0, 1.0), 0.0085, 0.016, 0.052, 'AnodizedBlack')
     Kit.Revolve('Holder.Knuckle', 'AnodizedBlack', FrameAt((0.0, 0.0, Axis), (0.0, 1.0, 0.0)),
                 RoundedLathe([(0.0, -0.014), (0.030, -0.014), (0.030, 0.014), (0.0, 0.014)], 0.005, Skip=(0, 3)), 24)
-    Knob(Kit, 'Holder.Lock', (0.0, 0.030, Axis), 0.017, 0.013, (0.0, 1.0, 0.0), 'AnodizedBlack', 10)
+    Knob(Kit, 'Holder.Lock', (0.0, 0.030, Axis), 0.017, 0.013, (0.0, 1.0, 0.0), 'AnodizedBlack', 10,
+         Stem=0.020)
     Kit.Pipe('Holder.Arm', 'BrushedSteel', [
         (0.0, 0.0, Axis + 0.014), (0.040, 0.0, Axis + 0.120), (0.052, 0.0, Axis + 0.210)], 0.0082, 10)
     Kit.Revolve('Holder.Clip', 'MattPlastic', FrameAt((0.052, 0.0, Axis + 0.214), (1.0, 0.0, 0.0)),
@@ -155,8 +160,7 @@ def BuildSolidFlag():
 
     #-- Pin and corner casting ------------------------------------------------------------------------------------------
     Kit.Cylinder('Pin.Shaft', 'BrushedSteel', FloorFrame((0.0, 0.0, 0.0)), 0.0079, Base, Segments=18)
-    Kit.Revolve('Pin.Collar', 'AnodizedBlack', FloorFrame((0.0, 0.0, Base - 0.030)),
-                Lathe([(0.0, 0.0), (0.016, 0.0), (0.016, 0.030), (0.0, 0.030)]), 20)
+    Sleeve(Kit, 'Pin.Collar', (0.0, 0.0, Base - 0.030), (0.0, 0.0, 1.0), 0.0083, 0.016, 0.030, 'AnodizedBlack')
     Kit.Block('Frame.Corner', 'AnodizedBlack', FloorFrame((0.0, 0.0, Base)), 0.044, 0.030, 0.038, 0.006)
 
     #-- Welded frame ----------------------------------------------------------------------------------------------------

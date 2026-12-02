@@ -11,6 +11,7 @@ import math
 StepSketch = 0
 StepExtrude = 1
 StepRevolve = 2
+StepLoft = 6
 StepSpaceCurve = 5
 StepPipe = 15
 
@@ -23,6 +24,7 @@ StepLabels = {
     StepSketch: 'Sketch',
     StepExtrude: 'Extrude',
     StepRevolve: 'Revolve',
+    StepLoft: 'Loft',
     StepSpaceCurve: 'SpaceCurve',
     StepPipe: 'Pipe',
 }
@@ -313,6 +315,16 @@ class Document:
         Entry.Set('Combination', '%d' % Combination)
         Entry.Set('AxisIdentifier', '-1')
         Entry.Set('Angle', Fixed(0.0).Emit())
+        if Target:
+            Entry.Set('Target', Text(Target))
+        return Entry
+
+    def AddLoft(self, SectionLabels, Caption='', Combination=CombinationSeparate, Target=''):
+        """A solid loft: FeatureTree skins the named closed sections and caps the ends (Closed = true)."""
+        Entry = self.AddStep(StepLoft, Caption)
+        Entry.Set('Sections', '[ %s ]' % ', '.join(Text(Label) for Label in SectionLabels))
+        Entry.Set('Closed', 'true')
+        Entry.Set('Combination', '%d' % Combination)
         if Target:
             Entry.Set('Target', Text(Target))
         return Entry
