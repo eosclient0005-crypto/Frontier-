@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+const browser=await chromium.launch({executablePath:process.env.FRONTIER_BROWSER_EXECUTABLE||'/tmp/chromium',args:['--no-sandbox']});
+const page=await browser.newPage({viewport:{width:1440,height:1000},deviceScaleFactor:1});const errors=[];page.on('pageerror',error=>errors.push(error.message));
+try{
+ await page.goto(process.env.PAINT_TOOLS_URL||'http://127.0.0.1:8095/PaintTools.html');await page.evaluate(()=>localStorage.clear());await page.reload();
+ assert(await page.getByRole('heading',{name:'Brush Studio'}).isVisible());
+ const picker=page.getByRole('button',{name:'Choose brush preset'});await picker.click();assert.equal(await picker.getAttribute('aria-expanded'),'true');
+ assert(await page.getByRole('button',{name:'Soft Round preset'}).isVisible());await page.getByRole('button',{name:'Soft Marker preset'}).click();assert.match(await picker.innerText(),/Soft Marker/);assert.equal(await page.getByLabel('Size',{exact:true}).inputValue(),'55');
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.match(await picker.innerText(),/Soft Round/);assert.equal(await page.getByLabel('Size',{exact:true}).inputValue(),'36');
+ await picker.click();await page.getByRole('button',{name:'Studio Round preset'}).click();await page.getByRole('button',{name:'Done',exact:true}).click();await page.reload();assert.match(await page.getByRole('button',{name:'Choose brush preset'}).innerText(),/Studio Round/);assert.equal(await page.getByLabel('Size',{exact:true}).inputValue(),'26');
+ await page.getByRole('button',{name:'Reset',exact:true}).click();await page.getByRole('button',{name:'Done',exact:true}).click();
+
+ assert.equal(await page.locator('#nav button').count(),13);
+ for(const name of ['Taper','Wet mix','Brush dynamics','Colour dynamics','Simulation','Response curves'])assert(await page.getByRole('button',{name,exact:true}).count(),name);
+ assert.equal(await page.getByLabel('Size',{exact:true}).inputValue(),'36');
+ await page.getByLabel('Size',{exact:true}).fill('66');
+ await page.getByRole('button',{name:'Taper',exact:true}).click();await page.getByLabel('Start',{exact:true}).fill('60');await page.getByLabel('Size',{exact:true}).fill('80');
+ await page.getByRole('button',{name:'Wet mix',exact:true}).click();await page.getByLabel('Charge DESIGN',{exact:true}).fill('65');
+ await page.getByRole('button',{name:'Brush dynamics',exact:true}).click();await page.getByLabel('Size jitter',{exact:true}).fill('35');
+ await page.getByRole('button',{name:'Shape',exact:true}).click();await page.getByLabel('Tip shape').selectOption('square');
+ await page.getByRole('button',{name:'Pressure',exact:true}).click();await page.getByRole('switch',{name:'Size responds to pressure'}).click();
+ await page.getByRole('button',{name:'Colour dynamics',exact:true}).click();
+ const swatchColors=()=>page.locator('#colour-samples i').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).backgroundColor));
+ await page.getByLabel('Base ink colour').fill('#dd7755');assert.equal((await page.locator('#ink-value').innerText()).toLowerCase(),'#dd7755');const flat=await swatchColors();assert.equal(new Set(flat).size,1);
+ await page.getByLabel('Hue',{exact:true}).fill('72');const varied=await swatchColors();assert(new Set(varied).size>1,'hue jitter changes colour preview');await page.getByLabel('Brightness',{exact:true}).fill('45');assert.notDeepEqual(await swatchColors(),varied);
+ await page.getByRole('button',{name:'Sage ink'}).click();assert.equal(await page.getByLabel('Base ink colour').inputValue(),'#9fcaab');assert.equal(await page.getByRole('button',{name:'Sage ink'}).getAttribute('aria-pressed'),'true');
+ await page.getByRole('button',{name:'Simulation',exact:true}).click();await page.getByRole('tab',{name:'Wet paint'}).click();await page.getByLabel('Wetness',{exact:true}).fill('55');await page.getByLabel('Bleed',{exact:true}).fill('60');
+ await page.getByRole('button',{name:'Response curves',exact:true}).click();const graph=page.locator('[data-curve="pressureSizeCurve"]');const bounds=await graph.boundingBox();await page.mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height*.25);await page.mouse.down();await page.mouse.up();assert.equal(await page.locator('#pressureSizeCurve').inputValue(),'75');
+ await page.locator('#pressureOpacityCurve').fill('30');
+ const pad=page.getByLabel('Drawing pad',{exact:true}),studio=page.locator('.studio');const expandedWidth=(await studio.boundingBox()).width;await page.getByRole('button',{name:'Hide drawing pad'}).click();await page.waitForFunction(()=>document.querySelector('.studio').getBoundingClientRect().width<=701);assert((await studio.boundingBox()).width<expandedWidth-300,'closing the pad shrinks the whole studio');assert(!(await pad.isVisible()));assert.equal(await page.getByRole('button',{name:'Show drawing pad'}).getAttribute('aria-expanded'),'false');await page.getByRole('button',{name:'Show drawing pad'}).click();assert(await pad.isVisible());
+ await page.getByRole('button',{name:'Done',exact:true}).click();await page.reload();
+ await page.getByRole('button',{name:'Taper',exact:true}).click();assert.equal(await page.getByLabel('Start',{exact:true}).inputValue(),'60');
+ await page.getByRole('button',{name:'Wet mix',exact:true}).click();assert.equal(await page.getByLabel('Charge DESIGN',{exact:true}).inputValue(),'65');
+ await page.getByRole('button',{name:'Brush dynamics',exact:true}).click();assert.equal(await page.getByLabel('Size jitter',{exact:true}).inputValue(),'35');
+ await page.getByRole('button',{name:'Response curves',exact:true}).click();assert.equal(await page.locator('#pressureSizeCurve').inputValue(),'75');assert.equal(await page.locator('#pressureOpacityCurve').inputValue(),'30');
+ await page.getByRole('button',{name:'Colour dynamics',exact:true}).click();assert.equal(await page.getByLabel('Hue',{exact:true}).inputValue(),'72');
+ await page.getByRole('button',{name:'Simulation',exact:true}).click();assert.equal(await page.getByRole('tab',{name:'Wet paint'}).getAttribute('aria-selected'),'true');assert.equal(await page.getByLabel('Bleed',{exact:true}).inputValue(),'60');
+ await page.getByRole('button',{name:'Shape',exact:true}).click();assert.equal(await page.getByLabel('Tip shape').inputValue(),'square');
+ await page.getByRole('button',{name:'Stroke path',exact:true}).click();assert.equal(await page.getByLabel('Size',{exact:true}).inputValue(),'66');
+ await page.getByLabel('Size',{exact:true}).fill('12');await page.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(await page.getByLabel('Size',{exact:true}).inputValue(),'66');
+ const canvas=page.getByLabel('Brush drawing pad'), bytes=()=>canvas.evaluate(c=>c.toDataURL());
+ await page.getByRole('button',{name:'Taper',exact:true}).click();
+ await page.getByRole('button',{name:'Clear drawing pad'}).click();const blank=await bytes();const box=await canvas.boundingBox();const draw=async()=>{await page.mouse.move(box.x+100,box.y+100);await page.mouse.down();await page.mouse.move(box.x+250,box.y+200,{steps:15});await page.mouse.up()};await draw();const tapered=await bytes();assert.notEqual(tapered,blank);await page.getByRole('button',{name:'Undo last stroke'}).click();assert.equal(await bytes(),blank);
+ await page.getByLabel('Start',{exact:true}).fill('0');await page.getByLabel('Size',{exact:true}).fill('0');await draw();assert.notEqual(await bytes(),tapered,'taper changes new strokes');
+ await page.getByRole('button',{name:'Hide drawing pad'}).click();await page.waitForFunction(()=>document.querySelector('.studio').getBoundingClientRect().width<=701);await page.getByRole('button',{name:'Show drawing pad'}).click();await page.waitForFunction(()=>document.querySelector('.studio').getBoundingClientRect().width>=1319);assert.notEqual(await bytes(),blank,'drawing remains when pad is reopened');
+
+ await page.reload();if(process.env.FRONTIER_PROOF_FOLDER) await page.screenshot({path:process.env.FRONTIER_PROOF_FOLDER+'/paint-tools-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});if(process.env.FRONTIER_PROOF_FOLDER) await page.screenshot({path:process.env.FRONTIER_PROOF_FOLDER+'/paint-tools-mobile.png',fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'no mobile horizontal overflow');assert(await page.getByRole('button',{name:'Choose brush preset'}).isVisible());await page.getByRole('button',{name:'Choose brush preset'}).click();assert(await page.getByRole('button',{name:'Studio Round preset'}).isVisible());await page.getByRole('button',{name:'Choose brush preset'}).click();const mobile=await page.getByLabel('Size',{exact:true}).boundingBox();assert(mobile.x+mobile.width<=390, 'mobile settings remain fully visible');const padBox=await canvas.boundingBox();assert(padBox.x+padBox.width<=390, 'mobile drawing pad remains fully visible');
+ assert.deepEqual(errors,[]);console.log('PASS: visual presets, live colour preview, rich settings, compact studio, persistence, drawing and mobile layout.');
+}finally{await browser.close()}

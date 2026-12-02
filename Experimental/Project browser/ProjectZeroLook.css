@@ -90,6 +90,14 @@ select, .theme-control select { background-color:var(--pz-input); border-color:#
 .nav.active > .icon { color:var(--text); background:#ffffff12; }
 .rail-bottom { color:var(--muted); }
 .rail-bottom > .icon { color:var(--pz-select); }
+/* A drawn arrow beside the browse label, aligned to the text baseline instead of a raised ↗ glyph. */
+.rail-bottom .text-button { display:inline-flex; align-items:center; gap:7px; }
+.rail-bottom .text-button .icon { width:13px; height:13px; stroke-width:1.7; color:var(--pz-select); }
+.rail-bottom .text-button:hover .icon { color:var(--text); }
+/* Tools in the reader footer (page arrows, zoom) are drawn icons on one optical size. */
+.viewer-toolbar .icon-button .icon { width:15px; height:15px; stroke-width:1.8; }
+.viewer-toolbar .icon-button#Previous .icon,
+.viewer-toolbar .icon-button#Next .icon { width:16px; height:16px; stroke-width:2; }
 
 /*------------------------------------------------------------------------------------------------------------------------
                                                      LIBRARY CARDS
@@ -157,21 +165,6 @@ select, .theme-control select { background-color:var(--pz-input); border-color:#
 .ow-hero[data-application-shown=solidarc] > .icon { color:#9fd0ff; }
 .ow-hero b { font-size:16px; font-weight:500; color:var(--text); }
 .ow-hero small { font-size:10px; color:var(--muted); }
-.ow-choices { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
-.ow-choices button { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; min-width:0; padding:10px 6px 9px; border:0;
-    border-radius:12px; background:var(--pz-tile); box-shadow:inset 0 0 0 1px var(--pz-tile-edge); color:#a9adb3; font-size:11px; white-space:nowrap; }
-:root[data-theme=light] .ow-choices button { color:var(--muted); }
-.ow-choices button > b { position:absolute; left:8px; top:6px; font:700 9px ui-monospace,monospace; color:#ffffff60; }
-:root[data-theme=light] .ow-choices button > b { color:var(--faint); }
-.ow-choices button .icon { width:22px; height:22px; }
-.ow-choices button small { font-size:9px; color:var(--muted); }
-.ow-choices button.on { background:#ffffff10; box-shadow:inset 0 0 0 1px #f2f2f2a0; color:var(--text); }
-:root[data-theme=light] .ow-choices button.on { background:#fff; box-shadow:inset 0 0 0 1.5px var(--text); }
-.ow-choices button.on > b { color:#ff3b30; }
-.ow-choices.compact { margin-top:0; gap:5px; }
-.ow-choices.compact button { flex-direction:row; justify-content:center; gap:6px; padding:7px 6px 7px 16px; font-size:10px; }
-.ow-choices.compact button .icon { width:14px; height:14px; }
-.ow-choices.compact button > b { top:50%; transform:translateY(-50%); left:7px; }
 .ow-launch { width:100%; margin-top:12px; padding:10px 14px; font-size:11px; }
 .ow-launch .icon { width:15px; height:15px; }
 .ow-app-list { display:grid; gap:8px; }
@@ -190,14 +183,6 @@ select, .theme-control select { background-color:var(--pz-input); border-color:#
 /*------------------------------------------------------------------------------------------------------------------------
                                                      READER
 ------------------------------------------------------------------------------------------------------------------------*/
-.open-app-switch { display:inline-flex; gap:2px; padding:3px; border-radius:999px; background:var(--pz-input); box-shadow:inset 0 0 0 1px #ffffff0d; }
-.open-app-switch:empty { display:none; }
-.open-app-switch button { display:inline-flex; align-items:center; gap:6px; height:26px; min-height:0; padding:0 11px 0 8px; border:0; border-radius:999px;
-    background:transparent; color:#9a9ea5; font-size:10.5px; }
-.open-app-switch button .icon { width:14px; height:14px; }
-.open-app-switch button[aria-checked=true] { background:var(--pz-pill-open); color:var(--text); box-shadow:inset 0 0 0 1px #ffffff14,0 1px 2px #0006; }
-.open-app-switch button[aria-checked=true][data-application=frontier] .icon { color:#ffcf8a; }
-.open-app-switch button[aria-checked=true][data-application=solidarc] .icon { color:#9fd0ff; }
 .preview-thumb > .rendered-thumbnail { border-radius:14px; padding:3px; background:var(--card); }
 .preview-thumb > .rendered-thumbnail img { border-radius:11px; }
 .preview-thumb[aria-current=true] > .rendered-thumbnail { border-color:var(--pz-select); }
@@ -235,8 +220,8 @@ dialog { border-radius:24px; border:1px solid var(--pz-card-edge); background:va
 /*------------------------------------------------------------------------------------------------------------------------
                                                      NARROW SCREENS
 ------------------------------------------------------------------------------------------------------------------------*/
-@media (max-width:1250px) { .open-app-switch button { font-size:0; gap:0; padding:0 8px; } .library-viewer-header h1:after { display:none; } }
-@media (max-width:1100px) { .open-app-switch { display:none; } .card-open button { font-size:9.5px; padding:0 6px; } }
+@media (max-width:1250px) { .library-viewer-header h1:after { display:none; } }
+@media (max-width:1100px) { .card-open button { font-size:9.5px; padding:0 6px; } }
 @media (max-width:700px) {
     .pz-tally { grid-template-columns:1fr; }
     .pz-tally-tile { min-height:60px; }
@@ -255,3 +240,18 @@ dialog { border-radius:24px; border:1px solid var(--pz-card-edge); background:va
     .inspector-pane-header .inspector-tabs button:before { display:none; }
 }
 @media (max-width:700px) { .inspector-pane-header .inspector-tabs { gap:0; padding:2px; } .inspector-pane-header .inspector-tabs button { padding:0 5px; height:22px; } }
+
+/*------------------------------------------------------------------------------------------------------------------------
+                                                     FORMAT BINDING (FIXED OWNER)
+------------------------------------------------------------------------------------------------------------------------*/
+/* The extension decides which editor opens the file, so the cards report the owner instead of offering a switch. */
+.ow-binding { margin:10px 2px 0; font-size:10px; line-height:1.55; color:var(--muted); }
+.ow-binding b { color:var(--text); font-weight:500; }
+.ow-binding[data-owner=frontier] b { color:#ffcf8a; }
+.ow-binding[data-owner=solidarc] b { color:#9fd0ff; }
+.ow-owner { display:inline-flex; align-items:center; gap:5px; margin-left:auto; padding:3px 8px 3px 6px; border-radius:999px; background:var(--pz-input); font-size:10px; color:var(--text); }
+.ow-owner .icon { width:13px; height:13px; }
+.ow-owner[data-owner=frontier] .icon { color:#ffcf8a; }
+.ow-owner[data-owner=solidarc] .icon { color:#9fd0ff; }
+.ow-note { margin:10px 0 0; padding-top:9px; border-top:1px solid var(--line); font-size:9.5px; line-height:1.55; color:var(--faint); }
+.ow-format { grid-template-columns:minmax(0,1fr) auto; align-items:center; }

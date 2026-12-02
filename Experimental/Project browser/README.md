@@ -11,16 +11,24 @@ python3 -m http.server 8770 --bind 0.0.0.0 --directory 'Experimental/Project bro
 
 ## Implemented interactions
 
-- **Default Project only** (Project Zero specification §14). The six sample files were removed. **+ New Project** adds a blank scene for the
-  session.
-- **Open with Frontier or SolidArc.** Every card has Frontier / SolidArc buttons; the reader header has a Frontier | SolidArc switch beside
-  **Open in …**; the Details inspector has an *Open with* card (hero + A/B tiles). The library inspector sets one default per format
-  (Projects → Frontier, CAD and Geometry → SolidArc), kept under browser-local `frontier.browser.openWith`. Launch is still a hand-off preview.
+- **A sample workspace.** The default project plus five fixture documents, one per format the browser handles: *Harbour lights* (three
+  levels, path-tracer build), *Actuator housing* and *Shaft bracket* (`.assembly`), *Housing study* (`.sketch`) and *Pump volute*
+  (`.geometry`). They exist to exercise the format binding, the thumbnail rules and the paginated pages; nothing is decoded from disk and
+  nothing is written. **+ New Project** still adds a blank scene for the session, and its page shows the image placeholder and the three
+  steps that would fill it.
+- **The file format decides the editor.** `.projectspace` (and `.project`, `.scene`, Markdown documents) open in **Frontier**; `.assembly`,
+  `.sketch` and the geometry/STEP formats open in **SolidArc**. There is no Frontier | SolidArc switch: a card has one **Open in …** button, the reader
+  header shows the same single button, and the Details inspector states the binding in its *Open with* card. A local file is judged by its own
+  extension. The library inspector lists each format with its owning editor and notes that the binding is fixed. Launch is still a hand-off
+  preview.
 - **Project Zero editor look** (`ProjectZeroLook.css`, loaded last, same three-column layout): DM Sans, Outliner-style rows and
   Projects/Starred tallies, Inspector cards, numbered page pills, pill controls.
 - **Studio render**: sky-to-horizon backdrop, sand floor with haze, a warm key light with 2048² soft shadows (5×5 compared taps), sky / sand
-  reflections and hemisphere fill. Surface channels and CAD contours keep their plain black ground. 📝 *Open from disk* and the CAD / Geometry
-  filters are not in the specification and are marked for your keep-or-remove decision.
+  reflections and hemisphere fill. Surface channels and CAD contours keep their plain black ground.
+- **The default scene is a staged machine, not a bare frame.** The project preview builds its own set — a steel base plate with a sage rim
+  and a dark machined deck, a low back wall and two uprights, a rotor of copper windings between steel end plates, bearing blocks, a shaft
+  and a terminal box — then stages a crate and a spare collar on the deck. The earlier specimen is no longer composited into it. Every
+  vertex is checked to be a whole ten-float record before it is uploaded; a stray number shifts every vertex after it and shreds the mesh.
 - Responsive file catalogue with format filters, search, sorting and browser-local stars.
 - Three fixed shared columns for both catalogue and reader: 204 px left, flexible centre, 302 px right on desktop.
 - Each column owns an aligned 64 px header; the global Frontier/design-preview branding header is removed.
@@ -33,13 +41,36 @@ python3 -m http.server 8770 --bind 0.0.0.0 --directory 'Experimental/Project bro
 - Collapse choices carry across catalogue/reader transitions; narrow screens use compact collapsed panels.
 - The working version selector has a pill-shaped trigger.
 - Overview Markdown uses a complete 210:297 A4 sheet, laid out at 794 × 1123 px and fitted to available width/height.
+- **Project details paginates over A4 sheets.** The form is a document, not one endless page: its sections are measured at A4 and packed
+  into 794 × 1123 px sheets, with the heading of any section that runs on repeated as a "continued" heading. Each sheet carries the running
+  head, the file's footer and its own count ("Project details, sheet 2 of 3 · Page 4 of 5"), the rail entry reports the number of sheets,
+  and the page arrows turn sheets (pages 3, 4, 5…) before leaving the form. Sheets are packed by measured height, so a section
+  taller than one sheet is split at a row boundary and its continuation repeats the heading. Sheets print as separate pages. Re-pagination runs on window
+  resize and zoom, and the fields stay editable on whichever sheet holds them.
+- **Project details rows never spill.** Rows use a `minmax()` label column so long IDs and hints ellipsize instead of overflowing, fields
+  wrap inside their row, and once the fitted sheet renders below 640 px the page switches to a one-column layout (labels above their
+  fields, icon above the identity fields).
 - Document zoom/fit and scrolling preserve the complete sheet instead of clipping it to the renderer rectangle.
 - Long imported Markdown remains scrollable; automatic multi-page pagination is not implemented.
 - Project levels; CAD assemblies and numbered sketches; geometry, UV, texture and metadata views.
 - Markdown document preview, local notes and selectable sample version history/header version selector.
 - Reference WebGL2 EON/GGX lighting, four surface channels and orthographic drafting/hidden-edge contours.
 - Small rendered studio scene, reference actuator CAD specimen and extracted housing geometry.
-- Catalogue, preview-strip, detail and history thumbnails come from renderer PNG captures, never illustrative SVGs.
+- **Thumbnails follow the file format, not the page that happens to be open.** A `.assembly` or `.sketch` card, rail page and revision row
+  print **CAD contours** (channel 5, hidden edges on). A `.projectspace` shows its captured thumbnail — the render of its first view, or the
+  project icon once one is set — and any file with no picture at all (a blank project, an undecoded local file, a lost render) shows the
+  **image icon** placeholder instead of an empty or broken frame.
+- **Render settings are part of the project page.** The Render section carries the resolution preset with width/height, the **render engine**
+  (Open PBR Direct, DDGI Raytracing, Surfel GI · High End, Path tracer — the engine's own `WorldRenderEngine` modes), the **shadow algorithm**
+  (Contact PCSS, PCSS + plane filter, PCF, BVH ray query), the window mode, the **frame rate** (a cap from 30 to 240 fps or Unlimited, with
+  V-Sync and dynamic resolution beside it) and the start level. Values are kept per project under `frontier.browser.projectDetails` and
+  reported on the Overview page's Build panel; the browser preview cannot run the engine modes, so they are recorded, never simulated.
+- **The Overview page is a designed cover sheet.** A full-width cover plate carries the project render; the mark, name and counts sit under
+  it; a five-cell facts strip (format, output, renderer, editor, last opened) follows; then Contents with page thumbnails, Files, Build and a
+  dated History timeline. A busier project steps down through two densities so it still prints on one A4 sheet, and the plate takes the room
+  a short project leaves.
+- **Arrow icons are drawn, not typed.** Page arrows are chevron SVG symbols, pane toggles are chevrons, the browse link and "Edit on page"
+  use the drawn arrow, and zoom uses plus/minus symbols — so nothing falls back to a text glyph with the wrong metrics.
 - Capture thumbnail stores the current orbit/zoom/channel frame in the matching file/view/revision cache.
 - OLED default, Light and Dark palettes based on `Engine/Interface/ThemeStructure.cpp`.
 - Theme selection applies to the catalogue and reader; retained under browser-local `frontier.appearance.theme`.
@@ -50,10 +81,11 @@ python3 -m http.server 8770 --bind 0.0.0.0 --directory 'Experimental/Project bro
 
 - Sample locations, revisions and comments are labelled examples, not real disk projects or collaboration.
 - WebGL-rendered fixtures are actual browser rasterization, not native Vulkan output or decoded project files.
-- Reference renderer mathematics/shaders/actuator geometry are reused from the pinned source HTML. A small studio
-  enclosure is added using its vertex layout/shaders. CAD uses its original contour extraction and depth testing.
-- Sample revision selection changes actual geometry: copper/shaft omission for older assembly/studio samples and
-  smaller housing proportions for geometry samples. These are fixtures, not an on-disk version archive.
+- Reference renderer mathematics/shaders/actuator geometry are reused from the pinned source HTML. CAD uses its original contour
+  extraction and depth testing. The project stage is its own set (plinth, back wall, rotor, bearing blocks), built with the same
+  ten-float vertex layout and shaders.
+- Sample revision selection changes actual geometry: copper/shaft omission for older assembly samples, smaller housing
+  proportions for geometry samples, and an exploded rotor for the project stage. These are fixtures, not an on-disk version archive.
 - Level/assembly buttons currently provide sample camera/orthographic views, not authored native level documents.
 - UV inspection uses generated cylindrical coordinates from actual vertices; it is not an authored UV archive.
 - No-WebGL cases show an explicit unavailable message; no fake image replaces the renderer.
@@ -80,6 +112,17 @@ renderer-produced PNG thumbnails, nonblack studio pixels, exact current-frame/th
 pixel changes and repeatable Current restore, CAD/sketch contours, generated UV, albedo and actual metadata,
 Light theme and 390 px layouts without horizontal overflow. This is real browser/software-renderer execution,
 not native Vulkan, physical GPU or codec validation. Earlier jsdom checks are historical only.
+
+## Checks run with each change
+
+```bash
+LD_LIBRARY_PATH="$PWD/.cache/chromium-runtime/lib" npm --prefix Experimental/ProjectZeroEditor run test:project-browser
+LD_LIBRARY_PATH="$PWD/.cache/chromium-runtime/lib" npm --prefix Experimental/ProjectZeroEditor run test:paint-tools-concept
+```
+
+`CheckProjectBrowser.mjs` asserts the format binding, the format-driven thumbnails (CAD contours, project thumbnail, image-icon
+placeholder), the four Overview sections on a single A4 sheet, the render engine and frame-rate controls, the drawn arrow icons, and
+that every Project details sheet is a full A4 page with nothing spilling past its footer at 1440, 1200, 1000 and 760 px.
 
 ## Aligned-panel correction checks
 

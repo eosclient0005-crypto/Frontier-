@@ -477,6 +477,8 @@ function GeneratePreviewTriangles(Category, Revision)
     for (let Offset = 0; Offset < OriginalTriangles.length; Offset += 30)
     {
         const Surface = OriginalTriangles[Offset + 6];
+        // A project stage is built below from its own parts; the actuator specimen belongs to the part and geometry previews.
+        if (Category === 'project') continue;
         if (Revision >= 1 && Surface === 1) continue;
         if (Revision >= 2 && Surface === 2) continue;
         if (Category === 'geometry' && Surface < 5 && Surface !== 0) continue;
@@ -493,8 +495,12 @@ function GeneratePreviewTriangles(Category, Revision)
     }
     if (Category === 'project')
     {
-        // 📝 A small studio around the inherited actuator specimen, using the same ten-float vertex layout and shaders.
-        function Box(Centre, Span, Surface)
+        // 🧩 The default scene: a machined actuator staged on a chamfered plinth in a shallow studio, not a bare frame around a specimen.
+        // The same ten-float vertex layout and shaders are used, so it lights and shadows exactly like the part previews. Boxes carry the
+        // surface channel (0 housing, 1 copper, 2 steel, 3 graphite) and the assembled view keeps every part in place; a revision peels
+        // the assembly apart by adding the separation vector the vertex shader reads.
+        const Explode = Revision * .55;
+        function Box(Centre, Span, Surface, Separation = [0, 0, 0])
         {
             for (let Axis = 0; Axis < 3; ++Axis) for (const Sign of [-1, 1])
             {
@@ -506,24 +512,77 @@ function GeneratePreviewTriangles(Category, Revision)
                     Point[Bitangent] += Pair[1] * Span[Bitangent] / 2;
                     return Point;
                 });
-                for (const Index of [0, 1, 2, 0, 2, 3]) Sequence.push(...Corners[Index], ...Normal, Surface, 0, 0, 0);
+                for (const Index of [0, 1, 2, 0, 2, 3]) Sequence.push(...Corners[Index], ...Normal, Surface, ...Separation);
             }
         }
-        Box([0,-.2,0], [11,.2,9], 4);
-        for (const X of [-4.8,4.8])
+        // Cylinder along X (the actuator's axis), with an optional bore, so shafts and collars read as turned parts.
+        function Cylinder(Centre, Radius, Bore, Length, Surface, Separation = [0, 0, 0], Segments = 40)
         {
-            Box([X,1.7,-3.8], [.28,3.7,.28], 2);
-            Box([X,1.7,3.8], [.28,3.7,.28], 2);
+            const Ring = Angle => [Math.cos(Angle), Math.sin(Angle)];
+            for (let Segment = 0; Segment < Segments; Segment++)
+            {
+                const A = Segment * Math.PI * 2 / Segments, B = (Segment + 1) * Math.PI * 2 / Segments;
+                const [CA, SA] = Ring(A), [CB, SB] = Ring(B);
+                for (const Sign of [-1, 1])
+                {
+                    if (!Bore) continue;
+                    const Face = [0, 0, 0]; Face[0] = Sign;
+                    Sequence.push(...[Centre[0] + Sign * Length / 2, Centre[1] + CA * Bore, Centre[2] + SA * Bore], ...Face, Surface, ...Separation,
+                                   ...[Centre[0] + Sign * Length / 2, Centre[1] + CB * Bore, Centre[2] + SB * Bore], ...Face, Surface, ...Separation,
+                                   ...[Centre[0] + Sign * Length / 2, Centre[1] + CB * Radius, Centre[2] + SB * Radius], ...Face, Surface, ...Separation);
+                    Sequence.push(...[Centre[0] + Sign * Length / 2, Centre[1] + CA * Bore, Centre[2] + SA * Bore], ...Face, Surface, ...Separation,
+                                   ...[Centre[0] + Sign * Length / 2, Centre[1] + CB * Radius, Centre[2] + SB * Radius], ...Face, Surface, ...Separation,
+                                   ...[Centre[0] + Sign * Length / 2, Centre[1] + CA * Radius, Centre[2] + SA * Radius], ...Face, Surface, ...Separation);
+                }
+                for (const [Radial, Sign] of [[Radius, 1], [Bore, -1]])
+                {
+                    if (!Radial) continue;
+                    const NA = [0, CA * Sign, SA * Sign], NB = [0, CB * Sign, SB * Sign];
+                    Sequence.push(...[Centre[0] - Length / 2, Centre[1] + CA * Radial, Centre[2] + SA * Radial], ...NA, Surface, ...Separation,
+                                   ...[Centre[0] - Length / 2, Centre[1] + CB * Radial, Centre[2] + SB * Radial], ...NB, Surface, ...Separation,
+                                   ...[Centre[0] + Length / 2, Centre[1] + CB * Radial, Centre[2] + SB * Radial], ...NB, Surface, ...Separation);
+                    Sequence.push(...[Centre[0] - Length / 2, Centre[1] + CA * Radial, Centre[2] + SA * Radial], ...NA, Surface, ...Separation,
+                                   ...[Centre[0] + Length / 2, Centre[1] + CB * Radial, Centre[2] + SB * Radial], ...NB, Surface, ...Separation,
+                                   ...[Centre[0] + Length / 2, Centre[1] + CA * Radial, Centre[2] + SA * Radial], ...NA, Surface, ...Separation);
+                }
+            }
         }
-        Box([0,3.5,-3.8], [9.8,.24,.25], 0);
-        Box([0,3.5,3.8], [9.8,.24,.25], 0);
-        for (const X of [-4.8,4.8]) Box([X,3.5,0], [.25,.24,7.8], 0);
-        if (Revision < 2)
+        // The plinth: a wide steel base plate, a dark machined block and a bright top face for the part to sit on.
+        // A bright steel base, a sage rim and a dark machined deck: three values so the part reads against its own stage.
+        Box([0, -.16, 0], [10.4, .3, 7.2], 2);
+        Box([0, .05, 0], [9.4, .12, 6.2], 0);
+        Box([0, .15, 0], [8.6, .1, 5.6], 3);
+        // A low back wall and two uprights: enough depth for the part to sit in front of, and a long soft shadow across the floor.
+        Box([0, 1.5, -4.8], [11.6, 3, .16], 3);
+        for (const X of [-4.5, 4.5]) { Box([X, 1.1, -4.5], [.3, 2.2, .3], 2); Box([X, .3, -4.5], [.56, .6, .56], 0); }
+        Box([0, 2.32, -4.5], [9.3, .26, .3], 0);
+        // The rotor: a dark core with copper windings and steel end plates. Radii are spaced so no two turned surfaces share a
+        // plane — coincident surfaces are what turn a nice model into a z-fighting mess.
+        Cylinder([0, 1.55, 0], .72, .34, 3.3, 3, [0, 0, 0]);
+        for (let Index = 0; Index < 7; Index++)
         {
-            Box([-3.8,.5,-2.2], [1.5,1,1.5], 0);
-            Box([3.7,.35,2.2], [1.6,.7,1.2], 1);
+            const X = -1.26 + Index * .42;
+            Cylinder([X, 1.55, 0], .93, .8, .26, 1, [0, 0, 0]);
+            if (Index < 6) Cylinder([X + .21, 1.55, 0], .8, .74, .1, 3, [0, 0, 0]);
+        }
+        for (const X of [-1.78, 1.78]) Cylinder([X, 1.55, 0], 1.02, .34, .18, 0, [Math.sign(X) * .5 * Explode, 0, 0]);
+        // The shaft, its bearing blocks and the drive key.
+        Cylinder([0, 1.55, 0], .3, 0, 6.4, 2);
+        for (const X of [-2.55, 2.55]) { Box([X, 1.05, 0], [.86, 1, 1.5], 4); Cylinder([X, 1.55, 0], .58, .31, .34, 2); }
+        Box([3.15, 1.55, 0], [.46, .14, .14], 2);
+        // Terminal box and cable entries on top.
+        Box([.55, 2.98, 0], [1.05, .46, .9], 3);
+        Box([.55, 3.26, 0], [1.2, .12, 1.02], 0);
+        for (const X of [.3, .8]) Cylinder([X, 3.4, 0], .14, .05, .26, 2, [0, .18, 0], 18);
+        if (Revision === 0)
+        {
+            // Assembled: a single crate and a coil of spare cable, so the floor is not empty beside the plinth.
+            Box([-3.5, .3, 2.5], [1.5, .6, 1.1], 0, [-1.8, 0, 1.1]);
+            Cylinder([3.4, .5, 2.4], .34, .13, .44, 1, [1.7, 0, 1.0], 24);
         }
     }
+    // Ten floats per vertex is the layout the shaders read; a stray number shifts every vertex after it and shreds the mesh.
+    if (Sequence.length % 30) throw new Error(`Preview geometry is not a whole triangle list (${Sequence.length % 30} stray floats).`);
     return new Float32Array(Sequence);
 }
 
@@ -626,9 +685,13 @@ class ReferencePreview
             this.Contours = null;
         }
         const View = Configuration.View || 0;
-        this.Camera = {Azimuth:[.85,-.65,1.6][View%3],Elevation:Configuration.Category==='project' ? .36 : .3,
-                       Distance:Configuration.Category==='project' ? 17 : 10.5,Target:[0,1.3,0]};
+        this.Camera = {Azimuth:Configuration.Category==='project' ? [.72,-.5,1.42][View%3] : [.85,-.65,1.6][View%3],
+                       Elevation:Configuration.Category==='project' ? .27 : .3,
+                       Distance:Configuration.Category==='project' ? 15.5 : 10.5,
+                       Target:Configuration.Category==='project' ? [0,1.15,0] : [0,1.3,0]};
         if (Configuration.Sketch) this.Camera = {Azimuth:View%2 ? Math.PI/2 : 0,Elevation:0,Distance:10.5,Target:[0,1.65,0]};
+        // A sample file may ask for its own viewing angle, so two fixtures of the same specimen do not read as the same picture.
+        if (Configuration.Camera) this.Camera = {...this.Camera, ...Configuration.Camera};
     }
 
     QueryStatistics()

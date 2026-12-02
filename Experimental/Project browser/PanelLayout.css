@@ -80,7 +80,13 @@ body.right-collapsed { --inspector-width: 44px; }
 .left-pane .pane-header .rail-heading > .icon { display: none; }
 .left-pane .pane-header .rail-heading h2 { font-size: 11px; white-space: nowrap; }
 .left-pane .pane-header .rail-heading > span { margin-left: 3px; }
-.collapse-toggle { flex-shrink: 0; font-size: 22px; color: var(--muted); width: 27px; height: 29px; border: 0; padding: 0; }
+.collapse-toggle {
+    flex-shrink: 0; width: 27px; height: 29px; border: 0; padding: 0;
+    /* The chevron is drawn, not typed: a text glyph sat off-centre inside the button. */
+    display: inline-grid; place-items: center; color: var(--muted); border-radius: 9px;
+}
+.collapse-toggle .icon { width: 15px; height: 15px; stroke-width: 1.9; }
+.collapse-toggle:hover { color: var(--text); background: var(--selected); }
 .library-viewer-header h1 { font-size: 16px; letter-spacing: -.3px; font-weight: 500; margin-right: auto; white-space: nowrap; }
 .library-viewer-header .primary { font-size: 10px; padding: 9px 13px; }
 .library-viewer-header .primary .icon { width: 14px; height: 14px; }
@@ -90,7 +96,7 @@ body.right-collapsed { --inspector-width: 44px; }
 .reader-identity { flex: 1; min-width: 0; gap: 8px; }
 .reader-identity .breadcrumb, .reader-identity .file-tag { display: none; }
 .reader-identity strong { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: none; }
-.reader-actions { gap: 7px; flex-shrink: 0; }
+.reader-actions { gap: 7px; flex-shrink: 0; min-width: 0; }
 .reader-actions .primary { font-size: 10px; padding: 9px 12px; }
 .reader-actions select#RevisionSelect {
     appearance: none;

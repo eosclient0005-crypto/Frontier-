@@ -53,30 +53,15 @@
 .reader-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .reader-actions #StarReader { width: 32px; height: 32px; padding: 7px; border-radius: 10px; }
 
-/* Split button: "Open in Frontier" + ▾ menu holding the Frontier / SolidArc choice. */
-.open-split { position: relative; display: inline-flex; }
-.open-split #OpenEditor { border-radius: 999px 0 0 999px; padding: 8px 12px 8px 15px; font-size: 10.5px; }
-.open-split .open-split-toggle { border-radius: 0 999px 999px 0; padding: 8px 11px 8px 8px; font-size: 10px; margin-left: 1px; }
-.open-menu {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    z-index: 30;
-    display: grid;
-    gap: 8px;
-    min-width: 214px;
-    padding: 10px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    background: var(--panel);
-    box-shadow: 0 18px 40px #0000008c;
-    animation: open-menu-in .16s cubic-bezier(.22, .8, .24, 1);
-}
-.open-menu[hidden] { display: none !important; }
-@keyframes open-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-.open-menu-title { font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--faint); padding: 0 4px; }
-.open-menu .open-app-switch { display: grid !important; grid-template-columns: 1fr 1fr; border-radius: 12px; }
-.open-menu .open-app-switch button { justify-content: center; font-size: 10.5px !important; gap: 6px !important; padding: 0 10px !important; height: 30px; border-radius: 10px; }
+/* One button, one editor: the file format decides which one, so there is nothing to switch. */
+.open-fixed { display: inline-flex; }
+.open-fixed #OpenEditor { display: inline-flex; align-items: center; gap: 7px; width: auto; height: auto; border-radius: 999px; padding: 8px 15px 8px 12px; font-size: 10.5px; white-space: nowrap; max-width: 100%; }
+.open-fixed #OpenEditor .open-verb { font-size: 0; }
+.open-fixed #OpenEditor .open-verb::before { content: 'Open in '; font-size: 10.5px; }
+.open-fixed #OpenEditor .icon { width: 14px; height: 14px; }
+.open-fixed #OpenEditor[data-application=frontier] .icon { color: #ffcf8a; }
+.open-fixed #OpenEditor[data-application=solidarc] .icon { color: #93c9ff; }
+
 
 /*------------------------------------------------------------------------------------------------------------------------
                                                      CENTRE COLUMN · DESK + PAPER SHEET
@@ -89,6 +74,8 @@
     background: var(--desk);
 }
 /* One A4 sheet (794 × 1123 px = 210 × 297 mm), fitted to the desk width with CSS zoom by ConfigurePaperScale(). */
+.paper-stack { display: grid; gap: 22px; justify-items: center; width: 100%; }
+.paper-stack > .paper-page[hidden] { display: none; }
 .paper-page {
     position: relative;
     display: flex;
@@ -144,6 +131,9 @@
 .paper-page.is-document .page-facts { display: none; }
 .paper-page.is-form .page-head { margin-bottom: 30px; }
 .paper-page.is-document .preview-canvas.document-canvas { aspect-ratio: auto; border: 0; background: transparent; padding: 0; overflow: visible; }
+/* A document page fills the sheet: the text column grows, so the overview's cover plate can take the room a short project leaves. */
+.paper-page.is-document:not(.is-form) .preview-canvas.document-canvas { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.paper-page.is-document:not(.is-form) .document-canvas > .overview-doc { flex: 1 1 auto; min-height: 0; }
 .paper-page .document-canvas .document-page {
     width: auto !important;
     max-width: none;
@@ -224,7 +214,8 @@
 .preview-rail .preview-thumb > .mini-page { max-width: 128px; outline: 2px solid transparent; outline-offset: 3px; transition: outline-color .16s, transform .2s; }
 .preview-rail .preview-thumb:hover > .mini-page { transform: translateY(-2px); }
 .preview-rail .preview-thumb[aria-current=true] > .mini-page { outline-color: var(--pz-select); }
-.preview-rail .preview-thumb > span:last-child { display: flex; gap: 7px; align-items: baseline; font-size: 10.5px; color: var(--muted); }
+.preview-rail .preview-thumb > span:last-child { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 7px; align-items: baseline; font-size: 10.5px; color: var(--muted); }
+.preview-rail .preview-thumb > span:last-child b { grid-row: 1; }
 .preview-rail .preview-thumb[aria-current=true] > span:last-child { color: var(--text); }
 .preview-rail .preview-thumb > span:last-child b { font-weight: 500; color: var(--faint); font-size: 9.5px; }
 .preview-rail .crossline { display: none; }
@@ -266,6 +257,10 @@
 .paper-page.is-form .preview-canvas.document-canvas { aspect-ratio: auto; border: 0; background: transparent; padding: 0; overflow: visible; }
 .project-form { color: var(--paper-ink); font-size: 12px; }
 .project-form .form-title h1 { font-size: 30px; font-weight: 400; letter-spacing: -.8px; margin: 0 0 6px; }
+.paper-sheet .project-form { font-size: 12px; }
+/* A sheet packs its blocks by measured height; the gaps are part of the measurement. */
+.paper-sheet .paper-block + .paper-block { margin-top: 6px; }
+.paper-sheet .paper-block.is-head { margin-bottom: 4px; }
 .project-form .form-title p { margin: 0; color: var(--paper-muted); font-size: 11.5px; }
 .project-form .form-saved { display: inline-flex; align-items: center; gap: 7px; margin-top: 10px !important; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--paper-field);
     border: 1px solid var(--paper-rule); font-size: 10px !important; color: var(--paper-muted); }
@@ -274,9 +269,12 @@
 @keyframes saved-pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pz-on, #5bdb87) 70%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }
 .form-heading { display: flex; align-items: center; gap: 12px; margin: 38px 0 6px; padding-bottom: 10px; border-bottom: 1px solid var(--paper-rule); font-size: 15px; font-weight: 500; color: var(--paper-ink); }
 .form-heading span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--paper-rule); font-size: 10px; color: var(--paper-muted); }
-.form-row { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 18px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--paper-rule); min-height: 44px; }
-.form-row > label { color: var(--paper-muted); font-size: 11px; display: grid; gap: 1px; }
-.form-row > label small { color: var(--paper-faint); font-size: 9.5px; }
+.form-row { display: grid; grid-template-columns: minmax(120px, 168px) minmax(0, 1fr); gap: 16px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--paper-rule); min-height: 48px; }
+.form-row > label { color: var(--paper-muted); font-size: 11px; line-height: 1.35; display: grid; gap: 2px; }
+.form-row > label small { color: var(--paper-faint); font-size: 9.5px; line-height: 1.35; }
+/* Taller controls (a textarea, a segmented switch) read better with the label at the top of the row. */
+.form-row:has(textarea) { align-items: start; }
+.form-row:has(textarea) > label { padding-top: 9px; }
 .form-control { min-width: 0; display: flex; align-items: center; }
 .project-form input[type=text], .project-form input[type=password], .project-form input[type=number], .project-form select, .project-form textarea {
     width: 100%;
@@ -302,13 +300,21 @@
 .project-form input::placeholder, .project-form textarea::placeholder { color: var(--paper-faint); }
 .project-form input[readonly] { color: var(--paper-muted); }
 .project-form .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; letter-spacing: .2px; }
-.project-form > .form-row > .form-control > textarea { min-height: 52px; }
-.id-field, .secret-field, .inline-field, .resolution-field { display: flex; align-items: center; gap: 8px; width: 100%; }
-.resolution-field select { flex: 1.4; }
-.resolution-field input { flex: 0 0 82px; text-align: center; }
+.project-form > .form-row > .form-control > textarea { min-height: 62px; }
+.project-form textarea.terms-text { min-height: 150px; }
+.id-field, .secret-field, .inline-field, .resolution-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.id-field > input, .secret-field > input { flex: 1 1 150px; min-width: 0; }
+.id-field .form-link { flex: 0 0 auto; }
+.secret-field { position: relative; }
+.secret-field .form-link { flex: 0 0 auto; }
+.resolution-field select { flex: 2 1 148px; min-width: 0; }
+.resolution-field input { flex: 0 1 82px; min-width: 60px; text-align: center; }
 .resolution-field i { font-style: normal; color: var(--paper-faint); }
-.inline-field select { flex: 1; }
+.inline-field select { flex: 1 1 120px; min-width: 0; }
+.inline-field .form-check { flex: 0 0 auto; }
 .inline-field .port-field { flex: 0 0 96px; text-align: center; }
+/* Long values shrink rather than spilling past the field. */
+.project-form .mono { min-width: 0; text-overflow: ellipsis; }
 .form-link { flex: none; height: 30px; padding: 0 11px; border-radius: 7px; border: 1px solid var(--paper-rule); background: transparent; color: var(--paper-ink); font-size: 10.5px; cursor: pointer; }
 .form-link:hover { background: var(--paper-field); }
 .form-check { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; color: var(--paper-ink); font-size: 12px; white-space: nowrap; }
@@ -319,7 +325,37 @@
 .form-segments { display: inline-flex; padding: 3px; gap: 2px; border-radius: 9px; background: var(--paper-field); border: 1px solid var(--paper-rule); }
 .form-segments button { height: 26px; padding: 0 13px; border: 0; border-radius: 7px; background: transparent; color: var(--paper-muted); font-size: 11px; cursor: pointer; }
 .form-segments button[aria-checked=true] { background: var(--paper-ink); color: var(--paper); }
-.form-identity { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 26px; align-items: start; padding-top: 12px; }
+
+/* Render engine: four named modes, the chosen one inked, its cost printed underneath. */
+.form-row:has(.engine-picker) { align-items: start; }
+.form-row:has(.engine-picker) > label { padding-top: 8px; }
+.engine-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; }
+.engine-picker button {
+    display: flex; align-items: center; justify-content: flex-start; gap: 8px;
+    height: 34px; padding: 0 12px; border: 1px solid var(--paper-rule); border-radius: 9px;
+    background: var(--paper-field); color: var(--paper-muted); font-size: 11px; text-align: left;
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: border-color .15s, background .15s, color .15s;
+}
+.engine-picker button b { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+.engine-picker button::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--paper-faint); transition: background .15s, border-color .15s, box-shadow .15s; }
+.engine-picker button:hover { color: var(--paper-ink); border-color: var(--paper-faint); }
+.engine-picker button[aria-checked=true] { background: color-mix(in srgb, var(--pz-select) 14%, transparent); border-color: color-mix(in srgb, var(--pz-select) 55%, transparent); color: var(--paper-ink); }
+.engine-picker button[aria-checked=true]::before { background: var(--pz-select); border-color: var(--pz-select); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pz-select) 22%, transparent); }
+
+/* Frame rate: cap on the left, the two presentation switches after it. */
+.form-control:has(.framerate-field) { width: 100%; }
+.framerate-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; width: 100%; min-width: 0; }
+.framerate-cap { flex: 1 1 150px; min-width: 0; display: flex; }
+.framerate-cap select { width: 100%; }
+.framerate-field .form-check { font-size: 11.5px; }
+/* Two switches side by side stop the row from wrapping on a narrow sheet. */
+.paper-page.is-tight .engine-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.paper-page.is-tight .framerate-field { gap: 8px 12px; }
+.paper-page.is-tight .framerate-cap { flex: 1 1 100%; }
+.label-stack { display: grid; gap: 1px; }
+
+.form-identity { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 24px; align-items: start; padding: 14px 0 4px; }
 .form-icon { display: grid; gap: 10px; }
 .icon-well { aspect-ratio: 1; border-radius: 22px; overflow: hidden; border: 1px solid var(--paper-rule); background: var(--paper-field); display: grid; place-items: center; }
 .icon-well img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -330,7 +366,7 @@
 .icon-tools small { color: var(--paper-faint); font-size: 9.5px; text-align: center; }
 .form-rows .form-row:last-child { border-bottom: 0; }
 .form-service { margin-top: 14px; border: 1px solid var(--paper-rule); border-radius: 14px; padding: 4px 16px 6px; transition: opacity .2s; }
-.form-service > header { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; }
+.form-service > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; }
 .form-service > header .form-check span { font-size: 13px; font-weight: 500; }
 .form-service > header small { color: var(--paper-faint); font-size: 10px; }
 .form-service-body { border-top: 1px solid var(--paper-rule); }
@@ -354,67 +390,104 @@
 @media (max-width: 700px) {
     .viewer-footer .preview-bottom { display: none; }
     .viewer-footer { grid-template-columns: 1fr; justify-items: center; }
-    .open-split #OpenEditor { font-size: 0; padding: 8px 6px 8px 12px; }
-    .open-split #OpenEditor::before { content: 'Open'; font-size: 10px; }
+    .open-fixed #OpenEditor { width: auto; height: auto; padding: 8px 11px; font-size: 0; gap: 0; }
+    .open-fixed #OpenEditor .open-verb { display: none; }
+    .open-fixed #OpenEditor #OpenEditorLabel { display: none; }
 }
 
 /*------------------------------------------------------------------------------------------------------------------------
                                                      OVERVIEW · PAGE 1 OF OVERVIEW.MD
 ------------------------------------------------------------------------------------------------------------------------*/
-.overview-doc { color: var(--paper-ink); font-size: 12px; line-height: 1.6; }
+/* The overview is the project's cover plate: a full-bleed render with the mark, name and facts laid under it, then contents, build and
+   history as ruled sections. Everything is sized to print on A4 next to the Project details sheets. */
+/* The page is a column: the cover plate takes whatever room the text leaves, so a short project fills its sheet with the render
+   instead of trailing white space. */
+.overview-doc { display: flex; flex-direction: column; color: var(--paper-ink); font-size: 12px; line-height: 1.6; }
 .overview-doc button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
-.ov-cover { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 26px; align-items: center; padding: 4px 0 24px; border-bottom: 1px solid var(--paper-rule); }
-.ov-mark { width: 96px; height: 96px; border-radius: 26px; overflow: hidden; display: grid; place-items: center; background: linear-gradient(145deg, color-mix(in srgb, var(--pz-select) 60%, var(--paper)), color-mix(in srgb, var(--pz-select) 18%, var(--paper)));
-    box-shadow: 0 0 0 1px var(--paper-rule), 0 10px 26px #0000003d; }
+.ov-cover { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; padding: 0 0 16px; }
+/* The cover plate: the project's own render, bled to the text column, with a soft wash so the tag stays legible. */
+.ov-plate { position: relative; display: block; flex: 1 1 auto; min-height: 132px; margin: 0 0 18px; border-radius: 12px; overflow: hidden; background: #101010; border: 1px solid var(--paper-rule); cursor: pointer; }
+.ov-plate .ov-shot, .ov-plate > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.ov-plate .ov-pending { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; height: 100%; color: var(--paper-faint); }
+.ov-plate .ov-pending .icon { width: 30px; height: 30px; stroke-width: 1.3; }
+.ov-plate-wash { position: absolute; inset: auto 0 0; height: 42%; background: linear-gradient(180deg, transparent, #00000059 62%, #0000008c); pointer-events: none; }
+.ov-plate-tag { position: absolute; left: 16px; bottom: 14px; display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 999px;
+    background: #0b0b0bbb; backdrop-filter: blur(8px); box-shadow: inset 0 0 0 1px #ffffff26; color: #ececec; font-size: 8.5px; letter-spacing: 1.3px; text-transform: uppercase; }
+.ov-plate-tag .icon { width: 12px; height: 12px; }
+.ov-plate:hover .ov-shot { transform: scale(1.012); }
+.ov-cover .ov-shot { transition: transform .5s; }
+.ov-cover-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 18px; }
+.ov-mark { width: 62px; height: 62px; border-radius: 17px; overflow: hidden; display: grid; place-items: center;
+    background: linear-gradient(145deg, color-mix(in srgb, var(--pz-select) 62%, var(--paper)), color-mix(in srgb, var(--pz-select) 16%, var(--paper)));
+    box-shadow: 0 0 0 1px var(--paper-rule), 0 8px 20px #0000003d; }
 .ov-mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ov-mark span { font-size: 42px; font-weight: 500; color: #fff; letter-spacing: -1px; }
-.ov-eyebrow { font-size: 9px; letter-spacing: 2.2px; text-transform: uppercase; color: var(--pz-select); }
-.ov-cover h1 { margin: 6px 0 8px; font-size: 38px; font-weight: 400; letter-spacing: -1.2px; line-height: 1.05; color: var(--paper-ink); }
-.ov-lede { margin: 0; max-width: 520px; color: var(--paper-muted); font-size: 13px; line-height: 1.6; }
-.ov-byline { margin: 8px 0 0; font-size: 11px; color: var(--paper-faint); }
-.ov-glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-bottom: 1px solid var(--paper-rule); }
-.ov-glance > div { padding: 16px 0 16px 18px; border-left: 1px solid var(--paper-rule); min-width: 0; }
+.ov-mark span { font-size: 28px; font-weight: 400; color: #fff; letter-spacing: -.5px; }
+.ov-eyebrow { font-size: 8.5px; letter-spacing: 2.1px; text-transform: uppercase; color: var(--pz-select); }
+.ov-cover h1 { margin: 4px 0 0; font-size: 34px; font-weight: 400; letter-spacing: -1.1px; line-height: 1.06; color: var(--paper-ink); }
+.ov-cover-facts { display: flex; align-items: flex-end; gap: 22px; margin: 0; }
+.ov-cover-facts > div { display: grid; gap: 2px; text-align: right; }
+.ov-cover-facts dt { font-size: 8px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--paper-faint); }
+.ov-cover-facts dd { margin: 0; font-size: 17px; letter-spacing: -.4px; color: var(--paper-ink); font-variant-numeric: tabular-nums; }
+.ov-lede { margin: 12px 0 0; max-width: 560px; color: var(--paper-muted); font-size: 12.5px; line-height: 1.62; }
+.ov-byline { margin: 6px 0 0; font-size: 10px; color: var(--paper-faint); }
+/* The facts strip: one line under the cover, each cell with its own hint underneath. */
+.ov-glance { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 4px; border-block: 1px solid var(--paper-rule); }
+.ov-glance > div { padding: 9px 0 9px 16px; border-left: 1px solid var(--paper-rule); min-width: 0; }
 .ov-glance > div:first-child { border-left: 0; padding-left: 0; }
-.ov-glance dt { font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--paper-faint); }
-.ov-glance dd { margin: 4px 0 0; font-size: 17px; letter-spacing: -.3px; color: var(--paper-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ov-hero { margin: 22px 0 0; cursor: pointer; }
-.ov-hero > img, .ov-hero > .ov-pending { display: block; width: 100%; aspect-ratio: 2.7; object-fit: cover; border-radius: 10px; border: 1px solid var(--paper-rule); background: #111; }
-.ov-hero figcaption { margin-top: 9px; font-size: 10.5px; color: var(--paper-muted); }
-.ov-hero figcaption b { color: var(--paper-ink); font-weight: 500; margin-right: 6px; }
-.ov-pending { display: grid !important; place-items: center; color: #ffffff40; }
-.ov-pending .icon { width: 28px; height: 28px; }
-.ov-heading { display: flex; align-items: baseline; gap: 14px; margin: 28px 0 10px; font-size: 16px; font-weight: 400; letter-spacing: -.4px; color: var(--paper-ink); }
-.ov-heading span { font-size: 10px; letter-spacing: 1px; color: var(--pz-select); font-variant-numeric: tabular-nums; }
+.ov-glance dt { font-size: 8px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--paper-faint); }
+.ov-glance dd { margin: 3px 0 1px; font-size: 14px; letter-spacing: -.2px; color: var(--paper-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-glance small { display: block; font-size: 8.5px; color: var(--paper-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-heading { display: flex; align-items: center; gap: 12px; margin: 17px 0 7px; font-size: 14px; font-weight: 400; letter-spacing: -.3px; color: var(--paper-ink); }
+.ov-heading span { font-size: 9px; letter-spacing: 1px; color: var(--pz-select); font-variant-numeric: tabular-nums; }
+.ov-heading i { flex: 1; height: 1px; background: var(--paper-rule); }
 .ov-contents { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--paper-rule); }
 .ov-contents li { border-bottom: 1px solid var(--paper-rule); }
-.ov-contents button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 4px; border-radius: 6px; transition: background .15s; }
+.ov-contents button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 6px 4px; border-radius: 6px; transition: background .15s; }
 .ov-contents button:hover { background: var(--paper-field); }
 .ov-entry { display: grid; min-width: 0; }
-.ov-entry b { font-weight: 500; font-size: 12.5px; }
-.ov-entry small { color: var(--paper-faint); font-size: 10px; }
-.ov-contents i { flex: 1; align-self: flex-end; margin-bottom: 7px; border-bottom: 1px dotted var(--paper-faint); opacity: .7; min-width: 30px; }
-.ov-page { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--paper-ink); min-width: 18px; text-align: right; }
-.ov-thumb { flex: none; width: 44px; height: 28px; border-radius: 5px; overflow: hidden; background: #111; border: 1px solid var(--paper-rule); display: grid; place-items: center; }
+.ov-entry b { font-weight: 400; font-size: 12px; }
+.ov-entry small { color: var(--paper-faint); font-size: 9.5px; }
+.ov-contents i { flex: 1; align-self: flex-end; margin-bottom: 7px; border-bottom: 1px dotted var(--paper-faint); opacity: .55; min-width: 24px; }
+.ov-page { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--paper-ink); min-width: 16px; text-align: right; }
+.ov-thumb { flex: none; width: 46px; height: 30px; border-radius: 5px; overflow: hidden; background: #111; border: 1px solid var(--paper-rule); display: grid; place-items: center; }
 .ov-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ov-thumb .ov-pending .icon { width: 14px; height: 14px; }
 .ov-thumb-page { background: var(--paper-field); color: var(--paper-faint); }
 .ov-thumb-page .icon { width: 13px; height: 13px; }
-.ov-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 34px; }
-.ov-build { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 18px; margin: 0; border-top: 1px solid var(--paper-rule); }
-.ov-build dt, .ov-build dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--paper-rule); }
+.ov-columns { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 30px; }
+.ov-build { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 16px; margin: 0; border-top: 1px solid var(--paper-rule); }
+.ov-build dt, .ov-build dd { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--paper-rule); font-size: 11px; }
 .ov-build dt { color: var(--paper-muted); }
 .ov-build dd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-build .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 11px; }
-.ov-state { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 10px; background: var(--paper-field); border: 1px solid var(--paper-rule); color: var(--paper-muted); }
+.ov-build .mono { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 10px; }
+.ov-state { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 9.5px; background: var(--paper-field); border: 1px solid var(--paper-rule); color: var(--paper-muted); }
 .ov-state.on { color: var(--pz-on, #5bdb87); border-color: color-mix(in srgb, var(--pz-on, #5bdb87) 40%, transparent); }
-.ov-link { margin-top: 12px; font-size: 11px !important; color: var(--pz-select) !important; }
+.ov-link { display: inline-flex; align-items: center; gap: 7px; margin-top: 11px; font-size: 10.5px !important; color: var(--pz-select) !important; }
+.ov-link .icon { width: 13px; height: 13px; stroke-width: 1.8; transition: transform .18s; }
+.ov-link:hover .icon { transform: translateX(3px); }
 .ov-link:hover { text-decoration: underline; }
-.ov-history { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0; border-top: 1px solid var(--paper-rule); }
-.ov-history li { position: relative; display: grid; gap: 1px; padding: 18px 26px 0 0; min-width: 120px; color: var(--paper-muted); font-size: 11px; }
-.ov-history li::before { content: ''; position: absolute; left: 9px; right: 0; top: -1px; border-top: 1px solid var(--paper-rule); }
+/* History as a ruled rail of dated steps, the current revision inked. */
+/* History as a timeline rule with dated steps hung under it; the current revision's step is inked. */
+.ov-history { list-style: none; display: flex; flex-wrap: wrap; gap: 0 32px; margin: 0; padding: 0; border-top: 1px solid var(--paper-rule); }
+/* The project's folder, listed under the contents so the page says what the file set is. */
+.ov-files { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--paper-rule); }
+.ov-files li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 4px; border-bottom: 1px solid var(--paper-rule); font-size: 11px; }
+.ov-file-kind { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: var(--paper-field); color: var(--paper-muted); }
+.ov-file-kind .icon { width: 12px; height: 12px; }
+.ov-file-kind.project { color: var(--pz-select); }
+.ov-file-kind.more { background: none; color: var(--paper-faint); }
+.ov-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--paper-ink); font-size: 11px; }
+.ov-file-detail { color: var(--paper-faint); font-size: 9.5px; white-space: nowrap; }
+.ov-history li { position: relative; display: grid; gap: 1px; padding: 13px 0 0; color: var(--paper-muted); font-size: 10.5px; min-width: 0; max-width: 160px; }
+.ov-history li.current::before { content: ''; position: absolute; left: 0; top: -1px; width: 34px; border-top: 2px solid var(--pz-select); }
 .ov-dot { position: absolute; left: 0; top: -5px; width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--paper-faint); background: var(--paper); }
-.ov-history li.current .ov-dot { background: var(--pz-select); border-color: var(--pz-select); }
-.ov-history b { color: var(--paper-ink); font-weight: 500; }
+.ov-history li.current .ov-dot { background: var(--pz-select); border-color: var(--pz-select); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pz-select) 20%, transparent); }
+.ov-history b { color: var(--paper-ink); font-weight: 400; font-size: 11px; }
+.ov-history small { color: var(--paper-faint); font-size: 8.5px; letter-spacing: .6px; text-transform: uppercase; }
+.ov-history li > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-colophon { display: flex; align-items: center; gap: 7px; margin: 14px 0 0; padding-top: 9px; border-top: 1px solid var(--paper-rule); font-size: 8.5px; letter-spacing: .8px; text-transform: uppercase; color: var(--paper-faint); }
+.ov-colophon .icon { width: 11px; height: 11px; }
+/* The rail and inspector miniatures stay a small print of this page. */
 .mini-overview .mini-form-top { grid-template-columns: 22% 1fr; margin-top: 2%; }
 .mini-overview .mini-icon { background: color-mix(in srgb, var(--pz-select) 55%, var(--paper)); }
 .mini-glance { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6%; margin: 6% 0 2%; padding: 4% 0; border-block: 1px solid var(--paper-rule); }
@@ -422,3 +495,161 @@
 .mini-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 10%; }
 .mini-columns .mini-page-lines i { width: 100% !important; }
 .mini-overview .rendered-thumbnail, .mini-overview .rendered-thumbnail img { outline: 0 !important; border: 0 !important; box-shadow: none !important; margin-block: 3% !important; }
+/* A busier project: the plate shortens, gaps close up and the folder list folds, so the page keeps one sheet. */
+.overview-doc.is-compact .ov-plate { margin-bottom: 14px; min-height: 112px; }
+.overview-doc.is-compact .ov-plate-wash { height: 55%; }
+.overview-doc.is-compact .ov-cover { padding-bottom: 12px; }
+.overview-doc.is-compact .ov-lede { margin-top: 9px; }
+.overview-doc.is-compact .ov-heading { margin: 13px 0 6px; }
+.overview-doc.is-compact .ov-contents button { padding: 4px; }
+.overview-doc.is-compact .ov-thumb { width: 38px; height: 25px; }
+.overview-doc.is-compact .ov-build dt, .overview-doc.is-compact .ov-build dd { padding: 4px 0; }
+.overview-doc.is-compact .ov-history li { padding-top: 10px; }
+.overview-doc.is-compact .ov-colophon { margin-top: 10px; padding-top: 7px; }
+.overview-doc.is-dense .ov-files-block { display: none; }
+.overview-doc.is-dense .ov-heading { margin: 10px 0 5px; }
+.overview-doc.is-dense .ov-cover-facts dd { font-size: 15px; }
+.overview-doc.is-dense .ov-glance small { display: none; }
+
+/* On a narrow, scaled sheet the cover stacks: plate, then name, then the facts strip on two rows. */
+.paper-page.is-tight .ov-cover-row { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; }
+.paper-page.is-tight .ov-mark { width: 48px; height: 48px; border-radius: 13px; }
+.paper-page.is-tight .ov-mark span { font-size: 22px; }
+.paper-page.is-tight .ov-cover h1 { font-size: 26px; }
+.paper-page.is-tight .ov-cover-facts { grid-column: 1 / -1; justify-content: flex-start; gap: 18px; padding-top: 8px; }
+.paper-page.is-tight .ov-cover-facts > div { text-align: left; }
+.paper-page.is-tight .ov-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.paper-page.is-tight .ov-glance > div:nth-child(odd) { border-left: 0; padding-left: 0; }
+.paper-page.is-tight .ov-glance > div:nth-child(n+3) { border-top: 1px solid var(--paper-rule); }
+.paper-page.is-tight .ov-columns { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.paper-page.is-tight .ov-plate { min-height: 150px; }
+
+/*------------------------------------------------------------------------------------------------------------------------
+                                                     TIGHT SHEETS (SCALED SMALL OR COMPACT WINDOWS)
+------------------------------------------------------------------------------------------------------------------------*/
+/* ConfigurePaperScale() marks the page .is-tight below 640 rendered pixels. Two-column rows become one column so labels,
+   hints and fields stop fighting for the same width, and the sheet keeps its margins usable. */
+.paper-page.is-tight { padding: 34px 30px 30px; }
+.paper-page.is-tight .page-head { margin-bottom: 26px; }
+.paper-page.is-tight .project-form { font-size: 12.5px; }
+.paper-page.is-tight .form-row { grid-template-columns: minmax(0, 1fr); gap: 4px; align-items: start; padding: 8px 0; min-height: 0; }
+.paper-page.is-tight .form-row > label { padding-top: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; }
+.paper-page.is-tight .form-row:has(textarea) > label { padding-top: 0; }
+.paper-page.is-tight .form-row > label small { font-size: 10px; }
+/* The icon sits in its own row above the fields so the fields keep the full sheet width. */
+.paper-page.is-tight .form-identity { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.paper-page.is-tight .form-icon { display: flex; align-items: flex-start; gap: 14px; }
+.paper-page.is-tight .form-icon .icon-well { width: 78px; flex: none; border-radius: 18px; }
+.paper-page.is-tight .icon-empty .icon { width: 22px; height: 22px; }
+.paper-page.is-tight .icon-tools { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.paper-page.is-tight .icon-tools .form-link { width: auto; }
+.paper-page.is-tight .form-heading { margin-top: 30px; }
+.paper-page.is-tight .resolution-field { gap: 6px; }
+.paper-page.is-tight .resolution-field select { flex: 1 1 100%; }
+.paper-page.is-tight .resolution-field input { flex: 0 0 76px; }
+.paper-page.is-tight .form-service { padding: 2px 12px 4px; }
+.paper-page.is-tight .form-service > header { display: grid; gap: 4px; }
+.paper-page.is-tight .terms-text { min-height: 190px; }
+
+/*------------------------------------------------------------------------------------------------------------------------
+                                                     PROJECT DETAILS · A4 SHEETS
+------------------------------------------------------------------------------------------------------------------------*/
+/* The form is one document in a deck of A4 sheets. Every sheet is a complete page: running head, flow, footer, page count, and
+   exactly the A4 height, so a short final sheet still reads as a page. The deck's flow is measured and packed by PaginateProjectForm(). */
+.paper-page.is-deck { width: auto; max-width: 794px; min-height: 0; padding: 0; background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+.paper-page.is-deck .paper-deck { min-height: 0; }
+.paper-page.is-deck > .page-head, .paper-page.is-deck > .page-foot { display: none; }
+.paper-deck { display: grid; gap: 20px; width: 794px; }
+.paper-sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 794px;
+    /* A sheet is exactly A4: its flow is paginated to fit, so a sheet never grows past the page. */
+    height: 1123px;
+    min-height: 0;
+    padding: 46px 64px 40px;
+    background: var(--paper);
+    color: var(--paper-ink);
+    border-radius: 2px;
+    box-shadow: var(--paper-shadow);
+}
+.paper-sheet .page-head { padding-bottom: 10px; border-bottom: 1px solid var(--paper-rule); margin-bottom: 28px; }
+.paper-sheet .page-foot { padding-top: 12px; border-top: 1px solid var(--paper-rule); font-size: 9.5px; letter-spacing: .2px; text-transform: none; color: var(--paper-faint); }
+.paper-sheet .page-head { font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--paper-faint); }
+.paper-sheet > .sheet-flow { flex: 1; min-height: 0; }
+.paper-sheet > .page-foot { margin-top: 24px; }
+.paper-sheet .page-head, .paper-sheet .page-foot { display: flex; justify-content: space-between; gap: 20px; }
+.paper-sheet .sheet-flow > .form-heading:first-child { margin-top: 0; }
+/* The measuring sheet only reports the room a page has; it is never seen. */
+.paper-sheet.is-measuring { position: absolute; visibility: hidden; pointer-events: none; inset: auto; left: -10000px; top: 0; }
+.paper-sheet .form-block { break-inside: avoid; }
+.paper-sheet .form-block + .form-block { margin-top: 22px; }
+/* The download row closes the form: it prints at the end of the last sheet, above that sheet's own footer. */
+.paper-sheet .paper-block .form-actions { margin-top: 26px; }
+.paper-sheet .form-block.is-tail { margin-top: 22px; }
+.paper-sheet .paper-block .form-heading { margin-top: 0; }
+/* The numbered heading starts its block: the rule under it belongs to the fields that follow. */
+.paper-sheet .paper-block .form-heading { padding-bottom: 8px; }
+.paper-sheet .paper-block .form-heading:not(.is-continued) { margin-top: 18px; }
+.paper-sheet .sheet-flow > .paper-block:first-child .form-heading { margin-top: 0; }
+.paper-sheet .form-heading.is-continued { margin-top: 0; }
+.paper-sheet .form-heading.is-continued small { margin-left: auto; font-size: 9px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--paper-faint); }
+.paper-sheet + .paper-sheet { margin-top: 0; }
+/* The rail entry says how many A4 sheets the form prints over. */
+.preview-rail .preview-thumb .sheet-count { grid-column: 2; font-style: normal; font-size: 8.5px; letter-spacing: .4px; color: var(--faint); }
+
+/*------------------------------------------------------------------------------------------------------------------------
+                                                     THUMBNAIL PLACEHOLDER
+------------------------------------------------------------------------------------------------------------------------*/
+/* No picture yet: the image icon on the paper tone, never a broken frame or an error string. It fills the same box as a render so
+   cards, rail pages and revision rows keep their rhythm. */
+.thumb-art.thumb-missing {
+    position: relative; display: grid; place-items: center; width: 100%; height: 100%; aspect-ratio: 1.46;
+    border-radius: 2px; border: 1px dashed color-mix(in srgb, var(--paper-faint) 45%, transparent);
+    background: color-mix(in srgb, var(--paper-faint) 7%, transparent); color: var(--paper-faint);
+    padding: 0; font-size: 0;
+}
+.thumb-art.thumb-missing .icon { width: 26px; height: 26px; stroke-width: 1.4; opacity: .85; }
+.card-preview .thumb-art.thumb-missing { border: 0; border-radius: 0; background: repeating-linear-gradient(135deg, #ffffff05 0 8px, #ffffff02 8px 16px); }
+.card-preview .thumb-art.thumb-missing .icon { width: 34px; height: 34px; color: var(--faint); }
+.preview-thumb .thumb-art.thumb-missing .icon { width: 18px; height: 18px; }
+.mini-page .thumb-art.thumb-missing { border-radius: 2px; }
+.mini-page .thumb-art.thumb-missing .icon { width: 13px; height: 13px; }
+.detail-hero .thumb-art.thumb-missing .icon { width: 20px; height: 20px; }
+.revision .thumb-art.thumb-missing { aspect-ratio: 1.9; margin-top: 10px; }
+.thumb-missing-label {
+    position: absolute; inset: auto 0 8px; text-align: center; font-size: 8px; letter-spacing: 1.1px;
+    text-transform: uppercase; color: var(--faint);
+}
+/* A captured thumbnail is drawn inside the frame, so a project card keeps a consistent picture area. */
+.rendered-thumbnail > img, .card-preview > img { display: block; }
+
+@media print {
+    .paper-page.is-deck { max-width: none; }
+    .paper-deck { display: block; width: auto; }
+    .paper-sheet { break-after: page; box-shadow: none; margin: 0 auto; }
+}
+
+/*------------------------------------------------------------------------------------------------------------------------
+                                                     BLANK PROJECT PAGE
+------------------------------------------------------------------------------------------------------------------------*/
+/* A new project's page: the picture placeholder where its render will go, and the three steps that fill it. */
+.blank-page { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); gap: 22px; align-items: center; height: 100%; padding: 10px 0; }
+.blank-art {
+    display: grid; place-items: center; gap: 10px; aspect-ratio: 1.3; border-radius: 12px;
+    border: 1px dashed color-mix(in srgb, var(--paper-faint) 45%, transparent);
+    background: repeating-linear-gradient(135deg, #ffffff06 0 10px, #ffffff02 10px 20px);
+    color: var(--paper-faint);
+}
+.blank-art .icon { width: 34px; height: 34px; stroke-width: 1.3; }
+.blank-art small { font-size: 8.5px; letter-spacing: 1.4px; text-transform: uppercase; }
+.blank-copy h3 { margin: 6px 0 8px; font-size: 24px; font-weight: 400; letter-spacing: -.6px; color: var(--paper-ink); }
+.blank-copy p { margin: 0 0 16px; color: var(--paper-muted); font-size: 11.5px; line-height: 1.65; max-width: 380px; }
+.blank-steps { list-style: none; counter-reset: blank; margin: 0; padding: 0; border-top: 1px solid var(--paper-rule); }
+.blank-steps li { counter-increment: blank; display: grid; gap: 1px; padding: 9px 0 9px 26px; border-bottom: 1px solid var(--paper-rule); position: relative; }
+.blank-steps li::before { content: counter(blank, decimal-leading-zero); position: absolute; left: 0; top: 10px; font-size: 9px; letter-spacing: .8px; color: var(--pz-select); }
+.blank-steps b { font-weight: 400; font-size: 11.5px; color: var(--paper-ink); }
+.blank-steps span { font-size: 10px; color: var(--paper-faint); line-height: 1.5; }
+.paper-page.is-tight .blank-page { grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.paper-page.is-tight .blank-art { aspect-ratio: 1.9; }

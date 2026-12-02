@@ -19,20 +19,46 @@ function PersistPreference(Key, Content)
 {
     try { localStorage.setItem(Key, JSON.stringify(Content)); } catch { Notify('Browser storage is unavailable. Changes last for this session only.'); }
 }
-// 🧩 Default Project only (Project Zero specification §14, decision 3 Option A). The six sample files (Actuator studio, Precision mount,
-// Actuator housing, Studio exploration, Actuator sketches, Housing study) were removed. "+ New Project" adds a blank scene that opens in
-// Frontier only. 📝 The Default Project preview still uses the reference studio renderer, not the project's real contents (native decoding
-// is not connected).
+// 🧩 A sample workspace: the project Frontier opens with, plus documents that show how each format is thumbnailed and opened. Every
+// entry is a fixture — the previews are reference renders, not decoded files, and nothing here is written to disk.
+// 📝 Settings carried by an entry (Settings) are laid over the project defaults, so the sample pages differ where their files would.
 const DefaultProjectToken = 'default';
 const Catalogue = [
-    {Token:DefaultProjectToken,Title:'Default Project',Extension:'.projectspace',Category:'project',Description:'The project Frontier opens with. Reference studio preview until native project decoding is connected.',Art:'Valley',Context:'1 scene · default',Opened:'Always available',Path:'Projects/Default Project/Default.projectspace',Views:['Default scene'],Notes:[],Revisions:['Current']}
+    {Token:DefaultProjectToken,Title:'Default Project',Extension:'.projectspace',Category:'project',
+     Description:'The project Frontier opens with. Reference studio preview until native project decoding is connected.',
+     Context:'1 level · studio sample',Opened:'Always available',Path:'Projects/Default Project/Default.projectspace',
+     Views:['Default scene'],Notes:[],Revisions:['Current'],
+     Settings:{Project:{Description:'A reference studio scene: a machined actuator on a sand floor, lit by one warm key light. It is the project every new Frontier workspace starts from.'}}},
+    {Token:'harbour-lights',Title:'Harbour lights',Extension:'.projectspace',Category:'project',
+     Description:'A night harbour level used to test the path tracer and the sky reflections.',
+     Context:'3 levels · night lighting',Opened:'Yesterday',Path:'Projects/Harbour lights/Harbour lights.projectspace',
+     Views:['Quay wall','Crane deck','Water pass'],Angle:-.62,Notes:[],Revisions:['Water reflections rebaked','Crane rig added','Current'],
+     Settings:{Project:{Version:'0.4.2',Description:'A night harbour built to test the path tracer: wet quay stones, crane floodlights and a slow tide. The skies are the same analytic studio environment the browser preview uses.'},
+               Render:{Width:2560,Height:1440,Engine:'pathtrace',ShadowAlgorithm:'bvh4',FrameRate:'60'}}},
+    {Token:'actuator-housing',Title:'Actuator housing',Extension:'.assembly',Category:'cad',
+     Description:'Machined housing with radial cooling fins, tie rods and a bolted end flange.',
+     Context:'Assembly · 42 bodies',Opened:'2 days ago',Path:'Parts/Actuator/Actuator housing.assembly',
+     Views:['Exploded','Section'],Angle:.62,Notes:[],Revisions:['Rib radius tightened','Current'],
+     Settings:{Project:{Version:'1.2.0'},Render:{Width:1920,Height:1200,Engine:'openpbr'}}},
+    {Token:'shaft-bracket',Title:'Shaft bracket',Extension:'.assembly',Category:'cad',
+     Description:'Sheet bracket and bearing block for the actuator shaft; two bolt patterns, one datum.',
+     Context:'Assembly · 11 bodies',Opened:'3 days ago',Path:'Parts/Bracket/Shaft bracket.assembly',
+     Views:['Isometric','Front'],Angle:1.28,Notes:[],Revisions:['Current']},
+    {Token:'housing-study',Title:'Housing study',Extension:'.sketch',Category:'cad',
+     Description:'Drafting sketch of the housing outline: construction circles, centre lines and one dimension chain.',
+     Context:'Sketch · 24 entities',Opened:'Last week',Path:'Sketches/Actuator/Housing study.sketch',
+     Views:['Plan','Elevation'],Angle:-.35,Notes:[],Revisions:['Current']},
+    {Token:'pump-volute',Title:'Pump volute',Extension:'.geometry',Category:'geometry',
+     Description:'Imported volute shell, kept for the UV and normal checks.',
+     Context:'Geometry · 18.4k tris',Opened:'Last week',Path:'Imports/Pump/Pump volute.geometry',
+     Views:['Shaded','UV layout','Metadata'],Angle:2.05,Notes:[],Revisions:['Re-imported from STEP','Current']}
 ];
 let NewProjectSequence = 0;
 function CreateProject()
 {
     NewProjectSequence += 1;
     const Title = NewProjectSequence === 1 ? 'New Project' : `New Project ${NewProjectSequence}`;
-    const Entry = {Token:`new-${Date.now()}-${NewProjectSequence}`,Title,Extension:'.projectspace',Category:'project',Blank:true,Imported:true,Description:'A blank scene. It opens in Frontier only; no other workspace is launched.',Art:'Valley',Context:'Blank scene · this session',Opened:'Just now',Path:`Projects/${Title}/${Title.replace(/ /g,'')}.projectspace`,Views:['Blank scene'],Notes:[],Revisions:[]};
+    const Entry = {Token:`new-${Date.now()}-${NewProjectSequence}`,Title,Extension:'.projectspace',Category:'project',Blank:true,Imported:true,Description:'A blank scene. It opens in Frontier only; no other workspace is launched.',Context:'Blank scene · this session',Opened:'Just now',Path:`Projects/${Title}/${Title.replace(/ /g,'')}.projectspace`,Views:['Blank scene'],Notes:[],Revisions:[]};
     Catalogue.push(Entry);
     ActiveFilter = 'all'; Query('#Search').value = '';
     document.querySelectorAll('[data-filter]').forEach(Button => Button.classList.toggle('active',Button.dataset.filter === 'all'));
@@ -40,58 +66,68 @@ function CreateProject()
     Notify(`${Title} created as a blank scene for this session. Saving .projectspace files needs the native editor.`);
     return Entry;
 }
-// 🧩 Two native editors can open a file: Frontier (scenes, levels, play) and SolidArc (CAD modelling). One choice per format.
+// 🧩 Two native editors, each owning its own formats: Frontier (scenes, levels, play) opens .projectspace and documents, SolidArc
+// (CAD modelling) opens .assembly and .sketch. There is no per-format choice to make — the extension decides — so the UI reports the
+// binding instead of offering a switch that could send a CAD file to the game editor.
 const Applications = {
     frontier:{Title:'Frontier',Letter:'A',Mark:'frontier-mark',Caption:'Game editor',Opens:'Scenes, levels, lighting and play',Workspace:'Project workspace'},
     solidarc:{Title:'SolidArc',Letter:'B',Mark:'solidarc-mark',Caption:'CAD modelling',Opens:'Parts, sketches and assemblies',Workspace:'Modelling workspace'}
 };
 const FormatTitles = {project:'Projects',cad:'CAD',geometry:'Geometry',document:'Documents'};
-const OpenWith = {project:'frontier',cad:'solidarc',geometry:'solidarc',document:'frontier',...RetrievePreference('frontier.browser.openWith',{})};
-for (const Format of Object.keys(OpenWith)) if (!Applications[OpenWith[Format]]) delete OpenWith[Format];
-function QueryApplication(Entry){return OpenWith[Entry.Category] || 'frontier';}
-function ConfigureApplication(Category, Application)
+// One owner per format (and per extension, so a local file is judged by its own suffix).
+const FormatApplications = {project:'frontier',cad:'solidarc',geometry:'solidarc',document:'frontier'};
+const ExtensionApplications = {
+    '.projectspace':'frontier','.project':'frontier','.scene':'frontier',
+    '.assembly':'solidarc','.sketch':'solidarc',
+    '.geometry':'solidarc','.geometryspace':'solidarc','.step':'solidarc','.stp':'solidarc','.iges':'solidarc','.igs':'solidarc',
+    '.md':'frontier'
+};
+function QueryApplication(Entry){return ExtensionApplications[Entry.Extension] || FormatApplications[Entry.Category] || 'frontier';}
+function QueryOtherApplication(Token){return Token === 'solidarc' ? 'frontier' : 'solidarc';}
+// The owner is fixed by the format; this only explains it, so nothing can send a sketch to the game editor.
+function ExplainBinding(Category)
 {
-    if (!Applications[Application]) return;
-    OpenWith[Category] = Application;
-    PersistPreference('frontier.browser.openWith', OpenWith);
-    ConstructCatalogue();
-    ConstructLibraryOpenWith();
-    if (Selected) { ConstructOpenControls(); ConstructInspector(); }
+    const Owner = Applications[FormatApplications[Category] || 'frontier'], Other = Applications[QueryOtherApplication(FormatApplications[Category] || 'frontier')];
+    Notify(`${FormatTitles[Category] || 'These files'} open in ${Owner.Title}, not ${Other.Title}: the file format decides the editor.`);
 }
-function ConstructApplicationChoices(Category, Current, Compact)
+// Plain-text helpers for the fixed-binding copy.
+function Esc(Text){return Escape(Text);}
+function QueryFormatList(Token)
 {
-    return `<div class="ow-choices${Compact ? ' compact' : ''}" role="radiogroup" aria-label="Open ${Escape(FormatTitles[Category] || 'files')} with">${Object.entries(Applications).map(([Token,Application]) =>
-        `<button type="button" role="radio" class="${Token===Current ? 'on' : ''}" aria-checked="${Token===Current}" data-category="${Category}" data-application="${Token}"><b>${Application.Letter}</b>${Icon(Application.Mark)}<span>${Application.Title}</span>${Compact ? '' : `<small>${Application.Caption}</small>`}</button>`).join('')}</div>`;
+    const Names = Object.keys(FormatApplications).filter(Category => FormatApplications[Category] === Token).map(Category => FormatTitles[Category].toLowerCase());
+    return Names.join(' and ') || 'its own formats';
 }
 function ConstructOpenWithCard(Entry)
 {
     const Token = QueryApplication(Entry), Application = Applications[Token];
-    return `<section class="pz-card open-with-card" data-card="Open with"><h3>${Icon('arrow')}Open with<span class="pz-card-note">${Escape(FormatTitles[Entry.Category] || 'Files')}</span></h3>
+    return `<section class="pz-card open-with-card" data-card="Open with"><h3>${Icon('arrow')}Open with<span class="pz-card-note">${Escape(Entry.Extension)}</span></h3>
         <div class="ow-hero" data-application-shown="${Token}">${Icon(Application.Mark)}<b>${Application.Title}</b><small>${Application.Caption} · ${Application.Opens}</small></div>
-        ${ConstructApplicationChoices(Entry.Category, Token, false)}
+        <p class="ow-binding" data-owner="${Token}">${Escape(Entry.Extension)} files open in <b>${Application.Title}</b>. ${Applications[QueryOtherApplication(Token)].Title} opens ${Escape(QueryFormatList(QueryOtherApplication(Token)))}.</p>
         <button type="button" class="primary ow-launch" data-launch-selected>Open in ${Application.Title} ${Icon('arrow')}</button></section>`;
 }
 function ConstructOpenControls()
 {
-    const Token = QueryApplication(Selected);
-    Query('#OpenAppSwitch').innerHTML = Object.entries(Applications).map(([Key,Application]) =>
-        `<button type="button" role="radio" aria-checked="${Key===Token}" data-category="${Selected.Category}" data-application="${Key}" title="Open with ${Application.Title} · ${Application.Caption}">${Icon(Application.Mark)}${Application.Title}</button>`).join('');
-    Query('#OpenEditorLabel').textContent = `Open in ${Applications[Token].Title}`;
+    // The reader states which editor owns this file. There is no switch: the extension decides, so the button can only open that editor.
+    const Token = QueryApplication(Selected), Application = Applications[Token];
+    Query('#OpenEditorLabel').textContent = Application.Title;
+    Query('#OpenEditor').title = `${Application.Title} opens ${Selected.Extension} files`;
+    Query('#OpenEditor').dataset.application = Token;
+    Query('#OpenEditor').querySelector('use').setAttribute('href', `#${Application.Mark}`);
 }
 function ConstructLibraryOpenWith()
 {
-    Query('#LibraryOpenWith').innerHTML = `<div class="pz-heading"><span class="pz-breadcrumbs">Inspector / Library</span><h2>Open with</h2><p>Choose the editor each format opens in. Cards and the reader follow this choice.</p></div>
+    Query('#LibraryOpenWith').innerHTML = `<div class="pz-heading"><span class="pz-breadcrumbs">Inspector / Library</span><h2>Open with</h2><p>Each format belongs to one editor: projects open in Frontier, parts and sketches in SolidArc.</p></div>
         <section class="pz-card" data-card="Editors"><h3>${Icon('cube')}Editors</h3><div class="ow-app-list">${Object.values(Applications).map(Application =>
-            `<div class="ow-app"><span class="ow-app-seat">${Icon(Application.Mark)}</span><div><strong>${Application.Title}</strong><small>${Application.Caption} · ${Application.Opens}</small></div></div>`).join('')}</div></section>
-        <section class="pz-card" data-card="Format defaults"><h3>${Icon('grid')}Format defaults</h3>${['project','cad','geometry'].map(Category =>
-            `<div class="ow-format"><span class="ow-format-name"><span class="format-dot ${Category}"></span>${FormatTitles[Category]}</span>${ConstructApplicationChoices(Category, OpenWith[Category], true)}</div>`).join('')}</section>`;
+            `<div class="ow-app" data-application="${Application.Letter === 'A' ? 'frontier' : 'solidarc'}"><span class="ow-app-seat">${Icon(Application.Mark)}</span><div><strong>${Application.Title}</strong><small>${Application.Caption} · ${Application.Opens}</small></div></div>`).join('')}</div></section>
+        <section class="pz-card" data-card="Formats"><h3>${Icon('grid')}Formats</h3>${['project','cad'].map(Category =>
+            `<div class="ow-format"><span class="ow-format-name"><span class="format-dot ${Category}"></span>${FormatTitles[Category]}</span><span class="ow-owner" data-owner="${FormatApplications[Category]}">${Icon(Applications[FormatApplications[Category]].Mark)}${Applications[FormatApplications[Category]].Title}</span></div>`).join('')}<p class="ow-note">Fixed by the file format. A .projectspace is a Frontier scene project; an .assembly or .sketch is a SolidArc document.</p></section>`;
 }
 function LaunchApplication(Entry, Token)
 {
     const Application = Applications[Token] || Applications.frontier;
     Query('#LaunchDescription').textContent = Token === 'solidarc'
-        ? (Entry.Blank ? 'A blank project opens in SolidArc for modelling. Scenes and levels stay in Frontier.' : `${Entry.Title} opens in SolidArc. Its parts, sketches and assemblies load for modelling; scenes and levels stay in Frontier.`)
-        : Entry.Blank ? 'A blank scene opens in Frontier. No other workspace is launched.' : Entry.Imported ? 'This is the selected local file for a future native hand-off.' : 'The Default Project opens in Frontier.';
+        ? `${Entry.Extension} files open in SolidArc as CAD documents: sketches, parts and assemblies load for modelling.`
+        : `${Entry.Extension} files open in Frontier; scenes, levels and lighting load in the project workspace.`;
     Query('#LaunchTarget').textContent = Token === 'frontier' && Entry.Category === 'document' ? 'Frontier · Document preview' : Application.Title;
     Query('#LaunchMark').innerHTML = `${Icon(Application.Mark)}<span>${Application.Title}</span>`;
     Query('#LaunchMark').dataset.application = Token;
@@ -110,6 +146,9 @@ const SnapshotCache = new Map();
 const SnapshotJobs = new Map();
 let DocumentEnabled = false;
 let DocumentSheet = 0; // 0 Overview, 1 Project details (pages of Overview.md)
+let FormPage = 0;     // the A4 sheet of the Project details form currently shown
+let FormSheets = 0;   // how many A4 sheets the Project details form needs (0 until measured)
+const FormPageRoot = () => Query('#PaperPage');
 let Zoom = 100;
 let ActiveTab = 'details';
 let ToastTimeout;
@@ -156,8 +195,7 @@ function ConstructCatalogue()
     Query('#CollectionCount').textContent = `${Entries.length} ${Entries.every(Entry => !Entry.Imported) ? 'project' : 'file'}${Entries.length === 1 ? '' : 's'}`;
     Query('#CollectionTitle').textContent = ({all:'Projects',recent:'Recently opened',starred:'Starred files',project:'Projects',cad:'CAD',geometry:'Geometry'})[ActiveFilter];
     Query('#Empty').hidden = Entries.length !== 0;
-    Query('#Cards').innerHTML = Entries.map(Entry => `<article class="file-card"><button class="card-preview" data-open="${Escape(Entry.Token)}" aria-label="Preview ${Escape(Entry.Title)}">${ConstructThumbnail(Entry, 0, 0)}${Entry.Imported ? '<span class="preview-caption-tag">LOCAL FILE</span>' : ''}</button><button class="star-button" data-star="${Escape(Entry.Token)}" aria-label="${Stars.has(Entry.Token) ? 'Unstar' : 'Star'} ${Escape(Entry.Title)}" aria-pressed="${Stars.has(Entry.Token)}">${Icon('star')}</button><div class="card-text"><div class="card-title"><button data-open="${Escape(Entry.Token)}">${Escape(Entry.Title)}</button><span class="extension">${Escape(Entry.Extension)}</span></div><div class="card-subtitle">${Escape(Entry.Context)}</div><div class="card-meta"><span class="category-label"><span class="format-dot ${Entry.Category}"></span>${({project:'Project',cad:'CAD',geometry:'Geometry',document:'Document'})[Entry.Category]}</span><time>${Escape(Entry.Opened)}</time></div><div class="card-open" role="group" aria-label="Open ${Escape(Entry.Title)} with">${Object.entries(Applications).map(([Token,Application]) =>
-        `<button type="button" class="${Token===QueryApplication(Entry) ? 'preferred' : ''}" data-launch="${Token}" data-token="${Escape(Entry.Token)}" title="Open in ${Application.Title} · ${Application.Caption}">${Icon(Application.Mark)}${Application.Title}</button>`).join('')}</div></div></article>`).join('');
+    Query('#Cards').innerHTML = Entries.map(Entry => `<article class="file-card"><button class="card-preview" data-open="${Escape(Entry.Token)}" aria-label="Preview ${Escape(Entry.Title)}">${ConstructThumbnail(Entry, 0, 0)}${Entry.Imported ? '<span class="preview-caption-tag">LOCAL FILE</span>' : ''}</button><button class="star-button" data-star="${Escape(Entry.Token)}" aria-label="${Stars.has(Entry.Token) ? 'Unstar' : 'Star'} ${Escape(Entry.Title)}" aria-pressed="${Stars.has(Entry.Token)}">${Icon('star')}</button><div class="card-text"><div class="card-title"><button data-open="${Escape(Entry.Token)}">${Escape(Entry.Title)}</button><span class="extension">${Escape(Entry.Extension)}</span></div><div class="card-subtitle">${Escape(Entry.Context)}</div><div class="card-meta"><span class="category-label"><span class="format-dot ${Entry.Category}"></span>${({project:'Project',cad:'CAD',geometry:'Geometry',document:'Document'})[Entry.Category]}</span><time>${Escape(Entry.Opened)}</time></div><div class="card-open" role="group" aria-label="Open ${Escape(Entry.Title)}">${(() => { const Token = QueryApplication(Entry), Application = Applications[Token]; return `<button type="button" class="preferred" data-launch="${Token}" data-token="${Escape(Entry.Token)}" title="${Escape(Entry.Extension)} opens in ${Application.Title}">${Icon(Application.Mark)}Open in ${Application.Title}</button>`; })()}</div></div></article>`).join('');
 }
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -175,6 +213,7 @@ function ActivateFile(Token)
     Query('#RevisionSelect').setAttribute('aria-label','Preview version');
     DocumentEnabled = Selected.Category === 'document';
     DocumentSheet = 0;
+    FormPage = 0;
     Zoom = 100;
     ActiveTab = 'details';
     Query('#Library').hidden = true;
@@ -196,7 +235,8 @@ function ConstructSequence()
     // Overview.md as document pages after the levels: page 1 the overview, page 2 the editable project details.
     const Sheets = Selected.Category === 'document' ? [] : [['text', 'Overview.md'], ...(QueryProjectDetailsEnabled() ? [['form', 'Project details']] : [])];
     Query('#DocumentRail').hidden = !Sheets.length;
-    Query('#DocumentSequence').innerHTML = Sheets.map(([Kind, Title], Sheet) => `<button class="preview-thumb" data-sheet="${Sheet}" aria-current="${DocumentEnabled && DocumentSheet === Sheet}">${ConstructDocumentMiniPage(Kind)}<span><b>${Selected.Views.length+1+Sheet}</b>${Escape(Title)}</span></button>`).join('');
+    // The form occupies one rail entry per A4 sheet, numbered like the pages they are.
+    Query('#DocumentSequence').innerHTML = Sheets.map(([Kind, Title], Sheet) => `<button class="preview-thumb" data-sheet="${Sheet}" aria-current="${DocumentEnabled && DocumentSheet === Sheet}">${ConstructDocumentMiniPage(Kind)}<span><b>${Selected.Views.length+1+Sheet}</b>${Escape(Title)}${Sheet === 1 && FormSheets > 1 ? `<em class="sheet-count">${FormSheets} sheets</em>` : ''}</span></button>`).join('');
 }
 // The document pages in miniature: running head, a title bar, then text lines (Overview) or form rows with the icon (Project details).
 function ConstructDocumentMiniPage(Kind)
@@ -222,7 +262,10 @@ function ConstructCurrentMiniPage()
 function QueryCurrentPage()
 {
     if (Selected.Category === 'document') return 1;
-    return DocumentEnabled ? Selected.Views.length + 1 + DocumentSheet : PreviewIndex + 1;
+    if (!DocumentEnabled) return PreviewIndex + 1;
+    // The Project details form starts after the levels and Overview.md, and continues one page per A4 sheet.
+    if (DocumentSheet === 1) return Selected.Views.length + 2 + Math.max(0, FormPage);
+    return Selected.Views.length + 1 + DocumentSheet;
 }
 // A document page in miniature: running header rule, title lines, the rendered figure, body lines (left rail + inspector).
 function ConstructMiniPage(Entry,Index)
@@ -231,8 +274,152 @@ function ConstructMiniPage(Entry,Index)
 }
 function QueryPageCount()
 {
-    return Selected.Category === 'document' ? 1 : Selected.Views.length + 1 + (QueryProjectDetailsEnabled() ? 1 : 0);
+    // Overview is one page; the Project details form is as many A4 sheets as its sections need.
+    return Selected.Category === 'document' ? 1 : Selected.Views.length + 1 + (QueryProjectDetailsEnabled() ? Math.max(1, FormSheets) : 0);
 }
+//------------------------------------------------------------------------------------------------------------------------
+//                                                     A4 PAGINATION · PROJECT DETAILS
+//------------------------------------------------------------------------------------------------------------------------
+// The Project details form is a document measured at A4. When its sections do not fit on one sheet the overflow continues on the
+// next sheet: each sheet is a real A4 page in a deck, and the fields are moved (not cloned) onto them, so everything stays editable.
+const FormSheetContent = 1016;
+function QueryFormSheetCount(){ return DocumentEnabled && DocumentSheet === 1 ? Math.max(1, FormSheets) : 0; }
+function PaginateProjectForm(Surface)
+{
+    // Start from the form's own flow every time, so a resize, a zoom or a toggled section re-paginates from scratch. The blocks live
+    // inside the deck, so their contents are kept before the deck is dropped, then the form's own order is rebuilt.
+    const Owned = [...Surface.querySelectorAll('.paper-block')].flatMap(Block => [...Block.childNodes]);
+    Surface.querySelector('.paper-deck')?.remove();
+    Surface.append(...Owned);
+    // A sheet keeps its A4 height while it is measured, so the deck's own page size does not change the measurement.
+    FormPageRoot().classList.remove('is-deck');
+    const Nodes = [...Surface.children].filter(Node => !Node.classList.contains('form-saved') && !Node.classList.contains('paper-deck'));
+    const Blocks = [];
+    for (const Node of Nodes)
+    {
+        if (Node.classList.contains('form-heading'))
+        {
+            const Block = document.createElement('section');
+            Block.className = 'paper-block';
+            Block.dataset.number = Node.querySelector('span')?.textContent || '';
+            Block.dataset.section = Node.textContent.replace(Node.querySelector('span')?.textContent || '', '').replace('continued', '').trim();
+            Node.before(Block);
+            Block.append(Node);
+            Blocks.push(Block);
+        }
+        else if (Blocks.length) Blocks[Blocks.length - 1].append(Node);
+        else { const Block = document.createElement('section'); Block.className = 'paper-block is-head'; Node.before(Block); Block.append(Node); Blocks.push(Block); }
+    }
+    const Zoom = Number(FormPageRoot().style.zoom) || 1;
+    // A block's size includes its own margins, because they are part of the flow the sheet has to fit.
+    const Measure = Block =>
+    {
+        const Style = getComputedStyle(Block);
+        return Block.getBoundingClientRect().height / Zoom + parseFloat(Style.marginTop || 0) + parseFloat(Style.marginBottom || 0);
+    };
+    // The room a sheet really has, measured on a real A4 sheet: its A4 height minus its own padding, running head and footer. Measuring
+    // (rather than estimating) keeps the packing correct when the head and footer wrap taller on a narrow, scaled-down sheet.
+    const Room = MeasureSheetRoom(Surface, Zoom);
+    const Heights = Blocks.map(Measure);
+    // A section taller than a whole sheet is split at a row boundary into parts that each fit; every part keeps the section's
+    // number and title so the continuation is labelled.
+    const Flow = [];
+    Blocks.forEach((Block, Index) =>
+    {
+        if (Heights[Index] <= Room) { Flow.push({ Node: Block, Size: Heights[Index] }); return; }
+        let Part = null, Filled = 0;
+        const Open = () =>
+        {
+            Part = document.createElement('section');
+            Part.className = 'paper-block is-continuation';
+            Part.dataset.section = Block.dataset.section;
+            Part.dataset.number = Block.dataset.number;
+            Filled = 0;
+            Flow.push({ Node: Part, Size: 0 });
+        };
+        for (const Row of [...Block.children])
+        {
+            const Size = Measure(Row);
+            if (!Part || (Filled > 0 && Filled + Size > Room)) { if (Part) Flow[Flow.length - 1].Size = Filled; Open(); }
+            Part.append(Row);
+            Filled += Size;
+        }
+        if (Part) Flow[Flow.length - 1].Size = Filled;
+        Block.remove();
+    });
+    const SheetList = [[]];
+    let Used = 0;
+    Flow.forEach(Item =>
+    {
+        if (Used > 0 && Used + Item.Size > Room) { SheetList.push([]); Used = 0; }
+        SheetList[SheetList.length - 1].push(Item.Node);
+        Used += Item.Size;
+    });
+    const Sheets = SheetList;
+    FormSheets = Sheets.length === 1 && Flow.reduce((Sum, Item) => Sum + Item.Size, 0) <= Room ? 1 : Sheets.length;
+    Surface.dataset.sheets = String(FormSheets);
+    // One sheet keeps the plain document page; more than one becomes a deck of A4 pages with a separator between them.
+    FormPageRoot().classList.toggle('is-deck', FormSheets > 1);
+    if (FormSheets === 1) { FormPage = 0; ApplyFormChrome(); return; }
+    const Deck = document.createElement('div');
+    Deck.className = 'paper-deck';
+    Sheets.forEach((BlocksOnSheet, Order) =>
+    {
+        const Page = document.createElement('section');
+        Page.className = 'paper-sheet';
+        Page.dataset.sheet = String(Order + 1);
+        Page.innerHTML = `<header class="page-head"><span class="page-head-left"></span><span class="page-head-right"></span></header><div class="sheet-flow"></div><footer class="page-foot"><span class="page-foot-left"></span><span class="page-foot-number"></span></footer>`;
+        const Flow = Page.querySelector('.sheet-flow');
+        if (Order && BlocksOnSheet[0]?.classList.contains('is-continuation'))
+        {
+            const Repeat = document.createElement('h2');
+            Repeat.className = 'form-heading is-continued';
+            Repeat.innerHTML = `<span>${Escape(BlocksOnSheet[0].dataset.number || '')}</span>${Escape(BlocksOnSheet[0].dataset.section)}<small>continued</small>`;
+            Flow.append(Repeat);
+        }
+        // Fields are moved onto their sheet, so they keep their values and their place in the form.
+        BlocksOnSheet.forEach(Block => Flow.append(Block));
+        Deck.append(Page);
+    });
+    Surface.append(Deck);
+    FormPage = Math.min(FormPage, FormSheets - 1);
+    ApplyFormChrome();
+}
+function MeasureSheetRoom(Surface, Zoom)
+{
+    const Probe = document.createElement('section');
+    Probe.className = 'paper-sheet is-measuring';
+    Probe.setAttribute('aria-hidden', 'true');
+    Probe.innerHTML = `<header class="page-head"><span>Running head</span><span>Version 1</span></header><div class="sheet-flow"></div><footer class="page-foot"><span>Frontier · project path</span><span>Page 3 of 5</span></footer>`;
+    Surface.append(Probe);
+    const Flow = Probe.querySelector('.sheet-flow');
+    const Room = Flow.getBoundingClientRect().height / Zoom;
+    Probe.remove();
+    return Room > 200 ? Room : FormSheetContent;
+}
+function ApplyFormChrome()
+{
+    const Pages = [...FormPageRoot().querySelectorAll('.paper-sheet')];
+    if (!Pages.length) return;
+    Pages.forEach((Page, Order) => {
+        const Number = Selected.Views.length + 2 + Order;
+        Page.querySelector('.page-head-left').textContent = Query('#PageHeadLeft').textContent;
+        Page.querySelector('.page-head-right').textContent = Query('#PageHeadRight').textContent;
+        Page.querySelector('.page-foot-left').textContent = Query('#PageFootLeft').textContent;
+        Page.querySelector('.page-foot-number').textContent = FormSheets > 1 ? `Project details, sheet ${Order + 1} of ${FormSheets} · Page ${Number} of ${QueryPageCount()}` : Query('#PageFootNumber').textContent;
+        Page.setAttribute('aria-label', `Project details, sheet ${Order + 1} of ${FormSheets}`);
+    });
+    FormPageRoot().querySelectorAll('.paper-sheet').forEach((Page, Order) => Page.classList.toggle('is-current', Order === FormPage));
+}
+function ShowFormSheet(Index)
+{
+    if (DocumentSheet < 1) { FormPage = 0; return; }
+    FormPage = Math.max(0, Math.min(Math.max(1, FormSheets) - 1, Index));
+    ApplyFormChrome();
+    if (FormSheetFocus) FormPageRoot().querySelector(`.paper-sheet[data-sheet="${FormPage + 1}"]`)?.scrollIntoView({ block: 'start' });
+    FormSheetFocus = false;
+}
+let FormSheetFocus = false;
 function ConstructPageChrome()
 {
     // Running header / footer and the facts table printed on the page, like a PDF export of the project.
@@ -241,11 +428,15 @@ function ConstructPageChrome()
     const Form = DocumentEnabled && DocumentSheet === 1;
     Query('#PaperPage').classList.toggle('is-document',DocumentEnabled);
     Query('#PaperPage').classList.toggle('is-form',Form);
+    // Only a paginated form uses the deck; every other page keeps the ordinary A4 sheet.
+    Query('#PaperPage').classList.toggle('is-deck', Form && FormSheets > 1);
     Query('#PageHeadLeft').textContent = DocumentEnabled && Selected.Category !== 'document' ? `${Selected.Title} · Overview.md${Form ? ' · Project details' : ''}` : Selected.Title + Selected.Extension;
     Query('#PageHeadRight').textContent = Selected.Imported ? 'Local file' : `Version ${Version}${ActiveRevision===0 ? ' · Current' : ''}`;
     Query('#PageFootLeft').textContent = `${Applications[QueryApplication(Selected)].Title} · ${Selected.Path || 'Local selection'}`;
     Query('#PageFootNumber').textContent = `Page ${Page} of ${QueryPageCount()}`;
-    Query('#PreviewIndex').textContent = `${Page} / ${QueryPageCount()}`;
+    // A paginated form reports the whole run (pages 3–5 of 5), so the reader knows the form is three sheets.
+    const LastPage = Selected.Views.length + 1 + Math.max(1, FormSheets);
+    Query('#PreviewIndex').textContent = Form && FormSheets > 1 && FormPage === 0 ? `${Page}–${LastPage} / ${QueryPageCount()}` : `${Page} / ${QueryPageCount()}`;
     const Facts = [
         ['Format', Selected.Extension],
         [Query('#RailTitle').textContent, String(Selected.Views.length)],
@@ -254,7 +445,7 @@ function ConstructPageChrome()
         ['Last opened', Selected.Opened || '—']
     ];
     const Sheet=Query('#InspectorContent .detail-page');
-    if (Sheet) Sheet.innerHTML=`${ConstructCurrentMiniPage()}<small>Page ${Page} of ${QueryPageCount()}</small>`;
+    if (Sheet) Sheet.innerHTML=`${ConstructCurrentMiniPage()}<small>${FormSheets > 1 && Form ? `Sheet ${FormPage + 1} of ${FormSheets}` : `Page ${Page} of ${QueryPageCount()}`}</small>`;
     Query('#PageFacts').innerHTML = Facts.map(([Term,Detail]) => `<dt>${Escape(Term)}</dt><dd>${Escape(Detail)}</dd>`).join('');
 }
 function ConstructMarkdown(Text)
@@ -280,6 +471,7 @@ function ConstructPreview()
     const Canvas=Query('#PreviewCanvas');Canvas.innerHTML='';Canvas.classList.toggle('document-canvas',DocumentEnabled);
     if (DocumentEnabled && DocumentSheet === 1)
     {
+        FormSheets = 0;
         ConstructProjectDetails(Canvas);
         Query('#PreviewBottom').textContent = 'Project details · kept as you type';
     }
@@ -294,7 +486,20 @@ function ConstructPreview()
     }
     else if (Selected.Blank)
     {
-        Canvas.innerHTML=`<div class="metadata-view">${Icon('plus')}<h3>${Escape(Selected.Title)}</h3><p>Blank scene. Open in Frontier to start building; no sample content is added.</p></div>`;
+        // A new project has no render yet, so its page shows the picture placeholder and what happens next, not an empty frame.
+        Canvas.innerHTML=`<div class="blank-page">
+            <span class="blank-art">${Icon('image')}<small>No scene render yet</small></span>
+            <div class="blank-copy">
+                <span class="eyebrow">BLANK PROJECT · ${Escape(Selected.Extension)}</span>
+                <h3>${Escape(Selected.Title)}</h3>
+                <p>A blank scene with no sample content. ${Escape(Applications[QueryApplication(Selected)].Title)} opens it with an empty level, a default camera and the studio light rig.</p>
+                <ol class="blank-steps">
+                    <li><b>Add a level</b><span>Frontier opens an empty level; the first render fills this page.</span></li>
+                    <li><b>Set the build</b><span>Engine, frame rate and resolution live on the Project details page.</span></li>
+                    <li><b>Save as .projectspace</b><span>Saving to disk is part of the native editor, not this browser.</span></li>
+                </ol>
+            </div>
+        </div>`;
     }
     else if (Selected.Imported)
     {
@@ -339,7 +544,19 @@ function ConstructPreview()
     Zoom=100;
     ConstructPageChrome();
     ConfigurePaperScale(100);
+    // The overview is measured after it is laid out and after the sheet is fitted to the desk.
+    if (DocumentEnabled && DocumentSheet === 0) requestAnimationFrame(() => FitOverviewPage());
     ConstructSequence();
+    // Measure the form after layout (and after the sheet is scaled) so the A4 overflow becomes extra sheets, not a cut-off page.
+    if (DocumentEnabled && DocumentSheet === 1) requestAnimationFrame(() => requestAnimationFrame(() => {
+        const Surface = Query('#PreviewCanvas .project-form');
+        if (!Surface) return;
+        PaginateProjectForm(Surface);
+        FormPage = Math.max(0, Math.min(FormPage, FormSheets - 1));
+        ShowFormSheet(FormPage);
+        ConstructSequence();
+        ConstructPageChrome();
+    }));
     Query('#Previous').disabled=QueryPageCount()<=1;
     Query('#Next').disabled=QueryPageCount()<=1;
 }
@@ -395,7 +612,7 @@ async function AttachFiles(Files)
         if (!Category) continue;
         if (File.size > 100 * 1024 * 1024) { Notify('Files over 100 MiB are not loaded by this design prototype.'); continue; }
         const Token = 'local-'+Date.now()+'-'+Attached;
-        const Entry = {Token,Title:File.name.slice(0,-Extension.length),Extension,Category,Imported:true,Description:'A local file selected for a read-only browser preview.',Art:Category === 'cad' ? 'Assembly' : Category === 'project' ? 'Valley' : 'Geometry',Context:'Local file · read-only',Opened:'Just now',Path:File.webkitRelativePath || File.name,ByteCount:File.size,Views:[Category === 'project' ? 'Project preview' : Category === 'cad' ? 'CAD preview' : Category === 'document' ? 'Document' : 'Geometry preview'],Notes:[],Revisions:[]};
+        const Entry = {Token,Title:File.name.slice(0,-Extension.length),Extension,Category,Imported:true,Description:'A local file selected for a read-only browser preview.',Context:'Local file · read-only',Opened:'Just now',Path:File.webkitRelativePath || File.name,ByteCount:File.size,Views:[Category === 'project' ? 'Project preview' : Category === 'cad' ? 'CAD preview' : Category === 'document' ? 'Document' : 'Geometry preview'],Notes:[],Revisions:[]};
         if (['.png','.jpg','.jpeg','.webp'].includes(Extension)) { Entry.ImageURL = URL.createObjectURL(File); ObjectURLs.push(Entry.ImageURL); Entry.Views=['Image']; }
         if (Extension === '.md') { if (File.size > 262144) { Notify('Markdown preview is limited to 256 KiB.'); continue; } Entry.Markdown = await File.text(); }
         Catalogue.unshift(Entry); Attached++;
@@ -421,22 +638,45 @@ Query('#Search').oninput = Query('#Sort').onchange = ConstructCatalogue;
 Query('#ClearSearch').onclick = () => { Query('#Search').value=''; ConstructCatalogue(); };
 document.querySelectorAll('[data-filter]').forEach(Button => Button.onclick = () => { ActiveFilter=Button.dataset.filter; document.querySelectorAll('[data-filter]').forEach(Other => Other.classList.toggle('active',Other===Button)); ConstructCatalogue(); });
 Query('#Cards').onclick = Event => { const Star = Event.target.closest('[data-star]'); const Launch = Event.target.closest('[data-launch]'); const Open = Event.target.closest('[data-open]'); if (Star) ToggleStar(Star.dataset.star); else if (Launch) LaunchApplication(Catalogue.find(Entry => Entry.Token === Launch.dataset.token), Launch.dataset.launch); else if (Open) ActivateFile(Open.dataset.open); };
-for (const Surface of ['#LibraryOpenWith','#OpenAppSwitch','#InspectorContent'])
+for (const Surface of ['#LibraryOpenWith','#InspectorContent'])
     Query(Surface).addEventListener('click', Event => {
         const Choice = Event.target.closest('[data-application]');
-        if (Choice) { ConfigureApplication(Choice.dataset.category, Choice.dataset.application); return; }
+        if (Choice) {
+            // The owner is fixed by the format: the owning chip opens the file, the other one explains the binding.
+            if (Choice.getAttribute('aria-checked') === 'true') { if (Selected) LaunchApplication(Selected, Choice.dataset.application); }
+            else ExplainBinding(Choice.dataset.category);
+            return;
+        }
         if (Event.target.closest('[data-launch-selected]') && Selected) LaunchApplication(Selected, QueryApplication(Selected));
     });
 Query('#PreviewSequence').onclick = Event => { const Button=Event.target.closest('[data-preview]'); if (Button) { PreviewIndex=Number(Button.dataset.preview);DocumentEnabled=false;ConstructPreview(); } };
-Query('#DocumentSequence').onclick = Event => { const Button=Event.target.closest('[data-sheet]'); if (!Button) return; DocumentEnabled=true;DocumentSheet=Number(Button.dataset.sheet);ConstructPreview();ConstructInspector(); };
+Query('#DocumentSequence').onclick = Event => { const Button=Event.target.closest('[data-sheet]'); if (!Button) return; const Sheet=Number(Button.dataset.sheet); DocumentEnabled=true;DocumentSheet=Sheet;FormPage=0;ConstructPreview();ConstructInspector(); };
 function ConfigurePage(Page)
 {
     if (Selected.Category === 'document') return;
     const Count=QueryPageCount();
     const Wrapped=((Page%Count)+Count)%Count;
+    const WasForm = DocumentEnabled && DocumentSheet === 1;
+    if (WasForm && Selected.Category !== 'document')
+    {
+        // The form is a deck of A4 sheets: page 3 is sheet 1, page 4 sheet 2… A step past the last sheet leaves the form and
+        // cycles to the first level, exactly like a step past the last level.
+        const Next = FormPage + (Page >= QueryCurrentPage() ? 1 : -1);
+        if (Next >= 0 && Next < FormSheets)
+        {
+            FormSheetFocus = true;
+            DocumentEnabled = true;
+            FormPage = Next;
+            ConstructPreview();
+            return;
+        }
+        if (Next < 0) { DocumentEnabled = false; DocumentSheet = 0; PreviewIndex = Selected.Views.length - 1; FormPage = 0; ConstructPreview(); return; }
+        DocumentEnabled = false; DocumentSheet = 0; PreviewIndex = 0; FormPage = 0; ConstructPreview(); return;
+    }
     DocumentEnabled=Wrapped>=Selected.Views.length;
     if(DocumentEnabled)DocumentSheet=Wrapped-Selected.Views.length;
     else PreviewIndex=Wrapped;
+    FormPage = 0;
     ConstructPreview();
 }
 Query('#Previous').onclick = () => ConfigurePage(QueryCurrentPage()-2);
@@ -450,16 +690,6 @@ Query('#InspectorContent').addEventListener('click',Event=>{const Button=Event.t
 Query('#RevisionSelect').onchange=Event=>ConfigureRevision(Number(Event.target.value));
 Query('#CommentForm').onsubmit = Event => { Event.preventDefault();const Text=Query('#CommentText').value.trim();if (!Text) return; if (!Array.isArray(LocalNotes[Selected.Token])) LocalNotes[Selected.Token]=[];LocalNotes[Selected.Token].push({Author:'You',Initial:'Y',Text:Text.slice(0,2000),Time:'Just now',Sample:false});PersistPreference('frontier.prototype.browser.notes',LocalNotes);Query('#CommentText').value='';ConstructInspector();Notify('Note saved in this browser. It has not been written to a project file.'); };
 Query('#OpenEditor').onclick = () => LaunchApplication(Selected, QueryApplication(Selected));
-function ConfigureOpenMenu(Open)
-{
-    Query('#OpenMenu').hidden=!Open;
-    Query('#OpenMenuToggle').setAttribute('aria-expanded',String(Open));
-}
-Query('#OpenMenuToggle').onclick = Event => { Event.stopPropagation(); ConfigureOpenMenu(Query('#OpenMenu').hidden); };
-Query('#OpenMenu').addEventListener('click', Event => { if (Event.target.closest('[data-application]')) setTimeout(()=>{ConfigureOpenMenu(false);ConstructPageChrome();},0); });
-document.addEventListener('click', Event => { if (!Event.target.closest('.open-split')) ConfigureOpenMenu(false); });
-// Escape closes the open-with menu first; only a second Escape leaves the reader.
-document.addEventListener('keydown', Event => { if (Event.key==='Escape' && !Query('#OpenMenu').hidden) { ConfigureOpenMenu(false); Event.stopImmediatePropagation(); } }, true);
 Query('#NewProject').onclick = () => ActivateFile(CreateProject().Token);
 Query('#CloseDialog').onclick = Query('#ReturnPreview').onclick = () => Query('#LaunchDialog').close();
 document.addEventListener('keydown', Event => { if (Event.target.tagName==='CANVAS' || ['INPUT','TEXTAREA','SELECT'].includes(Event.target.tagName) || Query('#LaunchDialog').open) return;if (Event.key==='/' && !Query('#Library').hidden) { Event.preventDefault();Query('#Search').focus(); } if (Event.key==='Escape' && !Query('#Reader').hidden) ReturnLibrary();if (Selected && Event.key==='ArrowRight') Query('#Next').click();if (Selected && Event.key==='ArrowLeft') Query('#Previous').click(); });
@@ -469,20 +699,44 @@ window.addEventListener('beforeunload', () => ObjectURLs.forEach(URLToReclaim =>
 //                                                     RENDERED SNAPSHOTS AND VERSION SELECTION
 //------------------------------------------------------------------------------------------------------------------------
 
+// 🧩 Thumbnails follow the file format, not the page that happens to be open:
+//   · CAD (.assembly, .sketch) prints CAD contours — the drafting view is how a part is recognised in the rail;
+//   · a .projectspace shows its captured project thumbnail;
+//   · anything with no picture at all (a blank project, an undecoded local file, a lost render) shows the image icon instead.
 function PreviewConfiguration(Entry,Index,Revision)
 {
     const Title=Entry.Views[Index] || '';
     return {Category:Entry.Category,View:Index,Revision,Sketch:Entry.Extension==='.sketch'||Title.includes('Sketch'),
-            Channel:Title==='Texture' ? 1 : Entry.Category==='cad' ? 5 : 0,HiddenEdges:Entry.Category==='cad'};
+            Channel:Title==='Texture' ? 1 : Entry.Category==='cad' ? 5 : 0,HiddenEdges:Entry.Category==='cad',
+            Camera:Entry.Angle ? {Azimuth:Entry.Angle + Index * -.42} : undefined};
+}
+// The contours a CAD file is recognised by, regardless of which view its page is showing.
+function ThumbnailConfiguration(Entry,Index,Revision)
+{
+    const Configuration=PreviewConfiguration(Entry,Index,Revision);
+    if(Entry.Category==='cad'){Configuration.Channel=5;Configuration.HiddenEdges=true;}
+    return Configuration;
+}
+function QueryThumbnailPicture(Entry,Index,Revision)
+{
+    // A project's own thumbnail wins; the captured render of its first view stands in when no thumbnail was taken.
+    if(Entry.Thumbnail)return Entry.Thumbnail;
+    return SnapshotCache.get(SnapshotKey(Entry,Index,Revision));
+}
+function ConstructImagePlaceholder(Label)
+{
+    return `<span class="thumb-art thumb-missing" aria-hidden="true">${Icon('image')}</span>${Label ? `<span class="thumb-missing-label">${Escape(Label)}</span>` : ''}`;
 }
 function SnapshotKey(Entry,Index,Revision){return `${Entry.Token}:${Revision}:${Index}`;}
 function ConstructThumbnail(Entry,Index,Revision)
 {
-    if(Entry.Blank)return `<span class="thumb-art">${Icon('plus')}</span>`;
-    if(Entry.Imported)return Entry.ImageURL ? `<img src="${Escape(Entry.ImageURL)}" alt="Local image preview">` : `<span class="thumb-art">${Icon('file')}</span>`;
-    const Key=SnapshotKey(Entry,Index,Revision),URI=SnapshotCache.get(Key);
+    if(Entry.Blank)return ConstructImagePlaceholder('No thumbnail');
+    if(Entry.Imported)return Entry.ImageURL ? `<img src="${Escape(Entry.ImageURL)}" alt="Local image preview">` : ConstructImagePlaceholder('No thumbnail');
+    const Key=SnapshotKey(Entry,Index,Revision),URI=QueryThumbnailPicture(Entry,Index,Revision);
     if(!URI&&!SnapshotFailure){SnapshotJobs.set(Key,{Entry,Index,Revision});QueueSnapshots();}
-    return `<span class="rendered-thumbnail" data-snapshot="${Escape(Key)}">${URI ? `<img src="${URI}" alt="Rendered ${Escape(Entry.Views[Index])}, version ${Entry.Revisions.length-Revision}">` : `<span class="render-pending">${SnapshotFailure ? 'WebGL unavailable' : 'Rendering preview…'}</span>`}</span>`;
+    if(!URI&&SnapshotFailure)return ConstructImagePlaceholder('No thumbnail');
+    // The channel is stamped on the frame so the contour thumbnails can be told apart from the lit ones.
+    return `<span class="rendered-thumbnail" data-snapshot="${Escape(Key)}" data-channel="${ThumbnailConfiguration(Entry,Index,Revision).Channel}">${URI ? `<img src="${URI}" alt="${Escape(Entry.Category==='cad' ? `CAD contours of ${Entry.Title}` : `Rendered ${Entry.Views[Index]}`)}, version ${Entry.Revisions.length-Revision}">` : `<span class="render-pending">Rendering preview…</span>`}</span>`;
 }
 function ApplySnapshot(Key,URI)
 {
@@ -500,14 +754,15 @@ function QueueSnapshots()
         if(!SnapshotCache.has(Key))try
         {
             if(!ThumbnailRenderer)ThumbnailRenderer=new ReferencePreview(document.createElement('canvas'));
-            ThumbnailRenderer.Configure(PreviewConfiguration(Entry,Index,Revision));
+            ThumbnailRenderer.Configure(ThumbnailConfiguration(Entry,Index,Revision));
             const URI=Entry.Views[Index]==='UV layout' ? ThumbnailRenderer.ConstructUV(384,246).toDataURL('image/png') : ThumbnailRenderer.Capture();
             ApplySnapshot(Key,URI);
         }
         catch(Failure)
         {
             SnapshotFailure=Failure.message;
-            document.querySelectorAll('.render-pending').forEach(Surface=>Surface.textContent='WebGL unavailable');
+            // No renderer means no picture, so every empty frame becomes the image icon rather than an error string.
+            document.querySelectorAll('[data-snapshot]').forEach(Surface=>Surface.innerHTML=ConstructImagePlaceholder('No thumbnail'));
             console.warn(Failure.message);
         }
         if(SnapshotJobs.size&&!SnapshotFailure)QueueSnapshots();
@@ -549,7 +804,9 @@ function ConfigurePanelCollapse(Side, Collapsed)
         Button.setAttribute('aria-expanded',String(!Collapsed));
         Button.setAttribute('aria-label',(Collapsed?'Expand ':'Collapse ')+Side+' panel');
         Button.title=Button.getAttribute('aria-label');
-        Button.textContent=Side==='left' ? (Collapsed?'›':'‹') : (Collapsed?'‹':'›');
+        // The toggle is an icon, not a text glyph: a chevron points to where the pane will move.
+        const Pointing = Side==='left' ? (Collapsed?'chevron-right':'chevron-left') : (Collapsed?'chevron-left':'chevron-right');
+        Button.innerHTML=`<svg class="icon" aria-hidden="true"><use href="#${Pointing}"/></svg>`;
     });
 }
 document.querySelectorAll('[data-collapse]').forEach(Button=>Button.onclick=()=>{
@@ -673,8 +930,39 @@ function ConfigurePaperScale(Amount)
     const Room=Math.max(200,Desk.clientWidth-parseFloat(DeskStyle.paddingLeft)-parseFloat(DeskStyle.paddingRight));
     const Scale=Math.min(1,Room/794)*Amount/100;
     Paper.style.zoom=String(Scale);
+    // Below roughly 640 rendered pixels the two-column form rows stop fitting, so the sheet switches to one column: labels sit above
+    // their fields instead of squeezing them into a 150 px strip.
+    Paper.classList.toggle('is-tight',794*Scale<640);
     Query('#ZoomReset').textContent=Math.round(Amount)+'%';
 }
-new ResizeObserver(()=>{if(!Query('#Reader').hidden)ConfigurePaperScale(Zoom);}).observe(Query('.document-desk'));
+new ResizeObserver(()=>{
+    if(Query('#Reader').hidden)return;
+    ConfigurePaperScale(Zoom);
+    // The overview fits itself to the sheet again after the sheet is scaled or re-flowed.
+    FitOverviewPage();
+}).observe(Query('.document-desk'));
+// The A4 breaks depend on the laid-out height, so a width or zoom change re-paginates the form (debounced while dragging a pane edge).
+let RepaginateTimer = 0;
+function ScheduleRepaginate()
+{
+    if (!Selected || !DocumentEnabled || DocumentSheet !== 1) return;
+    clearTimeout(RepaginateTimer);
+    RepaginateTimer = setTimeout(() =>
+    {
+        const Surface = Query('#PreviewCanvas .project-form');
+        if (!Surface) return;
+        const Keep = FormPage;
+        // Re-pagination rebuilds the deck, so bring the sheet the reader was on back into view at the new scale.
+        FormSheetFocus = true;
+        PaginateProjectForm(Surface);
+        ShowFormSheet(Math.min(Keep, FormSheets - 1));
+        ConstructSequence();
+        ConstructPageChrome();
+    }, 260);
+}
+window.addEventListener('resize', ScheduleRepaginate);
+Query('#ZoomIn').addEventListener('click', ScheduleRepaginate);
+Query('#ZoomOut').addEventListener('click', ScheduleRepaginate);
+Query('#ZoomReset').addEventListener('click', ScheduleRepaginate);
 
 

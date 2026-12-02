@@ -19,7 +19,19 @@ let ProjectDetailsSavedAt = 0;
 
 const RenderResolutions = [[1280, 720, 'HD'], [1920, 1080, 'Full HD'], [2560, 1440, 'QHD'], [3840, 2160, '4K UHD']];
 const WindowModes = ['Fullscreen', 'Borderless window', 'Windowed'];
-const FrameRates = ['30', '60', '120', '144', 'Unlimited'];
+// Frame caps as the editor's Presentation section lists them, plus the display-rate presets the engine can be trusted to hold.
+const FrameCaps = ['Unlimited', '30', '60', '90', '120', '144', '165', '240'];
+const FrameRateLabels = { Unlimited: 'Unlimited · as fast as the frame takes' };
+// 🧩 The render engines are the engine's own WorldRenderEngine modes (Engine/GeometricRaster, see the World Render Engine Unification
+// Plan), from the cheapest studio look to the progressive path tracer. The browser preview cannot run them, so the choice is saved with
+// the project and reported, never simulated here.
+const RenderEngines = [
+    ['openpbr', 'Open PBR Direct', 'Direct lights, LTC area lights, BVH reflections · no global illumination'],
+    ['ddgi', 'DDGI Raytracing', 'Raytraced irradiance lattice with shadow probes · fast bounced light'],
+    ['surfel', 'Surfel GI · High End', 'Surfel global illumination, specular denoise and sky reflections'],
+    ['pathtrace', 'Path tracer', 'Progressive MIS + NEE path tracing with an A-Trous denoiser']
+];
+const ShadowAlgorithms = [['contact-pcss', 'Contact PCSS', 'Contact-hardening soft shadows'], ['pcss', 'PCSS + plane filter', 'Wide blocker search, plane-aware filter'], ['pcb', 'PCF', 'Tight, film-like penumbra'], ['bvh4', 'BVH ray query', 'Hardware ray-traced visibility']];
 // Photon Cloud regions (photonengine.com · Regions) plus "best region" (lowest ping at connect).
 const PhotonRegions = [['', 'Best region (lowest ping)'], ['eu', 'Europe · Amsterdam'], ['us', 'USA East · Washington'], ['usw', 'USA West · San José'], ['ussc', 'USA South Central · Dallas'], ['cae', 'Canada East · Montreal'], ['sa', 'South America · São Paulo'], ['za', 'South Africa · Johannesburg'], ['uae', 'UAE · Dubai'], ['in', 'India · Chennai'], ['asia', 'Asia · Singapore'], ['jp', 'Japan · Tokyo'], ['kr', 'South Korea · Seoul'], ['hk', 'Hong Kong'], ['au', 'Australia · Sydney'], ['tr', 'Türkiye · Istanbul']];
 // Photon Server's default listener per protocol (master server).
@@ -51,7 +63,7 @@ function ResolveProjectDefaults(Entry)
     return {
         Schema: 'frontier.project/1',
         Project: { Name: Entry.Title, Id: crypto.randomUUID ? crypto.randomUUID() : ResolveHexKey(16), PackageName: ResolvePackageName(Entry.Title), Version: '0.1.0', Publisher: '', Description: Entry.Description || '', Icon: null },
-        Render: { Width: 1920, Height: 1080, WindowMode: 0, FrameRate: '60', VSync: true, DefaultLevel: 0 },
+        Render: { Width: 1920, Height: 1080, WindowMode: 0, FrameRate: '60', VSync: true, DefaultLevel: 0, DynamicResolution: false, Engine: 'surfel', ShadowAlgorithm: 'contact-pcss' },
         Online: {
             Eos: { Enabled: false, ProductName: Entry.Title, ProductVersion: '0.1.0', ProductId: '', SandboxId: '', DeploymentId: '', ClientId: '', ClientSecret: '', EncryptionKey: '' },
             Photon: { Enabled: false, Hosting: 'Cloud', AppId: '', AppVersion: '1.0', FixedRegion: '', ServerAddress: '127.0.0.1', Protocol: 'Udp', Port: 5055 }
@@ -70,14 +82,16 @@ function ResolveMerged(Base, Saved)
 }
 function RetrieveProjectDetails(Entry)
 {
+    // An entry may carry the settings its file would have (Catalogue entries do); they are laid under anything already edited here.
+    const Base = Entry.Settings ? ResolveMerged(ResolveProjectDefaults(Entry), Entry.Settings) : ResolveProjectDefaults(Entry);
     if (!QueryProjectDetailsStore()[Entry.Token])
     {
         // A project gets its record (and its Project ID) the first time it is opened, so a test run already has one.
-        QueryProjectDetailsStore()[Entry.Token] = ResolveProjectDefaults(Entry);
+        QueryProjectDetailsStore()[Entry.Token] = Base;
         QueryProjectDetailsStore()[Entry.Token].SavedAt = new Date().toISOString();
         PersistPreference(ProjectDetailsKey, QueryProjectDetailsStore());
     }
-    return ResolveMerged(ResolveProjectDefaults(Entry), QueryProjectDetailsStore()[Entry.Token]);
+    return ResolveMerged(Base, QueryProjectDetailsStore()[Entry.Token]);
 }
 function RetainProjectDetails(Entry, Details)
 {
@@ -129,6 +143,23 @@ function ConstructSegments(Details, Path, Options)
     const Current = String(QueryPath(Details, Path));
     return `<span class="form-segments" role="radiogroup">${Options.map(([Value, Caption]) => `<button type="button" role="radio" data-segment="${Path}" data-value="${Escape(Value)}" aria-checked="${String(Value) === Current}">${Escape(Caption)}</button>`).join('')}</span>`;
 }
+// The engine picker: one card per WorldRenderEngine mode, radio behaviour, the costs printed under each name.
+function ConstructEnginePicker(Details)
+{
+    const Current = String(QueryPath(Details, 'Render.Engine') || RenderEngines[0][0]);
+    const Engine = RenderEngines.find(([Token]) => Token === Current) || RenderEngines[0];
+    return `<div class="engine-picker" role="radiogroup" aria-label="Render engine">${RenderEngines.map(([Token, Title]) =>
+        `<button type="button" role="radio" data-segment="Render.Engine" data-value="${Token}" aria-checked="${Token === Current}" title="${Escape(Engine[2])}"><b>${Escape(Title)}</b></button>`).join('')}</div>`;
+}
+// Frame rate: the cap and the presentation toggles read as one line of the sheet.
+function ConstructFrameRate(Details)
+{
+    const Current = String(QueryPath(Details, 'Render.FrameRate') ?? '60');
+    const Values = FrameCaps.includes(Current) ? FrameCaps : [...FrameCaps, Current];
+    return `<span class="framerate-field"><span class="framerate-cap"><select data-path="Render.FrameRate" aria-label="Frame rate">${Values.map(Cap =>
+        `<option value="${Escape(Cap)}"${Cap === Current ? ' selected' : ''}>${Escape(FrameRateLabels[Cap] || `${Cap} fps`)}</option>`).join('')}</select></span>
+        ${ConstructCheck(Details, 'Render.VSync', 'V-Sync')}${ConstructCheck(Details, 'Render.DynamicResolution', 'Dynamic resolution')}</span>`;
+}
 function ConstructProjectIcon(Details)
 {
     const Image = Details.Project.Icon;
@@ -170,8 +201,10 @@ function ConstructProjectDetails(Surface)
 
         ${Heading('Render')}
         ${ConstructFormRow('Resolution', `<span class="resolution-field">${ConstructSelect({ R: Resolution < 0 ? 'custom' : String(Resolution) }, 'R', [...RenderResolutions.map(([Width, Height, Caption], Index) => [String(Index), `${Width} × ${Height} · ${Caption}`]), ['custom', 'Custom']]).replace('data-path="R"', 'data-resolution')}<input type="number" min="320" max="7680" step="2" data-path="Render.Width" value="${+Details.Render.Width}" aria-label="Width"><i>×</i><input type="number" min="240" max="4320" step="2" data-path="Render.Height" value="${+Details.Render.Height}" aria-label="Height"></span>`, 'Default output · render and window')}
-        ${ConstructFormRow('Window', ConstructSelect(Details, 'Render.WindowMode', WindowModes.map((Caption, Index) => [String(Index), Caption])))}
-        ${ConstructFormRow('Frame rate', `<span class="inline-field">${ConstructSelect(Details, 'Render.FrameRate', FrameRates.map(Rate => [Rate, Rate === 'Unlimited' ? Rate : Rate + ' fps']))}${ConstructCheck(Details, 'Render.VSync', 'V-Sync')}</span>`)}
+        ${ConstructFormRow('Render engine', ConstructEnginePicker(Details), 'World renderer · lighting model')}
+        ${ConstructFormRow('Shadows', ConstructSegments(Details, 'Render.ShadowAlgorithm', ShadowAlgorithms), 'How the sun shadow edge is filtered')}
+        ${ConstructFormRow('Window', ConstructSelect(Details, 'Render.WindowMode', WindowModes.map((Caption, Index) => [String(Index), Caption])), 'How the packaged build opens')}
+        ${ConstructFormRow('Frame rate', ConstructFrameRate(Details), 'Frame cap and screen sync')}
         ${ConstructFormRow(({ project: 'Start level', cad: 'Start view', geometry: 'Start view' })[Selected.Category] || 'Start view', ConstructSelect(Details, 'Render.DefaultLevel', Selected.Views.map((Name, Index) => [String(Index), `${Index + 1} · ${Name}`])))}
 
         ${QueryOnlineServicesEnabled() ? `${Heading('Online services')}
@@ -191,7 +224,7 @@ function ConstructProjectDetails(Surface)
         <section class="form-service${Photon.Enabled ? '' : ' is-off'}" data-service="Photon">
             <header>${ConstructCheck(Details, 'Online.Photon.Enabled', 'Photon multiplayer')}<small>Photon Cloud App ID, or your own Photon Server</small></header>
             <div class="form-service-body">
-                ${ConstructFormRow('Hosting', ConstructSegments(Details, 'Online.Photon.Hosting', [['Cloud', 'Photon Cloud'], ['SelfHosted', 'Self-hosted server']]))}
+                ${ConstructFormRow('Hosting', ConstructSegments(Details, 'Online.Photon.Hosting', [['Cloud', 'Photon Cloud'], ['SelfHosted', 'Self-hosted server']]), 'Cloud regions or your own server')}
                 ${ConstructFormRow('App ID', ConstructTextInput(Details, 'Online.Photon.AppId', '00000000-0000-0000-0000-000000000000', 'class="mono"'), SelfHosted ? 'Optional on your own server' : 'From the Photon dashboard')}
                 ${ConstructFormRow('App version', ConstructTextInput(Details, 'Online.Photon.AppVersion', '1.0'), 'Players only meet the same version')}
                 ${ConstructPhotonEndpoint(Details)}
