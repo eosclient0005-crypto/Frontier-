@@ -477,35 +477,12 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
 
 
 def Main():
-    from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod
-    from Parts.Cones import (BuildConstructionCone, BuildDrivingCone, BuildRacingPylon,
-                             BuildWarningCone)
-    from Parts.Containers import (BuildHighCubeContainer40, BuildReeferContainer,
-                                  BuildShippingContainer20, BuildSiteStoreContainer)
-    from Parts.CineCameras import (BuildCompactBoxCamera, BuildFlagshipCineCamera,
-                                   BuildLargeFormatCineCamera, BuildStudioShoulderCamera)
-    from Parts.Fixtures import (BuildChevronLineArray, BuildDomeShadePendant, BuildFoldedPlatePendant,
-                                BuildLinearTubePendant, BuildStrapSpotPendant, BuildTrackSpotRun,
-                                BuildTroughBattenPendant, BuildTwinTubeYokePendant)
-    from Parts.Grip import (BuildAppleBox, BuildCableCoil, BuildCenturyStand, BuildLightingTruss,
-                            BuildRoundReflector, BuildSandBag, BuildSolidFlag, BuildVideoVillageCart)
-    from Parts.Lighting import BuildFresnelSpotLight, BuildLedPanelLight, BuildParabolicSoftbox
-    from Parts.Robots import (BuildCarWashGantry, BuildEngineTechnician, BuildPaintRobot,
-                              BuildSpotWeldRobot, BuildWheelChangeRobot)
+    #-- 📝 One catalogue, imported, not three lists kept in step by hand. A part that is in the build
+    #   but not in this list is worse than a part that is in neither: it ships, and nothing ever looks
+    #   at it. That is exactly how the first aeroplane here passed its build and rendered nothing.
+    from BuildStudioKit import KitCatalogue
 
-    Catalogue = [BuildFlagshipCineCamera, BuildLargeFormatCineCamera, BuildCompactBoxCamera,
-                 BuildStudioShoulderCamera, BuildCameraTripod, BuildCameraSliderTrack, BuildFresnelSpotLight,
-                 BuildParabolicSoftbox, BuildLedPanelLight, BuildLinearTubePendant,
-                 BuildTwinTubeYokePendant, BuildTroughBattenPendant, BuildFoldedPlatePendant,
-                 BuildStrapSpotPendant, BuildTrackSpotRun, BuildDomeShadePendant,
-                 BuildChevronLineArray, BuildConstructionCone, BuildWarningCone, BuildRacingPylon,
-                 BuildDrivingCone, BuildShippingContainer20, BuildHighCubeContainer40,
-                 BuildReeferContainer, BuildSiteStoreContainer,
-                 BuildCarWashGantry, BuildWheelChangeRobot, BuildPaintRobot,
-                 BuildEngineTechnician, BuildSpotWeldRobot,
-                 BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
-                 BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
-                 BuildVideoVillageCart]
+    Catalogue = [Builder for _Department, Builder in KitCatalogue]
 
     Parser = argparse.ArgumentParser(description='Audit the studio kit assemblies.')
     Parser.add_argument('--only', default='')

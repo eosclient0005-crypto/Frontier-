@@ -68,6 +68,31 @@ StudioFinishes = {
     'SensorGlass':     {'Matcap': 'ClassAChrome',     'BaseColour': (0.028, 0.046, 0.072), 'Metallic': 0.30, 'Roughness': 0.06},
     'StatusLamp':      {'Matcap': 'Ceramic',          'BaseColour': (0.180, 0.880, 0.420), 'Metallic': 0.00, 'Roughness': 0.30,
                         'Emissive': (0.120, 0.760, 0.320)},
+
+    #-- Wartime aircraft. Camouflage is flat and chalky because it was sprayed thin over dope and alloy; the
+    #   naval blue is the exception, a gloss finish that was meant to shed salt. Natural metal is a skin, not
+    #   a mirror: panel-beaten alloy scatters far more than chrome.
+    'SeaBlueGloss':    {'Matcap': 'BluePaint',        'BaseColour': (0.052, 0.094, 0.166), 'Metallic': 0.10, 'Roughness': 0.34},
+    'IntermediateBlue': {'Matcap': 'BluePaint',       'BaseColour': (0.258, 0.356, 0.472), 'Metallic': 0.05, 'Roughness': 0.52},
+    'InsigniaWhite':   {'Matcap': 'Ceramic',          'BaseColour': (0.858, 0.868, 0.872), 'Metallic': 0.00, 'Roughness': 0.52},
+    'OliveDrab':       {'Matcap': 'SatinPlastic',     'BaseColour': (0.226, 0.216, 0.146), 'Metallic': 0.00, 'Roughness': 0.70},
+    'NeutralGrey':     {'Matcap': 'SatinPlastic',     'BaseColour': (0.418, 0.424, 0.432), 'Metallic': 0.00, 'Roughness': 0.66},
+    'RafDarkGreen':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.142, 0.186, 0.130), 'Metallic': 0.00, 'Roughness': 0.68},
+    'RafOceanGrey':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.326, 0.350, 0.366), 'Metallic': 0.00, 'Roughness': 0.64},
+    'SkyUnderside':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.652, 0.698, 0.616), 'Metallic': 0.00, 'Roughness': 0.62},
+    'NaturalMetal':    {'Matcap': 'SatinAluminium',   'BaseColour': (0.742, 0.756, 0.782), 'Metallic': 1.00, 'Roughness': 0.30},
+    'RoundelRed':      {'Matcap': 'RedPlastic',       'BaseColour': (0.518, 0.072, 0.074), 'Metallic': 0.00, 'Roughness': 0.46},
+    'RoundelBlue':     {'Matcap': 'BluePaint',        'BaseColour': (0.078, 0.138, 0.358), 'Metallic': 0.00, 'Roughness': 0.46},
+    'InsigniaYellow':  {'Matcap': 'SatinPlastic',     'BaseColour': (0.820, 0.618, 0.088), 'Metallic': 0.00, 'Roughness': 0.46},
+    'PropBlade':       {'Matcap': 'SatinPlastic',     'BaseColour': (0.046, 0.048, 0.052), 'Metallic': 0.05, 'Roughness': 0.62},
+    'PropTip':         {'Matcap': 'SatinPlastic',     'BaseColour': (0.862, 0.662, 0.060), 'Metallic': 0.00, 'Roughness': 0.50},
+    'CanopyGlass':     {'Matcap': 'ClassAChrome',     'BaseColour': (0.715, 0.775, 0.800), 'Metallic': 0.10, 'Roughness': 0.06,
+                        'Opacity': 0.34, 'DoubleSided': True},
+    'TyreRubber':      {'Matcap': 'VulcanRubber',     'BaseColour': (0.050, 0.050, 0.054), 'Metallic': 0.00, 'Roughness': 0.90},
+    'ExhaustMetal':    {'Matcap': 'Gunmetal',         'BaseColour': (0.262, 0.202, 0.158), 'Metallic': 0.90, 'Roughness': 0.62},
+    'EngineAlloy':     {'Matcap': 'CncAluminium',     'BaseColour': (0.438, 0.450, 0.472), 'Metallic': 1.00, 'Roughness': 0.44},
+    'CockpitGreen':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.258, 0.330, 0.198), 'Metallic': 0.00, 'Roughness': 0.72},
+    'GunBlue':         {'Matcap': 'GunmetalAnodized', 'BaseColour': (0.088, 0.094, 0.104), 'Metallic': 1.00, 'Roughness': 0.30},
 }
 
 

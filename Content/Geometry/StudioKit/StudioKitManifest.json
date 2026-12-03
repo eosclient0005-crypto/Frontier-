@@ -539,6 +539,208 @@
         0.76,
         0.32
       ]
+    },
+    "SeaBlueGloss": {
+      "Matcap": "BluePaint",
+      "BaseColour": [
+        0.052,
+        0.094,
+        0.166
+      ],
+      "Metallic": 0.1,
+      "Roughness": 0.34
+    },
+    "IntermediateBlue": {
+      "Matcap": "BluePaint",
+      "BaseColour": [
+        0.258,
+        0.356,
+        0.472
+      ],
+      "Metallic": 0.05,
+      "Roughness": 0.52
+    },
+    "InsigniaWhite": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.858,
+        0.868,
+        0.872
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.52
+    },
+    "OliveDrab": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.226,
+        0.216,
+        0.146
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.7
+    },
+    "NeutralGrey": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.418,
+        0.424,
+        0.432
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.66
+    },
+    "RafDarkGreen": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.142,
+        0.186,
+        0.13
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.68
+    },
+    "RafOceanGrey": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.326,
+        0.35,
+        0.366
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.64
+    },
+    "SkyUnderside": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.652,
+        0.698,
+        0.616
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.62
+    },
+    "NaturalMetal": {
+      "Matcap": "SatinAluminium",
+      "BaseColour": [
+        0.742,
+        0.756,
+        0.782
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.3
+    },
+    "RoundelRed": {
+      "Matcap": "RedPlastic",
+      "BaseColour": [
+        0.518,
+        0.072,
+        0.074
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.46
+    },
+    "RoundelBlue": {
+      "Matcap": "BluePaint",
+      "BaseColour": [
+        0.078,
+        0.138,
+        0.358
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.46
+    },
+    "InsigniaYellow": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.82,
+        0.618,
+        0.088
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.46
+    },
+    "PropBlade": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.046,
+        0.048,
+        0.052
+      ],
+      "Metallic": 0.05,
+      "Roughness": 0.62
+    },
+    "PropTip": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.862,
+        0.662,
+        0.06
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.5
+    },
+    "CanopyGlass": {
+      "Matcap": "ClassAChrome",
+      "BaseColour": [
+        0.715,
+        0.775,
+        0.8
+      ],
+      "Metallic": 0.1,
+      "Roughness": 0.06,
+      "Opacity": 0.34,
+      "DoubleSided": true
+    },
+    "TyreRubber": {
+      "Matcap": "VulcanRubber",
+      "BaseColour": [
+        0.05,
+        0.05,
+        0.054
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.9
+    },
+    "ExhaustMetal": {
+      "Matcap": "Gunmetal",
+      "BaseColour": [
+        0.262,
+        0.202,
+        0.158
+      ],
+      "Metallic": 0.9,
+      "Roughness": 0.62
+    },
+    "EngineAlloy": {
+      "Matcap": "CncAluminium",
+      "BaseColour": [
+        0.438,
+        0.45,
+        0.472
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.44
+    },
+    "CockpitGreen": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.258,
+        0.33,
+        0.198
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.72
+    },
+    "GunBlue": {
+      "Matcap": "GunmetalAnodized",
+      "BaseColour": [
+        0.088,
+        0.094,
+        0.104
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.3
     }
   },
   "Parts": [
@@ -5732,6 +5934,2534 @@
         0.39,
         0.2986,
         1.6355
+      ]
+    },
+    {
+      "Name": "CarrierFighter",
+      "Title": "Carrier Fighter \u2014 Radial Gull-Wing",
+      "Department": "Aircraft",
+      "Description": "Shipboard single-seat fighter \u00b7 twin-row radial behind a three-blade cuffed propeller \u00b7 inverted gull wing with hydraulic fold \u00b7 retracting undercarriage, flaps, ailerons, elevators, rudder, sliding hood and arrester hook \u00b7 12.5 m span, 9.8 m long, three-point attitude",
+      "Summary": "Radial-engined carrier fighter with a folding gull wing, sitting on its wheels nose-high.",
+      "Notes": [
+        "Drawn about the wing root leading edge with the thrust line level, then tipped 12.5 degrees onto the tailwheel about the mainwheel contact patch.",
+        "Control surfaces are cut from the same sections as the surfaces they hang off, with a round nose on the hinge centre and a 1 mm gap \u2014 they can deflect to the stops without ever touching the wing.",
+        "The wheel lies flat as the leg retracts: a 0.9 m tyre has to get into a 0.39 m wing, and turning it through ninety degrees is the only way it fits."
+      ],
+      "Document": "Content/SolidArc/StudioKit/CarrierFighter.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/CarrierFighter.glb",
+      "Wavefront": "Content/Geometry/StudioKit/CarrierFighter.obj",
+      "Bodies": 78,
+      "Steps": 242,
+      "Modifiers": 3,
+      "Parameters": [
+        {
+          "Name": "Stance.Rake",
+          "Value": 12.5,
+          "Low": 6.0,
+          "High": 16.0,
+          "Description": "nose-up ground angle, three-point"
+        },
+        {
+          "Name": "Wing.Fold",
+          "Value": 86.0,
+          "Low": 0.0,
+          "High": 92.0,
+          "Description": "outer panel travel at the fold hinge"
+        },
+        {
+          "Name": "Flap.Travel",
+          "Value": 48.0,
+          "Low": 0.0,
+          "High": 60.0,
+          "Description": "flap travel, deck landing"
+        },
+        {
+          "Name": "Hood.Slide",
+          "Value": 1.02,
+          "Low": 0.4,
+          "High": 1.2,
+          "Description": "how far the hood runs aft when it opens"
+        }
+      ],
+      "Triangles": 12410,
+      "Vertices": 11114,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Propeller",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.719337,
+            0.0,
+            2.575812
+          ],
+          "Axis": [
+            0.976296,
+            0.0,
+            0.21644
+          ],
+          "Limits": [
+            -7200.0,
+            7200.0
+          ],
+          "Note": "propeller and spinner, right hand tractor"
+        },
+        {
+          "Name": "Hood",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            -1.118334,
+            0.0,
+            2.23716
+          ],
+          "Axis": [
+            -0.966251,
+            0.0,
+            -0.257603
+          ],
+          "Limits": [
+            0.0,
+            1.02
+          ],
+          "Note": "the hood runs aft down the turtle deck on its rails"
+        },
+        {
+          "Name": "Flap.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -2.299753,
+            0.62,
+            0.876123
+          ],
+          "Axis": [
+            -0.18564,
+            -0.962219,
+            0.199178
+          ],
+          "Limits": [
+            -2.0,
+            60.0
+          ],
+          "Note": "split flap, positive drops the trailing edge"
+        },
+        {
+          "Name": "Fold.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.41947,
+            1.52,
+            0.869565
+          ],
+          "Axis": [
+            0.976296,
+            0.0,
+            0.21644
+          ],
+          "Limits": [
+            0.0,
+            92.0
+          ],
+          "Note": "outer panel hinge, up and inboard for the hangar deck"
+        },
+        {
+          "Name": "Aileron.Port",
+          "Parent": "Fold.Port",
+          "Kind": "Revolute",
+          "Origin": [
+            -2.096396,
+            2.7,
+            0.882127
+          ],
+          "Axis": [
+            -0.067075,
+            -0.982985,
+            -0.171
+          ],
+          "Limits": [
+            -26.0,
+            20.0
+          ],
+          "Note": "aileron, carried by the folding panel"
+        },
+        {
+          "Name": "Elevator.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.734585,
+            0.35,
+            0.796394
+          ],
+          "Axis": [
+            0.078622,
+            -0.996898,
+            -0.003714
+          ],
+          "Limits": [
+            -28.0,
+            24.0
+          ],
+          "Note": "elevator, positive drops the trailing edge"
+        },
+        {
+          "Name": "Flap.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -2.299753,
+            -0.62,
+            0.876123
+          ],
+          "Axis": [
+            0.18564,
+            -0.962219,
+            -0.199178
+          ],
+          "Limits": [
+            -2.0,
+            60.0
+          ],
+          "Note": "split flap, positive drops the trailing edge"
+        },
+        {
+          "Name": "Fold.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.41947,
+            -1.52,
+            0.869565
+          ],
+          "Axis": [
+            -0.976296,
+            0.0,
+            -0.21644
+          ],
+          "Limits": [
+            0.0,
+            92.0
+          ],
+          "Note": "outer panel hinge, up and inboard for the hangar deck"
+        },
+        {
+          "Name": "Aileron.Starboard",
+          "Parent": "Fold.Starboard",
+          "Kind": "Revolute",
+          "Origin": [
+            -2.096396,
+            -2.7,
+            0.882127
+          ],
+          "Axis": [
+            0.067075,
+            -0.982985,
+            0.171
+          ],
+          "Limits": [
+            -26.0,
+            20.0
+          ],
+          "Note": "aileron, carried by the folding panel"
+        },
+        {
+          "Name": "Elevator.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.734585,
+            -0.35,
+            0.796394
+          ],
+          "Axis": [
+            -0.078622,
+            -0.996898,
+            0.003714
+          ],
+          "Limits": [
+            -28.0,
+            24.0
+          ],
+          "Note": "elevator, positive drops the trailing edge"
+        },
+        {
+          "Name": "Rudder",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.497316,
+            -0.036132,
+            1.112721
+          ],
+          "Axis": [
+            -0.298488,
+            0.015668,
+            0.954285
+          ],
+          "Limits": [
+            -30.0,
+            30.0
+          ],
+          "Note": "rudder"
+        },
+        {
+          "Name": "Gear.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -0.648391,
+            1.26,
+            0.894173
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            86.0
+          ],
+          "Note": "main leg, swings aft and up about the front spar"
+        },
+        {
+          "Name": "Wheel.Port",
+          "Parent": "Gear.Port",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.723583,
+            1.5,
+            0.44
+          ],
+          "Axis": [
+            -0.163336,
+            0.0,
+            -0.986571
+          ],
+          "Limits": [
+            0.0,
+            90.0
+          ],
+          "Note": "the wheel lies flat as the leg comes up \u2014 a 0.9 m tyre into a 0.4 m wing"
+        },
+        {
+          "Name": "Gear.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -0.648391,
+            -1.26,
+            0.894173
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            86.0
+          ],
+          "Note": "main leg, swings aft and up about the front spar"
+        },
+        {
+          "Name": "Wheel.Starboard",
+          "Parent": "Gear.Starboard",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.723583,
+            -1.5,
+            0.44
+          ],
+          "Axis": [
+            -0.163336,
+            0.0,
+            -0.986571
+          ],
+          "Limits": [
+            0.0,
+            90.0
+          ],
+          "Note": "the wheel lies flat as the leg comes up \u2014 a 0.9 m tyre into a 0.4 m wing"
+        },
+        {
+          "Name": "Tailwheel",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -4.38675,
+            0.0,
+            0.651621
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -80.0,
+            0.0
+          ],
+          "Note": "tail leg, retracts forward"
+        },
+        {
+          "Name": "Hook",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.086571,
+            0.0,
+            0.593165
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            28.0
+          ],
+          "Note": "arrester hook, stowed along the keel, down onto the deck"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Run Up",
+          "Duration": 6.0,
+          "Loop": true,
+          "Note": "chocks in, engine running, a sweep of the controls",
+          "Tracks": {
+            "Propeller": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                7200.0
+              ]
+            ],
+            "Hood": [
+              [
+                0.0,
+                1.02
+              ],
+              [
+                1.6,
+                1.02
+              ],
+              [
+                3.4,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Aileron.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                -22.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.5,
+                18.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Aileron.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                18.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.5,
+                -22.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Elevator.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -24.0
+              ],
+              [
+                4.0,
+                20.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Elevator.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -24.0
+              ],
+              [
+                4.0,
+                20.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Rudder": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.8,
+                26.0
+              ],
+              [
+                3.6,
+                -26.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Deck Cycle",
+          "Duration": 12.0,
+          "Loop": true,
+          "Note": "off the wire, wheels up, then folded for the hangar",
+          "Tracks": {
+            "Propeller": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                12.0,
+                7200.0
+              ]
+            ],
+            "Hook": [
+              [
+                0.0,
+                28.0
+              ],
+              [
+                2.0,
+                28.0
+              ],
+              [
+                3.6,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Flap.Port": [
+              [
+                0.0,
+                48.0
+              ],
+              [
+                2.4,
+                48.0
+              ],
+              [
+                4.2,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ],
+              [
+                12.0,
+                48.0
+              ]
+            ],
+            "Gear.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                5.4,
+                85.4882
+              ],
+              [
+                8.0,
+                85.4882
+              ],
+              [
+                10.4,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Wheel.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.6,
+                0.0
+              ],
+              [
+                5.4,
+                90.0
+              ],
+              [
+                8.0,
+                90.0
+              ],
+              [
+                9.8,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Fold.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ],
+              [
+                8.2,
+                86.0
+              ],
+              [
+                10.0,
+                86.0
+              ],
+              [
+                11.6,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Flap.Starboard": [
+              [
+                0.0,
+                48.0
+              ],
+              [
+                2.4,
+                48.0
+              ],
+              [
+                4.2,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ],
+              [
+                12.0,
+                48.0
+              ]
+            ],
+            "Gear.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                5.4,
+                85.4882
+              ],
+              [
+                8.0,
+                85.4882
+              ],
+              [
+                10.4,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Wheel.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.6,
+                0.0
+              ],
+              [
+                5.4,
+                90.0
+              ],
+              [
+                8.0,
+                90.0
+              ],
+              [
+                9.8,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Fold.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ],
+              [
+                8.2,
+                86.0
+              ],
+              [
+                10.0,
+                86.0
+              ],
+              [
+                11.6,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Tailwheel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.2,
+                0.0
+              ],
+              [
+                5.4,
+                -80.0
+              ],
+              [
+                8.0,
+                -80.0
+              ],
+              [
+                10.2,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        9698.6,
+        12500.0,
+        5632.3
+      ],
+      "Rest": [
+        9632.7,
+        12500.0,
+        4630.4
+      ],
+      "Minimum": [
+        -6.5619,
+        -6.25,
+        -0.0
+      ],
+      "Maximum": [
+        3.1368,
+        6.25,
+        5.6323
+      ]
+    },
+    {
+      "Name": "InlineFighter",
+      "Title": "Inline Fighter \u2014 Elliptical Wing",
+      "Department": "Aircraft",
+      "Description": "Single-seat interceptor \u00b7 liquid-cooled V-12 behind a four-blade constant-speed propeller \u00b7 elliptical wing with outward-retracting undercarriage \u00b7 flaps, ailerons, elevators, rudder, sliding hood, castoring tailwheel and a radiator exit flap \u00b7 11.2 m span, 9.1 m long",
+      "Summary": "Inline-engined European day fighter with an elliptical wing, in temperate camouflage.",
+      "Notes": [
+        "Drawn about the wing root leading edge with the thrust line level, then tipped 13.0 degrees nose-up onto its wheels and lifted so the tyres stand on z = 0.",
+        "The wing is a true half ellipse: chord from the ellipse, leading edge placed to keep the quarter chord straight, and the last station pulled in short of the cusp a real one has.",
+        "Gear folds outward about a fore-and-aft hinge directly above each wheel, 103 degrees, with the wheel turning flat into the wing as it goes."
+      ],
+      "Document": "Content/SolidArc/StudioKit/InlineFighter.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/InlineFighter.glb",
+      "Wavefront": "Content/Geometry/StudioKit/InlineFighter.obj",
+      "Bodies": 75,
+      "Steps": 245,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Stance.Rake",
+          "Value": 13.0,
+          "Low": 7.0,
+          "High": 17.0,
+          "Description": "nose-up ground angle, three-point"
+        },
+        {
+          "Name": "Flap.Travel",
+          "Value": 85.0,
+          "Low": 0.0,
+          "High": 90.0,
+          "Description": "split flap travel, fully down"
+        },
+        {
+          "Name": "Hood.Slide",
+          "Value": 0.72,
+          "Low": 0.3,
+          "High": 0.82,
+          "Description": "how far the hood runs aft when it opens"
+        },
+        {
+          "Name": "Radiator.Flap",
+          "Value": 22.0,
+          "Low": 0.0,
+          "High": 30.0,
+          "Description": "radiator exit flap, fully open"
+        }
+      ],
+      "Triangles": 12494,
+      "Vertices": 10982,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Propeller",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.626455,
+            0.0,
+            2.358559
+          ],
+          "Axis": [
+            0.97437,
+            0.0,
+            0.224951
+          ],
+          "Limits": [
+            -7200.0,
+            7200.0
+          ],
+          "Note": "propeller, constant speed"
+        },
+        {
+          "Name": "Hood",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            -0.96825,
+            0.0,
+            1.836547
+          ],
+          "Axis": [
+            -0.97437,
+            0.0,
+            -0.224951
+          ],
+          "Limits": [
+            0.0,
+            0.72
+          ],
+          "Note": "sliding hood, runs aft on its rails"
+        },
+        {
+          "Name": "Flap.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.959545,
+            0.56,
+            0.997013
+          ],
+          "Axis": [
+            -0.124821,
+            -0.982289,
+            -0.139745
+          ],
+          "Limits": [
+            -2.0,
+            90.0
+          ],
+          "Note": "split flap, down for the approach"
+        },
+        {
+          "Name": "Aileron.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.631449,
+            2.9,
+            1.335778
+          ],
+          "Axis": [
+            -0.121013,
+            -0.984009,
+            -0.130701
+          ],
+          "Limits": [
+            -26.0,
+            20.0
+          ],
+          "Note": "aileron"
+        },
+        {
+          "Name": "Elevator.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.254097,
+            0.3,
+            0.600379
+          ],
+          "Axis": [
+            0.111957,
+            -0.993713,
+            -0.000805
+          ],
+          "Limits": [
+            -28.0,
+            22.0
+          ],
+          "Note": "elevator"
+        },
+        {
+          "Name": "Flap.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.959545,
+            -0.56,
+            0.997013
+          ],
+          "Axis": [
+            0.124821,
+            -0.982289,
+            0.139745
+          ],
+          "Limits": [
+            -2.0,
+            90.0
+          ],
+          "Note": "split flap, down for the approach"
+        },
+        {
+          "Name": "Aileron.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.631449,
+            -2.9,
+            1.335778
+          ],
+          "Axis": [
+            0.121013,
+            -0.984009,
+            0.130701
+          ],
+          "Limits": [
+            -26.0,
+            20.0
+          ],
+          "Note": "aileron"
+        },
+        {
+          "Name": "Elevator.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.254097,
+            -0.3,
+            0.600379
+          ],
+          "Axis": [
+            -0.111957,
+            -0.993713,
+            0.000805
+          ],
+          "Limits": [
+            -28.0,
+            22.0
+          ],
+          "Note": "elevator"
+        },
+        {
+          "Name": "Rudder",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.0103,
+            0.0,
+            0.903366
+          ],
+          "Axis": [
+            -0.313838,
+            0.0,
+            0.949477
+          ],
+          "Limits": [
+            -28.0,
+            28.0
+          ],
+          "Note": "rudder"
+        },
+        {
+          "Name": "Gear.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -0.704894,
+            0.86,
+            1.159642
+          ],
+          "Axis": [
+            0.97437,
+            0.0,
+            0.224951
+          ],
+          "Limits": [
+            0.0,
+            103.0
+          ],
+          "Note": "main leg, folds outward about the front spar"
+        },
+        {
+          "Name": "Wheel.Port",
+          "Parent": "Gear.Port",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.515664,
+            1.05,
+            0.34
+          ],
+          "Axis": [
+            0.224951,
+            0.0,
+            -0.97437
+          ],
+          "Limits": [
+            0.0,
+            90.0
+          ],
+          "Note": "wheel lies flat in the wing as the leg folds"
+        },
+        {
+          "Name": "Gear.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -0.705172,
+            -0.86,
+            1.160848
+          ],
+          "Axis": [
+            -0.97437,
+            0.0,
+            -0.224951
+          ],
+          "Limits": [
+            0.0,
+            103.0
+          ],
+          "Note": "main leg, folds outward about the front spar"
+        },
+        {
+          "Name": "Wheel.Starboard",
+          "Parent": "Gear.Starboard",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.515664,
+            -1.05,
+            0.34
+          ],
+          "Axis": [
+            0.224951,
+            0.0,
+            -0.97437
+          ],
+          "Limits": [
+            0.0,
+            90.0
+          ],
+          "Note": "wheel lies flat in the wing as the leg folds"
+        },
+        {
+          "Name": "Tailwheel",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -4.610402,
+            0.0,
+            0.562461
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -40.0,
+            40.0
+          ],
+          "Note": "castoring tailwheel, free to swivel"
+        },
+        {
+          "Name": "Radiator",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.840113,
+            -1.3,
+            0.919015
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            30.0
+          ],
+          "Note": "radiator exit flap, open on the ground"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Run Up",
+          "Duration": 6.0,
+          "Loop": true,
+          "Note": "chocks in, engine running, a sweep of the controls",
+          "Tracks": {
+            "Propeller": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                3600.0
+              ]
+            ],
+            "Hood": [
+              [
+                0.0,
+                0.72
+              ],
+              [
+                1.8,
+                0.72
+              ],
+              [
+                3.6,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Radiator": [
+              [
+                0.0,
+                22.0
+              ],
+              [
+                3.0,
+                22.0
+              ],
+              [
+                5.0,
+                4.0
+              ],
+              [
+                6.0,
+                4.0
+              ]
+            ],
+            "Aileron.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                -24.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.5,
+                18.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Aileron.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                18.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.5,
+                -24.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Elevator.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -26.0
+              ],
+              [
+                4.0,
+                20.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Elevator.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -26.0
+              ],
+              [
+                4.0,
+                20.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Rudder": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.8,
+                26.0
+              ],
+              [
+                3.6,
+                -26.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Tailwheel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.8,
+                34.0
+              ],
+              [
+                3.6,
+                -34.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Circuit",
+          "Duration": 12.0,
+          "Loop": true,
+          "Note": "off the ground, wheels up, round and back down again",
+          "Tracks": {
+            "Propeller": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                12.0,
+                3600.0
+              ]
+            ],
+            "Radiator": [
+              [
+                0.0,
+                22.0
+              ],
+              [
+                2.4,
+                4.0
+              ],
+              [
+                9.0,
+                4.0
+              ],
+              [
+                12.0,
+                22.0
+              ]
+            ],
+            "Flap.Port": [
+              [
+                0.0,
+                85.0
+              ],
+              [
+                1.8,
+                0.0
+              ],
+              [
+                8.4,
+                0.0
+              ],
+              [
+                11.0,
+                85.0
+              ],
+              [
+                12.0,
+                85.0
+              ]
+            ],
+            "Gear.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                0.0
+              ],
+              [
+                4.6,
+                102.5283
+              ],
+              [
+                8.0,
+                102.5283
+              ],
+              [
+                10.4,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Wheel.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.6,
+                90.0
+              ],
+              [
+                8.0,
+                90.0
+              ],
+              [
+                9.8,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Flap.Starboard": [
+              [
+                0.0,
+                85.0
+              ],
+              [
+                1.8,
+                0.0
+              ],
+              [
+                8.4,
+                0.0
+              ],
+              [
+                11.0,
+                85.0
+              ],
+              [
+                12.0,
+                85.0
+              ]
+            ],
+            "Gear.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                0.0
+              ],
+              [
+                4.6,
+                102.4234
+              ],
+              [
+                8.0,
+                102.4234
+              ],
+              [
+                10.4,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Wheel.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.6,
+                90.0
+              ],
+              [
+                8.0,
+                90.0
+              ],
+              [
+                9.8,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Tailwheel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                12.0
+              ],
+              [
+                10.0,
+                -10.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        8931.2,
+        11226.6,
+        4018.4
+      ],
+      "Rest": [
+        8910.3,
+        11226.6,
+        4018.4
+      ],
+      "Minimum": [
+        -5.9091,
+        -5.6133,
+        0.0
+      ],
+      "Maximum": [
+        3.0221,
+        5.6133,
+        4.0184
+      ]
+    },
+    {
+      "Name": "TwinBoomFighter",
+      "Title": "Twin-Boom Fighter \u2014 Turbo-Supercharged",
+      "Department": "Aircraft",
+      "Description": "Twin-engined single-seat heavy fighter \u00b7 two liquid-cooled V-12s with turbo-superchargers in the booms, turning opposite ways \u00b7 central nacelle with four nose cannon \u00b7 tricycle undercarriage, flaps, ailerons, elevator, twin rudders and a sliding hood \u00b7 15.8 m span",
+      "Summary": "Twin-boom, twin-engine heavy fighter sitting level on a nosewheel, in natural metal.",
+      "Notes": [
+        "Drawn and built level: a nosewheel aeroplane has no ground angle, so the pose is the identity map and the whole aircraft is simply lifted until the tyres stand on z = 0.",
+        "The propellers are handed \u2014 port turns left, starboard right \u2014 so both descending blades are outboard and neither engine is the critical one.",
+        "Boom-local points go through Lane(), which is the only reason a boom, its fin, its radiator and its undercarriage can all be drawn once and placed twice."
+      ],
+      "Document": "Content/SolidArc/StudioKit/TwinBoomFighter.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/TwinBoomFighter.glb",
+      "Wavefront": "Content/Geometry/StudioKit/TwinBoomFighter.obj",
+      "Bodies": 96,
+      "Steps": 323,
+      "Modifiers": 4,
+      "Parameters": [
+        {
+          "Name": "Flap.Travel",
+          "Value": 42.0,
+          "Low": 0.0,
+          "High": 50.0,
+          "Description": "Fowler flap travel, fully down"
+        },
+        {
+          "Name": "Hood.Slide",
+          "Value": 0.64,
+          "Low": 0.3,
+          "High": 0.72,
+          "Description": "how far the hood runs aft when it opens"
+        },
+        {
+          "Name": "Radiator.Flap",
+          "Value": 24.0,
+          "Low": 0.0,
+          "High": 32.0,
+          "Description": "boom radiator exit flaps, fully open"
+        }
+      ],
+      "Triangles": 16864,
+      "Vertices": 14423,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Propeller.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.36,
+            2.34,
+            1.74
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -7200.0,
+            7200.0
+          ],
+          "Note": "propeller, turning left"
+        },
+        {
+          "Name": "Flap.Inner.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.751722,
+            0.5,
+            1.454601
+          ],
+          "Axis": [
+            -0.02455,
+            -0.999698,
+            -0.001147
+          ],
+          "Limits": [
+            -2.0,
+            52.0
+          ],
+          "Note": "inner Fowler flap, down for the approach"
+        },
+        {
+          "Name": "Flap.Outer.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.695732,
+            2.78,
+            1.507011
+          ],
+          "Axis": [
+            -0.024444,
+            -0.995399,
+            -0.092648
+          ],
+          "Limits": [
+            -2.0,
+            52.0
+          ],
+          "Note": "outer Fowler flap, down for the approach"
+        },
+        {
+          "Name": "Aileron.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.727139,
+            4.9,
+            1.698198
+          ],
+          "Axis": [
+            -0.038223,
+            -0.99591,
+            -0.081865
+          ],
+          "Limits": [
+            -24.0,
+            20.0
+          ],
+          "Note": "aileron"
+        },
+        {
+          "Name": "Rudder.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.254,
+            2.34,
+            2.7
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -26.0,
+            26.0
+          ],
+          "Note": "rudder"
+        },
+        {
+          "Name": "Propeller.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.36,
+            -2.34,
+            1.74
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -7200.0,
+            7200.0
+          ],
+          "Note": "propeller, turning right"
+        },
+        {
+          "Name": "Flap.Inner.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.751722,
+            -0.5,
+            1.454601
+          ],
+          "Axis": [
+            0.02455,
+            -0.999698,
+            0.001147
+          ],
+          "Limits": [
+            -2.0,
+            52.0
+          ],
+          "Note": "inner Fowler flap, down for the approach"
+        },
+        {
+          "Name": "Flap.Outer.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.695732,
+            -2.78,
+            1.507011
+          ],
+          "Axis": [
+            0.024444,
+            -0.995399,
+            0.092648
+          ],
+          "Limits": [
+            -2.0,
+            52.0
+          ],
+          "Note": "outer Fowler flap, down for the approach"
+        },
+        {
+          "Name": "Aileron.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -1.727139,
+            -4.9,
+            1.698198
+          ],
+          "Axis": [
+            0.038223,
+            -0.99591,
+            0.081865
+          ],
+          "Limits": [
+            -24.0,
+            20.0
+          ],
+          "Note": "aileron"
+        },
+        {
+          "Name": "Rudder.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.254,
+            -2.34,
+            2.7
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -26.0,
+            26.0
+          ],
+          "Note": "rudder"
+        },
+        {
+          "Name": "Elevator",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -5.406,
+            0.0,
+            2.511103
+          ],
+          "Axis": [
+            -0.010799,
+            -0.999942,
+            -0.000106
+          ],
+          "Limits": [
+            -26.0,
+            20.0
+          ],
+          "Note": "one elevator across both booms"
+        },
+        {
+          "Name": "Hood",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            0.4,
+            0.0,
+            2.2
+          ],
+          "Axis": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            0.64
+          ],
+          "Note": "sliding hood, runs aft on its rails"
+        },
+        {
+          "Name": "Radiator.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -3.6015,
+            2.34,
+            1.1642
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            34.0
+          ],
+          "Note": "radiator exit flap under the boom, hinged at its forward edge"
+        },
+        {
+          "Name": "Radiator.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -3.6015,
+            -2.34,
+            1.1642
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            34.0
+          ],
+          "Note": "radiator exit flap under the boom, hinged at its forward edge"
+        },
+        {
+          "Name": "Gear.Port",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -0.34,
+            2.34,
+            1.190707
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            111.0
+          ],
+          "Note": "main leg, swings aft into the boom"
+        },
+        {
+          "Name": "Wheel.Port",
+          "Parent": "Gear.Port",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.34,
+            2.57,
+            0.44
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "Limits": [
+            0.0,
+            90.0
+          ],
+          "Note": "wheel lies flat in the boom as the leg folds"
+        },
+        {
+          "Name": "Gear.Starboard",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            -0.34,
+            -2.34,
+            1.190707
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            111.0
+          ],
+          "Note": "main leg, swings aft into the boom"
+        },
+        {
+          "Name": "Wheel.Starboard",
+          "Parent": "Gear.Starboard",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.34,
+            -2.57,
+            0.44
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "Limits": [
+            0.0,
+            90.0
+          ],
+          "Note": "wheel lies flat in the boom as the leg folds"
+        },
+        {
+          "Name": "Nose",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.7,
+            0.0,
+            1.265893
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            258.0
+          ],
+          "Note": "nose leg, swings forward into the nacelle"
+        },
+        {
+          "Name": "Nosewheel",
+          "Parent": "Nose",
+          "Kind": "Revolute",
+          "Origin": [
+            1.7,
+            0.0,
+            0.34
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "Limits": [
+            -44.0,
+            44.0
+          ],
+          "Note": "nosewheel steering"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Run Up",
+          "Duration": 6.0,
+          "Loop": true,
+          "Note": "both running, a sweep of the controls, hood closing",
+          "Tracks": {
+            "Propeller.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                7200.0
+              ]
+            ],
+            "Radiator.Port": [
+              [
+                0.0,
+                24.0
+              ],
+              [
+                3.0,
+                24.0
+              ],
+              [
+                5.0,
+                5.0
+              ],
+              [
+                6.0,
+                5.0
+              ]
+            ],
+            "Rudder.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.8,
+                24.0
+              ],
+              [
+                3.6,
+                -24.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Propeller.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                -7200.0
+              ]
+            ],
+            "Radiator.Starboard": [
+              [
+                0.0,
+                24.0
+              ],
+              [
+                3.0,
+                24.0
+              ],
+              [
+                5.0,
+                5.0
+              ],
+              [
+                6.0,
+                5.0
+              ]
+            ],
+            "Rudder.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.8,
+                24.0
+              ],
+              [
+                3.6,
+                -24.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Hood": [
+              [
+                0.0,
+                0.64
+              ],
+              [
+                1.8,
+                0.64
+              ],
+              [
+                3.6,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Aileron.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                -22.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.5,
+                18.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Aileron.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                18.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.5,
+                -22.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Elevator": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -24.0
+              ],
+              [
+                4.0,
+                18.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "Nosewheel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.8,
+                40.0
+              ],
+              [
+                3.6,
+                -40.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Circuit",
+          "Duration": 12.0,
+          "Loop": true,
+          "Note": "off the runway, everything up, round and back down",
+          "Tracks": {
+            "Propeller.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                12.0,
+                7200.0
+              ]
+            ],
+            "Radiator.Port": [
+              [
+                0.0,
+                24.0
+              ],
+              [
+                2.4,
+                5.0
+              ],
+              [
+                9.0,
+                5.0
+              ],
+              [
+                12.0,
+                24.0
+              ]
+            ],
+            "Flap.Inner.Port": [
+              [
+                0.0,
+                42.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                8.4,
+                0.0
+              ],
+              [
+                11.0,
+                42.0
+              ],
+              [
+                12.0,
+                42.0
+              ]
+            ],
+            "Flap.Outer.Port": [
+              [
+                0.0,
+                42.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                8.4,
+                0.0
+              ],
+              [
+                11.0,
+                42.0
+              ],
+              [
+                12.0,
+                42.0
+              ]
+            ],
+            "Gear.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                0.0
+              ],
+              [
+                4.8,
+                110.2636
+              ],
+              [
+                8.0,
+                110.2636
+              ],
+              [
+                10.4,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Wheel.Port": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.8,
+                90.0
+              ],
+              [
+                8.0,
+                90.0
+              ],
+              [
+                9.8,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Propeller.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                12.0,
+                -7200.0
+              ]
+            ],
+            "Radiator.Starboard": [
+              [
+                0.0,
+                24.0
+              ],
+              [
+                2.4,
+                5.0
+              ],
+              [
+                9.0,
+                5.0
+              ],
+              [
+                12.0,
+                24.0
+              ]
+            ],
+            "Flap.Inner.Starboard": [
+              [
+                0.0,
+                42.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                8.4,
+                0.0
+              ],
+              [
+                11.0,
+                42.0
+              ],
+              [
+                12.0,
+                42.0
+              ]
+            ],
+            "Flap.Outer.Starboard": [
+              [
+                0.0,
+                42.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                8.4,
+                0.0
+              ],
+              [
+                11.0,
+                42.0
+              ],
+              [
+                12.0,
+                42.0
+              ]
+            ],
+            "Gear.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                0.0
+              ],
+              [
+                4.8,
+                110.2636
+              ],
+              [
+                8.0,
+                110.2636
+              ],
+              [
+                10.4,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Wheel.Starboard": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.8,
+                90.0
+              ],
+              [
+                8.0,
+                90.0
+              ],
+              [
+                9.8,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Nose": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                0.0
+              ],
+              [
+                4.4,
+                257.5253
+              ],
+              [
+                8.2,
+                257.5253
+              ],
+              [
+                10.4,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Nosewheel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.4,
+                18.0
+              ],
+              [
+                2.4,
+                0.0
+              ],
+              [
+                10.8,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        9650.0,
+        15800.0,
+        3740.0
+      ],
+      "Rest": [
+        9650.0,
+        15800.0,
+        3740.0
+      ],
+      "Minimum": [
+        -5.9,
+        -7.9,
+        -0.0
+      ],
+      "Maximum": [
+        3.75,
+        7.9,
+        3.74
       ]
     }
   ]

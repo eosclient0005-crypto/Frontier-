@@ -19,6 +19,8 @@ sys.path.insert(0, str(ToolRoot))
 
 import MeshKit                                                                               # noqa: E402
 from Materials import StudioFinishes                                                         # noqa: E402
+from Parts.Aircraft import (BuildCarrierFighter, BuildInlineFighter,                          # noqa: E402
+                            BuildTwinBoomFighter)
 from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod                          # noqa: E402
 from Parts.CineCameras import (                                                             # noqa: E402
     BuildCompactBoxCamera, BuildFlagshipCineCamera, BuildLargeFormatCineCamera,
@@ -90,6 +92,9 @@ KitCatalogue = [
     ('Grip', BuildSandBag),
     ('Grip', BuildCableCoil),
     ('Grip', BuildVideoVillageCart),
+    ('Aircraft', BuildCarrierFighter),
+    ('Aircraft', BuildInlineFighter),
+    ('Aircraft', BuildTwinBoomFighter),
 ]
 
 

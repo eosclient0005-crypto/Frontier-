@@ -25,7 +25,7 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 | Rig | the same `.glb`, plus `Links` and `Clips` in the manifest | One node per joint, one keyframe track per link. |
 
-## The 38 parts
+## The 41 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -85,6 +85,24 @@ copper caps and the tip dresser that keeps them true).
 
 **Grip** — `CenturyStand`, `RoundReflector`, `SolidFlag`, `LightingTruss`, `AppleBox`, `SandBag`, `CableCoil`,
 `VideoVillageCart`.
+
+**Aircraft** — three Second World War single-seat fighters, each **rigged**, each drawn from a table of
+stations rather than from boxes: `CarrierFighter` (radial-engined naval fighter — folding wings, arrestor
+hook, inverted-gull centre section, 9.6 m span), `InlineFighter` (V-12 European day fighter — elliptical
+wing, belly radiator with a live exit flap, tailwheel, 11.2 m span), `TwinBoomFighter` (twin-engined heavy
+fighter — two turbo-supercharged booms, handed propellers, four nose cannon, nosewheel, 15.8 m span).
+
+A surface is a list of stations and a reader: wing stations are `(out, chord, thickness, sweep, rise,
+twist)`, hull stations are `(x, half-width, half-depth, centre, crown, keel)`, and everything else is
+derived. `Hinged` cuts a fixed surface back wherever a control surface covers it, `Trimmed` does the same for
+a panel carrying several, and `Moving` returns the control surface itself plus the two ends of the axis it
+turns about — so a flap and the slot it came out of are the same arithmetic and cannot drift apart. Hard
+fittings do not seat on that arithmetic: `Underside` and `Lowerside` build the loft's own mesh and drop a
+vertical line through its triangles, because `BuildLoft` merge-walks adjacent rings by arc length and the
+skin it produces is a surface no closed form describes. `Perch` then beds a leg by its rim rather than its
+centre. The three undercarriages are solved, not placed — `Tuck` finds the retraction angle that lays the
+wheel inside the bay, and the tailwheel aeroplanes solve their own ground angle by fixed point, because a
+stance moves the hinge the gear hangs from.
 
 Units are metres and Z is up. Anything that stands on something stands on `z = 0`, so it drops into a scene
 without a fix-up transform. **A pendant does not stand on anything**: the eight fixtures are drawn from their
