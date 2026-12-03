@@ -8,7 +8,8 @@ import math
 from Assembly import Part
 from Geometry import ArcTo, FloorFrame, Frame, FrameAt, LineTo, Normalize, PolygonLoop, RoundCorners
 from Parts.Common import (
-    BarnDoors, Knob, Lathe, LightStand, PowerCable, RoundedLathe, Sleeve, ThumbScrew, Yoke,
+    BarnDoors, FilletRing, ForkEars, Knob, Lathe, LightStand, PowerCable, RoundedLathe, Sleeve,
+    TaperCollar, ThumbScrew, Yoke,
 )
 
 
@@ -103,9 +104,11 @@ def BuildFresnelSpotLight():
     BarnDoors(Kit, 'BarnDoors', Head.Place((0.0, 0.0, 0.014)), Radius + 0.019, Head.ZAxis, 'MattPlastic',
               Radius * 1.45, 0.40, Bore=Radius + 0.0195)
     ArmFace = Radius + 0.052
-    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 2.0 * ArmFace, Drop, 'AnodizedBlack', 0.010, 0.036)
+    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 2.0 * ArmFace, Drop, 'AnodizedBlack', 0.010, 0.036, Trunnion=0.0196)
     #-- trunnions carry the head in the yoke arms; without them the head hangs on nothing -----------------
     for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        TaperCollar(Kit, 'Head.TrunnionBoss%s' % Side, (0.0, Sign * 0.082, Axis), (0.0, Sign, 0.0),
+                    0.048, 0.0215, 0.034, 'AnodizedBlack', 0.0022, 24)
         Kit.Cylinder('Head.Trunnion%s' % Side, 'AnodizedBlack',
                      FrameAt((0.0, Sign * 0.100, Axis), (0.0, Sign, 0.0)), 0.019, ArmFace - 0.1005, Segments=20)
 
@@ -125,7 +128,7 @@ def BuildFresnelSpotLight():
     Kit.Note('Fresnel.Elevation re-aims the head, barn doors and lens as one parametric group.')
     Kit.Weld('Head.Housing', 'Head.FrontRing', 'Head.RearCap', 'Head.LampStrut*', 'Head.LampSocket',
              'Head.FocusScale',
-             'Head.CableGland', 'Head.Trunnion*')                                # spun lantern housing
+             'Head.CableGland', 'Head.Trunnion*', 'Head.TrunnionBoss*')         # spun lantern housing
     Kit.Weld('Head.MainsTail', 'Stand.CableWrap')                                # one continuous mains lead
     return Kit
 
@@ -229,7 +232,7 @@ def BuildParabolicSoftbox():
     Kit.Radial(Rod, RodCount, Head.Origin, Head.ZAxis)
 
     #-- Yoke and controls -----------------------------------------------------------------------------------------------
-    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 0.230, 0.112, 'AnodizedBlack', 0.010, 0.034)
+    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 0.230, 0.112, 'AnodizedBlack', 0.010, 0.034, Trunnion=0.0196)
     for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
         Kit.Cylinder('Head.Trunnion%s' % Side, 'BrushedSteel',
                      FrameAt((0.0, Sign * 0.064, Axis), (0.0, Sign, 0.0)), 0.019, 0.0505, Segments=20)
@@ -319,9 +322,20 @@ def BuildLedPanelLight():
     Kit.Block('Control.BatteryLabel', 'SatinAluminium',
               FrameAt(Back.Place((0.004, 0.0, 0.100)), Back.ZAxis), 0.052, 0.026, 0.002)
 
-    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), Width + 0.086, 0.100, 'AnodizedBlack', 0.009, 0.030)
+    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), Width + 0.086, 0.100, 'AnodizedBlack', 0.009, 0.030, Trunnion=0.0138)
+    #-- The panel hangs on trunnions off a pair of side cheeks. Sat between the arms with 27 mm of air on
+    #   each side it was held up by nothing but its own bottom edge resting on the saddle — and a boss on
+    #   the tilt axis cannot do the job here, because that axis runs across the FACE of the frame: the
+    #   cheek reaches back from it into the chassis, which is where there is metal to be cast into.
+    ForkEars(Kit, 'Panel.Cheek', (0.0, 0.0, Axis), (0.0, 1.0, 0.0),
+             tuple(-Value for Value in Head.ZAxis), 0.040, Ear=0.024, Thickness=0.008,
+             HalfGap=Half + 0.014, Material='AnodizedBlack')
+    for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        Kit.Cylinder('Panel.Trunnion%s' % Side, 'BrushedSteel',
+                     FrameAt((0.0, Sign * (Half + 0.018), Axis), (0.0, Sign, 0.0)), 0.0132,
+                     0.0245, Segments=20)
     PowerCable(Kit, 'Control.MainsTail', Back.Place((0.0, -0.050, 0.030)), (-0.240, -0.300, 0.010), 0.22, 0.0060)
 
     Kit.Note('Panel.Width drives the chassis, bezel and the egg-crate pitch together.')
-    Kit.Weld('Panel.Chassis', 'Panel.Face')                                      # extruded panel frame
+    Kit.Weld('Panel.Chassis', 'Panel.Face', 'Panel.Cheek*', 'Panel.Trunnion*')   # panel frame
     return Kit

@@ -311,8 +311,8 @@
       "Document": "Content/SolidArc/StudioKit/CameraTripod.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CameraTripod.glb",
       "Wavefront": "Content/Geometry/StudioKit/CameraTripod.obj",
-      "Bodies": 124,
-      "Steps": 251,
+      "Bodies": 127,
+      "Steps": 257,
       "Modifiers": 1,
       "Parameters": [
         {
@@ -337,21 +337,21 @@
           "Description": "upper leg stage radius"
         }
       ],
-      "Triangles": 22562,
-      "Vertices": 17812,
+      "Triangles": 27854,
+      "Vertices": 20287,
       "Extent": [
-        1020.8,
-        890.1,
+        1028.7,
+        897.3,
         1417.3
       ],
       "Minimum": [
-        -0.5104,
-        -0.305,
+        -0.5144,
+        -0.3075,
         0.0
       ],
       "Maximum": [
-        0.5104,
-        0.585,
+        0.5144,
+        0.5897,
         1.4173
       ]
     },
@@ -367,8 +367,8 @@
       "Document": "Content/SolidArc/StudioKit/CameraSliderTrack.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CameraSliderTrack.glb",
       "Wavefront": "Content/Geometry/StudioKit/CameraSliderTrack.obj",
-      "Bodies": 94,
-      "Steps": 190,
+      "Bodies": 100,
+      "Steps": 202,
       "Modifiers": 1,
       "Parameters": [
         {
@@ -393,21 +393,21 @@
           "Description": "carriage position along the track"
         }
       ],
-      "Triangles": 18240,
-      "Vertices": 13581,
+      "Triangles": 29136,
+      "Vertices": 18735,
       "Extent": [
         2080.0,
-        289.1,
+        355.4,
         565.8
       ],
       "Minimum": [
         -1.04,
-        -0.1858,
+        -0.2298,
         0.0
       ],
       "Maximum": [
         1.04,
-        0.1033,
+        0.1256,
         0.5658
       ]
     },
@@ -423,8 +423,8 @@
       "Document": "Content/SolidArc/StudioKit/FresnelSpotLight.solidarc",
       "Mesh": "Content/Geometry/StudioKit/FresnelSpotLight.glb",
       "Wavefront": "Content/Geometry/StudioKit/FresnelSpotLight.obj",
-      "Bodies": 163,
-      "Steps": 326,
+      "Bodies": 214,
+      "Steps": 428,
       "Modifiers": 1,
       "Parameters": [
         {
@@ -449,22 +449,22 @@
           "Description": "beam tilt below horizontal (degrees)"
         }
       ],
-      "Triangles": 29348,
-      "Vertices": 23158,
+      "Triangles": 57584,
+      "Vertices": 39131,
       "Extent": [
-        753.0,
-        958.2,
-        2032.1
+        823.1,
+        998.7,
+        2032.5
       ],
       "Minimum": [
-        -0.2565,
+        -0.2799,
         -0.5263,
         0.0
       ],
       "Maximum": [
-        0.4965,
-        0.4319,
-        2.0321
+        0.5432,
+        0.4725,
+        2.0325
       ]
     },
     {
@@ -479,8 +479,8 @@
       "Document": "Content/SolidArc/StudioKit/ParabolicSoftbox.solidarc",
       "Mesh": "Content/Geometry/StudioKit/ParabolicSoftbox.glb",
       "Wavefront": "Content/Geometry/StudioKit/ParabolicSoftbox.obj",
-      "Bodies": 146,
-      "Steps": 292,
+      "Bodies": 178,
+      "Steps": 356,
       "Modifiers": 2,
       "Parameters": [
         {
@@ -512,15 +512,15 @@
           "Description": "support rod count"
         }
       ],
-      "Triangles": 30232,
-      "Vertices": 24356,
+      "Triangles": 49108,
+      "Vertices": 35029,
       "Extent": [
-        1137.3,
+        1162.9,
         1324.0,
         2192.9
       ],
       "Minimum": [
-        -0.2765,
+        -0.302,
         -0.662,
         0.0
       ],
@@ -542,8 +542,8 @@
       "Document": "Content/SolidArc/StudioKit/LedPanelLight.solidarc",
       "Mesh": "Content/Geometry/StudioKit/LedPanelLight.glb",
       "Wavefront": "Content/Geometry/StudioKit/LedPanelLight.obj",
-      "Bodies": 147,
-      "Steps": 294,
+      "Bodies": 183,
+      "Steps": 366,
       "Modifiers": 2,
       "Parameters": [
         {
@@ -568,21 +568,21 @@
           "Description": "egg-crate depth"
         }
       ],
-      "Triangles": 20800,
-      "Vertices": 17276,
+      "Triangles": 40148,
+      "Vertices": 28437,
       "Extent": [
-        702.4,
-        794.6,
+        757.0,
+        868.6,
         1905.3
       ],
       "Minimum": [
-        -0.2459,
-        -0.3973,
+        -0.2579,
+        -0.4343,
         0.0
       ],
       "Maximum": [
-        0.4565,
-        0.3973,
+        0.4991,
+        0.4343,
         1.9053
       ]
     },
@@ -647,8 +647,8 @@
       "Document": "Content/SolidArc/StudioKit/RoundReflector.solidarc",
       "Mesh": "Content/Geometry/StudioKit/RoundReflector.glb",
       "Wavefront": "Content/Geometry/StudioKit/RoundReflector.obj",
-      "Bodies": 98,
-      "Steps": 196,
+      "Bodies": 125,
+      "Steps": 250,
       "Modifiers": 0,
       "Parameters": [
         {
@@ -673,20 +673,20 @@
           "Description": "bow depth at the centre"
         }
       ],
-      "Triangles": 17332,
-      "Vertices": 13684,
+      "Triangles": 33148,
+      "Vertices": 22543,
       "Extent": [
-        663.0,
+        723.9,
         1138.0,
         2496.1
       ],
       "Minimum": [
-        -0.2265,
+        -0.2468,
         -0.569,
         0.0
       ],
       "Maximum": [
-        0.4365,
+        0.477,
         0.569,
         2.4961
       ]

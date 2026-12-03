@@ -64,8 +64,16 @@ from, and it exists because of the three ways assemblies go wrong:
 ```
 FilletRing   concave blend where a shaft meets a flat face — a cast or welded root, not a glued-on stub
 ChamferRing  45 degree lead-in at the mouth of a tube
+TaperCollar  the CONNECTING PIECE: a short cone carrying one member's section into another's, corners
+             broken, optionally bored for a shaft that runs through it
 Sleeve       a collar BORED to its shaft. Use this wherever a ring sits on a tube
 Clevis       two ears straddling a gap, a pin through both, a head on each end — anything that pivots
+PinnedJoint  ears + bored blade + pin; pass `Shank` and the blade ends in a collar out to the tube it holds
+ForkEars     the fixed half of a pivot as a lollipop: round bored head, stem sunk into the member below
+BandLug      ForkEars on a Sleeve — a pivot carried on a band clamped round a tube, square to it by
+             construction, which is the only way a lug on a round member cannot come out skewed
+SocketFoot   swaged ferrule, ball and a rubber socket: a foot that swivels, so the leg can stand at its
+             own angle while the cup sits flat. Returns the hem where the leg tube must stop
 Gusset       triangular web in the corner between two members
 Knurl        a grip band whose ridges are one live circular array, not 28 copied bodies
 ```
@@ -73,6 +81,12 @@ Knurl        a grip band whose ridges are one live circular array, not 28 copied
 `Sleeve` is the one that matters most. A solid cylinder drawn over a tube is the single most common modelling
 defect in a kit like this: it reads fine in a silhouette render and shows as a seam through the wall the moment
 anything moves. Every collar, clamp and foot socket in the kit is bored.
+
+Two solids that merely share space still read as two solids. Where one member becomes another — tube into
+foot, blade into brace, housing into trunnion, ring into hinge knuckle — there is a `TaperCollar`,
+`FilletRing` or `ChamferRing` carrying one section into the next, and the pieces either side of it are named
+in the same `Part.Weld` group so the authored document unions them into one body. A seam with no transition
+is the defect; a chamfer at the seam is the fix.
 
 Smooth transitions come from `Part.Loft`, which skins a solid through a stack of closed sections and emits a
 real `Loft` step (`FeatureStepKind` 6, `Closed = true`) rather than faking the chamfer with a bevel texture. A

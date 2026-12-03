@@ -47,6 +47,25 @@ def ChamferRing(Target, Caption, Origin, Axis, Radius, Size, Material='AnodizedB
         (Bore, Size + 0.0012)]), Segments)
 
 
+def BallProfile(Radius, Steps=12):
+    """Lathe points for a sphere: a half circle from the axis at the bottom round to the axis at the top."""
+    return [(Radius * math.sin(math.pi * Step / Steps), Radius * (1.0 - math.cos(math.pi * Step / Steps)))
+            for Step in range(Steps + 1)]
+
+
+def TaperCollar(Target, Caption, Origin, Axis, Near, Far, Length, Material='AnodizedBlack',
+                Round=0.0015, Segments=20, Bore=0.0):
+    """📝 The connecting piece: a short cone that carries one member's diameter into another's, corners broken.
+
+       Two primitives that merely overlap read as two primitives, however deep the overlap. Real parts change
+       section through a collar — the swaged ferrule on a stand leg, the boss where a hinge blade becomes a
+       tube. Put one at every junction where the diameter changes and the joint reads as one machined piece."""
+    Inner = max(Bore, 0.0)
+    Profile = [(Inner, 0.0), (max(Near, Inner + 1.0e-4), 0.0), (max(Far, Inner + 1.0e-4), Length), (Inner, Length)]
+    Target.Revolve(Caption, Material, FrameAt(Origin, Axis),
+                   RoundedLathe(Profile, Round, Skip=(0, 3)) if Round > 0.0 else Lathe(Profile), Segments)
+
+
 def Sleeve(Target, Caption, Origin, Axis, Bore, Radius, Length, Material='SatinAluminium',
            Chamfer=0.0015, Segments=22):
     """📝 A collar bored to its shaft. Use this wherever a ring sits on a tube — a solid cylinder in the same place
@@ -221,7 +240,7 @@ def BowlAdapter(Target, Caption, Origin, Radius=0.050, Material='AnodizedBlack',
 
 def PinnedJoint(Target, Caption, Centre, Pin, Reach, Blade=0.030, Ear=0.013, Thickness=0.0045,
                 HalfGap=0.0055, PinRadius=0.0038, Material='AnodizedBlack',
-                PinMaterial='BrushedSteel', Ears=2, Root=0.014):
+                PinMaterial='BrushedSteel', Ears=2, Root=0.014, Shank=0.0):
     """📝 A joint that is actually a joint: bored ears on the fixed side, a bored blade on the moving side
        sitting in the gap between them, and a pin through all three.
 
@@ -230,10 +249,14 @@ def PinnedJoint(Target, Caption, Centre, Pin, Reach, Blade=0.030, Ear=0.013, Thi
        it. Nothing in this kit that folds, tilts or swings may be welded to what it moves against.
 
        `Pin` is the pivot direction, `Reach` the direction the moving part runs from the pivot. Returns the
-       world point at the blade tip: where the leg or brace it carries should start."""
+       world point at the blade tip: where the leg or brace it carries should start.
+
+       `Shank` is the radius of that member. Give it, and the blade ends in a tapered collar that carries the
+       blade's section out to the tube's — without it the tube is simply butted onto the end of a flat plate
+       and the step shows from every angle."""
     Carrier = FrameAt(Centre, Pin, Reach)
     Bore = CircleLoop(PinRadius + 0.0004, 14)
-    Sides = (('Near', -1.0), ('Far', 1.0))[:1] if Ears < 2 else (('Near', -1.0), ('Far', 1.0))
+    Sides = (('Near', -1.0), ('Far', 1.0))[:max(0, min(2, Ears))]
     for Side, Sign in Sides:
         Start = HalfGap if Sign > 0.0 else -(HalfGap + Thickness)
         Target.Profile('%s.Ear%s' % (Caption, Side), Material, Carrier, RoundCorners(
@@ -246,28 +269,87 @@ def PinnedJoint(Target, Caption, Centre, Pin, Reach, Blade=0.030, Ear=0.013, Thi
     Target.Cylinder('%s.Pin' % Caption, PinMaterial,
                     FrameAt(Carrier.Place((0.0, 0.0, -Span)), Carrier.Direct((0.0, 0.0, 1.0))),
                     PinRadius, 2.0 * Span, Segments=14)
-    for Tag, Sign in (('A', -1.0), ('B', 1.0))[:len(Sides) if Ears < 2 else 2]:
+    for Tag, Sign in (('A', -1.0), ('B', 1.0))[:1 if Ears == 1 else 2]:
         Target.Revolve('%s.PinHead%s' % (Caption, Tag), PinMaterial,
                        FrameAt(Carrier.Place((0.0, 0.0, Sign * Span)), Carrier.Direct((0.0, 0.0, Sign))),
                        Lathe([(0.0, 0.0), (PinRadius * 1.9, 0.0), (PinRadius * 1.9, 0.0022),
                               (0.0, 0.0022)]), 14)
     Target.Weld('%s.Pin' % Caption, '%s.PinHead*' % Caption)
-    return Carrier.Place((Blade, 0.0, 0.0))
+    Tip = Carrier.Place((Blade, 0.0, 0.0))
+    if Shank > 0.0:
+        Lead = Carrier.Direct((1.0, 0.0, 0.0))
+        TaperCollar(Target, '%s.Shank' % Caption,
+                    tuple(Tip[Axis] - Lead[Axis] * 0.011 for Axis in range(3)), Lead,
+                    max(Ear * 0.82, Shank + 0.0010), Shank + 0.0008, 0.023, Material, 0.0012)
+    return Tip
+
+
+def ForkEars(Target, Caption, Pivot, Pin, Up, Stem, Ear=0.010, Thickness=0.0038, HalfGap=0.0042,
+             Material='AnodizedBlack', Ears=2):
+    """📝 The fixed half of a pivot drawn as what it really is: a lollipop. A round head bored for the pin, a
+       waisted stem running back `Stem` along `Up` into the member below, which the weld then fuses.
+
+       The rectangular ear this replaces started AT the pivot, so on a round tube it stood on one chord of
+       the wall at whatever angle the brace happened to leave at — the plate-stuck-on-a-pipe look. A stem
+       sunk past the tube wall cannot show a seam, because by the time the plate reaches daylight it is
+       already inside the casting."""
+    Carrier = FrameAt(Pivot, Pin, Up)
+    Bore = CircleLoop(0.0034, 14)
+    Waist = Ear * 0.74
+    Loop = RoundCorners([(-Stem, -Waist), (Ear, -Ear), (Ear, Ear), (-Stem, Waist)], Ear * 0.92, Skip=(0, 3))
+    for Side, Sign in (('Near', -1.0), ('Far', 1.0))[:max(1, min(2, Ears))]:
+        Start = HalfGap if Sign > 0.0 else -(HalfGap + Thickness)
+        Target.Profile('%s.Ear%s' % (Caption, Side), Material, Carrier, Loop, Start + Thickness,
+                       Start=Start, Inner=Bore)
+
+
+def BandLug(Target, Caption, Seat, Axis, Bore, Up, Lift, Pin, Material='AnodizedBlack',
+            Wall=0.0042, Length=0.030, Ear=0.010, Thickness=0.0038, HalfGap=0.0042, Ears=2):
+    """📝 A pivot carried on a band clamped round a tube: the brace foot of every real stand.
+
+       `Seat` is on the tube's centre line, `Axis` the tube's direction, `Bore` its radius, `Up` the way out
+       to the pivot and `Lift` how far. Because the band is bored to the tube and square to it by
+       construction, the lug cannot end up skewed however the brace runs. Returns the pivot point."""
+    Along = Normalize(Axis)
+    Heel = tuple(Seat[Index] - Along[Index] * Length * 0.5 for Index in range(3))
+    Sleeve(Target, '%s.Band' % Caption, Heel, Along, Bore + 0.0004, Bore + Wall, Length, Material, 0.0012)
+    Pivot = tuple(Seat[Index] + Up[Index] * Lift for Index in range(3))
+    ForkEars(Target, Caption, Pivot, Pin, Up, Lift - Bore * 0.35, Ear, Thickness, HalfGap, Material, Ears)
+    return Pivot
 
 
 def SocketFoot(Target, Caption, Toe, Radius=0.017, Height=0.018, Stub=0.0045,
-               Material='GripRubber'):
-    """📝 A foot the leg is actually IN. The tube ends in a short vertical spigot and the rubber cup is bored
-       to take it, so the two share a cylinder of surface.
+               Material='GripRubber', Axis=(0.0, 0.0, -1.0), Shank=0.0):
+    """📝 A swivel foot at the LEG'S OWN ANGLE: ferrule, ball, and a socket in the rubber.
 
-       A cup parked under the end of an angled tube only ever touches it at a tangent point — which is what
-       the render showed: a leg hovering over its own foot."""
-    Target.Cylinder('%s.Stub' % Caption, 'AnodizedBlack',
-                    FloorFrame((Toe[0], Toe[1], Toe[2] - 0.026)), Stub, 0.032, Segments=14)
-    Target.Revolve('%s.Cup' % Caption, Material, FloorFrame((Toe[0], Toe[1], 0.0)), RoundedLathe(
-        [(Stub + 0.0004, 0.0), (Radius, 0.004), (Radius * 0.82, Height), (Stub + 0.0004, Height)],
-        0.003, Skip=(0, 3)), 18)
-    return '%s.Stub' % Caption
+       The version before this dropped a VERTICAL spigot out of the end of a leg that runs at 35 degrees —
+       a bare cylinder poking out of the side of the tube with a hard step where the two met. A stand foot
+       swivels, which is exactly why it can be square to the floor while the leg is not: the tube ends in a
+       swaged ferrule and a ball, and the ball sits in a cone in the rubber.
+
+       `Axis` is the leg's direction, pointing toward the toe. `Shank` is the leg's radius, so the ferrule
+       can be swaged over the tube rather than butted onto the end of it. Returns the hem: the point where
+       that tube must stop. Run it on to the toe and it pokes out through the taper in a ring of spikes."""
+    Down = Normalize(Axis)
+    Ball = max(Stub * 1.55, 0.0072)
+    Mouth = Ball * 1.05
+    Depth = Mouth * 1.20
+    Slope = math.atan2(Mouth, Depth)
+    Centre = Height - Depth + (Ball + 0.0004) / math.sin(Slope)      # 0.4 mm of clearance on the seat
+    Travel = (Centre - Toe[2]) / Down[2] if abs(Down[2]) > 1.0e-6 else 0.0
+    Seat = (Toe[0] + Down[0] * Travel, Toe[1] + Down[1] * Travel, Centre)
+    Collar = 0.022
+    Start = (Toe[0] - Down[0] * Collar, Toe[1] - Down[1] * Collar, Toe[2] - Down[2] * Collar)
+    Run = max(math.dist(Start, Seat) - Ball * 0.52, 0.004)
+    TaperCollar(Target, '%s.Ferrule' % Caption, Start, Down,
+                (Shank + 0.0014) if Shank > 0.0 else Ball * 1.10, Ball * 0.64, Run, 'SatinAluminium', 0.002)
+    Hem = tuple(Start[Index] + Down[Index] * Collar * 0.42 for Index in range(3))
+    Target.Revolve('%s.Ball' % Caption, 'SatinAluminium',
+                   FloorFrame((Seat[0], Seat[1], Seat[2] - Ball)), Lathe(BallProfile(Ball)), 20)
+    Target.Revolve('%s.Cup' % Caption, Material, FloorFrame((Seat[0], Seat[1], 0.0)), RoundedLathe(
+        [(0.0, 0.0), (Radius, 0.0), (Radius * 0.88, Height), (Mouth, Height), (0.0, Height - Depth)],
+        0.0028, Skip=(0, 4)), 22)
+    return Hem
 
 
 def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Risers=2,
@@ -292,9 +374,9 @@ def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Rise
                  Hub[2] + 0.030)
         Reach = Normalize((Toe[0] - Pivot[0], Toe[1] - Pivot[1], Toe[2] - Pivot[2]))
         Root = PinnedJoint(Target, '%s.LegHinge%d' % (Caption, Step + 1), Pivot, Sideways, Reach,
-                           Blade=0.030, Ear=0.013, Material=Material, Root=0.026)
-        Target.Pipe('%s.Leg%d' % (Caption, Step + 1), Material, [Root, Toe], 0.0085, 10)
-        SocketFoot(Target, '%s.Foot%d' % (Caption, Step + 1), Toe)
+                           Blade=0.030, Ear=0.013, Material=Material, Root=0.026, Shank=0.0085)
+        Hem = SocketFoot(Target, '%s.Foot%d' % (Caption, Step + 1), Toe, Axis=Reach, Shank=0.0085)
+        Target.Pipe('%s.Leg%d' % (Caption, Step + 1), Material, [Root, Hem], 0.0085, 14)
 
         #-- Brace: bolted to the sliding collar at the top and to a lug on the leg at the bottom ---------
         Seat = (Origin[0] + LegReach * 0.52 * Outward[0], Origin[1] + LegReach * 0.52 * Outward[1],
@@ -302,16 +384,23 @@ def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Rise
         Above = Normalize(Cross(Sideways, Reach))
         if Above[2] < 0.0:
             Above = (-Above[0], -Above[1], -Above[2])
-        Knee = (Seat[0] + 0.024 * Above[0], Seat[1] + 0.024 * Above[1], Seat[2] + 0.024 * Above[2])
+        #-- The brace foot rides a band clamped round the leg, square to it by construction. The plate that
+        #   used to sit here began at the pivot and leaned at whatever angle the brace left on, which is
+        #   the skewed lug in the review: a flat ear touching a round tube along one chord.
+        Knee = BandLug(Target, '%s.BraceFoot%d' % (Caption, Step + 1), Seat, Reach, 0.0085, Above, 0.027,
+                       Sideways, Material, Wall=0.0042, Length=0.034, Ear=0.010)
         Upper = (Riser[0] + (Collar + 0.010) * Outward[0], Riser[1] + (Collar + 0.010) * Outward[1],
                  Riser[2] + 0.015)
         Down = Normalize((Knee[0] - Upper[0], Knee[1] - Upper[1], Knee[2] - Upper[2]))
+        #-- the top fork grows out of the sliding collar the same way: stem buried in the sleeve wall ----
+        ForkEars(Target, '%s.BraceTop%d' % (Caption, Step + 1), Upper, Sideways, Outward, 0.018,
+                 Ear=0.010, Thickness=0.0038, HalfGap=0.0042, Material=Material)
         Head = PinnedJoint(Target, '%s.BraceTop%d' % (Caption, Step + 1), Upper, Sideways, Down,
                            Blade=0.022, Ear=0.010, Thickness=0.0038, HalfGap=0.0042, PinRadius=0.0030,
-                           Material=Material, Ears=1, Root=0.016)
+                           Material=Material, Ears=0, Shank=0.0048)
         Ankle = PinnedJoint(Target, '%s.BraceFoot%d' % (Caption, Step + 1), Knee, Sideways,
                             (-Down[0], -Down[1], -Down[2]), Blade=0.020, Ear=0.010, Thickness=0.0038,
-                            HalfGap=0.0042, PinRadius=0.0030, Material=Material, Ears=1, Root=0.011)
+                            HalfGap=0.0042, PinRadius=0.0030, Material=Material, Ears=0, Shank=0.0048)
         Target.Pipe('%s.Brace%d' % (Caption, Step + 1), 'BrushedSteel', [Head, Ankle], 0.0048, 8)
 
     Travel = Height - 0.137
@@ -344,9 +433,11 @@ def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Rise
     Target.Weld('%s.BraceCollar' % Caption, '%s.BraceTop*.Ear*' % Caption)
     for Step in range(Legs):
         Target.Weld('%s.Leg%d' % (Caption, Step + 1), '%s.LegHinge%d.Blade' % (Caption, Step + 1),
-                    '%s.BraceFoot%d.Ear*' % (Caption, Step + 1), '%s.Foot%d.Stub' % (Caption, Step + 1))
+                    '%s.LegHinge%d.Shank' % (Caption, Step + 1), '%s.BraceFoot%d.Band' % (Caption, Step + 1),
+                    '%s.BraceFoot%d.Ear*' % (Caption, Step + 1), '%s.Foot%d.*' % (Caption, Step + 1))
         Target.Weld('%s.Brace%d' % (Caption, Step + 1), '%s.BraceTop%d.Blade' % (Caption, Step + 1),
-                    '%s.BraceFoot%d.Blade' % (Caption, Step + 1))
+                    '%s.BraceTop%d.Shank' % (Caption, Step + 1), '%s.BraceFoot%d.Blade' % (Caption, Step + 1),
+                    '%s.BraceFoot%d.Shank' % (Caption, Step + 1))
     return (Origin[0], Origin[1], Top)
 
 
@@ -354,17 +445,30 @@ def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Rise
 #                                                     LIGHT FITTINGS
 #------------------------------------------------------------------------------------------------------------------------
 
-def Yoke(Target, Caption, Centre, Span, Drop, Material='AnodizedBlack', Thickness=0.009, Width=0.032):
+def Yoke(Target, Caption, Centre, Span, Drop, Material='AnodizedBlack', Thickness=0.009, Width=0.032,
+         Trunnion=0.0):
     """📝 The U-bracket a lighting head tilts in: two side arms, a saddle bar, the two tilt handles and the stand
-       socket underneath. `Centre` is the tilt axis; the saddle sits `Drop` below it."""
+       socket underneath. `Centre` is the tilt axis; the saddle sits `Drop` below it. `Trunnion` is the radius
+       of the shaft the head hangs on, so the bearing boss can be bored for it rather than swallowing it."""
+    Face = Span * 0.5 + Thickness
     for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
         Arm = FrameAt((Centre[0], Centre[1] + Sign * Span * 0.5, Centre[2] - Drop), (0.0, Sign, 0.0), (0.0, 0.0, 1.0))
         Target.Profile('%s.%sArm' % (Caption, Side), Material, Arm, RoundCorners(
             [(-0.012, -Width * 0.5), (Drop, -Width * 0.5), (Drop, Width * 0.5), (-0.012, Width * 0.5)], 0.010),
             Thickness)
+        #-- the bearing boss the tilt handle screws into. A knob parked on a flat plate is a knob resting
+        #   on a flat plate; cast metal always swells where a shaft goes through it.
+        TaperCollar(Target, '%s.%sBoss' % (Caption, Side),
+                    (Centre[0], Centre[1] + Sign * (Span * 0.5 - 0.004), Centre[2]), (0.0, Sign, 0.0),
+                    Width * 0.52, 0.0235, Thickness + 0.013, Material, 0.0018, 24, Bore=Trunnion)
         Knob(Target, '%s.%sTilt' % (Caption, Side),
-             (Centre[0], Centre[1] + Sign * (Span * 0.5 + Thickness), Centre[2]), 0.022, 0.016,
+             (Centre[0], Centre[1] + Sign * (Face + 0.0098), Centre[2]), 0.022, 0.016,
              (0.0, Sign, 0.0), Material, 10)
+        #-- a web down into the saddle, so the arm is cast into it rather than stood on it ---------------
+        Gusset(Target, '%s.%sWeb' % (Caption, Side),
+               (Centre[0] - Width * 0.5 + 0.004, Centre[1] + Sign * (Span * 0.5 + Thickness * 0.5),
+                Centre[2] - Drop - Thickness * 0.5),
+               (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), Width - 0.008, 0.030, Thickness * 0.92, Material)
     Target.Block('%s.Saddle' % Caption, Material,
                  FloorFrame((Centre[0], Centre[1], Centre[2] - Drop - Thickness)),
                  Width, Span + 2.0 * Thickness, Thickness, 0.006)
@@ -372,7 +476,12 @@ def Yoke(Target, Caption, Centre, Span, Drop, Material='AnodizedBlack', Thicknes
     Target.Revolve('%s.Socket' % Caption, Material,
                    FloorFrame((Centre[0], Centre[1], Centre[2] - Drop - Thickness - 0.052)),
                    Lathe([(0.0086, 0.0), (0.019, 0.0), (0.019, 0.052), (0.0086, 0.052)]), 22)
-    Target.Weld('%s.LeftArm' % Caption, '%s.RightArm' % Caption, '%s.Saddle' % Caption, '%s.Socket' % Caption)
+    #-- cast blend from the socket wall out onto the underside of the saddle -----------------------------
+    FilletRing(Target, '%s.SocketFillet' % Caption,
+               (Centre[0], Centre[1], Centre[2] - Drop - Thickness), (0.0, 0.0, -1.0), 0.019, 0.0075,
+               Material, 22)
+    Target.Weld('%s.LeftArm' % Caption, '%s.RightArm' % Caption, '%s.Saddle' % Caption, '%s.Socket' % Caption,
+                '%s.SocketFillet' % Caption, '%s.*Boss' % Caption, '%s.*Web' % Caption)
     Knob(Target, '%s.SocketLock' % Caption, (Centre[0] + 0.019, Centre[1], Centre[2] - Drop - 0.038),
          0.012, 0.011, (1.0, 0.0, 0.0), Material, 8)
 
@@ -390,18 +499,26 @@ def BarnDoors(Target, Caption, Centre, Radius, Axis=(1.0, 0.0, 0.0), Material='M
     if Bore is not None:
         #-- the pinch screw that actually holds the set on the head, set between two leaves -------------
         Lean = (math.cos(-math.pi / 4.0), math.sin(-math.pi / 4.0))
-        Target.Cylinder('%s.ClampBoss' % Caption, 'AnodizedBlack',
-                        FrameAt(Forward.Place((Lean[0] * (RingOuter - 0.004), Lean[1] * (RingOuter - 0.004),
-                                               0.012)), Forward.Direct((Lean[0], Lean[1], 0.0))),
-                        0.009, 0.013, Inner=0.0040, Segments=14)
+        Seat = Forward.Place((Lean[0] * (RingOuter - 0.006), Lean[1] * (RingOuter - 0.006), 0.012))
+        Out = Forward.Direct((Lean[0], Lean[1], 0.0))
+        #-- the boss is cast out of the ring wall: a cone from the wall to the screw's seat, bored through
+        TaperCollar(Target, '%s.ClampBoss' % Caption, Seat, Out, 0.0135, 0.0092, 0.016, 'AnodizedBlack',
+                    0.0014, 16, Bore=0.0042)
+        Target.Cylinder('%s.ClampEye' % Caption, 'AnodizedBlack',
+                        FrameAt(Seat, Out), 0.0092, 0.019, Inner=0.0042, Segments=16)
+        #-- and the screw reaches INTO that bore. Standing it off the boss leaves daylight under the head,
+        #   which is the floating thumb screw in the review.
         ThumbScrew(Target, '%s.ClampScrew' % Caption,
-                   Forward.Place((Lean[0] * (RingOuter + 0.023), Lean[1] * (RingOuter + 0.023), 0.012)),
+                   Forward.Place((Lean[0] * (RingOuter + 0.0245), Lean[1] * (RingOuter + 0.0245), 0.012)),
                    Forward.Direct((-Lean[0], -Lean[1], 0.0)), 0.008)
     #  The hinge rod used to sit at 1.02 x Radius, which is INSIDE the ring it is supposed to hang off: four
     #  steel bars ran the full width of the ring face, and each leaf root was buried in the same metal. The
     #  rod now lies against the ring's outer wall with 0.6 mm of clearance, which is what a hinge does.
     RodRadius = 0.0046
-    Pivot = RingOuter + RodRadius + 0.0006
+    #  Far enough out that a barrel can close right round the rod without biting into the ring it swings on.
+    Pivot = RingOuter + 0.0112
+    Knuckle = 0.0078
+    Barrel = 0.0082
     for Index in range(4):
         Angle = math.pi * 0.5 * Index
         Width = 1.00 if Index % 2 == 0 else 0.72
@@ -412,25 +529,41 @@ def BarnDoors(Target, Caption, Centre, Radius, Axis=(1.0, 0.0, 0.0), Material='M
         LeafDirection = Forward.Direct((math.sin(Flare) * Outward[0], math.sin(Flare) * Outward[1], math.cos(Flare)))
         LeafSide = Forward.Direct((-Outward[1], Outward[0], 0.0))
         Panel = Frame(Hinge, LeafDirection, LeafSide, Cross(LeafDirection, LeafSide))
+        #-- the blade starts clear of the knuckles it rolls around ----------------------------------------
         Target.Profile('%s.Leaf%d' % (Caption, Index + 1), Material, Panel, RoundCorners(
-            [(0.0, -HalfWidth), (Leaf, -HalfWidth * 0.88), (Leaf, HalfWidth * 0.88), (0.0, HalfWidth)], 0.014),
-            0.0013, Start=-0.0013)
+            [(0.0090, -HalfWidth), (Leaf, -HalfWidth * 0.88), (Leaf, HalfWidth * 0.88), (0.0090, HalfWidth)],
+            0.014), 0.0013, Start=-0.0013)
+        def OnRod(Distance):
+            return (Hinge[0] + LeafSide[0] * Distance, Hinge[1] + LeafSide[1] * Distance,
+                    Hinge[2] + LeafSide[2] * Distance)
         Target.Cylinder('%s.Hinge%d' % (Caption, Index + 1), 'BrushedSteel',
-                        FrameAt((Hinge[0] - LeafSide[0] * HalfWidth, Hinge[1] - LeafSide[1] * HalfWidth,
-                                 Hinge[2] - LeafSide[2] * HalfWidth), LeafSide),
-                        RodRadius, 2.0 * HalfWidth, Segments=10)
-        Target.Weld('%s.Leaf%d' % (Caption, Index + 1), '%s.Hinge%d' % (Caption, Index + 1))
-        #-- two lugs off the ring carry each rod: the fixed half of the hinge ------------------------------
-        Root = RingOuter - 0.004
+                        FrameAt(OnRod(-HalfWidth), LeafSide), RodRadius, 2.0 * HalfWidth, Segments=12)
+        Welded = ['%s.Hinge%d' % (Caption, Index + 1)]
+        #-- the leaf's own barrels, rolled round the rod at the outer quarters -----------------------------
         for Sign in (-1.0, 1.0):
-            #-- kept close in, so the lug root stays within the ring wall it is welded to ------------------
-            Along = Sign * min(0.028, HalfWidth * 0.45)
-            Base = Forward.Place((Outward[0] * Root - Along * Outward[1],
-                                  Outward[1] * Root + Along * Outward[0], 0.012))
-            Target.Cylinder('%s.Lug%d%s' % (Caption, Index + 1, 'A' if Sign < 0.0 else 'B'), 'AnodizedBlack',
-                            FrameAt(Base, Forward.Direct((Outward[0], Outward[1], 0.0))),
-                            0.005, 0.0044, Segments=10)
-    Target.Weld('%s.Ring' % Caption, '%s.Lug*' % Caption, '%s.ClampBoss' % Caption)
+            Tag = 'A' if Sign < 0.0 else 'B'
+            Target.Cylinder('%s.Barrel%d%s' % (Caption, Index + 1, Tag), Material,
+                            FrameAt(OnRod(Sign * HalfWidth * 0.80 - 0.011), LeafSide), Barrel, 0.022,
+                            Segments=14)
+            Welded.append('%s.Barrel%d%s' % (Caption, Index + 1, Tag))
+        Target.Weld('%s.Leaf%d' % (Caption, Index + 1), *Welded)
+        #-- and the ring's knuckles between them, each on a cast neck out of the ring wall. The neck runs
+        #   square to the rod from a base ON that wall: aim it anywhere else and it either lifts off the
+        #   ring at the root or runs its rim into the rod it is holding.
+        Radial = Forward.Direct((Outward[0], Outward[1], 0.0))
+        for Sign in (-1.0, 1.0):
+            Tag = 'A' if Sign < 0.0 else 'B'
+            Along = Sign * HalfWidth * 0.40
+            Target.Cylinder('%s.Lug%d%s' % (Caption, Index + 1, Tag), 'AnodizedBlack',
+                            FrameAt(OnRod(Along - 0.010), LeafSide), Knuckle, 0.020,
+                            Inner=RodRadius + 0.0004, Segments=16)
+            Wall = math.sqrt(max(RingOuter * RingOuter - Along * Along, 1.0e-6)) - 0.003
+            Base = Forward.Place((Outward[0] * Wall - Along * Outward[1],
+                                  Outward[1] * Wall + Along * Outward[0], 0.012))
+            TaperCollar(Target, '%s.Neck%d%s' % (Caption, Index + 1, Tag), Base, Radial,
+                        0.0098, 0.0072, Pivot - Knuckle + 0.0024 - Wall, 'AnodizedBlack', 0.0014, 14)
+    Target.Weld('%s.Ring' % Caption, '%s.Lug*' % Caption, '%s.Neck*' % Caption, '%s.ClampBoss' % Caption,
+                '%s.ClampEye' % Caption)
 
 
 def PowerCable(Target, Caption, Start, End, Sag=0.26, Radius=0.0062, Material='CableJacket', Steps=18):

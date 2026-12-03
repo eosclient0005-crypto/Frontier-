@@ -500,8 +500,10 @@ def BuildCameraTripod():
                         FrameAt((Bolt[0] + Sideways[0] * Sign * 0.0235, Bolt[1] + Sideways[1] * Sign * 0.0235,
                                  Bolt[2]), (Sideways[0] * Sign, Sideways[1] * Sign, 0.0)),
                         Lathe([(0.0, 0.0), (0.0062, 0.0), (0.0062, 0.0026), (0.0, 0.0026)]), 12)
+        Hem = SocketFoot(Kit, 'Leg%d.Foot' % (Step + 1), Toe, Radius=0.026, Height=0.026, Stub=0.0062,
+                         Axis=Unit, Shank=LegRadius.Value * 0.80)
         Kit.Cylinder('Leg%d.LowerStage' % (Step + 1), 'CarbonFibre', FrameAt(Along(0.56), Unit),
-                     LegRadius.Bound(0.80), Span * 0.44, Segments=20)
+                     LegRadius.Bound(0.80), math.dist(Along(0.56), Hem), Segments=20)
         Sleeve(Kit, 'Leg%d.Clamp' % (Step + 1), Along(0.555), Unit,
                LegRadius.Current + 0.0005, 0.030, 0.044, 'AnodizedBlack')
         Kit.Block('Leg%d.ClampLever' % (Step + 1), 'MattPlastic',
@@ -509,7 +511,6 @@ def BuildCameraTripod():
         #-- a bored collar wraps the tube; a solid one in the same place cuts straight through it ------------
         Sleeve(Kit, 'Leg%d.Collar' % (Step + 1), Along(0.93), Unit,
                LegRadius.Current * 0.80, LegRadius.Current * 1.02, 0.020, 'SatinAluminium')
-        SocketFoot(Kit, 'Leg%d.Foot' % (Step + 1), Toe, Radius=0.026, Height=0.026, Stub=0.0062)
 
         #-- Mid-level spreader arm --------------------------------------------------------------------------------------
         HubHeight = 0.300
@@ -594,7 +595,7 @@ def BuildCameraTripod():
         Kit.Weld('Leg%d.UpperStage' % (Step + 1), 'Crown.Hinge%d.Blade' % (Step + 1),
                  'Leg%d.Spigot' % (Step + 1), 'Leg%d.HipBolt' % (Step + 1),
                  'Leg%d.HipBoltHead*' % (Step + 1))
-        Kit.Weld('Leg%d.LowerStage' % (Step + 1), 'Leg%d.Foot.Stub' % (Step + 1))
+        Kit.Weld('Leg%d.LowerStage' % (Step + 1), 'Leg%d.Foot.*' % (Step + 1))
     Kit.Weld('Spreader.Hub', 'Spreader*.Arm')                                   # spreader, pinned at the hub
     Kit.Weld('Head.PanBody', 'Head.PanScale', 'Head.PanTick',
              'Head.LeftCheek', 'Head.RightCheek')                               # pan casting and its engraving
@@ -714,12 +715,14 @@ def BuildCameraSliderTrack():
             Angle = 2.0 * math.pi * Leg / 3 + math.pi / 6.0
             Root = (Base + 0.018 * math.cos(Angle), 0.018 * math.sin(Angle), 0.070)
             Toe = (Base + 0.165 * math.cos(Angle), 0.165 * math.sin(Angle), 0.0305)
-            Kit.Pipe('Stand%s.Leg%d' % (Side, Leg + 1), 'AnodizedBlack', [Root, Toe], 0.0082, 10)
-            SocketFoot(Kit, 'Stand%s.Foot%d' % (Side, Leg + 1), Toe, Radius=0.022, Height=0.016)
+            Slope = Normalize((Toe[0] - Root[0], Toe[1] - Root[1], Toe[2] - Root[2]))
+            Hem = SocketFoot(Kit, 'Stand%s.Foot%d' % (Side, Leg + 1), Toe, Radius=0.022, Height=0.016,
+                             Axis=Slope, Shank=0.0082)
+            Kit.Pipe('Stand%s.Leg%d' % (Side, Leg + 1), 'AnodizedBlack', [Root, Hem], 0.0082, 14)
 
     Kit.Weld('Carriage.Plate', 'Carriage.Skirt', 'Carriage.Cheek*',             # one carriage body ...
              'Carriage.*Spindle*')                                              # ... with its axles pressed in
     Kit.Weld('Carriage.DragBracket', 'Carriage.DragAxle')                       # flywheel spindle
-    Kit.Weld('Stand*.Column', 'Stand*.Leg*', 'Stand*.Foot*.Stub')               # welded leg spider
+    Kit.Weld('Stand*.Column', 'Stand*.Leg*', 'Stand*.Foot*.*')                  # welded leg spider
     Kit.Note('Carriage travel is driven by Slider.CarriageOffset — animate it for the lobby push-in.')
     return Kit
