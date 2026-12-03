@@ -34,6 +34,24 @@ def RoundedLathe(Points, Radius, Skip=()):
     return RoundCorners([(float(R), float(H)) for R, H in Points], Radius, Skip)
 
 
+def Section(Spot, Heading):
+    """📝 A frame for extruding a member ALONG `Heading`. For a horizontal member the section is drawn in
+       (local x = world up, local y = 90° right of the heading); for an upright one the hint has to change or
+       it is parallel to the member and the section comes back in whatever orientation the fallback picks —
+       which is how four corner posts ended up 20 mm wider than the container they hold up."""
+    Upward = abs(Heading[2]) > 0.9
+    return FrameAt(Spot, Heading, (1.0, 0.0, 0.0) if Upward else (0.0, 0.0, 1.0))
+
+
+def Beam(Target, Caption, Material, Spot, Heading, Length, Deep, Tall, Round=0.0040, Bore=None):
+    """A rolled or folded structural member run along `Heading` from `Spot`, which is the centre of its
+       section. `Bore` makes it a tube — a bottom rail with forklift pockets through it, a header you can see
+       daylight in."""
+    Inner = RoundedRectangle(Tall - 2.0 * Bore, Deep - 2.0 * Bore, max(Round - Bore, 0.0)) if Bore else None
+    return Target.Profile(Caption, Material, Section(Spot, Heading),
+                          RoundedRectangle(Tall, Deep, Round), Length, Inner=Inner, ArcSegments=4)
+
+
 #------------------------------------------------------------------------------------------------------------------------
 #                                                      JOINT VOCABULARY
 #------------------------------------------------------------------------------------------------------------------------

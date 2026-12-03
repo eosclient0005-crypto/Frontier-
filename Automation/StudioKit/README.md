@@ -1,8 +1,9 @@
 # Studio Kit
 
-Camera, lighting, architectural-fixture, grip, traffic and cargo assets for the lobby and
+Camera, lighting, architectural-fixture, grip, traffic, cargo and robotics assets for the lobby and
 advertisement-shoot scenes, modelled parametrically in
-SolidArc's own feature-tree format and tessellated to game-ready meshes.
+SolidArc's own feature-tree format and tessellated to game-ready meshes. The five robots are rigged: they
+declare their joints in the document and carry named motion clips the viewer plays.
 
 ```
 python3 Automation/StudioKit/BuildStudioKit.py          # author documents + meshes, then validate
@@ -22,8 +23,9 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | DCC mesh | `Content/Geometry/StudioKit/*.obj` + `.mtl` | Metres, Z up, grouped by material. |
 | Manifest | `Content/Geometry/StudioKit/StudioKitManifest.json` | Per-part bounds, triangle counts, parameter ranges. |
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
+| Rig | the same `.glb`, plus `Links` and `Clips` in the manifest | One node per joint, one keyframe track per link. |
 
-## The 33 parts
+## The 38 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -67,6 +69,20 @@ skins instead of corrugations, and a 450 mm machinery well holding twin condense
 intake grille, the control panel and the plug box), `SiteStoreContainer` (10 ft site store: louvre vents
 bolted to both door leaves and a welded lock box hooding the right-hand cam handle).
 
+**Robotics** — five automotive machines, each **rigged** and each carrying the fixture its job actually needs,
+because a robot arm hanging in space is a render and an arm on its pedestal with its dress pack is a cell.
+Every one of them presents the same ISO 9409-1 tool flange through the same tool changer — a master plate, a
+tool plate that is deliberately NOT welded to it, a locating cone and two air ports — which is what makes
+"changeable end effector" true of the geometry rather than of the caption.
+`CarWashGantry` (rollover wash: portal on floor rails, three brushes on their own stations through the portal
+depth, each a stack of clocked bristle rings rather than one paddle wheel, spray arch flat on the portal
+face), `WheelChangeRobot` (differential-drive AGV with its wheels outboard under fenders, a lift mast, a
+telescoping boom, a three-jaw rim handler and a nut runner on an indexing socket turret),
+`PaintRobot` (seventh-axis rail, six-axis arm, rotary bell applicator and a purge dock on the rail end),
+`EngineTechnician` (two-armed humanoid on a lifting pedestal — driver on one flange, parallel gripper on the
+other, stereo camera head), `SpotWeldRobot` (floor-pedestal six-axis arm with a servo C-gun, transformer,
+copper caps and the tip dresser that keeps them true).
+
 **Grip** — `CenturyStand`, `RoundReflector`, `SolidFlag`, `LightingTruss`, `AppleBox`, `SandBag`, `CableCoil`,
 `VideoVillageCart`.
 
@@ -86,7 +102,7 @@ Geometry.py          vectors, frames, profile loops, tangent-arc fillets, ear-cl
 MeshKit.py           extrusion / hollow extrusion / revolution / pipe / surface builders, normal solving,
                      OBJ + GLB writers
 SolidArcDocument.py  the .solidarc TOML encoder — parameters, sketches, steps, modifiers, appearance
-Materials.py         39 named finishes mapped onto the kernel's built-in matcaps
+Materials.py         50 named finishes mapped onto the kernel's built-in matcaps
 Assembly.py          the bridge: one solid record both tessellates and authors a feature-tree step
 Parts/               the actual models
 ValidateSolidArc.py  re-reads every document and applies the decoder's refusal rules
@@ -230,15 +246,76 @@ Smooth transitions come from `Part.Loft`, which skins a solid through a stack of
 real `Loft` step (`FeatureStepKind` 6, `Closed = true`) rather than faking the chamfer with a bevel texture. A
 chamfered housing is four sections: a small one, the full one, the full one again, a small one.
 
+## Rigs and clips
+
+A robot that cannot move is a sculpture of a robot. The five machines in **Robotics** therefore declare a
+kinematic chain alongside their geometry, in the same file, built from the same points the castings are built
+from:
+
+```python
+Kit.Joint('Shoulder', Shoulder, (0.0, 1.0, 0.0), 'Waist', 'Revolute', (-90.0, 130.0), 'axis 2')
+with Kit.On('Shoulder'):
+    Barrel(Kit, 'Upper.Hub', 'RobotOrange', ...)      # every body added here rides that link
+
+Weld = Kit.Motion('WeldSequence', 15.0, True, 'four spots down a flange')
+Weld.Track('Shoulder', [(0.0, 12.0), (5.0, 0.0), (11.0, -8.0), (15.0, 12.0)])
+```
+
+The trick that keeps this simple is that **every joint is declared at zero in the pose the part is modelled
+in**. A link's local frame then differs from the world frame by a translation only, so there are no bind
+matrices anywhere: the GLB is written as one node per link, each holding its own bodies, each translated by
+the offset from its parent's joint, and a consumer turns the node about the link's axis and everything below
+it follows. `Rig=None` writes exactly the bytes it always did.
+
+Node names do not survive the trip — three.js strips `:` and `.` out of every name it loads — so each link
+node carries its joint in glTF `extras` (`Link`, `Kind`, `Axis` already rotated into the file's Y-up frame,
+`Limits`), which arrives in the browser as `userData`. `Viewer.js` replays a clip from exactly that, and
+`SmokeTest.mjs` runs the same replay under Node and checks every sampled pose against the envelope the build
+measured. That gate caught a real divergence: the clip eases in and out of each key (`f²(3-2f)`) and a
+linear replay in the browser was 200 mm away from the pose the build had audited.
+
+Rigging also changes what a bounding box means, so the manifest now carries both. `Extent` is the envelope the
+machine **sweeps** over all of its clips, which is the number a cell designer needs; `Rest` is the pose the
+document, the GLB and the previews all hold. The build samples five frames of every clip and fails the part
+if any of them drives through the floor — a boom that dips below `z = 0` at second seven is a fault you would
+otherwise meet in the viewer.
+
+`Kit.CheckRig()` runs with the document validation: every link's parent must exist, the chain must be acyclic,
+every track must name a declared link, and no keyframe may sit past the clip's duration or outside the joint's
+own limits.
+
+## Building a robot so the joints are real
+
+Audit output taught these the hard way, and they are the reason the five machines pass with no
+interpenetration at all:
+
+```
+Face joints       every revolute joint is coaxial bosses on parent and child meeting across ~1 mm of air,
+                  with the two links in different lanes across the axis. A barrel bored over a knuckle puts
+                  the parent casting inside the child's bearing every single time
+Lane staircase    each joint steps the lane sideways — base on the centreline, upper arm offset, forearm
+                  stepped back — which is exactly what a real six-axis arm looks like end on
+Limb()            a limb casting stops short of the next joint by radius + shell + clearance, because the
+                  knuckle at its far end belongs to the NEXT link
+RailShoe          a linear guide is an open C-section coming at the rail from the free side. A carriage
+                  modelled as a bored sleeve around the rail reads as two parts in one place — and could
+                  never have been assembled
+Conduit           the dress pack. Leaving it off is the quickest way to make an arm look like a toy, and it
+                  has to be clamped to something at both ends rather than floating alongside
+Bristles          a wash brush is bands of short strips, each ring clocked off its neighbour. One circular
+                  array of full-length flaps is a paddle wheel
+```
+
 ## Checking how the solids sit together
 
 A watertight solid in the right bounding box can still be wrong. `InspectKit.py` tessellates each solid on its
-own and asks four questions about every pair that share space:
+own and asks five questions about every pair that share space:
 
 ```
 FLOATING          nothing within contact tolerance and the solid is off the part's own ground plane
 BURIED            over 93 % of one solid lies inside another — geometry nobody will ever see
 INTERPENETRATING  18-93 % both ways, between different materials — two solids sharing one volume
+GRAZING           they touch, but only along a tangent line — the joint that holds nothing on
 DETACHED GROUP    the touch graph has more than one connected component
 ```
 
@@ -266,7 +343,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 2026 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 2483 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the
@@ -290,10 +367,15 @@ metric scale bar, and the part's live slider ranges in the corner. **Full kit** 
 tally comes from the manifest, so adding a part needs no edit here. Arrow keys step through parts, `W` toggles
 wireframe, space toggles the turntable.
 
+Load a rigged part and a motion panel appears under the view: one button per clip, a scrubbable timeline and
+the clip's note. It turns the GLB's own link nodes, so what you are watching is the published mesh moving on
+the joints the document declares — not a second, animated copy of the geometry. `P` plays or pauses.
+
 three.js r169 is vendored into `Tools/StudioKitViewer/vendor/three/` (module build plus GLTFLoader,
 OrbitControls and RoomEnvironment) so the page needs no CDN and works offline. `SmokeTest.mjs` runs the same
 vendored `GLTFLoader` under Node and checks every mesh against the manifest — triangle counts, bounding boxes,
-index ranges, material count and the floor contract:
+index ranges, material count, the floor contract, one node per declared link, and every clip replayed frame by
+frame against the envelope the build swept:
 
 ```
 node --import ./RegisterResolver.mjs SmokeTest.mjs      # from Tools/StudioKitViewer/

@@ -40,6 +40,10 @@ from Parts.Grip import (                                                        
     BuildSandBag, BuildSolidFlag, BuildVideoVillageCart,
 )
 from Parts.Lighting import BuildFresnelSpotLight, BuildLedPanelLight, BuildParabolicSoftbox   # noqa: E402
+from Parts.Robots import (                                                                   # noqa: E402
+    BuildCarWashGantry, BuildEngineTechnician, BuildPaintRobot, BuildSpotWeldRobot,
+    BuildWheelChangeRobot,
+)
 from ValidateSolidArc import ValidateDocument                                                # noqa: E402
 
 DocumentRoot = RepositoryRoot / 'Content' / 'SolidArc' / 'StudioKit'
@@ -77,6 +81,11 @@ KitCatalogue = [
     ('Grip', BuildRoundReflector),
     ('Grip', BuildSolidFlag),
     ('Grip', BuildLightingTruss),
+    ('Robotics', BuildCarWashGantry),
+    ('Robotics', BuildWheelChangeRobot),
+    ('Robotics', BuildPaintRobot),
+    ('Robotics', BuildEngineTechnician),
+    ('Robotics', BuildSpotWeldRobot),
     ('Grip', BuildAppleBox),
     ('Grip', BuildSandBag),
     ('Grip', BuildCableCoil),
@@ -86,6 +95,21 @@ KitCatalogue = [
 
 def FormatBounds(Low, High):
     return '%.0f x %.0f x %.0f mm' % tuple((High[Axis] - Low[Axis]) * 1000.0 for Axis in range(3))
+
+
+def SweptPoses(Kit, Samples=5):
+    """📝 Rest pose plus a handful of sampled frames from every clip.
+
+       A rigged part has no single shape, so the gates that make the kit trustworthy — does it stay on its
+       declared plane, does it stay inside the extent the manifest advertises — have to be asked of the
+       motion, not of one frame of it. A boom that rises through the ceiling of its own bounds, or a wheel
+       trolley whose lift dips below the floor, is a fault you would otherwise meet in the viewer."""
+    Poses = [('rest', None, 0.0)]
+    for Motion in Kit.Clips:
+        for Step in range(Samples):
+            Time = Motion.Duration * Step / float(Samples)
+            Poses.append(('%s@%.1fs' % (Motion.Name, Time), Motion, Time))
+    return Poses
 
 
 def OpenSolids(Kit):
@@ -147,13 +171,25 @@ def Main():
         Document.Write(DocumentPath)
 
         Faults, Facts = ValidateDocument(DocumentPath)
+        Faults.extend(Kit.CheckRig())
         FaultCount += len(Faults)
 
         Triangles = Vertices = 0
-        Low = High = (0.0, 0.0, 0.0)
+        Low = High = RestLow = RestHigh = (0.0, 0.0, 0.0)
         if not Options.skip_mesh:
             Mesh = Kit.Tessellate()
             Low, High = Mesh.Bounds()
+            RestLow, RestHigh = Low, High          # the one pose the GLB and the previews actually hold
+            #-- A rigged part is measured over its whole motion, so the manifest extent is the envelope the
+            #   machine actually sweeps and the floor check cannot be passed by a lucky rest pose.
+            for Label, Motion, Time in SweptPoses(Kit)[1:]:
+                Posed = Kit.Tessellate(Motion, Time)
+                Near, Far = Posed.Bounds()
+                if Near[2] < Kit.Hover - GroundTolerance:
+                    Faults.append('%s drives %.1f mm through the floor' % (Label, (Kit.Hover - Near[2]) * 1000.0))
+                    FaultCount += 1
+                Low = tuple(min(Low[Axis], Near[Axis]) for Axis in range(3))
+                High = tuple(max(High[Axis], Far[Axis]) for Axis in range(3))
             #-- Contract: a part sits exactly on the plane it declares, so it drops into a scene with no
             #   fix-up transform. Standing props declare nothing and land on z = 0; a pendant declares the
             #   clearance it hangs at, because a luminaire resting its lens on the floor is the wrong
@@ -168,7 +204,8 @@ def Main():
             if Leaks:
                 Faults.append('%d solid(s) are not closed: %s' % (len(Leaks), ', '.join(Leaks[:4])))
                 FaultCount += 1
-            MeshKit.WriteBinaryGltf(Mesh, StudioFinishes, MeshRoot / ('%s.glb' % Kit.Name), Kit.Name, Options.crease)
+            MeshKit.WriteBinaryGltf(Mesh, StudioFinishes, MeshRoot / ('%s.glb' % Kit.Name), Kit.Name,
+                                    Options.crease, (Kit.Links, Kit.LinkMeshes()) if Kit.Links else None)
             Vertices, Triangles = MeshKit.WriteWavefront(
                 Mesh, StudioFinishes, MeshRoot / ('%s.obj' % Kit.Name), MeshRoot / ('%s.mtl' % Kit.Name),
                 Kit.Name, Options.crease)
@@ -177,6 +214,10 @@ def Main():
         print('%-26s %-9s %7d %7d %9d %9d %-22s %s' %
               (Kit.Name, Department, Facts.get('Bodies', 0), Facts.get('Parameters', 0),
                Triangles, Vertices, FormatBounds(Low, High), Verdict))
+        if Kit.Links:
+            print('    ⤷ rig: %d links, %d clip(s): %s' %
+                  (len(Kit.Links), len(Kit.Clips), ', '.join('%s %.0fs' % (Motion.Name, Motion.Duration)
+                                                             for Motion in Kit.Clips)))
         for Fault in Faults:
             print('    ✗ %s' % Fault)
 
@@ -200,7 +241,10 @@ def Main():
             'Triangles': Triangles,
             'Vertices': Vertices,
             'Hover': round(Kit.Hover, 4),
+            'Links': [Entry.Record() for Entry in Kit.Links],
+            'Clips': [Motion.Record() for Motion in Kit.Clips],
             'Extent': [round((High[Axis] - Low[Axis]) * 1000.0, 1) for Axis in range(3)],
+            'Rest': [round((RestHigh[Axis] - RestLow[Axis]) * 1000.0, 1) for Axis in range(3)],
             'Minimum': [round(Low[Axis], 4) for Axis in range(3)],
             'Maximum': [round(High[Axis], 4) for Axis in range(3)],
         })

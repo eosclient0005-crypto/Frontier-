@@ -377,10 +377,15 @@ def WriteWavefront(Mesh_, Materials, ObjectPath, MaterialPath, Name, CreaseAngle
 #                                                      GLTF 2.0 GLB
 #------------------------------------------------------------------------------------------------------------------------
 
-def WriteBinaryGltf(Mesh_, Materials, Path, Name, CreaseAngle=42.0):
-    """📝 Single-mesh GLB with one primitive per material, Y-up (the glTF convention) converted from the Z-up model."""
-    Positions, Normals, IndicesByMaterial = SolveNormals(Mesh_, CreaseAngle)
-    Order = sorted(IndicesByMaterial)
+def WriteBinaryGltf(Mesh_, Materials, Path, Name, CreaseAngle=42.0, Rig=None):
+    """📝 GLB with one primitive per material, Y-up (the glTF convention) converted from the Z-up model.
+
+       `Rig` turns the part from one mesh into a node tree: pass `(Links, [(LinkName, Mesh), ...])` and each
+       link becomes its own node, parented to its own parent, holding the bodies that belong to it. The
+       nodes carry only a translation, because every joint is authored at zero — so a consumer turns a node
+       about the link's axis and the chain below it follows, with no inverse bind matrices and no skin."""
+    Links, Groups = Rig if Rig else ([], [(None, Mesh_)])
+    Order = sorted({Material for _Name, Group in Groups for Material in set(Group.TriangleMaterials)})
 
     Buffer = bytearray()
     Views = []
@@ -397,37 +402,53 @@ def WriteBinaryGltf(Mesh_, Materials, Path, Name, CreaseAngle=42.0):
         Views.append({'buffer': 0, 'byteOffset': Offset, 'byteLength': len(Payload), 'target': Purpose})
         return len(Views) - 1
 
-    PositionBytes = bytearray()
-    NormalBytes = bytearray()
-    Low = [float('inf')] * 3
-    High = [float('-inf')] * 3
-    for Position, Normal in zip(Positions, Normals):
-        Converted = (Position[0], Position[2], -Position[1])
-        ConvertedNormal = (Normal[0], Normal[2], -Normal[1])
-        PositionBytes.extend(struct.pack('<3f', *Converted))
-        NormalBytes.extend(struct.pack('<3f', *ConvertedNormal))
-        for Axis in range(3):
-            Low[Axis] = min(Low[Axis], Converted[Axis])
-            High[Axis] = max(High[Axis], Converted[Axis])
+    Origins = {Entry.Name: Entry.Origin for Entry in Links}
+    Parents = {Entry.Name: Entry.Parent for Entry in Links}
+    Meshes = []
+    MeshByLink = {}
+    Vertices = 0
+    for LinkName, Group in Groups:
+        if not Group.Triangles:
+            continue
+        Positions, Normals, IndicesByMaterial = SolveNormals(Group, CreaseAngle)
+        Vertices += len(Positions)
+        Pivot = Origins.get(LinkName, (0.0, 0.0, 0.0))
+        PositionBytes = bytearray()
+        NormalBytes = bytearray()
+        Low = [float('inf')] * 3
+        High = [float('-inf')] * 3
+        for Position, Normal in zip(Positions, Normals):
+            Local = (Position[0] - Pivot[0], Position[1] - Pivot[1], Position[2] - Pivot[2])
+            Converted = (Local[0], Local[2], -Local[1])
+            PositionBytes.extend(struct.pack('<3f', *Converted))
+            NormalBytes.extend(struct.pack('<3f', Normal[0], Normal[2], -Normal[1]))
+            for Axis in range(3):
+                Low[Axis] = min(Low[Axis], Converted[Axis])
+                High[Axis] = max(High[Axis], Converted[Axis])
+        PositionView = AddView(PositionBytes, 34962)
+        NormalView = AddView(NormalBytes, 34962)
+        Accessors.append({'bufferView': PositionView, 'componentType': 5126, 'count': len(Positions),
+                          'type': 'VEC3', 'min': Low, 'max': High})
+        Accessors.append({'bufferView': NormalView, 'componentType': 5126, 'count': len(Normals),
+                          'type': 'VEC3'})
+        PositionIndex, NormalIndex = len(Accessors) - 2, len(Accessors) - 1
 
-    PositionView = AddView(PositionBytes, 34962)
-    NormalView = AddView(NormalBytes, 34962)
-    Accessors.append({'bufferView': PositionView, 'componentType': 5126, 'count': len(Positions),
-                      'type': 'VEC3', 'min': Low, 'max': High})
-    Accessors.append({'bufferView': NormalView, 'componentType': 5126, 'count': len(Normals), 'type': 'VEC3'})
-
-    Primitives = []
-    for Material in Order:
-        Indices = IndicesByMaterial[Material]
-        Wide = len(Positions) > 65535
-        Payload = bytearray()
-        for Index in Indices:
-            Payload.extend(struct.pack('<I' if Wide else '<H', Index))
-        View = AddView(Payload, 34963)
-        Accessors.append({'bufferView': View, 'componentType': 5125 if Wide else 5123,
-                          'count': len(Indices), 'type': 'SCALAR'})
-        Primitives.append({'attributes': {'POSITION': 0, 'NORMAL': 1}, 'indices': len(Accessors) - 1,
-                           'material': Order.index(Material)})
+        Primitives = []
+        for Material in Order:
+            Indices = IndicesByMaterial.get(Material)
+            if not Indices:
+                continue
+            Wide = len(Positions) > 65535
+            Payload = bytearray()
+            for Index in Indices:
+                Payload.extend(struct.pack('<I' if Wide else '<H', Index))
+            View = AddView(Payload, 34963)
+            Accessors.append({'bufferView': View, 'componentType': 5125 if Wide else 5123,
+                              'count': len(Indices), 'type': 'SCALAR'})
+            Primitives.append({'attributes': {'POSITION': PositionIndex, 'NORMAL': NormalIndex},
+                               'indices': len(Accessors) - 1, 'material': Order.index(Material)})
+        MeshByLink[LinkName] = len(Meshes)
+        Meshes.append({'name': LinkName or Name, 'primitives': Primitives})
 
     GltfMaterials = []
     for Material in Order:
@@ -448,13 +469,38 @@ def WriteBinaryGltf(Mesh_, Materials, Path, Name, CreaseAngle=42.0):
             Entry['alphaMode'] = 'BLEND'
         GltfMaterials.append(Entry)
 
+    #-- the node tree: the root carries the static bodies, every link hangs off its parent ----------------
+    Nodes = [{'name': Name}]
+    if None in MeshByLink:
+        Nodes[0]['mesh'] = MeshByLink[None]
+    Slots = {None: 0}
+    for Entry in Links:
+        Pivot = Entry.Origin
+        Anchor = Origins.get(Entry.Parent, (0.0, 0.0, 0.0))
+        Offset = (Pivot[0] - Anchor[0], Pivot[1] - Anchor[1], Pivot[2] - Anchor[2])
+        #-- `extras` rides through glTF into three.js `userData`, where node NAMES do not: the loader
+        #   strips ':' and '.' out of every name it reads, so a viewer that matched on 'Link:Waist'
+        #   would find nothing. The joint it needs to turn is written here instead, axis already
+        #   rotated into the Y-up frame the file is in.
+        Node = {'name': 'Link:' + Entry.Name,
+                'translation': [Offset[0], Offset[2], -Offset[1]],                     # Z-up to Y-up
+                'extras': {'Link': Entry.Name, 'Kind': Entry.Kind,
+                           'Axis': [Entry.Axis[0], Entry.Axis[2], -Entry.Axis[1]],
+                           'Limits': list(Entry.Limits)}}
+        if Entry.Name in MeshByLink:
+            Node['mesh'] = MeshByLink[Entry.Name]
+        Slots[Entry.Name] = len(Nodes)
+        Nodes.append(Node)
+    for Entry in Links:
+        Nodes[Slots[Parents.get(Entry.Name)]].setdefault('children', []).append(Slots[Entry.Name])
+
     Align()
     Document = {
         'asset': {'version': '2.0', 'generator': 'Frontier StudioKit'},
         'scene': 0,
         'scenes': [{'nodes': [0], 'name': Name}],
-        'nodes': [{'mesh': 0, 'name': Name}],
-        'meshes': [{'name': Name, 'primitives': Primitives}],
+        'nodes': Nodes,
+        'meshes': Meshes,
         'materials': GltfMaterials,
         'accessors': Accessors,
         'bufferViews': Views,
@@ -474,4 +520,4 @@ def WriteBinaryGltf(Mesh_, Materials, Path, Name, CreaseAngle=42.0):
     Blob.extend(struct.pack('<II', len(BinaryBytes), 0x004E4942))
     Blob.extend(BinaryBytes)
     Path.write_bytes(bytes(Blob))
-    return len(Positions), Mesh_.TriangleCount()
+    return Vertices, sum(Group.TriangleCount() for _Name, Group in Groups)

@@ -13,7 +13,7 @@ import math
 
 from Assembly import Part, RoundedRectangle
 from Geometry import CircleLoop, FrameAt, PolygonLoop
-from Parts.Common import Outline, Sleeve
+from Parts.Common import Beam, Outline, Section, Sleeve
 
 Slip = 0.0004        # the clearance a pinned or bored fit actually has
 Recess = 0.1000      # how far the sealing plane of the doors sits inside the corner castings
@@ -29,24 +29,6 @@ def Upright(Spot, Heading):
     """A frame standing at `Spot` with +z up and +x along `Heading`; local +y is 90° to its left, which is the
        outward face of a wall run anticlockwise round the box."""
     return FrameAt(Spot, (0.0, 0.0, 1.0), Heading)
-
-
-def Section(Spot, Heading):
-    """📝 A frame for extruding a member ALONG `Heading`. For a horizontal member the section is drawn in
-       (local x = world up, local y = 90° right of the heading); for an upright one the hint has to change or
-       it is parallel to the member and the section comes back in whatever orientation the fallback picks —
-       which is how four corner posts ended up 20 mm wider than the container they hold up."""
-    Upward = abs(Heading[2]) > 0.9
-    return FrameAt(Spot, Heading, (1.0, 0.0, 0.0) if Upward else (0.0, 0.0, 1.0))
-
-
-def Beam(Target, Caption, Material, Spot, Heading, Length, Deep, Tall, Round=0.0040, Bore=None):
-    """A rolled or folded structural member run along `Heading` from `Spot`, which is the centre of its
-       section. `Bore` makes it a tube — a bottom rail with forklift pockets through it, a header you can see
-       daylight in."""
-    Inner = RoundedRectangle(Tall - 2.0 * Bore, Deep - 2.0 * Bore, max(Round - Bore, 0.0)) if Bore else None
-    return Target.Profile(Caption, Material, Section(Spot, Heading),
-                          RoundedRectangle(Tall, Deep, Round), Length, Inner=Inner, ArcSegments=4)
 
 
 def BoredLug(Target, Caption, Material, Spot, Bore, Back, Front, Across, Thick, Round=0.0100):

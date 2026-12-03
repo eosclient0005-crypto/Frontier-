@@ -109,6 +109,10 @@ const State = {
   Centre: new THREE.Vector3(),
   Orientation: 'Three',
   Cache: new Map(),
+  Links: new Map(),            // link name -> { Node, Rest, Axis, Kind } for the part on the pivot
+  Clip: null,                  // the clip being played, or null for the rest pose
+  Time: 0,
+  Playing: false,
 };
 
 const WireMaterial = new THREE.MeshBasicMaterial({ color: 0x8fb4e8, wireframe: true, transparent: true, opacity: 0.3 });
@@ -150,6 +154,122 @@ function AddWireOverlay(Root) {
   });
   for (const [Node, Overlay] of Overlays) Node.add(Overlay);
 }
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                                        PLAYING A CLIP
+//------------------------------------------------------------------------------------------------------------------------
+// 📝 The GLB carries one node per declared link, each tagged in `extras` with the joint it is: name, kind,
+//    axis (already rotated into the Y-up frame the file is written in) and travel limits. Names would not
+//    survive — three.js strips ':' and '.' out of every node name it reads — so the tag is the contract.
+//
+//    Replaying a clip is then exactly what the Python rig does: walk the keyframes, interpolate, and turn
+//    or slide each node about its OWN origin. No skinning, no baked animation channels, no second copy of
+//    the geometry; the file the viewer animates is byte for byte the file the build published.
+
+function CollectLinks(Root) {
+  const Found = new Map();
+  Root.traverse((Node) => {
+    const Tag = Node.userData && Node.userData.Link;
+    if (!Tag) return;
+    const Axis = Node.userData.Axis || [0, 1, 0];
+    // Remember the rest translation on the node itself: a part that is put away mid-clip and brought back
+    // would otherwise have its posed position read as the pose it rests in, and slide further every visit.
+    Node.userData.Rest = Node.userData.Rest || Node.position.toArray();
+    Found.set(Tag, {
+      Node,
+      Rest: new THREE.Vector3().fromArray(Node.userData.Rest),
+      Axis: new THREE.Vector3(Axis[0], Axis[1], Axis[2]).normalize(),
+      Kind: Node.userData.Kind || 'Revolute',
+    });
+  });
+  return Found;
+}
+
+function TrackValue(Keys, Time) {
+  if (!Keys || !Keys.length) return 0;
+  if (Time <= Keys[0][0]) return Keys[0][1];
+  for (let I = 1; I < Keys.length; I++) {
+    if (Time <= Keys[I][0]) {
+      const [Was, From] = Keys[I - 1];
+      const [Now, To] = Keys[I];
+      const Span = Now - Was;
+      if (Span <= 0) return To;
+      const Fraction = (Time - Was) / Span;
+      const Smooth = Fraction * Fraction * (3 - 2 * Fraction);          // ease in and out of every key
+      return From + (To - From) * Smooth;
+    }
+  }
+  return Keys[Keys.length - 1][1];
+}
+
+function ApplyPose(Clip, Time) {
+  for (const [Name, Link] of State.Links) {
+    const Value = Clip ? TrackValue(Clip.Tracks[Name], Time) : 0;
+    if (Link.Kind === 'Prismatic') {
+      Link.Node.position.copy(Link.Rest).addScaledVector(Link.Axis, Value);
+      Link.Node.quaternion.identity();
+    } else {
+      Link.Node.position.copy(Link.Rest);
+      Link.Node.quaternion.setFromAxisAngle(Link.Axis, (Value * Math.PI) / 180);
+    }
+  }
+}
+
+function DrawMotion(Entry) {
+  const Panel = Element('Motion');
+  const Clips = (Entry && Entry.Clips) || [];
+  Panel.classList.toggle('Hidden', !Clips.length);
+  if (!Clips.length) return;
+  const Row = Element('MotionClips');
+  Row.innerHTML = '';
+  const Rest = document.createElement('button');
+  Rest.textContent = 'Rest';
+  Rest.addEventListener('click', () => PlayClip(null));
+  Row.appendChild(Rest);
+  for (const Clip of Clips) {
+    const Button = document.createElement('button');
+    Button.dataset.clip = Clip.Name;
+    Button.textContent = Clip.Name + ' · ' + Clip.Duration.toFixed(0) + 's';
+    Button.addEventListener('click', () => PlayClip(Clip));
+    Row.appendChild(Button);
+  }
+  const Clock = document.createElement('span');
+  Clock.className = 'Clock';
+  Clock.id = 'MotionClock';
+  Row.appendChild(Clock);
+  PlayClip(null);
+}
+
+function PlayClip(Clip) {
+  State.Clip = Clip;
+  State.Time = 0;
+  State.Playing = Boolean(Clip);
+  for (const Button of document.querySelectorAll('#MotionClips button')) {
+    Button.classList.toggle('Active', Button.dataset.clip === (Clip ? Clip.Name : undefined));
+  }
+  Element('MotionNote').textContent = Clip ? Clip.Note
+    : (State.Links.size + ' declared joints — the pose the document and the previews hold.');
+  ApplyPose(Clip, 0);
+  DrawMotionClock();
+}
+
+function DrawMotionClock() {
+  const Clip = State.Clip;
+  const Fraction = Clip ? State.Time / Clip.Duration : 0;
+  Element('MotionFill').style.width = (Fraction * 100).toFixed(1) + '%';
+  const Clock = Element('MotionClock');
+  if (Clock) Clock.textContent = Clip ? State.Time.toFixed(1) + ' / ' + Clip.Duration.toFixed(1) + ' s' : '';
+}
+
+Element('MotionBar').addEventListener('pointerdown', (Event_) => {
+  if (!State.Clip) return;
+  const Box = Event_.currentTarget.getBoundingClientRect();
+  const Fraction = Math.max(0, Math.min(1, (Event_.clientX - Box.left) / Box.width));
+  State.Time = Fraction * State.Clip.Duration;
+  State.Playing = false;
+  ApplyPose(State.Clip, State.Time);
+  DrawMotionClock();
+});
 
 function MeasureAndPlace(Root, Hover) {
   const Lift = Hover || 0;
@@ -230,6 +350,8 @@ async function LoadPart(Entry) {
   Model.position.set(0, 0, 0);
   Pivot.add(Model);
   Pivot.rotation.y = 0;
+  State.Links = CollectLinks(Model);
+  DrawMotion(Entry);
   const Size = MeasureAndPlace(Model, Entry.Hover);
   FrameModel();
   UpdateWireframe();
@@ -264,6 +386,8 @@ async function LoadEverything() {
   }
 
   ClearPivot();
+  State.Links = new Map();
+  DrawMotion(null);
   //-- Lay the kit out in rows, sorted tallest first so the back row reads behind the front ---------------------------
   const Sorted = Loaded.slice().sort(
     (A, B) => (B[0].Extent[2] + (B[0].Hover || 0) * 1000) - (A[0].Extent[2] + (A[0].Hover || 0) * 1000));
@@ -332,12 +456,17 @@ function DrawReadout(Entry) {
   Element('PartDescription').textContent = Entry.Description;
 
   Element('PartFacts').innerHTML =
-    Fact('Size', Entry.Extent.map((Value) => Math.round(Value)).join(' × ') + ' mm') +
+    Fact((Entry.Links || []).length ? 'Swept size' : 'Size',
+         Entry.Extent.map((Value) => Math.round(Value)).join(' × ') + ' mm') +
     (Entry.Hover > 0.01 ? Fact('Hangs at', Entry.Hover.toFixed(2) + ' m clear of the floor') : '') +
     Fact('Bodies', Entry.Bodies + ' · ' + Entry.Steps + ' steps') +
     Fact('Modifiers', String(Entry.Modifiers)) +
     Fact('Triangles', Entry.Triangles.toLocaleString()) +
-    Fact('Vertices', Entry.Vertices.toLocaleString());
+    Fact('Vertices', Entry.Vertices.toLocaleString()) +
+    ((Entry.Links || []).length
+      ? Fact('Rig', Entry.Links.length + ' joints · ' + (Entry.Clips || []).length + ' clips') +
+        Fact('Rest size', (Entry.Rest || Entry.Extent).map((Value) => Math.round(Value)).join(' × ') + ' mm')
+      : '');
 
   Element('PartParameters').innerHTML = Entry.Parameters.map((Slider) => {
     const Span = Slider.High - Slider.Low || 1;
@@ -423,6 +552,11 @@ window.addEventListener('keydown', (Event_) => {
     LoadPart(Parts[(Slot - 1 + Parts.length) % Parts.length]);
   } else if (Event_.key === 'w') {
     document.querySelector('#Toolbar button[data-action="Wireframe"]').click();
+  } else if (Event_.key === 'p') {
+    if (State.Clip) { State.Playing = !State.Playing; } else {
+      const First = document.querySelector('#MotionClips button[data-clip]');
+      if (First) First.click();
+    }
   } else if (Event_.key === ' ') {
     Event_.preventDefault();
     document.querySelector('#Toolbar button[data-action="Spin"]').click();
@@ -451,6 +585,15 @@ function Tick(Now) {
   const Delta = Math.min((Now - Last) / 1000, 0.1);
   Last = Now;
   if (State.Spin) Pivot.rotation.y += Delta * 0.42;
+  if (State.Playing && State.Clip) {
+    State.Time += Delta;
+    if (State.Time >= State.Clip.Duration) {
+      State.Time = State.Clip.Loop ? State.Time % State.Clip.Duration : State.Clip.Duration;
+      if (!State.Clip.Loop) State.Playing = false;
+    }
+    ApplyPose(State.Clip, State.Time);
+    DrawMotionClock();
+  }
   Controls.update();
   Renderer.render(Scene, Camera);
 }

@@ -391,6 +391,8 @@ def Main():
     from Parts.Grip import (BuildAppleBox, BuildCableCoil, BuildCenturyStand, BuildLightingTruss,
                             BuildRoundReflector, BuildSandBag, BuildSolidFlag, BuildVideoVillageCart)
     from Parts.Lighting import BuildFresnelSpotLight, BuildLedPanelLight, BuildParabolicSoftbox
+    from Parts.Robots import (BuildCarWashGantry, BuildEngineTechnician, BuildPaintRobot,
+                              BuildSpotWeldRobot, BuildWheelChangeRobot)
 
     Catalogue = [BuildFlagshipCineCamera, BuildLargeFormatCineCamera, BuildCompactBoxCamera,
                  BuildStudioShoulderCamera, BuildCameraTripod, BuildCameraSliderTrack, BuildFresnelSpotLight,
@@ -400,6 +402,8 @@ def Main():
                  BuildChevronLineArray, BuildConstructionCone, BuildWarningCone, BuildRacingPylon,
                  BuildDrivingCone, BuildShippingContainer20, BuildHighCubeContainer40,
                  BuildReeferContainer, BuildSiteStoreContainer,
+                 BuildCarWashGantry, BuildWheelChangeRobot, BuildPaintRobot,
+                 BuildEngineTechnician, BuildSpotWeldRobot,
                  BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
                  BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
                  BuildVideoVillageCart]

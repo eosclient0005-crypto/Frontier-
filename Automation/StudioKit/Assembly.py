@@ -393,6 +393,138 @@ def TorusProfile(Major, Minor, Height=0.0, Segments=16):
 
 
 #------------------------------------------------------------------------------------------------------------------------
+#                                                    RIG: LINKS AND CLIPS
+#------------------------------------------------------------------------------------------------------------------------
+
+def RigIdentity():
+    return ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), (0.0, 0.0, 0.0)
+
+
+def RigMultiply(Outer, Inner):
+    """Compose two affine transforms — `Inner` happens first, then `Outer`."""
+    (Rows, Shift), (Other, Offset) = Outer, Inner
+    Product = tuple(tuple(sum(Rows[Row][Term] * Other[Term][Column] for Term in range(3))
+                          for Column in range(3)) for Row in range(3))
+    Moved = tuple(sum(Rows[Row][Term] * Offset[Term] for Term in range(3)) + Shift[Row] for Row in range(3))
+    return Product, Moved
+
+
+def RigApply(Transform, Point):
+    Rows, Shift = Transform
+    return tuple(sum(Rows[Row][Term] * Point[Term] for Term in range(3)) + Shift[Row] for Row in range(3))
+
+
+def RigRotation(Origin, Axis, Angle):
+    """A turn about an arbitrary line, as an affine transform. Rodrigues, written out."""
+    X, Y, Z = Geometry.Normalize(Axis)
+    Cosine, Sine = math.cos(Angle), math.sin(Angle)
+    Rest = 1.0 - Cosine
+    Rows = ((Cosine + X * X * Rest, X * Y * Rest - Z * Sine, X * Z * Rest + Y * Sine),
+            (Y * X * Rest + Z * Sine, Cosine + Y * Y * Rest, Y * Z * Rest - X * Sine),
+            (Z * X * Rest - Y * Sine, Z * Y * Rest + X * Sine, Cosine + Z * Z * Rest))
+    Turned = tuple(sum(Rows[Row][Term] * Origin[Term] for Term in range(3)) for Row in range(3))
+    return Rows, tuple(Origin[Axis_] - Turned[Axis_] for Axis_ in range(3))
+
+
+def RigTranslation(Shift):
+    return ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)), tuple(Shift)
+
+
+class Link:
+    """📝 One joint of a kinematic chain, declared in the pose the part is MODELLED in.
+
+       `Origin` and `Axis` are world coordinates at rest, which is the whole trick: because every joint
+       starts at zero, a link's local frame and the world frame differ only by a translation, so the same
+       numbers drive the Python pose evaluator, the glTF node tree and the viewer without three conventions
+       to keep in step. Author the robot standing still, then say where it bends.
+
+       `Kind` is 'Revolute' (degrees about `Axis`) or 'Prismatic' (metres along it), and `Limits` is the
+       travel the real machine has — clips are checked against it, so a keyframe cannot ask for a shoulder
+       that folds through its own column."""
+
+    def __init__(self, Name, Origin, Axis, Parent=None, Kind='Revolute', Limits=(-180.0, 180.0), Note=''):
+        assert Kind in ('Revolute', 'Prismatic'), Kind
+        self.Name = Name
+        self.Origin = tuple(float(Value) for Value in Origin)
+        self.Axis = Geometry.Normalize(Axis)
+        self.Parent = Parent
+        self.Kind = Kind
+        self.Limits = (float(Limits[0]), float(Limits[1]))
+        self.Note = Note
+
+    def Hoist(self, Height):
+        self.Origin = (self.Origin[0], self.Origin[1], self.Origin[2] + Height)
+
+    def Local(self, Value):
+        if self.Kind == 'Prismatic':
+            return RigTranslation(Geometry.Scale(self.Axis, Value))
+        return RigRotation(self.Origin, self.Axis, math.radians(Value))
+
+    def Record(self):
+        return {'Name': self.Name, 'Parent': self.Parent, 'Kind': self.Kind,
+                'Origin': [round(Value, 6) for Value in self.Origin],
+                'Axis': [round(Value, 6) for Value in self.Axis],
+                'Limits': list(self.Limits), 'Note': self.Note}
+
+
+class Clip:
+    """A named motion: one keyframe track per link, linearly interpolated, optionally looping."""
+
+    def __init__(self, Name, Duration, Loop=True, Note=''):
+        self.Name = Name
+        self.Duration = float(Duration)
+        self.Loop = Loop
+        self.Note = Note
+        self.Tracks = {}
+
+    def Track(self, LinkName, Keys):
+        """Keys are (second, value) pairs — degrees for a revolute joint, metres for a prismatic one."""
+        Ordered = sorted((float(Time), float(Value)) for Time, Value in Keys)
+        assert Ordered[-1][0] <= self.Duration + 1.0e-9, (self.Name, LinkName, 'key past the duration')
+        self.Tracks[LinkName] = Ordered
+        return self
+
+    def Value(self, LinkName, Time):
+        Keys = self.Tracks.get(LinkName)
+        if not Keys:
+            return 0.0
+        When = Time % self.Duration if self.Loop and self.Duration > 0.0 else Time
+        if When <= Keys[0][0]:
+            return Keys[0][1]
+        for Index in range(1, len(Keys)):
+            Before, After = Keys[Index - 1], Keys[Index]
+            if When <= After[0]:
+                Span = After[0] - Before[0]
+                Fraction = 0.0 if Span <= 0.0 else (When - Before[0]) / Span
+                Smooth = Fraction * Fraction * (3.0 - 2.0 * Fraction)        # ease in and out of every key
+                return Before[1] + (After[1] - Before[1]) * Smooth
+        return Keys[-1][1]
+
+    def Record(self):
+        return {'Name': self.Name, 'Duration': self.Duration, 'Loop': self.Loop, 'Note': self.Note,
+                'Tracks': {Name: [[round(Time, 4), round(Value, 4)] for Time, Value in Keys]
+                           for Name, Keys in self.Tracks.items()}}
+
+
+class LinkScope:
+    """`with Kit.On('Shoulder'):` — every solid added inside belongs to that link and moves with it."""
+
+    def __init__(self, Owner, Name):
+        self.Owner = Owner
+        self.Name = Name
+        self.Previous = None
+
+    def __enter__(self):
+        self.Previous = self.Owner.Active
+        self.Owner.Active = self.Name
+        return self
+
+    def __exit__(self, Kind, Value, Trace):
+        self.Owner.Active = self.Previous
+        return False
+
+
+#------------------------------------------------------------------------------------------------------------------------
 #                                                          PART
 #------------------------------------------------------------------------------------------------------------------------
 
@@ -409,6 +541,9 @@ class Part:
         self.Notes = []
         self.WeldGroups = []
         self.Hover = 0.0
+        self.Links = []
+        self.Clips = []
+        self.Active = None
 
     #--------------------------------------------------------------------------------------------------------------------
 
@@ -418,8 +553,70 @@ class Part:
         return Entry
 
     def Add(self, Record):
+        Record.Link = self.Active
         self.Solids.append(Record)
         return Record
+
+    #--------------------------------------------------------------------------------------------------------------------
+
+    def Joint(self, Name, Origin, Axis, Parent=None, Kind='Revolute', Limits=(-180.0, 180.0), Note=''):
+        """Declare a link of the rig. Parents must be declared before their children."""
+        assert Parent is None or any(Other.Name == Parent for Other in self.Links), (Name, Parent)
+        assert not any(Other.Name == Name for Other in self.Links), Name
+        Entry = Link(Name, Origin, Axis, Parent, Kind, Limits, Note)
+        self.Links.append(Entry)
+        return Entry
+
+    def On(self, Name):
+        assert Name is None or any(Other.Name == Name for Other in self.Links), Name
+        return LinkScope(self, Name)
+
+    def Motion(self, Name, Duration, Loop=True, Note=''):
+        Entry = Clip(Name, Duration, Loop, Note)
+        self.Clips.append(Entry)
+        return Entry
+
+    def LinkOf(self, Name):
+        for Entry in self.Links:
+            if Entry.Name == Name:
+                return Entry
+        return None
+
+    def CheckRig(self):
+        """📝 Every track names a real link and stays inside that joint's travel.
+
+           A clip is the one part of a model that cannot be seen wrong in a still, so it gets checked
+           instead: a typo in a link name silently animates nothing, and a keyframe past the stop is a
+           wrist that folds through its own forearm two seconds in."""
+        Faults = []
+        for Motion in self.Clips:
+            for Name, Keys in Motion.Tracks.items():
+                Joint = self.LinkOf(Name)
+                if Joint is None:
+                    Faults.append('%s: clip %r drives unknown link %r' % (self.Name, Motion.Name, Name))
+                    continue
+                Low, High = Joint.Limits
+                for Time, Value in Keys:
+                    if Value < Low - 1.0e-9 or Value > High + 1.0e-9:
+                        Faults.append('%s: clip %r sends %s to %.1f at %.2fs, outside [%.1f, %.1f]'
+                                      % (self.Name, Motion.Name, Name, Value, Time, Low, High))
+        return Faults
+
+    def Pose(self, Motion=None, Time=0.0):
+        """World transform per link at `Time`, parents composed into children."""
+        World = {None: RigIdentity()}
+        for Joint in self.Links:
+            Value = Motion.Value(Joint.Name, Time) if Motion is not None else 0.0
+            World[Joint.Name] = RigMultiply(World.get(Joint.Parent, RigIdentity()), Joint.Local(Value))
+        return World
+
+    def Groups(self):
+        """The solids of each link, root first — what the rigged GLB writes as one node apiece."""
+        Buckets = [(None, [])] + [(Joint.Name, []) for Joint in self.Links]
+        Index = {Name: Bucket for Name, Bucket in Buckets}
+        for Record in self.Solids:
+            Index[getattr(Record, 'Link', None)].append(Record)
+        return Buckets
 
     def Block(self, Caption, Material, Frame_, Width, Depth, Height, Round=0.0, Start=0.0):
         return self.Add(BlockSolid(Caption, Material, Frame_, Width, Depth, Height, Round, Start))
@@ -475,7 +672,7 @@ class Part:
         self.Notes.append(Text)
 
     def Hoist(self, Height):
-        """📝 Lift the finished part off the floor and declare the clearance left under it.
+        """📝 Lift the finished part off the floor and declare the clearance left under it, joints included.
 
            Most props stand on something, so the kit's contract is min z = 0 and nothing needs this. A
            pendant does not: it hangs from a ceiling, and a luminaire authored with its lens on the floor
@@ -489,16 +686,45 @@ class Part:
             return self.Hover
         for Record in self.Solids:
             Record.Hoist(Height)
+        for Joint in self.Links:
+            Joint.Hoist(Height)
         self.Hover += Height
         return self.Hover
 
     #--------------------------------------------------------------------------------------------------------------------
 
-    def Tessellate(self):
-        Target = MeshKit.Mesh()
-        for Record in self.Solids:
-            Record.Tessellate(Target)
+    def Tessellate(self, Motion=None, Time=0.0, Into=None):
+        """📝 The whole part as triangles. With a clip and a time it comes out posed: each link's bodies are
+           tessellated where they were authored and then carried by the chain, so one authored rest pose
+           serves the mesh, the CAD document and every frame of the motion."""
+        Target = Into if Into is not None else MeshKit.Mesh()
+        if Motion is None and not self.Links:
+            for Record in self.Solids:
+                Record.Tessellate(Target)
+            return Target
+        World = self.Pose(Motion, Time)
+        for Name, Records in self.Groups():
+            Transform = World[Name]
+            if Transform == RigIdentity():
+                for Record in Records:
+                    Record.Tessellate(Target)
+                continue
+            Scratch = MeshKit.Mesh()
+            for Record in Records:
+                Record.Tessellate(Scratch)
+            Scratch.Positions = [RigApply(Transform, Position) for Position in Scratch.Positions]
+            Target.Merge(Scratch)
         return Target
+
+    def LinkMeshes(self):
+        """One mesh per link in the rest pose, each still in world coordinates."""
+        Meshes = []
+        for Name, Records in self.Groups():
+            Target = MeshKit.Mesh()
+            for Record in Records:
+                Record.Tessellate(Target)
+            Meshes.append((Name, Target))
+        return Meshes
 
     def Author(self):
         Document = Arc.Document(self.Title, self.Description)

@@ -54,6 +54,20 @@ StudioFinishes = {
     'ContainerGreen':  {'Matcap': 'SatinPlastic',     'BaseColour': (0.118, 0.268, 0.182), 'Metallic': 0.25, 'Roughness': 0.64},
     'ReeferSkin':      {'Matcap': 'SatinAluminium',   'BaseColour': (0.800, 0.812, 0.828), 'Metallic': 0.55, 'Roughness': 0.42},
     'WeatheredSteel':  {'Matcap': 'Gunmetal',         'BaseColour': (0.228, 0.216, 0.202), 'Metallic': 0.90, 'Roughness': 0.74},
+    #-- robotics: the two livery coats every integrator paints an arm in, plus the hardware round them ----
+    'RobotWhite':      {'Matcap': 'Ceramic',          'BaseColour': (0.872, 0.878, 0.886), 'Metallic': 0.10, 'Roughness': 0.42},
+    'RobotYellow':     {'Matcap': 'SatinPlastic',     'BaseColour': (0.902, 0.648, 0.070), 'Metallic': 0.05, 'Roughness': 0.46},
+    'RobotOrange':     {'Matcap': 'SatinPlastic',     'BaseColour': (0.880, 0.322, 0.055), 'Metallic': 0.05, 'Roughness': 0.46},
+    'RobotGraphite':   {'Matcap': 'GunmetalAnodized', 'BaseColour': (0.112, 0.116, 0.124), 'Metallic': 0.80, 'Roughness': 0.44},
+    'JointSeal':       {'Matcap': 'VulcanRubber',     'BaseColour': (0.072, 0.074, 0.080), 'Metallic': 0.00, 'Roughness': 0.88},
+    'DressPack':       {'Matcap': 'Rubber',           'BaseColour': (0.102, 0.104, 0.112), 'Metallic': 0.00, 'Roughness': 0.80},
+    'CopperElectrode': {'Matcap': 'Copper',           'BaseColour': (0.722, 0.398, 0.212), 'Metallic': 1.00, 'Roughness': 0.28},
+    'WashBristle':     {'Matcap': 'RipstopNylon',     'BaseColour': (0.238, 0.482, 0.742), 'Metallic': 0.00, 'Roughness': 0.94,
+                        'DoubleSided': True},
+    'HazardStripe':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.082, 0.084, 0.090), 'Metallic': 0.00, 'Roughness': 0.58},
+    'SensorGlass':     {'Matcap': 'ClassAChrome',     'BaseColour': (0.028, 0.046, 0.072), 'Metallic': 0.30, 'Roughness': 0.06},
+    'StatusLamp':      {'Matcap': 'Ceramic',          'BaseColour': (0.180, 0.880, 0.420), 'Metallic': 0.00, 'Roughness': 0.30,
+                        'Emissive': (0.120, 0.760, 0.320)},
 }
 
 

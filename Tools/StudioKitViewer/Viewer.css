@@ -15,6 +15,7 @@
   --Fixtures:   #d39bff;
   --Traffic:    #ff7a45;
   --Cargo:      #5fd0d6;
+  --Robotics:   #ff79c0;
   --Accent:     #6fb0ff;
 }
 
@@ -104,6 +105,7 @@ body { display: flex; }
 #PartList button.Fixtures.Active { border-left-color: var(--Fixtures); }
 #PartList button.Traffic.Active  { border-left-color: var(--Traffic); }
 #PartList button.Cargo.Active    { border-left-color: var(--Cargo); }
+#PartList button.Robotics.Active { border-left-color: var(--Robotics); }
 
 #PartList .Name { display: block; font-weight: 520; }
 
@@ -132,6 +134,7 @@ body { display: flex; }
 .Swatch.Fixtures { background: var(--Fixtures); }
 .Swatch.Traffic  { background: var(--Traffic); }
 .Swatch.Cargo    { background: var(--Cargo); }
+.Swatch.Robotics { background: var(--Robotics); }
 
 /*--------------------------------------------------------------------------------------------------------------------- stage */
 
@@ -309,3 +312,72 @@ body { display: flex; }
   #Readout { width: 240px; }
   #Hint { display: none; }
 }
+
+/*------------------------------------------------------------------------------------------------------------------- motion */
+
+/* A rigged part has clips, and a clip is the only honest way to show that the joints in the manifest are
+   real: press one and the same bodies the GLB holds turn about the axes the document declares. */
+
+#Motion {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: 420px;
+  padding: 10px 13px 11px;
+  background: rgba(16, 19, 25, .84);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--Line);
+  border-radius: 10px;
+  z-index: 5;
+}
+
+#Motion.Hidden { display: none; }
+
+#MotionClips { display: flex; gap: 5px; align-items: center; margin-bottom: 9px; flex-wrap: wrap; }
+
+#MotionClips button {
+  padding: 4px 10px;
+  background: none;
+  border: 1px solid var(--Line);
+  border-radius: 6px;
+  color: var(--InkSoft);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+}
+
+#MotionClips button:hover { background: #242933; color: var(--Ink); }
+
+#MotionClips button.Active {
+  background: rgba(255, 121, 192, .16);
+  border-color: var(--Robotics);
+  color: #ffd3ec;
+}
+
+#MotionClips .Clock {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--InkFaint);
+  font-variant-numeric: tabular-nums;
+}
+
+#MotionBar {
+  position: relative;
+  height: 3px;
+  border-radius: 2px;
+  background: #272c36;
+  cursor: pointer;
+}
+
+#MotionFill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--Robotics);
+}
+
+#MotionNote { margin-top: 7px; font-size: 10.5px; font-style: italic; }

@@ -1,0 +1,73 @@
+# Frontier Studio Kit material library — PaintRobot
+
+newmtl BrushedSteel
+Kd 0.6600 0.6720 0.7000
+Ka 0.0330 0.0336 0.0350
+Ks 1.0000 1.0000 1.0000
+Ns 492.84
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl DressPack
+Kd 0.1020 0.1040 0.1120
+Ka 0.0051 0.0052 0.0056
+Ks 0.5000 0.5000 0.5000
+Ns 36.00
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl MattPlastic
+Kd 0.0440 0.0450 0.0500
+Ka 0.0022 0.0022 0.0025
+Ks 0.5000 0.5000 0.5000
+Ns 252.81
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl PolishedChrome
+Kd 0.9520 0.9580 0.9720
+Ka 0.0476 0.0479 0.0486
+Ks 1.0000 1.0000 1.0000
+Ns 803.72
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl RobotGraphite
+Kd 0.1120 0.1160 0.1240
+Ka 0.0056 0.0058 0.0062
+Ks 0.9000 0.9000 0.9000
+Ns 282.24
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl RobotWhite
+Kd 0.8720 0.8780 0.8860
+Ka 0.0436 0.0439 0.0443
+Ks 0.5500 0.5500 0.5500
+Ns 302.76
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl SatinAluminium
+Kd 0.7900 0.8050 0.8400
+Ka 0.0395 0.0403 0.0420
+Ks 1.0000 1.0000 1.0000
+Ns 392.04
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl TurnedBrass
+Kd 0.8620 0.6820 0.3360
+Ka 0.0431 0.0341 0.0168
+Ks 1.0000 1.0000 1.0000
+Ns 441.00
+Ni 1.45
+d 1.000
+illum 2
