@@ -841,16 +841,16 @@
       "Name": "LinearTubePendant",
       "Title": "Linear Tube Pendant",
       "Department": "Fixtures",
-      "Description": "Suspended LED tube luminaire \u00b7 1.8 m drawn tube \u00b7 bored suspension cradles \u00b7 fabric flex feed",
-      "Summary": "Architectural pendant: a slim lit tube hung on three wires with a looping fabric flex.",
+      "Description": "Suspended LED tube luminaire \u00b7 1.8 m drawn tube \u00b7 bored turned end caps and mid coupler \u00b7 flex feed",
+      "Summary": "Architectural pendant: a slim lit tube hung from fat turned end fittings on wires.",
       "Notes": [
-        "Fixture.Drop lifts the ceiling roses only \u2014 the tube keeps its lit face on z = 0."
+        "Fixture.Drop lifts the ceiling roses only \u2014 the turned fittings keep their underside on z = 0."
       ],
       "Document": "Content/SolidArc/StudioKit/LinearTubePendant.solidarc",
       "Mesh": "Content/Geometry/StudioKit/LinearTubePendant.glb",
       "Wavefront": "Content/Geometry/StudioKit/LinearTubePendant.obj",
-      "Bodies": 22,
-      "Steps": 44,
+      "Bodies": 18,
+      "Steps": 36,
       "Modifiers": 0,
       "Parameters": [
         {
@@ -858,55 +858,55 @@
           "Value": 1.8,
           "Low": 0.9,
           "High": 3.0,
-          "Description": "tube length between end caps"
+          "Description": "tube length over the end caps"
         },
         {
           "Name": "Fixture.Drop",
           "Value": 0.82,
           "Low": 0.25,
           "High": 2.0,
-          "Description": "ceiling plate to tube centre"
+          "Description": "fitting top to the ceiling plate"
         },
         {
           "Name": "Fixture.TubeRadius",
-          "Value": 0.021,
-          "Low": 0.014,
-          "High": 0.032,
+          "Value": 0.018,
+          "Low": 0.013,
+          "High": 0.03,
           "Description": "tube outside radius"
         }
       ],
-      "Triangles": 15576,
-      "Vertices": 9168,
+      "Triangles": 13196,
+      "Vertices": 8032,
       "Extent": [
-        1822.0,
-        144.0,
-        843.0
+        1800.0,
+        142.8,
+        873.6
       ],
       "Minimum": [
-        -0.911,
-        -0.033,
+        -0.9,
+        -0.0268,
         0.0
       ],
       "Maximum": [
-        0.911,
-        0.111,
-        0.843
+        0.9,
+        0.116,
+        0.8736
       ]
     },
     {
       "Name": "TwinTubeYokePendant",
       "Title": "Twin Tube Yoke Pendant",
       "Department": "Fixtures",
-      "Description": "Twin LED tube pendant \u00b7 triangular yokes on bored collars \u00b7 1.6 m run \u00b7 wire suspension",
-      "Summary": "Architectural pendant: two lit tubes slung in triangular yokes on wire suspension.",
+      "Description": "Twin LED tube pendant \u00b7 staggered tubes in flat triangular yokes \u00b7 turned pin ends \u00b7 1.6 m run",
+      "Summary": "Architectural pendant: two lit tubes staggered in flat triangular yokes on wire suspension.",
       "Notes": [
-        "Fixture.TubeSpread drives the yokes with the tubes; the collars stay bored to the tube."
+        "Fixture.TubeSpread opens the yokes with the tubes; the collars stay bored to the tube."
       ],
       "Document": "Content/SolidArc/StudioKit/TwinTubeYokePendant.solidarc",
       "Mesh": "Content/Geometry/StudioKit/TwinTubeYokePendant.glb",
       "Wavefront": "Content/Geometry/StudioKit/TwinTubeYokePendant.obj",
-      "Bodies": 38,
-      "Steps": 76,
+      "Bodies": 44,
+      "Steps": 97,
       "Modifiers": 0,
       "Parameters": [
         {
@@ -914,55 +914,55 @@
           "Value": 1.6,
           "Low": 0.8,
           "High": 2.8,
-          "Description": "tube length"
+          "Description": "tube length between the pin ends"
         },
         {
           "Name": "Fixture.TubeSpread",
-          "Value": 0.098,
+          "Value": 0.104,
           "Low": 0.07,
           "High": 0.18,
-          "Description": "centre distance between the tubes"
+          "Description": "centre distance across the tubes"
         },
         {
           "Name": "Fixture.Drop",
-          "Value": 0.76,
+          "Value": 0.74,
           "Low": 0.25,
           "High": 2.0,
-          "Description": "ceiling plate to tube centre"
+          "Description": "yoke apex to the ceiling plate"
         }
       ],
-      "Triangles": 20592,
-      "Vertices": 12980,
+      "Triangles": 18244,
+      "Vertices": 13160,
       "Extent": [
-        1624.2,
-        274.5,
-        780.5
+        1624.0,
+        222.3,
+        902.2
       ],
       "Minimum": [
-        -0.811,
-        -0.0795,
-        0.0
+        -0.812,
+        -0.0763,
+        0.0001
       ],
       "Maximum": [
-        0.8132,
-        0.195,
-        0.7805
+        0.812,
+        0.146,
+        0.9023
       ]
     },
     {
       "Name": "TroughBattenPendant",
       "Title": "Trough Batten Pendant",
       "Department": "Fixtures",
-      "Description": "Industrial reflector batten \u00b7 folded galvanised trough \u00b7 exposed tube on pinned hubs \u00b7 1.25 m",
-      "Summary": "Industrial pendant: a folded sheet reflector over an exposed lamp tube on wire suspension.",
+      "Description": "Industrial reflector batten \u00b7 folded galvanised trough with turned-down lips \u00b7 tube on band brackets",
+      "Summary": "Industrial pendant: a folded sheet reflector over a tube slung on knurled band brackets.",
       "Notes": [
-        "The trough is one folded section; the cheeks, lugs and gland weld into it as one pressing."
+        "The trough is one folded section; the cheeks, lugs and bracket blades weld into it."
       ],
       "Document": "Content/SolidArc/StudioKit/TroughBattenPendant.solidarc",
       "Mesh": "Content/Geometry/StudioKit/TroughBattenPendant.glb",
       "Wavefront": "Content/Geometry/StudioKit/TroughBattenPendant.obj",
-      "Bodies": 23,
-      "Steps": 46,
+      "Bodies": 26,
+      "Steps": 52,
       "Modifiers": 2,
       "Parameters": [
         {
@@ -974,10 +974,10 @@
         },
         {
           "Name": "Fixture.TroughWidth",
-          "Value": 0.38,
+          "Value": 0.36,
           "Low": 0.24,
           "High": 0.56,
-          "Description": "trough across the mouth"
+          "Description": "trough across the lips"
         },
         {
           "Name": "Fixture.Drop",
@@ -987,86 +987,86 @@
           "Description": "ceiling plate to the ridge"
         }
       ],
-      "Triangles": 14736,
-      "Vertices": 9690,
+      "Triangles": 12788,
+      "Vertices": 9642,
       "Extent": [
-        1258.0,
-        382.1,
-        790.0
+        1250.0,
+        363.0,
+        805.0
       ],
       "Minimum": [
-        -0.629,
-        -0.1911,
+        -0.625,
+        -0.1815,
         0.0
       ],
       "Maximum": [
-        0.629,
-        0.191,
-        0.79
+        0.625,
+        0.1815,
+        0.805
       ]
     },
     {
       "Name": "FoldedPlatePendant",
       "Title": "Folded Plate Pendant",
       "Department": "Fixtures",
-      "Description": "Architectural folded-plate pendant \u00b7 single bent sheet \u00b7 bedded opal diffuser \u00b7 twin wire suspension",
-      "Summary": "Architectural pendant: one folded plate with a glowing diffuser bedded into its lips.",
+      "Description": "Architectural folded-plate pendant \u00b7 single right-angle fold in zinc sheet \u00b7 lit inside corner",
+      "Summary": "Architectural pendant: one folded zinc plate with a lit slot in the inside corner.",
       "Notes": [
-        "Fixture.PlateSpan opens the fold; the diffuser is cut to the lips it beds into."
+        "Fixture.PlateWidth runs the soffit out; the fold, the fin and the lit rail follow it."
       ],
       "Document": "Content/SolidArc/StudioKit/FoldedPlatePendant.solidarc",
       "Mesh": "Content/Geometry/StudioKit/FoldedPlatePendant.glb",
       "Wavefront": "Content/Geometry/StudioKit/FoldedPlatePendant.obj",
-      "Bodies": 11,
-      "Steps": 22,
+      "Bodies": 13,
+      "Steps": 29,
       "Modifiers": 0,
       "Parameters": [
         {
-          "Name": "Fixture.PlateWidth",
-          "Value": 0.64,
-          "Low": 0.3,
-          "High": 1.4,
+          "Name": "Fixture.PlateLength",
+          "Value": 1.1,
+          "Low": 0.5,
+          "High": 2.2,
           "Description": "plate length along the run"
         },
         {
-          "Name": "Fixture.PlateSpan",
-          "Value": 0.264,
+          "Name": "Fixture.PlateWidth",
+          "Value": 0.3,
           "Low": 0.18,
-          "High": 0.42,
-          "Description": "plate across the lips"
+          "High": 0.52,
+          "Description": "soffit across the plate"
         },
         {
           "Name": "Fixture.Drop",
-          "Value": 0.68,
+          "Value": 0.64,
           "Low": 0.25,
           "High": 2.0,
-          "Description": "ceiling plate to the ridge"
+          "Description": "fin top to the ceiling plate"
         }
       ],
-      "Triangles": 8696,
-      "Vertices": 5032,
+      "Triangles": 9604,
+      "Vertices": 5666,
       "Extent": [
-        265.4,
-        640.0,
-        828.0
+        426.0,
+        1100.0,
+        790.0
       ],
       "Minimum": [
-        -0.1327,
-        -0.32,
-        -0.0
+        -0.3,
+        -0.55,
+        0.0
       ],
       "Maximum": [
-        0.1327,
-        0.32,
-        0.828
+        0.126,
+        0.55,
+        0.79
       ]
     },
     {
       "Name": "StrapSpotPendant",
       "Title": "Strap Spot Pendant",
       "Department": "Fixtures",
-      "Description": "Cord-hung cylinder spot \u00b7 folded brass strap \u00b7 bored tilt collar \u00b7 looping fabric flex",
-      "Summary": "Designer pendant spot: a cylinder turning in a folded brass strap on a fabric flex.",
+      "Description": "Cord-hung cylinder spot \u00b7 one folded flat strap \u00b7 bored tilt collar \u00b7 free-hanging fabric flex",
+      "Summary": "Designer pendant spot: a cobalt cylinder turning in a folded flat strap on a fabric flex.",
       "Notes": [
         "Fixture.Tilt swings the barrel in its collar and the strap toe follows the collar round."
       ],
@@ -1082,46 +1082,46 @@
           "Value": 0.56,
           "Low": 0.22,
           "High": 1.6,
-          "Description": "strap arm to the ceiling plate"
+          "Description": "strap tab to the ceiling plate"
         },
         {
           "Name": "Fixture.Tilt",
-          "Value": 34.0,
+          "Value": 24.0,
           "Low": 0.0,
-          "High": 70.0,
+          "High": 60.0,
           "Description": "spot tilt off vertical in degrees"
         },
         {
           "Name": "Fixture.BarrelRadius",
-          "Value": 0.0255,
+          "Value": 0.026,
           "Low": 0.018,
           "High": 0.038,
           "Description": "spot barrel radius"
         }
       ],
-      "Triangles": 8816,
-      "Vertices": 5088,
+      "Triangles": 9932,
+      "Vertices": 5660,
       "Extent": [
-        201.2,
-        68.6,
-        807.9
+        116.2,
+        75.0,
+        859.2
       ],
       "Minimum": [
-        -0.1355,
-        -0.0343,
-        0.0001
+        -0.0535,
+        -0.0375,
+        0.0002
       ],
       "Maximum": [
-        0.0658,
-        0.0343,
-        0.808
+        0.0627,
+        0.0375,
+        0.8594
       ]
     },
     {
       "Name": "TrackSpotRun",
       "Title": "Track Spot Run",
       "Department": "Fixtures",
-      "Description": "Suspended three-circuit track \u00b7 2.0 m C-section rail \u00b7 four adjustable cylinder heads",
+      "Description": "Suspended three-circuit track \u00b7 2.0 m C-section rail \u00b7 four heads on graduated tilt gimbals",
       "Summary": "Retail track lighting: a suspended C-section rail carrying four adjustable cylinder spots.",
       "Notes": [
         "Fixture.HeadCount is read at build time; each head carries its own swing and tilt."
@@ -1129,8 +1129,8 @@
       "Document": "Content/SolidArc/StudioKit/TrackSpotRun.solidarc",
       "Mesh": "Content/Geometry/StudioKit/TrackSpotRun.glb",
       "Wavefront": "Content/Geometry/StudioKit/TrackSpotRun.obj",
-      "Bodies": 45,
-      "Steps": 90,
+      "Bodies": 41,
+      "Steps": 100,
       "Modifiers": 4,
       "Parameters": [
         {
@@ -1155,30 +1155,30 @@
           "Description": "heads on the run"
         }
       ],
-      "Triangles": 29876,
-      "Vertices": 21356,
+      "Triangles": 34372,
+      "Vertices": 23796,
       "Extent": [
         2004.0,
-        103.3,
-        561.9
+        86.8,
+        591.6
       ],
       "Minimum": [
         -1.002,
-        -0.025,
-        0.0
+        -0.046,
+        0.0001
       ],
       "Maximum": [
         1.002,
-        0.0783,
-        0.562
+        0.0409,
+        0.5917
       ]
     },
     {
       "Name": "DomeShadePendant",
       "Title": "Dome Shade Pendant",
       "Department": "Fixtures",
-      "Description": "Industrial dome pendant \u00b7 spun shade and stepped neck as one turning \u00b7 ceramic holder \u00b7 cord drop",
-      "Summary": "Industrial pendant: a spun dome shade on a stepped neck, a ceramic holder and a fabric cord.",
+      "Description": "Industrial dome pendant \u00b7 spun shade, stepped neck and rolled rim as one turning \u00b7 ceramic holder",
+      "Summary": "Industrial pendant: a spun dome shade with a rolled rim, a ceramic holder and a fabric cord.",
       "Notes": [
         "Fixture.ShadeRadius drives the spinning; the neck steps and the holder bore stay fixed."
       ],
@@ -1191,7 +1191,7 @@
       "Parameters": [
         {
           "Name": "Fixture.ShadeRadius",
-          "Value": 0.168,
+          "Value": 0.172,
           "Low": 0.11,
           "High": 0.28,
           "Description": "shade mouth radius"
@@ -1204,22 +1204,22 @@
           "Description": "shade mouth to the ceiling plate"
         }
       ],
-      "Triangles": 20900,
-      "Vertices": 10920,
+      "Triangles": 21284,
+      "Vertices": 11064,
       "Extent": [
-        336.0,
-        336.0,
-        1038.0
+        344.0,
+        344.0,
+        1056.0
       ],
       "Minimum": [
-        -0.168,
-        -0.168,
+        -0.172,
+        -0.172,
         0.0
       ],
       "Maximum": [
-        0.168,
-        0.168,
-        1.038
+        0.172,
+        0.172,
+        1.056
       ]
     },
     {
@@ -1235,7 +1235,7 @@
       "Mesh": "Content/Geometry/StudioKit/ChevronLineArray.glb",
       "Wavefront": "Content/Geometry/StudioKit/ChevronLineArray.obj",
       "Bodies": 19,
-      "Steps": 38,
+      "Steps": 50,
       "Modifiers": 0,
       "Parameters": [
         {
@@ -1260,22 +1260,22 @@
           "Description": "batten top to the ceiling plate"
         }
       ],
-      "Triangles": 21776,
-      "Vertices": 12056,
+      "Triangles": 20360,
+      "Vertices": 11984,
       "Extent": [
-        3567.4,
-        621.7,
-        251.0
+        3565.4,
+        618.8,
+        233.0
       ],
       "Minimum": [
-        -1.7837,
-        -0.3108,
+        -1.7827,
+        -0.31,
         -0.0
       ],
       "Maximum": [
-        1.7837,
-        0.3108,
-        0.251
+        1.7827,
+        0.3088,
+        0.233
       ]
     },
     {

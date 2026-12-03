@@ -18,11 +18,11 @@ Ni 1.45
 d 1.000
 illum 2
 
-newmtl CobaltBlue
-Kd 0.0980 0.1580 0.5720
-Ka 0.0049 0.0079 0.0286
-Ks 0.5000 0.5000 0.5000
-Ns 158.76
+newmtl GalvanisedSteel
+Kd 0.6000 0.6160 0.6400
+Ka 0.0300 0.0308 0.0320
+Ks 1.0000 1.0000 1.0000
+Ns 190.44
 Ni 1.45
 d 1.000
 illum 2
@@ -36,11 +36,20 @@ Ni 1.45
 d 1.000
 illum 2
 
-newmtl PowderCoatWhite
-Kd 0.9020 0.9060 0.9120
-Ka 0.0451 0.0453 0.0456
+newmtl PowderCoatBlack
+Kd 0.0550 0.0560 0.0600
+Ka 0.0028 0.0028 0.0030
 Ks 0.5000 0.5000 0.5000
-Ns 116.64
+Ns 92.16
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl SatinAluminium
+Kd 0.7900 0.8050 0.8400
+Ka 0.0395 0.0403 0.0420
+Ks 1.0000 1.0000 1.0000
+Ns 392.04
 Ni 1.45
 d 1.000
 illum 2

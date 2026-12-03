@@ -40,13 +40,16 @@ spreader), `CameraSliderTrack` (2 m twin-rail dolly track, carriage with a 100 m
 `LedPanelLight` (bi-colour panel, egg-crate, control box with V-mount battery).
 
 **Fixtures** — the architectural lighting kit: eight suspended and ceiling-mounted luminaires, all hung on
-bored glands and socketed wire rather than parked on the end of a line. `LinearTubePendant` (1.8 m extruded
-tube, opal lens broken round each saddle, turned end caps, side-entry gland), `TwinTubeYokePendant` (two lit
-tubes in triangular yokes on bored collars), `TroughBattenPendant` (folded galvanised reflector over an
-exposed tube pinned into end cheeks), `FoldedPlatePendant` (a single cobalt folded plate with the diffuser
-bedded into its lips), `StrapSpotPendant` (a bent strap carrying a tilted spot barrel), `TrackSpotRun` (2 m
-track, four heads on offset stems reaching their barrels through a bored collar), `DomeShadePendant` (spun
-dome on a ceramic holder), `ChevronLineArray` (a continuous zig-zag run mitred into cast corner couplers).
+bored glands and socketed wire rather than parked on the end of a line, and every cut end broken by a 45°
+chamfer. `LinearTubePendant` (1.8 m drawn tube picked up by fat turned end caps and a mid coupler, each bored
+over the tube, the opal running unbroken between them), `TwinTubeYokePendant` (two tubes staggered in flat
+triangular yokes on bored collars, polished turned pins at the ends), `TroughBattenPendant` (a thin folded
+reflector with turned-down lips and mitred end closures, the tube slung under the ridge on bored band
+brackets with knurled thumbwheels), `FoldedPlatePendant` (one zinc plate folded once with a lit slot cut
+along the fold), `StrapSpotPendant` (a cobalt cylinder in a folded flat strap, the flex falling free through
+the eye on its tab), `TrackSpotRun` (2 m C-section rail, four heads on graduated tilt rings, each tongue
+plumb under its adaptor and landing on a cast boss on the barrel's crown), `DomeShadePendant` (spun dome with
+a rolled rim on a ceramic holder), `ChevronLineArray` (a continuous zig-zag run into cast corner couplers).
 
 **Grip** — `CenturyStand`, `RoundReflector`, `SolidFlag`, `LightingTruss`, `AppleBox`, `SandBag`, `CableCoil`,
 `VideoVillageCart`.
@@ -124,6 +127,12 @@ RodClamp      jaws bored to the rod, strapped together, welded to each other and
 of these exists to stop a fitting being *near* the thing it is supposed to be joined to:
 
 ```
+ChamferedBar  a rectangular extrusion whose two cut ends are broken by a 45° chamfer, as four lofted
+              sections — inset, full, full, inset. Square ends are the giveaway that a bar was drawn
+              rather than cut
+ChamferedTube the same for a turning, solid or bored, as one lathe profile
+SpigotCap     the fat turned end cap a slim tube runs INTO: solid nose, chamfered face, and a lap of bore
+              at the inboard end. Butt a cap against a cut tube and the joint is a circle of contact
 CableBoss     the bored lug a wire or a flex actually enters. `Sink` buries its base in whatever carries it,
               so it is welded into that pressing instead of perched on its skin, and its `Height` has to beat
               the bite the cable takes — the bore is a hole in THIS lug and in nothing else, so a cable that
@@ -133,14 +142,21 @@ DropWire      a wire socketed at BOTH ends, `Bite` up inside the rose and `Bite`
               face to face it touches each along a 1 mm circle — a near miss, not a joint
 LoopCord      a sagging flex as one cubic whose end tangents ARE the two fittings' axes, so the tail that
               runs up inside each bore is collinear with the curve it continues
-SaddleSection a part-ring cradle that grips the TOP of a tube and stops short of the lens. A full ring round
-              an extruded tube dips below the glass and breaks the z = 0 contract
-BarrelDrop    the swept profile of a tilted spot barrel, bored, so a stem can reach it without piercing it
-LitTube       an extruded tube with its opal lens broken round each fitting, instead of one strip run
-              through the saddles that hold it
-TurnedCap     a lapped end cap that lands INSIDE the tube bore rather than butting its rim
+LensRun       the opal let into the underside of a drawn tube, cut at every collar rather than driven
+              through one, so the lit line stops where the metal starts
+BarrelProfile the whole lathe of a cylinder spot — barrel, back arris, proud bezel, reflector bore — as one
+              profile; `BarrelDrop` reads the same list to put the rim of a leaning barrel on the floor
+Rise          the unit vector square to a tilted axis that points as near straight up as it can: where a
+              yoke, a stem or a cast boss has to land on a barrel
 Outline       winds a point list counter-clockwise before rounding it (see the closure note below)
 ```
+
+Two of those are about which way round a part is derived. A track head's tongue hangs PLUMB under its
+adaptor and the barrel is hung off the end of it — derive the barrel's back face from where the tongue lands
+on its crown, never the other way about, or the barrel's tilt walks the stem out from under the track. And a
+luminaire whose lens sits on the upper surface of its own reflector is a plate with a lamp hidden behind it:
+the opal has to reach the underside of the sheet it is let into, flush with it, or there is nothing to see
+from the floor.
 
 `Sleeve` is the one that matters most. A solid cylinder drawn over a tube is the single most common modelling
 defect in a kit like this: it reads fine in a silhouette render and shows as a seam through the wall the moment
@@ -200,7 +216,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 1664 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 1667 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the
