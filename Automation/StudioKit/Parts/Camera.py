@@ -7,8 +7,9 @@
 import math
 
 from Assembly import Part, RoundedRectangle, TaperProfile
-from Geometry import ArcTo, CircleLoop, FloorFrame, Frame, FrameAt, LineTo, PolygonLoop, RoundCorners
-from Parts.Common import (
+from Geometry import (ArcTo, CircleLoop, FloorFrame, Frame, FrameAt, LineTo, Normalize,
+                      PolygonLoop, RoundCorners)
+from Parts.Common import (PinnedJoint, SocketFoot,
     BowlAdapter, Castor, ChamferRing, Clevis, FilletRing, GripHead, Knob, Knurl, Lathe, LevellingFoot,
     RodClamp, RoundedLathe, RubberFoot, Sleeve, ThumbScrew,
 )
@@ -250,12 +251,27 @@ def BuildCinemaCamera():
     #-- A barrel hinge, not a clevis: a knuckle on the post, a pin down its bore, and a strap off the box that
     #   laps the knuckle. A clevis would need the box to grow a tongue into the fork, and the pin would then
     #   have to pass through solid material.
-    Sleeve(Kit, 'Matte.SwingKnuckle', (PostSpot, HingeY, PostTop - 0.007), (0.0, 0.0, 1.0),
-           0.0034, 0.0085, 0.094, 'AnodizedBlack')
+    #   The barrel on the post, the box's leaf stacked on top of it, one pin down both bores, a head on top
+    #   and a collar underneath so the box cannot lift off. The old strap stopped 1 mm short of the knuckle:
+    #   the whole matte box, its front ring and all three flags came away as a floating island.
+    Barrel = PostTop - 0.007
+    Sleeve(Kit, 'Matte.SwingKnuckle', (PostSpot, HingeY, Barrel), (0.0, 0.0, 1.0),
+           0.0034, 0.0085, 0.050, 'AnodizedBlack')
+    LeafBase = Barrel + 0.050
+    Kit.Profile('Matte.SwingLeaf', 'AnodizedBlack',
+                FloorFrame((PostSpot, HingeY, LeafBase)),
+                RoundCorners([(-0.0085, -0.0105), (0.040, -0.0105), (0.040, 0.0105), (-0.0085, 0.0105)], 0.008),
+                0.064, Inner=CircleLoop(0.0034, 14))
+    PinRoot = PostTop + 0.002                                   # clear of the post the barrel is sunk into
     Kit.Cylinder('Matte.SwingPin', 'BrushedSteel',
-                 FrameAt((PostSpot, HingeY, PostTop + 0.002), (0.0, 0.0, 1.0)), 0.0030, 0.090, Segments=12)
+                 FrameAt((PostSpot, HingeY, PinRoot), (0.0, 0.0, 1.0)),
+                 0.0030, LeafBase + 0.068 - PinRoot, Segments=12)
+    Kit.Revolve('Matte.SwingPinHead', 'BrushedSteel',
+                FrameAt((PostSpot, HingeY, LeafBase + 0.068), (0.0, 0.0, 1.0)),
+                Lathe([(0.0, 0.0), (0.0068, 0.0), (0.0068, 0.0030), (0.0, 0.0030)]), 14)
+    Kit.Weld('Matte.SwingPin', 'Matte.SwingPinHead')
     Kit.Block('Matte.SwingStrap', 'AnodizedBlack',
-              FloorFrame((PostSpot + 0.0345, HingeY + 0.012, LensAxis + 0.016)), 0.050, 0.022, 0.044, 0.006)
+              FloorFrame((PostSpot + 0.0345, HingeY + 0.012, LeafBase)), 0.050, 0.022, 0.058, 0.006)
 
     # x-hint +y so the stage's own width runs across the camera and its height runs up: hinting +z instead
     # builds the whole matte box on its side.
@@ -355,17 +371,26 @@ def BuildCinemaCamera():
         (RoundedRectangle(0.034, 0.030, 0.006), 0.0),
         (RoundedRectangle(0.030, 0.026, 0.006), 0.0035),
         (RoundedRectangle(0.030, 0.026, 0.006), 0.014)])
-    TiltSpot = (BaseSpot[0], BaseSpot[1], BaseSpot[2] + 0.014)
-    Clevis(Kit, 'Finder.TiltPivot', TiltSpot, (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.020, 0.011, 0.005, 0.011)
-    ElbowSpot = (BaseSpot[0] + 0.004, BaseSpot[1] - 0.010, BaseSpot[2] + 0.062)
+    TiltSpot = (BaseSpot[0], BaseSpot[1], BaseSpot[2] + 0.0275)  # base top is +14 mm: the ears reach down in
+    #   A clevis is two bare ears and a pin: whatever sits in the gap has to be a blade, or the arm simply
+    #   hovers between them. It did — finder, eyecup and screen came away as their own island.
+    Elbow = PinnedJoint(Kit, 'Finder.TiltPivot', TiltSpot, (1.0, 0.0, 0.0), (0.0, 0.0, 1.0),
+                        Blade=0.026, Ear=0.011, Thickness=0.004, HalfGap=0.0048, PinRadius=0.0030,
+                        Root=0.023)
+    ArmEnd = (Elbow[0] + 0.004, Elbow[1] - 0.010, Elbow[2] + 0.036)
     Kit.Pipe('Finder.Arm', 'AnodizedBlack', [
-        (TiltSpot[0], TiltSpot[1], TiltSpot[2] + 0.016),
-        (TiltSpot[0] + 0.002, TiltSpot[1] - 0.004, TiltSpot[2] + 0.038),
-        ElbowSpot], 0.0088, 14)
-    Clevis(Kit, 'Finder.PanPivot', ElbowSpot, (0.0, 0.0, 1.0), (0.0, -1.0, 0.0), 0.030, 0.011, 0.005, 0.011)
+        (Elbow[0], Elbow[1], Elbow[2] - 0.013),
+        (Elbow[0] + 0.002, Elbow[1] - 0.004, Elbow[2] + 0.014),
+        ArmEnd], 0.0088, 14)
+    #   The pan pivot stands off the end of the arm: a pivot ON the end of an 18 mm pipe buries its own pin
+    #   heads in it, and the ears are what should reach back into the arm.
+    ElbowSpot = (ArmEnd[0], ArmEnd[1] - 0.022, ArmEnd[2])
+    Reach = PinnedJoint(Kit, 'Finder.PanPivot', ElbowSpot, (0.0, 0.0, 1.0), (0.0, -1.0, 0.0),
+                        Blade=0.034, Ear=0.011, Thickness=0.004, HalfGap=0.0048, PinRadius=0.0030,
+                        Root=0.030)
 
     #-- body hangs off the pan pivot, eyecup trailing back toward the operator --------------------------------------------
-    BodySpot = (ElbowSpot[0] + 0.004, ElbowSpot[1] - 0.0550, ElbowSpot[2])  # face lands on the 30 mm pan ear
+    BodySpot = (Reach[0] + 0.004, Reach[1] - 0.0140, Reach[2])          # the blade runs 8 mm into the body
     Finder = FrameAt(BodySpot, (1.0, 0.0, 0.0), (0.0, 0.0, 1.0))
     Kit.Loft('Finder.Body', 'MattPlastic', Finder, [
         (RoundedRectangle(0.050, 0.044, 0.012), -0.030),
@@ -385,7 +410,7 @@ def BuildCinemaCamera():
         (Back - 0.012, -0.052, LensAxis + 0.022),
         (Back - 0.006, -0.084, LensAxis + 0.050),
         (Centre + 0.012, -0.082, ShellTop + 0.026),
-        (BaseSpot[0] - 0.006, -0.058, BaseSpot[2] + 0.018)], 0.0036, 8)
+        (BaseSpot[0] - 0.016, BaseSpot[1], BaseSpot[2] + 0.007)], 0.0036, 8)   # in through the back face
 
     Kit.Note('Lens axis sits 100 mm above the dovetail; the 15 mm rods are on 60 mm centres, 63 mm below it.')
     Kit.Note('Camera.LensReach drives the four lens rings together and the follow-focus pinion stays meshed.')
@@ -402,11 +427,12 @@ def BuildCinemaCamera():
     Kit.Weld('Rods.Right', 'Rods.RightTip')
     Kit.Weld('Matte.Bracket.*', 'Matte.SwingArm', 'Matte.Post', 'Matte.PostFillet',
              'Matte.SwingKnuckle')                                               # swing-away bracket, one casting
-    Kit.Weld('Matte.Stage', 'Matte.SwingStrap', 'Matte.FrontRing', 'Matte.TopKnuckle',
+    Kit.Weld('Matte.Stage', 'Matte.SwingStrap', 'Matte.SwingLeaf', 'Matte.FrontRing', 'Matte.TopKnuckle',
              'Matte.LeftKnuckle', 'Matte.RightKnuckle', 'Matte.TopPin')          # the box and what is fixed to it
     Kit.Weld('Follow.Clamp.*', 'Follow.Arm', 'Follow.Gearbox')                   # follow focus body
-    Kit.Weld('Finder.Base', 'Finder.TiltPivot.*', 'Finder.Arm', 'Finder.PanPivot.*')
-    Kit.Weld('Finder.Body', 'Finder.Diopter')                                    # finder moulding
+    Kit.Weld('Finder.Base', 'Finder.TiltPivot.Ear*')                             # fixed side of the tilt
+    Kit.Weld('Finder.Arm', 'Finder.TiltPivot.Blade', 'Finder.PanPivot.Ear*')     # the arm between the pivots
+    Kit.Weld('Finder.Body', 'Finder.PanPivot.Blade', 'Finder.Diopter')           # finder moulding on the blade
     return Kit
 
 
@@ -432,22 +458,18 @@ def BuildCameraTripod():
     #-- Crown casting ---------------------------------------------------------------------------------------------------
     Kit.Revolve('Crown.Casting', 'AnodizedBlack', FloorFrame((0.0, 0.0, Crown)), RoundedLathe(
         [(0.0, 0.0), (0.082, 0.0), (0.082, 0.030), (0.0, 0.030)], 0.008, Skip=(0, 3)), 40)
-    Bearing = math.pi / 2.0                                   # the bearing of leg 1, set in the loop below
-    Facing = (math.cos(Bearing), math.sin(Bearing), 0.0)
-    Across = (-Facing[1], Facing[0], 0.0)
-    for Side, Sign in (('Near', -1.0), ('Far', 1.0)):
-        Spot = (0.072 * Facing[0] + Sign * 0.027 * Across[0], 0.072 * Facing[1] + Sign * 0.027 * Across[1],
-                Crown - 0.026)
-        Cheek = Kit.Block('Crown.Lug%s' % Side, 'AnodizedBlack',
-                          FrameAt(Spot, (0.0, 0.0, 1.0), Facing), 0.044, 0.011, 0.034, 0.005)
-        Kit.Radial(Cheek, Legs, (0.0, 0.0, 0.0), (0.0, 0.0, 1.0))
-
     #-- Legs ------------------------------------------------------------------------------------------------------------
     for Step in range(Legs):
         Angle = 2.0 * math.pi * Step / Legs + math.pi / 2.0
         Outward = (math.cos(Angle), math.sin(Angle), 0.0)
-        Hip = (0.072 * Outward[0], 0.072 * Outward[1], Crown - 0.012)
-        Toe = (Reach * Outward[0], Reach * Outward[1], 0.034)
+        Sideways = (-math.sin(Angle), math.cos(Angle), 0.0)
+        Toe = (Reach * Outward[0], Reach * Outward[1], 0.0405)
+        #-- the leg swings on a pin through the crown's fork, which is what lets a tripod fold ----------
+        Pivot = (0.095 * Outward[0], 0.095 * Outward[1], Crown + 0.004)
+        Swing = Normalize((Toe[0] - Pivot[0], Toe[1] - Pivot[1], Toe[2] - Pivot[2]))
+        Hip = PinnedJoint(Kit, 'Crown.Hinge%d' % (Step + 1), Pivot, Sideways, Swing,
+                          Blade=0.032, Ear=0.013, Thickness=0.005, HalfGap=0.0062, PinRadius=0.0042,
+                          Root=0.034)
         Direction = (Toe[0] - Hip[0], Toe[1] - Hip[1], Toe[2] - Hip[2])
         Span = math.sqrt(sum(Value * Value for Value in Direction))
         Unit = tuple(Value / Span for Value in Direction)
@@ -456,9 +478,28 @@ def BuildCameraTripod():
             return (Hip[0] + Unit[0] * Span * Fraction, Hip[1] + Unit[1] * Span * Fraction,
                     Hip[2] + Unit[2] * Span * Fraction)
 
-        Upper = FrameAt(Hip, Unit)
+        #-- the blade ends in a spigot that goes UP THE BORE of the leg tube, cross-bolted through both.
+        #   Butting the tube's end face against the blade tip joins nothing: the tip is 19 mm across and the
+        #   bore it faces is 34 mm, so the blade passed clean through the hole and the whole leg set came
+        #   away from the crown as a separate island.
+        def FromPivot(Distance):                     # along the leg, measured from the hinge pin
+            return (Pivot[0] + Unit[0] * Distance, Pivot[1] + Unit[1] * Distance,
+                    Pivot[2] + Unit[2] * Distance)
+
+        Kit.Cylinder('Leg%d.Spigot' % (Step + 1), 'SatinAluminium', FrameAt(FromPivot(0.016), Unit),
+                     LegRadius.Bound(0.80), 0.056, Segments=18)
+        Upper = FrameAt(FromPivot(0.020), Unit)
         Kit.Cylinder('Leg%d.UpperStage' % (Step + 1), 'CarbonFibre', Upper, LegRadius, Span * 0.60,
                      Inner=LegRadius.Bound(0.84), Segments=22)
+        Bolt = FromPivot(0.046)
+        Kit.Cylinder('Leg%d.HipBolt' % (Step + 1), 'BrushedSteel',
+                     FrameAt((Bolt[0] - Sideways[0] * 0.026, Bolt[1] - Sideways[1] * 0.026, Bolt[2]), Sideways),
+                     0.0032, 0.052, Segments=12)
+        for Tag, Sign in (('A', -1.0), ('B', 1.0)):
+            Kit.Revolve('Leg%d.HipBoltHead%s' % (Step + 1, Tag), 'BrushedSteel',
+                        FrameAt((Bolt[0] + Sideways[0] * Sign * 0.0235, Bolt[1] + Sideways[1] * Sign * 0.0235,
+                                 Bolt[2]), (Sideways[0] * Sign, Sideways[1] * Sign, 0.0)),
+                        Lathe([(0.0, 0.0), (0.0062, 0.0), (0.0062, 0.0026), (0.0, 0.0026)]), 12)
         Kit.Cylinder('Leg%d.LowerStage' % (Step + 1), 'CarbonFibre', FrameAt(Along(0.56), Unit),
                      LegRadius.Bound(0.80), Span * 0.44, Segments=20)
         Sleeve(Kit, 'Leg%d.Clamp' % (Step + 1), Along(0.555), Unit,
@@ -468,8 +509,7 @@ def BuildCameraTripod():
         #-- a bored collar wraps the tube; a solid one in the same place cuts straight through it ------------
         Sleeve(Kit, 'Leg%d.Collar' % (Step + 1), Along(0.93), Unit,
                LegRadius.Current * 0.80, LegRadius.Current * 1.02, 0.020, 'SatinAluminium')
-        RubberFoot(Kit, 'Leg%d.Foot' % (Step + 1), (Toe[0], Toe[1], 0.0), 0.026, 0.036,
-                   Bore=LegRadius.Current * 0.88)
+        SocketFoot(Kit, 'Leg%d.Foot' % (Step + 1), Toe, Radius=0.026, Height=0.026, Stub=0.0062)
 
         #-- Mid-level spreader arm --------------------------------------------------------------------------------------
         HubHeight = 0.300
@@ -523,13 +563,17 @@ def BuildCameraTripod():
                      FrameAt((0.0, Sign * 0.049, TiltAxis), (0.0, Sign, 0.0)), 0.013, 0.020, Segments=18)
 
     PlateHeight = TiltAxis + 0.028
+    #-- a channel the plate slides INTO. A flat pad with the plate balanced on top is held by nothing.
     Kit.Profile('Head.Cradle', 'AnodizedBlack',
-                Frame((0.0, 0.0, PlateHeight - 0.014), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
-                RoundCorners([(-0.078, -0.044), (0.078, -0.044), (0.078, 0.044), (-0.078, 0.044)], 0.010), 0.014)
+                Frame((-0.078, 0.0, PlateHeight - 0.014), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
+                PolygonLoop([(-0.044, 0.0), (0.044, 0.0), (0.044, 0.025), (0.0320, 0.025),
+                             (0.0320, 0.014), (-0.0320, 0.014), (-0.0320, 0.025), (-0.044, 0.025)]), 0.156)
     Kit.Profile('Head.SlidingPlate', 'SatinAluminium',
                 Frame((0.010, 0.0, PlateHeight), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
                 PolygonLoop([(-0.098, -0.0315), (0.098, -0.0315), (0.098, 0.0315), (-0.098, 0.0315)]), 0.011)
-    ThumbScrew(Kit, 'Head.PlateLock', (-0.060, 0.0445, PlateHeight - 0.006), (0.0, 1.0, 0.0), 0.011)
+    Sleeve(Kit, 'Head.PlateLockBoss', (-0.060, 0.044, PlateHeight + 0.0055), (0.0, 1.0, 0.0),
+           0.0053, 0.010, 0.016, 'AnodizedBlack')
+    ThumbScrew(Kit, 'Head.PlateLock', (-0.060, 0.070, PlateHeight + 0.0055), (0.0, -1.0, 0.0), 0.011)
     Kit.Revolve('Head.Bubble', 'FresnelGlass', FloorFrame((0.038, 0.0, HeadBase + 0.052)),
                 Lathe([(0.0, 0.0), (0.011, 0.0), (0.011, 0.006), (0.0, 0.009)]), 20)
 
@@ -545,11 +589,16 @@ def BuildCameraTripod():
                 FrameAt((-0.159, 0.1045, TiltAxis - 0.0942), (-0.879, 0.207, -0.430)),
                 Lathe([(0.0098, 0.0), (0.0165, 0.004), (0.0165, 0.128), (0.0098, 0.132)]), 22)
 
-    Kit.Weld('Crown.Casting', 'Crown.Lug*', 'Bowl.Shell', 'Bowl.Stem')          # crown and bowl, one casting
+    Kit.Weld('Crown.Casting', 'Crown.Hinge*.Ear*', 'Bowl.Shell', 'Bowl.Stem')   # crown and bowl, one casting
+    for Step in range(Legs):                                                    # each leg, with its own fittings
+        Kit.Weld('Leg%d.UpperStage' % (Step + 1), 'Crown.Hinge%d.Blade' % (Step + 1),
+                 'Leg%d.Spigot' % (Step + 1), 'Leg%d.HipBolt' % (Step + 1),
+                 'Leg%d.HipBoltHead*' % (Step + 1))
+        Kit.Weld('Leg%d.LowerStage' % (Step + 1), 'Leg%d.Foot.Stub' % (Step + 1))
     Kit.Weld('Spreader.Hub', 'Spreader*.Arm')                                   # spreader, pinned at the hub
     Kit.Weld('Head.PanBody', 'Head.PanScale', 'Head.PanTick',
              'Head.LeftCheek', 'Head.RightCheek')                               # pan casting and its engraving
-    Kit.Weld('Head.TiltBody', 'Head.TiltTrunnion*', 'Head.Cradle')              # tilt casting
+    Kit.Weld('Head.TiltBody', 'Head.TiltTrunnion*', 'Head.Cradle', 'Head.PlateLockBoss')
     Kit.Weld('PanBar.Rosette', 'PanBar.Shaft')                                  # one bar
     Kit.Note('Bowl height is parametric: drag Tripod.BowlHeight to re-solve the leg splay for a seated or high shot.')
     return Kit
@@ -606,6 +655,16 @@ def BuildCameraSliderTrack():
                 RoundCorners([(-0.088, -0.042), (0.088, -0.042), (0.088, 0.042), (-0.088, 0.042)], 0.010), 0.030)
     Seat = RailGauge * 0.5 - 0.010                        # wheel face inboard, groove centred on the rail
     Climb = 0.0155 + RailRadius                           # groove root resting on the rail crown
+    #-- A cheek plate down each side carries all four axles on that side, so the upper and lower wheels pinch
+    #   the rail between them. Without it the lower pair hung in space and the carriage was a loose island:
+    #   eight wheels resting on two rails, held on by gravity.
+    for Side, Sign in (('Near', -1.0), ('Far', 1.0)):
+        Kit.Profile('Carriage.Cheek%s' % Side, 'AnodizedBlack',
+                    Frame((Spot, Sign * 0.0370 + (0.0055 if Sign > 0.0 else 0.0),
+                           RailHeight - Climb - 0.026),
+                          (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0)),
+                    RoundCorners([(-0.088, 0.0), (0.088, 0.0), (0.088, Climb + 0.076),
+                                  (-0.088, Climb + 0.076)], 0.012), 0.0055)
     for Side, Sign in (('Near', -1.0), ('Far', 1.0)):
         for Index, Along in enumerate((-0.062, 0.062)):
             for Lift, Tag in ((Climb, 'Upper'), (-Climb, 'Lower')):
@@ -614,8 +673,8 @@ def BuildCameraSliderTrack():
                             Lathe([(0.005, 0.0), (0.018, 0.0), (0.018, 0.002), (0.0155, 0.010),
                                    (0.018, 0.018), (0.018, 0.020), (0.005, 0.020)]), 20)
                 Kit.Cylinder('Carriage.%s%sSpindle%d' % (Side, Tag, Index + 1), 'BrushedSteel',
-                             FrameAt((Spot + Along, Sign * 0.040, RailHeight + Lift), (0.0, Sign, 0.0)),
-                             0.0045, 0.028, Segments=12)
+                             FrameAt((Spot + Along, Sign * 0.0370, RailHeight + Lift), (0.0, Sign, 0.0)),
+                             0.0045, 0.033, Segments=12)
     BowlAdapter(Kit, 'Carriage.Bowl', (Spot, 0.0, PlateHeight + 0.036), 0.050)
     Knob(Kit, 'Carriage.Lock', (Spot + 0.082, 0.056, PlateHeight + 0.016), 0.018, 0.014, (0.0, 0.0, 1.0),
          'AnodizedBlack', 10)
@@ -644,17 +703,23 @@ def BuildCameraSliderTrack():
                0.0215, 0.030, 0.030, 'AnodizedBlack')
         Knob(Kit, 'Stand%s.Lock' % Side, (Base + 0.030, 0.0, RailHeight - 0.073), 0.014, 0.012, (1.0, 0.0, 0.0),
              'AnodizedBlack', 8)
-        Kit.Block('Stand%s.Saddle' % Side, 'AnodizedBlack',
-                  FloorFrame((Base, 0.0, RailHeight - 0.058)), 0.060, 0.150, 0.016, 0.006)
+        #-- a channel that grips the spine's bottom flange, not a shelf for it to balance on ---------
+        Kit.Profile('Stand%s.Saddle' % Side, 'AnodizedBlack',
+                    Frame((Base - 0.030, 0.0, RailHeight - 0.058), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0),
+                          (1.0, 0.0, 0.0)),
+                    PolygonLoop([(-0.050, 0.0), (0.050, 0.0), (0.050, 0.040), (0.0345, 0.040),
+                                 (0.0345, 0.016), (-0.0345, 0.016), (-0.0345, 0.040), (-0.050, 0.040)]),
+                    0.060)
         for Leg in range(3):
             Angle = 2.0 * math.pi * Leg / 3 + math.pi / 6.0
             Root = (Base + 0.018 * math.cos(Angle), 0.018 * math.sin(Angle), 0.070)
             Toe = (Base + 0.165 * math.cos(Angle), 0.165 * math.sin(Angle), 0.0305)
             Kit.Pipe('Stand%s.Leg%d' % (Side, Leg + 1), 'AnodizedBlack', [Root, Toe], 0.0082, 10)
-            LevellingFoot(Kit, 'Stand%s.Foot%d' % (Side, Leg + 1), (Toe[0], Toe[1], 0.0), 0.022)
+            SocketFoot(Kit, 'Stand%s.Foot%d' % (Side, Leg + 1), Toe, Radius=0.022, Height=0.016)
 
-    Kit.Weld('Carriage.Skirt', 'Carriage.*Spindle*')                            # stub axles pressed into the skirt
+    Kit.Weld('Carriage.Plate', 'Carriage.Skirt', 'Carriage.Cheek*',             # one carriage body ...
+             'Carriage.*Spindle*')                                              # ... with its axles pressed in
     Kit.Weld('Carriage.DragBracket', 'Carriage.DragAxle')                       # flywheel spindle
-    Kit.Weld('Stand*.Column', 'Stand*.Leg*')                                    # welded leg spider
+    Kit.Weld('Stand*.Column', 'Stand*.Leg*', 'Stand*.Foot*.Stub')               # welded leg spider
     Kit.Note('Carriage travel is driven by Slider.CarriageOffset — animate it for the lobby push-in.')
     return Kit

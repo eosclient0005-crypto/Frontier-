@@ -8,7 +8,7 @@ import math
 from Assembly import Part
 from Geometry import ArcTo, FloorFrame, Frame, FrameAt, LineTo, Normalize, PolygonLoop, RoundCorners
 from Parts.Common import (
-    BarnDoors, Knob, Lathe, LightStand, PowerCable, RoundedLathe, ThumbScrew, Yoke,
+    BarnDoors, Knob, Lathe, LightStand, PowerCable, RoundedLathe, Sleeve, ThumbScrew, Yoke,
 )
 
 
@@ -59,9 +59,10 @@ def BuildFresnelSpotLight():
     Kit.Revolve('Head.FrontRing', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.010)), Head.ZAxis),
                 Lathe([(Radius - 0.004, 0.0), (Radius + 0.019, 0.0), (Radius + 0.019, 0.018),
                        (Radius - 0.004, 0.018)]), 48)
+    #-- bored for the focus shaft: a solid cap leaves the knob turning against the outside of the lamphouse
     Kit.Revolve('Head.RearCap', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, -0.262)), Head.ZAxis),
-                RoundedLathe([(0.0, 0.0), (Radius * 0.52, 0.0), (Radius * 0.52, 0.016), (0.0, 0.016)], 0.006,
-                             Skip=(0, 3)), 32)
+                RoundedLathe([(0.0094, 0.0), (Radius * 0.52, 0.0), (Radius * 0.52, 0.016), (0.0094, 0.016)],
+                             0.006, Skip=(0, 3)), 32)
 
     #-- Fresnel lens: concentric steps in the revolve profile -----------------------------------------------------------
     StepCount = 7
@@ -75,7 +76,16 @@ def BuildFresnelSpotLight():
     Kit.Revolve('Head.FresnelLens', 'FresnelGlass', FrameAt(Head.Place((0.0, 0.0, 0.004)), Head.ZAxis),
                 PolygonLoop(Profile), 56)
     Kit.Revolve('Head.Lamp', 'LampEmissive', FrameAt(Head.Place((0.0, 0.0, -0.120)), Head.ZAxis),
-                Lathe([(0.0, -0.026), (0.021, -0.026), (0.026, 0.0), (0.021, 0.030), (0.0, 0.034)]), 28)
+                Lathe([(0.0, -0.072), (0.019, -0.072), (0.019, -0.026), (0.021, -0.026), (0.026, 0.0),
+                       (0.021, 0.030), (0.0, 0.034)]), 28)
+    #-- A fresnel lamp is not suspended in mid-air. It stands in a ceramic socket on a lamp tray that
+    #   spans the lamphouse and bolts to its wall; the lamp's base slides into the socket bore.
+    for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        Kit.Cylinder('Head.LampStrut%s' % Side, 'AnodizedBlack',
+                     FrameAt(Head.Place((0.0, Sign * 0.029, -0.176)),
+                             tuple(Sign * Value for Value in Head.YAxis)), 0.006, 0.062, Segments=12)
+    Kit.Revolve('Head.LampSocket', 'LampCeramic', FrameAt(Head.Place((0.0, 0.0, -0.196)), Head.ZAxis),
+                Lathe([(0.0195, 0.0), (0.030, 0.0), (0.030, 0.046), (0.0195, 0.046)]), 24)
 
     #-- Chimney and vents -----------------------------------------------------------------------------------------------
     Chimney = FrameAt(Head.Place((0.0, 0.0, -0.112)), (0.0, 0.0, 1.0))
@@ -89,8 +99,9 @@ def BuildFresnelSpotLight():
     Kit.Linear(Vent, 5, (0.0, 0.0, 1.0), 0.014)
 
     #-- Barn doors, yoke, controls --------------------------------------------------------------------------------------
-    BarnDoors(Kit, 'BarnDoors', Head.Place((0.0, 0.0, 0.028)), Radius + 0.019, Head.ZAxis, 'MattPlastic',
-              Radius * 1.45, 0.40)
+    #-- clamped down over the head's front ring, not hovering off the end of the lens -------------------
+    BarnDoors(Kit, 'BarnDoors', Head.Place((0.0, 0.0, 0.014)), Radius + 0.019, Head.ZAxis, 'MattPlastic',
+              Radius * 1.45, 0.40, Bore=Radius + 0.0195)
     ArmFace = Radius + 0.052
     Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), 2.0 * ArmFace, Drop, 'AnodizedBlack', 0.010, 0.036)
     #-- trunnions carry the head in the yoke arms; without them the head hangs on nothing -----------------
@@ -100,19 +111,20 @@ def BuildFresnelSpotLight():
 
     Focus = Head.Place((0.0, 0.0, -0.268))
     Knob(Kit, 'Head.FocusKnob', Focus, 0.030, 0.024, Normalize((-Head.ZAxis[0], -Head.ZAxis[1], -Head.ZAxis[2])),
-         'AnodizedBlack', 12)
+         'AnodizedBlack', 12, Stem=0.034)
     Kit.Profile('Head.FocusScale', 'SatinAluminium',
                 FrameAt(Head.Place((Radius * 0.40, 0.0, -0.236)), Head.XAxis, (0.0, 0.0, 1.0)),
                 PolygonLoop([(-0.012, -0.070), (0.012, -0.070), (0.012, 0.070), (-0.012, 0.070)]), 0.0016)
     Kit.Revolve('Head.CableGland', 'MattPlastic',
                 FrameAt(Head.Place((0.0, -Radius * 0.56, -0.236)), (0.0, -1.0, 0.0)),
-                Lathe([(0.0, 0.0), (0.016, 0.0), (0.016, 0.022), (0.011, 0.034), (0.0, 0.034)]), 18)
-    PowerCable(Kit, 'Head.MainsTail', Head.Place((0.0, -Radius * 0.56 - 0.034, -0.236)),
+                Lathe([(0.0074, 0.0), (0.016, 0.0), (0.016, 0.022), (0.011, 0.034), (0.0074, 0.034)]), 18)
+    PowerCable(Kit, 'Head.MainsTail', Head.Place((0.0, -Radius * 0.56 - 0.012, -0.236)),
                (0.0, -0.360, 0.012), 0.30, 0.0070)
     PowerCable(Kit, 'Stand.CableWrap', (0.0, -0.360, 0.012), (0.420, -0.520, 0.008), 0.02, 0.0070)
 
     Kit.Note('Fresnel.Elevation re-aims the head, barn doors and lens as one parametric group.')
-    Kit.Weld('Head.Housing', 'Head.FrontRing', 'Head.RearCap', 'Head.FocusScale',
+    Kit.Weld('Head.Housing', 'Head.FrontRing', 'Head.RearCap', 'Head.LampStrut*', 'Head.LampSocket',
+             'Head.FocusScale',
              'Head.CableGland', 'Head.Trunnion*')                                # spun lantern housing
     Kit.Weld('Head.MainsTail', 'Stand.CableWrap')                                # one continuous mains lead
     return Kit
@@ -146,20 +158,39 @@ def BuildParabolicSoftbox():
     Head = FrameAt(Beam.Place((0.0, 0.0, Balance)), Beam.ZAxis, Beam.XAxis)
 
     #-- Monoblock head and speedring ------------------------------------------------------------------------------------
+    #   A neck for the speedring to clamp over and a reflector well for the lamp to sit in. The flat-topped
+    #   casting it replaces had the ring hovering above its nose and the lamp hanging in the hole.
     Kit.Revolve('Head.Monoblock', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, -0.210)), Head.ZAxis),
-                RoundedLathe([(0.0, 0.0), (0.072, 0.0), (0.072, 0.190), (0.058, 0.210), (0.0, 0.210)], 0.012,
-                             Skip=(0, 4)), 36)
+                RoundedLathe([(0.0, 0.0), (0.072, 0.0), (0.072, 0.190), (0.058, 0.206), (0.058, 0.232),
+                              (0.050, 0.232), (0.050, 0.210), (0.0, 0.210)], 0.003, Skip=(0, 7)), 36)
     Kit.Revolve('Head.CoolingFin', 'SatinAluminium', FrameAt(Head.Place((0.0, 0.0, -0.188)), Head.ZAxis),
                 Lathe([(0.072, 0.0), (0.086, 0.0), (0.086, 0.006), (0.072, 0.006)]), 36)
     Fin = Kit.Revolve('Head.CoolingFinStep', 'SatinAluminium', FrameAt(Head.Place((0.0, 0.0, -0.170)), Head.ZAxis),
                       Lathe([(0.072, 0.0), (0.086, 0.0), (0.086, 0.006), (0.072, 0.006)]), 36)
     Kit.Linear(Fin, 5, Head.ZAxis, 0.018)
-    Kit.Revolve('Head.Speedring', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.002)), Head.ZAxis),
-                Lathe([(0.072, 0.0), (0.108, 0.0), (0.108, 0.026), (0.072, 0.026)]), 40)
+    Kit.Revolve('Head.Speedring', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.0)), Head.ZAxis),
+                Lathe([(0.0584, 0.0), (0.108, 0.0), (0.108, 0.026), (0.0584, 0.026)]), 40)
+    for Step in range(3):                                   # clamp screws: the ring is bolted, not balanced
+        Turn = 2.0 * math.pi * Step / 3 + math.pi / 6.0
+        Outward = tuple(math.cos(Turn) * Head.XAxis[Index] + math.sin(Turn) * Head.YAxis[Index]
+                        for Index in range(3))
+        Inward = tuple(-Value for Value in Outward)
+        #   A screw driven straight at a solid ring just buries itself in it: it needs a bored boss to turn in.
+        Sleeve(Kit, 'Head.SpeedringBoss%d' % (Step + 1),
+               Head.Place((0.106 * math.cos(Turn), 0.106 * math.sin(Turn), 0.013)), Outward,
+               0.0040, 0.0085, 0.016, 'AnodizedBlack')
+        ThumbScrew(Kit, 'Head.SpeedringScrew%d' % (Step + 1),
+                   Head.Place((0.132 * math.cos(Turn), 0.132 * math.sin(Turn), 0.013)), Inward, 0.0085)
     Kit.Revolve('Head.Lamp', 'LampEmissive', FrameAt(Head.Place((0.0, 0.0, 0.004)), Head.ZAxis),
-                Lathe([(0.0, 0.0), (0.056, 0.010), (0.056, 0.030), (0.0, 0.042)]), 32)
+                Lathe([(0.0, 0.0), (0.049, 0.0), (0.049, 0.012), (0.042, 0.026), (0.0, 0.034)]), 32)
 
     #-- Parabolic skin, baffle and diffusion ----------------------------------------------------------------------------
+    Throat = 0.026                                       # the skin's mouth sits flat on the speedring's face
+
+    def WallRadius(Local):
+        """Inner face of the skin at `Local` metres in front of the throat."""
+        return Radius * math.sqrt(max(Local - 0.006, 0.0) / Reach) - 0.010
+
     Sections = 9
     Outer = []                                           # no seed on the axis: the box is open at the back
     for Step in range(Sections + 1):
@@ -168,30 +199,32 @@ def BuildParabolicSoftbox():
     Outer.append((Radius, Reach))
     Skin = [(Point[0], Point[1]) for Point in Outer]
     Inner = [(max(Point[0] - 0.010, 0.0), Point[1] + 0.006) for Point in reversed(Skin)]     # never cross the axis
-    Kit.Revolve('Box.Skin', 'BlackFabric', FrameAt(Head.Place((0.0, 0.0, 0.028)), Head.ZAxis),
+    Kit.Revolve('Box.Skin', 'BlackFabric', FrameAt(Head.Place((0.0, 0.0, Throat)), Head.ZAxis),
                 PolygonLoop(Skin + Inner), 48)
     Kit.Revolve('Box.Diffusion', 'DiffusionCloth',
-                FrameAt(Head.Place((0.0, 0.0, 0.038 + Reach)), Head.ZAxis),
+                FrameAt(Head.Place((0.0, 0.0, Throat + 0.010 + Reach)), Head.ZAxis),
                 Lathe([(0.0, 0.020), (Radius * 0.55, 0.014), (Radius - 0.005, 0.0), (Radius - 0.005, -0.006),
                        (Radius * 0.55, 0.008), (0.0, 0.014)]), 48)
-    Kit.Revolve('Box.Baffle', 'DiffusionCloth', FrameAt(Head.Place((0.0, 0.0, 0.028 + Reach * 0.40)), Head.ZAxis),
-                Lathe([(0.0, 0.010), (Radius * 0.42, 0.004), (Radius * 0.42, 0.0), (0.0, 0.006)]), 36)
-    Kit.Revolve('Box.Rim', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, 0.028 + Reach)), Head.ZAxis),
+    BaffleLocal = Reach * 0.40
+    BaffleRadius = WallRadius(BaffleLocal) + 0.005
+    Kit.Revolve('Box.Baffle', 'DiffusionCloth',
+                FrameAt(Head.Place((0.0, 0.0, Throat + BaffleLocal)), Head.ZAxis),
+                Lathe([(0.0, 0.010), (BaffleRadius, 0.004), (BaffleRadius, 0.0), (0.0, 0.006)]), 36)
+    Kit.Revolve('Box.Rim', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, Throat + Reach)), Head.ZAxis),
                 Lathe([(Radius - 0.046, -0.008), (Radius + 0.012, -0.008), (Radius + 0.012, 0.010),
                        (Radius - 0.004, 0.010), (Radius - 0.004, 0.000), (Radius - 0.046, 0.000)]), 48)
 
     #-- Support rods ----------------------------------------------------------------------------------------------------
     RodCount = int(Rods.Current)
 
-    def WallRadius(Local):
-        """Inner face of the skin at `Local` metres in front of the speedring."""
-        return Radius * math.sqrt(max(Local - 0.006, 0.0) / Reach) - 0.010
-
-    Rail = [Head.Place((0.098, 0.0, 0.016)),                    # socketed into the speedring
+    Rail = [Head.Place((0.098, 0.0, 0.012)),                    # socketed into the speedring
             Head.Place((0.098, 0.0, 0.058))]                    # hold radius until the flare opens past it
-    for Fraction in (0.22, 0.52, 0.80, 0.985):
+    for Fraction in (0.22, 0.52, 0.80):
         Local = Reach * Fraction
-        Rail.append(Head.Place((WallRadius(Local) - 0.012, 0.0, 0.028 + Local)))
+        Rail.append(Head.Place((WallRadius(Local) - 0.012, 0.0, Throat + Local)))
+    #   The tip runs INTO the rim's channel. Stopping it 12 mm short of the fabric left the whole rod cage,
+    #   the rim and the diffusion hanging off nothing but the speedring weld.
+    Rail.append(Head.Place((Radius - 0.030, 0.0, Throat + Reach - 0.002)))
     Rod = Kit.Pipe('Box.Rod', 'BrushedSteel', Rail, 0.0042, 8)
     Kit.Radial(Rod, RodCount, Head.Origin, Head.ZAxis)
 
@@ -211,8 +244,8 @@ def BuildParabolicSoftbox():
     PowerCable(Kit, 'Head.MainsTail', Head.Place((0.0, 0.0, -0.228)), (-0.260, -0.300, 0.010), 0.24, 0.0068)
 
     Kit.Note('Softbox.RodCount drives a live CircularArray — change it and the rod cage rebuilds.')
-    Kit.Weld('Box.Skin', 'Box.Rim')                                              # sewn soft box
-    Kit.Weld('Head.Speedring', 'Box.Rod')                                        # rods socket into the ring
+    Kit.Weld('Box.Skin', 'Box.Rim', 'Box.Baffle')                                # sewn soft box
+    Kit.Weld('Head.Speedring', 'Head.SpeedringBoss*', 'Box.Rod')                 # rods socket into the ring
     Kit.Weld('Head.Monoblock', 'Head.CoolingFinStep', 'Head.Trunnion*')          # monoblock casting
     return Kit
 

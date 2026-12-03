@@ -399,13 +399,26 @@ def BuildCableCoil():
                     Skip=(0, 4)), 24)
 
     #-- Hook-and-loop tie -----------------------------------------------------------------------------------------------
-    Mid = Tube + Pitch * Wraps * 0.25
+    #   The tie has to CINCH the bundle. A 36 mm circle around a 21 mm wide column of wraps is a hoop hanging
+    #   in the air: it touched nothing and the auditor listed it as a floating island of its own. The strap
+    #   follows the bundle's own section instead — narrow across the wraps, tall up the stack.
     Seat = Radius * (1.0 + 0.030 * math.sin(3.0 * math.pi * 0.5))        # the coil's wobble at this azimuth
+    Passes = [Tube + Pitch * (0.125 + 0.5 * Turn)                        # where each wrap crosses this azimuth
+              for Turn in range(int(math.floor(Wraps - 0.25)) + 1)]
+    Low, High = min(Passes), max(Passes)
+    Stand = Tube + 0.0038                                                # strap radius 3.2 mm, 0.6 mm of slack
+    #   A stadium, not an ellipse: straight up the flanks of the stack and round the end wraps. An ellipse
+    #   drawn round the same two extremes cuts 3 mm into the wraps at the quarter points.
     Strap = []
-    for Step in range(29):
-        Sweep = math.radians(-50.0 + 280.0 * Step / 28.0)
-        #-- the strap wraps the bundle, so it turns in the plane across the cable's run, not along it
-        Strap.append((0.0, Seat + 0.0360 * math.cos(Sweep), Mid + 0.0360 * math.sin(Sweep)))
+    for Step in range(6):                                                # lower cap, from the open end
+        Sweep = math.radians(-50.0 + 50.0 * Step / 5.0)
+        Strap.append((0.0, Seat + Stand * math.cos(Sweep), Low + Stand * math.sin(Sweep)))
+    for Step in range(9):                                                # over the top of the stack
+        Sweep = math.radians(180.0 * Step / 8.0)
+        Strap.append((0.0, Seat + Stand * math.cos(Sweep), High + Stand * math.sin(Sweep)))
+    for Step in range(6):                                                # down the far flank and round
+        Sweep = math.radians(180.0 + 50.0 * Step / 5.0)
+        Strap.append((0.0, Seat + Stand * math.cos(Sweep), Low + Stand * math.sin(Sweep)))
     Kit.Pipe('Cable.Tie', 'SignalRed', Strap, 0.0032, 8)
 
     Kit.Note('Coil.Turns drives the helix directly — fewer wraps for a short tail on the floor.')

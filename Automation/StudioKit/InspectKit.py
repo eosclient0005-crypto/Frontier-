@@ -19,6 +19,7 @@ sys.path.insert(0, str(ToolRoot))
 
 from MeshKit import Mesh                                                                     # noqa: E402
 
+FirmSpread = 0.008          # a joint narrower than 8 mm across is not carrying anything
 ContactTolerance = 0.0015                                                                    # 1.5 mm counts as touching
 
 
@@ -174,8 +175,8 @@ def PointTriangleSquared(Point, A, B, C):
     return sum((Point[Axis] - Closest[Axis]) ** 2 for Axis in range(3))
 
 
-def ReachesSurface(Points, Probe, Low, High, Square):
-    """Does any of these points come within reach of the probe's skin inside the given box?"""
+def FacesWithin(Probe, Low, High, Limit=900):
+    """The probe's triangles that fall inside the given box, as explicit corner triples."""
     Faces = []
     for (A, B, C) in Probe.Triangles:
         PointA, PointB, PointC = Probe.Positions[A], Probe.Positions[B], Probe.Positions[C]
@@ -183,8 +184,46 @@ def ReachesSurface(Points, Probe, Low, High, Square):
                max(PointA[Axis], PointB[Axis], PointC[Axis]) < Low[Axis] for Axis in range(3)):
             continue
         Faces.append((PointA, PointB, PointC))
-        if len(Faces) > 900:
+        if len(Faces) > Limit:
             break
+    return Faces
+
+
+def SurfaceSamples(Probe, Low, High, Limit=400, Spacing=0.005):
+    """📝 Points on the probe's skin inside the given box: its vertices, plus points spread ACROSS any
+       triangle big enough to cross the box without putting a vertex in it.
+
+       Vertices alone have a blind spot. A 700 mm rail authored as two stations carries no vertex anywhere
+       along its length, so a shelf resting on the middle of that rail measured as untouched — the shelf
+       came out as a separate sub-assembly and the auditor blamed a post it merely brushed."""
+    Points = [Point for Point in Probe.Positions
+              if all(Low[Axis] <= Point[Axis] <= High[Axis] for Axis in range(3))]
+    for (IndexA, IndexB, IndexC) in Probe.Triangles:
+        A, B, C = Probe.Positions[IndexA], Probe.Positions[IndexB], Probe.Positions[IndexC]
+        if any(min(A[Axis], B[Axis], C[Axis]) > High[Axis] or
+               max(A[Axis], B[Axis], C[Axis]) < Low[Axis] for Axis in range(3)):
+            continue
+        Longest = max(math.dist(A, B), math.dist(B, C), math.dist(C, A))
+        if Longest <= Spacing:
+            continue
+        Steps = min(6, int(Longest / Spacing) + 1)
+        for Down in range(Steps + 1):
+            for Over in range(Steps + 1 - Down):
+                U, V = Down / Steps, Over / Steps
+                W = 1.0 - U - V
+                Spot = tuple(A[Axis] * W + B[Axis] * U + C[Axis] * V for Axis in range(3))
+                if all(Low[Axis] <= Spot[Axis] <= High[Axis] for Axis in range(3)):
+                    Points.append(Spot)
+        if len(Points) > 3000:
+            break
+    if len(Points) > Limit:
+        Points = [Points[(Index * (len(Points) - 1)) // (Limit - 1)] for Index in range(Limit)]
+    return Points
+
+
+def ReachesSurface(Points, Probe, Low, High, Square):
+    """Does any of these points come within reach of the probe's skin inside the given box?"""
+    Faces = FacesWithin(Probe, Low, High)
     for Point in Points:
         for (A, B, C) in Faces:
             if PointTriangleSquared(Point, A, B, C) <= Square:
@@ -205,13 +244,40 @@ def NearContact(First, Second, Tolerance):
         return False
     Square = Tolerance * Tolerance
     for Probe, Other in ((First, Second), (Second, First)):
-        Points = [Point for Point in Probe.Positions
-                  if all(Low[Axis] <= Point[Axis] <= High[Axis] for Axis in range(3))]
-        if len(Points) > 400:
-            Points = [Points[(Index * (len(Points) - 1)) // 399] for Index in range(400)]
+        Points = SurfaceSamples(Probe, Low, High)
         if Points and ReachesSurface(Points, Other, Low, High, Square):
             return True
     return False
+
+
+def ContactSpread(First, Second, Tolerance):
+    """📝 How WIDE the contact between two skins is, in metres across the patch.
+
+       Touching is not the same as being joined. A tube resting tangentially on a dome touches, but the patch
+       is a point — in the real world that part would fall off. A tube socketed into that dome shares a
+       cylinder of surface, so the patch is as wide as the socket. Measuring the patch is what separates a
+       joint with hardware in it from two solids left leaning against each other."""
+    Low = [max(First.Low[Axis], Second.Low[Axis]) - Tolerance for Axis in range(3)]
+    High = [min(First.High[Axis], Second.High[Axis]) + Tolerance for Axis in range(3)]
+    if any(High[Axis] < Low[Axis] for Axis in range(3)):
+        return 0.0
+    Square = Tolerance * Tolerance
+    Patch = []
+    for Probe, Other in ((First, Second), (Second, First)):
+        Points = SurfaceSamples(Probe, Low, High)
+        if not Points:
+            continue
+        Faces = FacesWithin(Other, Low, High)
+        for Point in Points:
+            for (A, B, C) in Faces:
+                if PointTriangleSquared(Point, A, B, C) <= Square:
+                    Patch.append(Point)
+                    break
+    if len(Patch) < 2:
+        return 0.0
+    Least = [min(Point[Axis] for Point in Patch) for Axis in range(3)]
+    Most = [max(Point[Axis] for Point in Patch) for Axis in range(3)]
+    return math.sqrt(sum((Most[Axis] - Least[Axis]) ** 2 for Axis in range(3)))
 
 
 def DetailOf(First, Second):
@@ -296,6 +362,8 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
     Count = len(Probes)
 
     Touching = [[] for _ in range(Count)]
+    Firmly = [[] for _ in range(Count)]
+    Grazing = []
     Buried = []
     Interpenetrating = []
     Welded = getattr(Kit, 'WeldOf', lambda Caption: None)
@@ -305,8 +373,15 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
             A, B = Probes[First], Probes[Second]
             if not BoxesOverlap(A, B, Tolerance):
                 continue
-            if not (BoxesOverlap(A, B, 0.0) or NearContact(A, B, Tolerance)):
-                continue
+            #-- Overlapping BOXES are not contact. A 440 mm support rod runs straight through the hollow middle
+            #   of the matte box without grazing a single wall, and a box test called that a joint — then
+            #   blamed the matte box for resting on the rod. Either the skins come within tolerance, or some
+            #   material of one genuinely lies inside the other.
+            Shared = None
+            if not NearContact(A, B, Tolerance):
+                Shared = Crossing(A, B)
+                if Shared[0] < 1 and Shared[1] < 1:
+                    continue
             Touching[First].append(Second)
             Touching[Second].append(First)
 
@@ -314,6 +389,16 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
             SampleA, SampleB = InteriorOf(A), InteriorOf(B)
             InsideA = sum(1 for Point in SampleB if PointInside(A, Point)) / max(1, len(SampleB))
             InsideB = sum(1 for Point in SampleA if PointInside(B, Point)) / max(1, len(SampleA))
+
+            #-- Is this a joint, or are they just leaning on each other? -------------------------------------------
+            OneBody = (DetailOf(A, B) or
+                       (Welded(A.Caption) is not None and Welded(A.Caption) is Welded(B.Caption)))
+            Fitted = InsideA > 0.004 or InsideB > 0.004          # material actually shares space: a fit
+            if OneBody or Fitted or ContactSpread(A, B, Tolerance) >= FirmSpread:
+                Firmly[First].append(Second)
+                Firmly[Second].append(First)
+            else:
+                Grazing.append((A, B))
 
             if InsideA > 0.93 and B.Volume() < A.Volume():
                 Buried.append((B, A, InsideA))
@@ -324,7 +409,7 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
             elif Welded(A.Caption) is not None and Welded(A.Caption) is Welded(B.Caption):
                 pass                                            # declared one piece: the overlap is the weld
             else:
-                InA, InB = Crossing(A, B)
+                InA, InB = Shared if Shared is not None else Crossing(A, B)
                 if InA >= 2 and InB >= 2:
                     Interpenetrating.append((A, B, max(InsideA, InsideB)))
 
@@ -338,24 +423,53 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
         Floating.append(Probe)
 
     #-- Islands: connected components, so a detached cluster shows up too -------------------------------------------
-    Seen = set()
-    Islands = []
-    for Start in range(Count):
-        if Start in Seen:
-            continue
-        Stack, Group = [Start], []
-        Seen.add(Start)
-        while Stack:
-            Node = Stack.pop()
-            Group.append(Node)
-            for Next in Touching[Node]:
-                if Next not in Seen:
-                    Seen.add(Next)
-                    Stack.append(Next)
-        Islands.append(Group)
-    Islands.sort(key=len, reverse=True)
+    def Components(Edges):
+        Seen, Groups = set(), []
+        for Start in range(Count):
+            if Start in Seen:
+                continue
+            Stack, Group = [Start], []
+            Seen.add(Start)
+            while Stack:
+                Node = Stack.pop()
+                Group.append(Node)
+                for Next in Edges[Node]:
+                    if Next not in Seen:
+                        Seen.add(Next)
+                        Stack.append(Next)
+            Groups.append(Group)
+        Groups.sort(key=len, reverse=True)
+        return Groups
 
-    return {'Probes': Probes, 'Floating': Floating, 'Buried': Buried,
+    Islands = Components(Touching)
+
+    #-- Which grazes are actually holding something on? A tangent contact is only a fault when it is the
+    #   only thing joining two sub-assemblies: that is the part the render shows hovering in mid-air.
+    Firm = Components(Firmly)
+    Home = {}
+    for Number, Group in enumerate(Firm):
+        for Index in Group:
+            Home[Index] = Number
+    #-- A group that reaches the floor is held up by the floor: a sandbag, an apple box and a mains lead
+    #   coiled on the ground are not "unsupported" just because nothing is bolted to them.
+    Grounded = set()
+    for Number, Group in enumerate(Firm):
+        if any(Probes[Index].Low[2] <= Tolerance for Index in Group):
+            Grounded.add(Number)
+    Order = {id(Probe): Index for Index, Probe in enumerate(Probes)}
+    Loose = []
+    Reported = set()
+    for A, B in Grazing:
+        Pair = (Home[Order[id(A)]], Home[Order[id(B)]])
+        Key = (min(Pair), max(Pair))
+        if Pair[0] == Pair[1] or Key in Reported:
+            continue
+        if Pair[0] in Grounded and Pair[1] in Grounded:
+            continue
+        Reported.add(Key)
+        Loose.append((A, B))
+
+    return {'Probes': Probes, 'Floating': Floating, 'Buried': Buried, 'Grazing': Loose,
             'Interpenetrating': Interpenetrating, 'Islands': Islands}
 
 
@@ -381,7 +495,8 @@ def Main():
         if Options.only and Options.only.lower() not in Kit.Name.lower():
             continue
         Report = InspectPart(Kit, Options.contact)
-        Faults = len(Report['Floating']) + len(Report['Buried']) + len(Report['Interpenetrating'])
+        Faults = (len(Report['Floating']) + len(Report['Buried']) + len(Report['Interpenetrating'])
+                  + len(Report['Grazing']) + max(0, len(Report['Islands']) - 1))
         Islands = [Group for Group in Report['Islands'] if len(Group) > 0]
         Total += Faults
         print('%-20s %3d solids · %d island(s)%s'
@@ -395,6 +510,9 @@ def Main():
         for A, B, Fraction in Report['Interpenetrating']:
             print('    INTERPENETRATES %-26s ↔ %-24s %.0f%%  (%s / %s)'
                   % (A.Caption, B.Caption, Fraction * 100, A.Material, B.Material))
+        for A, B in Report['Grazing']:
+            print('    GRAZING JOINT   %-26s ↔ %-24s rests on it; nothing holds it'
+                  % (A.Caption, B.Caption))
         if len(Islands) > 1:
             for Group in Islands[1:]:
                 Names = ', '.join(Report['Probes'][Index].Caption for Index in Group[:4])

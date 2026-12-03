@@ -8,6 +8,7 @@
 #    python3 Automation/StudioKit/RenderPreview.py [--only Name] [--width 1000] [--samples 2] [--sheet]
 
 import argparse
+import fnmatch
 import math
 import struct
 import sys
@@ -21,7 +22,7 @@ RepositoryRoot = ToolRoot.parents[1]
 sys.path.insert(0, str(ToolRoot))
 
 from Materials import StudioFinishes                                                         # noqa: E402
-from MeshKit import SolveNormals                                                             # noqa: E402
+from MeshKit import Mesh, SolveNormals                                                       # noqa: E402
 
 PreviewRoot = RepositoryRoot / 'Content' / 'Geometry' / 'StudioKit' / 'Previews'
 
@@ -128,13 +129,22 @@ def ToneMap(Value):
 #                                                        THE RASTERISER
 #------------------------------------------------------------------------------------------------------------------------
 
-def RenderMesh(Mesh_, Width, Height, Azimuth=38.0, Elevation=20.0, CreaseAngle=42.0, Margin=1.06):
+def RenderMesh(Mesh_, Width, Height, Azimuth=38.0, Elevation=20.0, CreaseAngle=42.0, Margin=1.06,
+               Focus=None):
+    """📝 `Focus` is an optional (Low, High) box to frame instead of the whole part — a close-up on one joint.
+
+       Whole-part previews are how the barn-door overlap and the leg-into-collar butt joints got through: at
+       760 pixels a tripod leg is four pixels wide and a missing hinge looks like a shadow. Joints have to be
+       rendered at the scale they are inspected at."""
     Positions, Normals, Groups = SolveNormals(Mesh_, CreaseAngle)
     if not Positions:
         return bytearray(Width * Height * 3)
 
     Low = [min(Point[Axis] for Point in Positions) for Axis in range(3)]
     High = [max(Point[Axis] for Point in Positions) for Axis in range(3)]
+    Floor = Low[2]                                   # the part's own ground plane, never the close-up's bottom
+    if Focus is not None:
+        Low, High = [list(Edge) for Edge in Focus]
     Centre = [(Low[Axis] + High[Axis]) * 0.5 for Axis in range(3)]
     Span = max(max(High[Axis] - Low[Axis] for Axis in range(3)), 1.0e-4)
 
@@ -186,7 +196,7 @@ def RenderMesh(Mesh_, Width, Height, Azimuth=38.0, Elevation=20.0, CreaseAngle=4
         Frame[Row * Width * 3:(Row + 1) * Width * 3] = Packed * Width
 
     #-- Contact shadow: splat the silhouette onto the ground plane before the solids go down ----------------------------
-    GroundZ = Low[2]
+    GroundZ = Floor
     Shadow = {}
     if GroundZ > -1.0e5:
         for Material, Indices in Groups.items():
@@ -200,7 +210,7 @@ def RenderMesh(Mesh_, Width, Height, Azimuth=38.0, Elevation=20.0, CreaseAngle=4
                         continue
                     Column = int(Width * 0.5 + Focal * Scale * Dot(Offset, Right) / Depth)
                     Row = int(Height * 0.52 - Focal * Scale * Dot(Offset, Up) / Depth)
-                    Height_ = min(1.0, (Point[2] - GroundZ) / max(Span * 0.35, 1.0e-5))
+                    Height_ = min(1.0, max(0.0, (Point[2] - GroundZ) / max(Span * 0.35, 1.0e-5)))
                     Key = (Column, Row)
                     Previous = Shadow.get(Key)
                     if Previous is None or Height_ < Previous:
@@ -214,8 +224,9 @@ def RenderMesh(Mesh_, Width, Height, Azimuth=38.0, Elevation=20.0, CreaseAngle=4
                         Slot = (Y * Width + X) * 3
                         Falloff = Strength * (1.0 if Du == 0 and Dv == 0 else 0.45)
                         for Channel in range(3):
-                            Frame[Slot + Channel] = int(Frame[Slot + Channel] * (1.0 - Falloff)
-                                                        + GroundTone[Channel] * 255.0 * Falloff)
+                            Frame[Slot + Channel] = max(0, min(255, int(
+                                Frame[Slot + Channel] * (1.0 - Falloff)
+                                + GroundTone[Channel] * 255.0 * Falloff)))
 
     #-- Solids ----------------------------------------------------------------------------------------------------------
     for Material, Indices in Groups.items():
@@ -349,6 +360,23 @@ def DrawText(Frame, Width, Height, Column, Row, Text, Tone=(235, 238, 245), Scal
     return Column
 
 
+def FocusBox(Kit, Pattern, Pad):
+    """The bounding box of every solid whose caption matches `Pattern`, grown by `Pad` metres of context."""
+    Edges = []
+    for Record in Kit.Solids:
+        Caption = getattr(Record, 'Caption', '')
+        if not (fnmatch.fnmatch(Caption, Pattern) or Pattern.lower() in Caption.lower()):
+            continue
+        Scratch = Mesh()
+        Record.Tessellate(Scratch)
+        Edges.extend(Scratch.Positions)
+    if not Edges:
+        return None
+    Low = tuple(min(Point[Axis] for Point in Edges) - Pad for Axis in range(3))
+    High = tuple(max(Point[Axis] for Point in Edges) + Pad for Axis in range(3))
+    return Low, High
+
+
 def Main():
     from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod, BuildCinemaCamera
     from Parts.Grip import (BuildAppleBox, BuildCableCoil, BuildCenturyStand, BuildLightingTruss,
@@ -367,6 +395,9 @@ def Main():
     Parser.add_argument('--samples', type=int, default=2, help='supersampling factor')
     Parser.add_argument('--azimuth', type=float, default=38.0)
     Parser.add_argument('--elevation', type=float, default=18.0)
+    Parser.add_argument('--focus', default='', help='frame a close-up on the solids matching this pattern')
+    Parser.add_argument('--pad', type=float, default=0.040, help='metres of context around a --focus close-up')
+    Parser.add_argument('--suffix', default='', help='write to Name+suffix.png instead of Name.png')
     Parser.add_argument('--sheet', action='store_true', help='also tile every preview into one sheet')
     Parser.add_argument('--columns', type=int, default=4)
     Options = Parser.parse_args()
@@ -380,15 +411,22 @@ def Main():
             continue
         Started = time.time()
         Mesh_ = Kit.Tessellate()
+        Focus = FocusBox(Kit, Options.focus, Options.pad) if Options.focus else None
+        if Options.focus and Focus is None:
+            print('%-24s no solid matches %r' % (Kit.Name, Options.focus))
+            continue
         Frame = RenderMesh(Mesh_, Options.width * Options.samples, Height * Options.samples,
-                           Options.azimuth, Options.elevation)
+                           Options.azimuth, Options.elevation, Focus=Focus)
         Frame, OutWidth, OutHeight = Downsample(Frame, Options.width * Options.samples,
                                                 Height * Options.samples, Options.samples)
         Low, High = Mesh_.Bounds()
-        Caption = '%s  %dx%dx%d MM' % (Kit.Name, round((High[0] - Low[0]) * 1000), round((High[1] - Low[1]) * 1000),
-                                       round((High[2] - Low[2]) * 1000))
+        if Focus is None:
+            Caption = '%s  %dx%dx%d MM' % (Kit.Name, round((High[0] - Low[0]) * 1000),
+                                           round((High[1] - Low[1]) * 1000), round((High[2] - Low[2]) * 1000))
+        else:
+            Caption = '%s  %s' % (Kit.Name, Options.focus.upper())
         DrawText(Frame, OutWidth, OutHeight, 14, OutHeight - 24, Caption, (226, 232, 244), 2)
-        Destination = PreviewRoot / ('%s.png' % Kit.Name)
+        Destination = PreviewRoot / ('%s%s.png' % (Kit.Name, Options.suffix))
         WritePng(Destination, OutWidth, OutHeight, Frame)
         Tiles.append((Frame, OutWidth, OutHeight))
         print('%-24s %4d x %-4d  %6.1f s  %s' % (Kit.Name, OutWidth, OutHeight, time.time() - Started,

@@ -11,65 +11,39 @@ Parameters = [
 ]
 
 Modifiers = [
-  { Label = 'CircularArray#1', Kind = 3, KindLabel = 'CircularArray', Caption = 'Crown.LugNear.Pattern', Enabled = true, Target = 'Extrude#4', Count = { Literal = 3.0 }, Merge = false, Align = true, Angle = { Literal = 6.28318531 }, AxisOrigin = [ 0.0, 0.0, 0.0 ], AxisDirection = [ 0.0, 0.0, 1.0 ], Offset = { Literal = 0.0 } },
-  { Label = 'CircularArray#2', Kind = 3, KindLabel = 'CircularArray', Caption = 'Crown.LugFar.Pattern', Enabled = true, Target = 'Extrude#6', Count = { Literal = 3.0 }, Merge = false, Align = true, Angle = { Literal = 6.28318531 }, AxisOrigin = [ 0.0, 0.0, 0.0 ], AxisDirection = [ 0.0, 0.0, 1.0 ], Offset = { Literal = 0.0 } },
-  { Label = 'CircularArray#3', Kind = 3, KindLabel = 'CircularArray', Caption = 'Head.PanTick.Pattern', Enabled = true, Target = 'Extrude#88', Count = { Literal = 24.0 }, Merge = false, Align = true, Angle = { Literal = 6.28318531 }, AxisOrigin = [ 0.0, 0.0, 0.0 ], AxisDirection = [ 0.0, 0.0, 1.0 ], Offset = { Literal = 0.0 } },
+  { Label = 'CircularArray#1', Kind = 3, KindLabel = 'CircularArray', Caption = 'Head.PanTick.Pattern', Enabled = true, Target = 'Extrude#150', Count = { Literal = 24.0 }, Merge = false, Align = true, Angle = { Literal = 6.28318531 }, AxisOrigin = [ 0.0, 0.0, 0.0 ], AxisDirection = [ 0.0, 0.0, 1.0 ], Offset = { Literal = 0.0 } },
 ]
 
 [Appearance]
 BodyMatcap = 'Studio'
 Bodies = [
   { Body = 'Revolve#2', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#8', Matcap = 'CarbonFibre' },
-  { Body = 'Extrude#10', Matcap = 'CarbonFibre' },
-  { Body = 'Revolve#12', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#14', Matcap = 'GlossBlackPlastic' },
-  { Body = 'Revolve#16', Matcap = 'SatinAluminium' },
-  { Body = 'Revolve#18', Matcap = 'VulcanRubber' },
-  { Body = 'Pipe#20', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#22', Matcap = 'GlossBlackPlastic' },
-  { Body = 'Extrude#24', Matcap = 'CarbonFibre' },
+  { Body = 'Extrude#8', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#10', Matcap = 'BrushedSteel' },
   { Body = 'Extrude#26', Matcap = 'CarbonFibre' },
   { Body = 'Revolve#28', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#30', Matcap = 'GlossBlackPlastic' },
   { Body = 'Revolve#32', Matcap = 'SatinAluminium' },
-  { Body = 'Revolve#34', Matcap = 'VulcanRubber' },
-  { Body = 'Extrude#38', Matcap = 'GlossBlackPlastic' },
-  { Body = 'Extrude#40', Matcap = 'CarbonFibre' },
-  { Body = 'Extrude#42', Matcap = 'CarbonFibre' },
-  { Body = 'Revolve#44', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#46', Matcap = 'GlossBlackPlastic' },
-  { Body = 'Revolve#48', Matcap = 'SatinAluminium' },
-  { Body = 'Revolve#50', Matcap = 'VulcanRubber' },
-  { Body = 'Extrude#54', Matcap = 'GlossBlackPlastic' },
-  { Body = 'Revolve#62', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#64', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#66', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#68', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#70', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#72', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#74', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#76', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#78', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#80', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#82', Matcap = 'GunmetalAnodized' },
-  { Body = 'Revolve#84', Matcap = 'GunmetalAnodized' },
-  { Body = 'Revolve#94', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#96', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#98', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#100', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#102', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#104', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#106', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#108', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#110', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#112', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#114', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#116', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#118', Matcap = 'GunmetalAnodized' },
-  { Body = 'Revolve#120', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#122', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#124', Matcap = 'GunmetalAnodized' },
+  { Body = 'Revolve#36', Matcap = 'VulcanRubber' },
+  { Body = 'Pipe#38', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#40', Matcap = 'GlossBlackPlastic' },
+  { Body = 'Extrude#46', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#48', Matcap = 'BrushedSteel' },
+  { Body = 'Extrude#64', Matcap = 'CarbonFibre' },
+  { Body = 'Revolve#66', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#68', Matcap = 'GlossBlackPlastic' },
+  { Body = 'Revolve#70', Matcap = 'SatinAluminium' },
+  { Body = 'Revolve#74', Matcap = 'VulcanRubber' },
+  { Body = 'Extrude#78', Matcap = 'GlossBlackPlastic' },
+  { Body = 'Extrude#84', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#86', Matcap = 'BrushedSteel' },
+  { Body = 'Extrude#102', Matcap = 'CarbonFibre' },
+  { Body = 'Revolve#104', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#106', Matcap = 'GlossBlackPlastic' },
+  { Body = 'Revolve#108', Matcap = 'SatinAluminium' },
+  { Body = 'Revolve#112', Matcap = 'VulcanRubber' },
+  { Body = 'Extrude#116', Matcap = 'GlossBlackPlastic' },
+  { Body = 'Revolve#124', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#126', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#128', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#130', Matcap = 'GunmetalAnodized' },
@@ -78,24 +52,51 @@ Bodies = [
   { Body = 'Extrude#136', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#138', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#140', Matcap = 'GunmetalAnodized' },
-  { Body = 'Revolve#142', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#142', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#144', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#146', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#148', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#150', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#152', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#154', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#156', Matcap = 'GunmetalAnodized' },
+  { Body = 'Revolve#146', Matcap = 'GunmetalAnodized' },
+  { Body = 'Revolve#156', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#158', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#160', Matcap = 'GunmetalAnodized' },
   { Body = 'Extrude#162', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#164', Matcap = 'BrushedSteel' },
-  { Body = 'Loft#169', Matcap = 'GunmetalAnodized' },
-  { Body = 'Extrude#177', Matcap = 'SatinAluminium' },
-  { Body = 'Revolve#179', Matcap = 'BrushedSteel' },
-  { Body = 'Revolve#181', Matcap = 'Ceramic' },
-  { Body = 'Revolve#183', Matcap = 'GunmetalAnodized' },
-  { Body = 'Revolve#187', Matcap = 'VulcanRubber' },
+  { Body = 'Extrude#164', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#166', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#168', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#170', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#172', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#174', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#176', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#178', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#180', Matcap = 'GunmetalAnodized' },
+  { Body = 'Revolve#182', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#184', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#186', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#188', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#190', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#192', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#194', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#196', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#198', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#200', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#202', Matcap = 'GunmetalAnodized' },
+  { Body = 'Revolve#204', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#206', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#208', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#210', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#212', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#214', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#216', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#218', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#220', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#222', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#224', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#226', Matcap = 'BrushedSteel' },
+  { Body = 'Loft#231', Matcap = 'GunmetalAnodized' },
+  { Body = 'Extrude#239', Matcap = 'SatinAluminium' },
+  { Body = 'Revolve#243', Matcap = 'BrushedSteel' },
+  { Body = 'Revolve#245', Matcap = 'Ceramic' },
+  { Body = 'Revolve#247', Matcap = 'GunmetalAnodized' },
+  { Body = 'Revolve#251', Matcap = 'VulcanRubber' },
 ]
 
 [[Steps]]
@@ -149,48 +150,71 @@ Angle = { Literal = 6.28318531 }
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#3'
-Caption = 'Crown.LugNear'
-PlaneOrigin = [ 0.027, 0.072, 1.187 ]
-PlaneXAxis = [ 6.123234e-17, 1.0, 0.0 ]
-PlaneYAxis = [ -1.0, 6.123234e-17, 0.0 ]
-PlaneZAxis = [ 0.0, 0.0, 1.0 ]
+Caption = 'Crown.Hinge1.EarNear'
+PlaneOrigin = [ 5.8170723e-18, 0.095, 1.217 ]
+PlaneXAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
+PlaneYAxis = [ -5.69457875e-17, -0.929995286, -0.367571447 ]
+PlaneZAxis = [ -1.0, 6.123234e-17, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.022, -0.0005 ], [ -0.017, -0.0055 ], [ 0.017, -0.0055 ], [ 0.022, -0.0005 ], [ 0.022, 0.0005 ], [ 0.017, 0.0055 ], [ -0.017, 0.0055 ], [ -0.022, 0.0005 ], [ -0.017, -0.0005 ], [ 0.017, -0.0005 ], [ 0.017, 0.0005 ], [ -0.017, 0.0005 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.034, -0.013 ], [ 0.00065, -0.013 ], [ 0.013, -0.00065 ], [ 0.013, 0.00065 ], [ 0.00065, 0.013 ], [ -0.034, 0.013 ], [ 0.00065, -0.00065 ], [ 0.00065, 0.00065 ], [ 0.0046, 0.0 ], [ 0.00414445679, 0.0019958652 ], [ 0.00286805309, 0.00359642482 ], [ 0.0010235963, 0.0044846684 ], [ -0.0010235963, 0.0044846684 ], [ -0.00286805309, 0.00359642482 ], [ -0.00414445679, 0.0019958652 ], [ -0.0046, 5.63337528e-19 ], [ -0.00414445679, -0.0019958652 ], [ -0.00286805309, -0.00359642482 ], [ -0.0010235963, -0.0044846684 ], [ 0.0010235963, -0.0044846684 ], [ 0.00286805309, -0.00359642482 ], [ 0.00414445679, -0.0019958652 ] ]
   Curves = [
-    { Kind = 0, Identifier = 1, Start = 8, End = 1, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 2, Start = 1, End = 2, Centre = 9, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 4, Start = 3, End = 4, Centre = 10, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 5, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 6, Start = 5, End = 6, Centre = 11, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 7, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 8, Start = 7, End = 8, Centre = 12, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 3, Start = 2, End = 3, Centre = 7, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 5, Start = 4, End = 5, Centre = 8, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 22, End = 9, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 9, End = 10, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 9, Start = 10, End = 11, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 10, Start = 11, End = 12, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 11, Start = 12, End = 13, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 12, Start = 13, End = 14, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 13, Start = 14, End = 15, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 14, Start = 15, End = 16, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 15, Start = 16, End = 17, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 16, Start = 17, End = 18, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 17, Start = 18, End = 19, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 18, Start = 19, End = 20, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 19, Start = 20, End = 21, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 20, Start = 21, End = 22, Centre = -1, Radius = 1.0, Construction = false },
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.022, SecondValue = -0.0005, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.017, SecondValue = -0.0055, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.017, SecondValue = -0.0055, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.022, SecondValue = -0.0005, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.022, SecondValue = 0.0005, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.017, SecondValue = 0.0055, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.017, SecondValue = 0.0055, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.022, SecondValue = 0.0005, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = -0.017, SecondValue = -0.0005, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.017, SecondValue = -0.0005, Label = 'P10' },
-    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.017, SecondValue = 0.0005, Label = 'P11' },
-    { Kind = 1, First = 12, Second = -1, Third = -1, Value = -0.017, SecondValue = 0.0005, Label = 'P12' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.034, SecondValue = -0.013, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.013, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.013, SecondValue = -0.00065, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.013, SecondValue = 0.00065, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.013, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.034, SecondValue = 0.013, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.00065, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.00065, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0046, SecondValue = 0.0, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = 0.0019958652, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = 0.00359642482, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = 0.0044846684, Label = 'P12' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = 0.0044846684, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = 0.00359642482, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = 0.0019958652, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = -0.0046, SecondValue = 5.63337528e-19, Label = 'P16' },
+    { Kind = 1, First = 17, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = -0.0019958652, Label = 'P17' },
+    { Kind = 1, First = 18, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = -0.00359642482, Label = 'P18' },
+    { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = -0.0044846684, Label = 'P19' },
+    { Kind = 1, First = 20, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = -0.0044846684, Label = 'P20' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = -0.00359642482, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = -0.0019958652, Label = 'P22' },
   ]
 
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
 Label = 'Extrude#4'
-Caption = 'Crown.LugNear'
+Caption = 'Crown.Hinge1.EarNear'
 Profile = 'Sketch#3'
-Extent = { Literal = 0.034 }
+Extent = { Literal = -0.0062 }
+Start = { Literal = -0.0112 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
@@ -200,48 +224,71 @@ Target = 'Revolve#2'
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#5'
-Caption = 'Crown.LugFar'
-PlaneOrigin = [ -0.027, 0.072, 1.187 ]
-PlaneXAxis = [ 6.123234e-17, 1.0, 0.0 ]
-PlaneYAxis = [ -1.0, 6.123234e-17, 0.0 ]
-PlaneZAxis = [ 0.0, 0.0, 1.0 ]
+Caption = 'Crown.Hinge1.EarFar'
+PlaneOrigin = [ 5.8170723e-18, 0.095, 1.217 ]
+PlaneXAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
+PlaneYAxis = [ -5.69457875e-17, -0.929995286, -0.367571447 ]
+PlaneZAxis = [ -1.0, 6.123234e-17, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.022, -0.0005 ], [ -0.017, -0.0055 ], [ 0.017, -0.0055 ], [ 0.022, -0.0005 ], [ 0.022, 0.0005 ], [ 0.017, 0.0055 ], [ -0.017, 0.0055 ], [ -0.022, 0.0005 ], [ -0.017, -0.0005 ], [ 0.017, -0.0005 ], [ 0.017, 0.0005 ], [ -0.017, 0.0005 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.034, -0.013 ], [ 0.00065, -0.013 ], [ 0.013, -0.00065 ], [ 0.013, 0.00065 ], [ 0.00065, 0.013 ], [ -0.034, 0.013 ], [ 0.00065, -0.00065 ], [ 0.00065, 0.00065 ], [ 0.0046, 0.0 ], [ 0.00414445679, 0.0019958652 ], [ 0.00286805309, 0.00359642482 ], [ 0.0010235963, 0.0044846684 ], [ -0.0010235963, 0.0044846684 ], [ -0.00286805309, 0.00359642482 ], [ -0.00414445679, 0.0019958652 ], [ -0.0046, 5.63337528e-19 ], [ -0.00414445679, -0.0019958652 ], [ -0.00286805309, -0.00359642482 ], [ -0.0010235963, -0.0044846684 ], [ 0.0010235963, -0.0044846684 ], [ 0.00286805309, -0.00359642482 ], [ 0.00414445679, -0.0019958652 ] ]
   Curves = [
-    { Kind = 0, Identifier = 1, Start = 8, End = 1, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 2, Start = 1, End = 2, Centre = 9, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 4, Start = 3, End = 4, Centre = 10, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 5, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 6, Start = 5, End = 6, Centre = 11, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 7, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 8, Start = 7, End = 8, Centre = 12, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 3, Start = 2, End = 3, Centre = 7, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 5, Start = 4, End = 5, Centre = 8, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 22, End = 9, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 9, End = 10, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 9, Start = 10, End = 11, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 10, Start = 11, End = 12, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 11, Start = 12, End = 13, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 12, Start = 13, End = 14, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 13, Start = 14, End = 15, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 14, Start = 15, End = 16, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 15, Start = 16, End = 17, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 16, Start = 17, End = 18, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 17, Start = 18, End = 19, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 18, Start = 19, End = 20, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 19, Start = 20, End = 21, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 20, Start = 21, End = 22, Centre = -1, Radius = 1.0, Construction = false },
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.022, SecondValue = -0.0005, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.017, SecondValue = -0.0055, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.017, SecondValue = -0.0055, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.022, SecondValue = -0.0005, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.022, SecondValue = 0.0005, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.017, SecondValue = 0.0055, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.017, SecondValue = 0.0055, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.022, SecondValue = 0.0005, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = -0.017, SecondValue = -0.0005, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.017, SecondValue = -0.0005, Label = 'P10' },
-    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.017, SecondValue = 0.0005, Label = 'P11' },
-    { Kind = 1, First = 12, Second = -1, Third = -1, Value = -0.017, SecondValue = 0.0005, Label = 'P12' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.034, SecondValue = -0.013, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.013, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.013, SecondValue = -0.00065, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.013, SecondValue = 0.00065, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.013, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.034, SecondValue = 0.013, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.00065, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.00065, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0046, SecondValue = 0.0, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = 0.0019958652, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = 0.00359642482, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = 0.0044846684, Label = 'P12' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = 0.0044846684, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = 0.00359642482, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = 0.0019958652, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = -0.0046, SecondValue = 5.63337528e-19, Label = 'P16' },
+    { Kind = 1, First = 17, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = -0.0019958652, Label = 'P17' },
+    { Kind = 1, First = 18, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = -0.00359642482, Label = 'P18' },
+    { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = -0.0044846684, Label = 'P19' },
+    { Kind = 1, First = 20, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = -0.0044846684, Label = 'P20' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = -0.00359642482, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = -0.0019958652, Label = 'P22' },
   ]
 
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
 Label = 'Extrude#6'
-Caption = 'Crown.LugFar'
+Caption = 'Crown.Hinge1.EarFar'
 Profile = 'Sketch#5'
-Extent = { Literal = 0.034 }
+Extent = { Literal = 0.0112 }
+Start = { Literal = 0.0062 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
@@ -251,34 +298,71 @@ Target = 'Revolve#2'
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#7'
-Caption = 'Leg1.UpperStage'
-PlaneOrigin = [ 4.40872848e-18, 0.072, 1.201 ]
-PlaneXAxis = [ 1.0, -9.11363351e-18, 2.17942834e-17 ]
-PlaneYAxis = [ 0.0, -0.922584993, -0.385793896 ]
-PlaneZAxis = [ 2.3623063e-17, 0.385793896, -0.922584993 ]
+Caption = 'Crown.Hinge1.Blade'
+PlaneOrigin = [ 5.8170723e-18, 0.095, 1.217 ]
+PlaneXAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
+PlaneYAxis = [ -5.69457875e-17, -0.929995286, -0.367571447 ]
+PlaneZAxis = [ -1.0, 6.123234e-17, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.013, -0.00026 ], [ -0.000301475568, -0.0119728305 ], [ 0.032, -0.00936 ], [ 0.032, 0.00936 ], [ -0.000301475568, 0.0119728305 ], [ -0.013, 0.00026 ], [ -0.00124891341, -0.00026 ], [ -0.00124891341, 0.00026 ], [ 0.0046, 0.0 ], [ 0.00414445679, 0.0019958652 ], [ 0.00286805309, 0.00359642482 ], [ 0.0010235963, 0.0044846684 ], [ -0.0010235963, 0.0044846684 ], [ -0.00286805309, 0.00359642482 ], [ -0.00414445679, 0.0019958652 ], [ -0.0046, 5.63337528e-19 ], [ -0.00414445679, -0.0019958652 ], [ -0.00286805309, -0.00359642482 ], [ -0.0010235963, -0.0044846684 ], [ 0.0010235963, -0.0044846684 ], [ 0.00286805309, -0.00359642482 ], [ 0.00414445679, -0.0019958652 ] ]
   Curves = [
-    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0205, Construction = false },
-    { Kind = 1, Identifier = 2, Start = -1, End = -1, Centre = 1, Radius = 0.01722, Construction = false },
+    { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 2, Start = 1, End = 2, Centre = 7, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 6, Start = 5, End = 6, Centre = 8, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 22, End = 9, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 9, End = 10, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 9, Start = 10, End = 11, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 10, Start = 11, End = 12, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 11, Start = 12, End = 13, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 12, Start = 13, End = 14, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 13, Start = 14, End = 15, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 14, Start = 15, End = 16, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 15, Start = 16, End = 17, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 16, Start = 17, End = 18, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 17, Start = 18, End = 19, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 18, Start = 19, End = 20, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 19, Start = 20, End = 21, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 20, Start = 21, End = 22, Centre = -1, Radius = 1.0, Construction = false },
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
-    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
-    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0205, SecondValue = 0.0, Label = 'Radius', Parameter = 'Tripod.LegRadius' },
-    { Kind = 12, First = 1, Second = -1, Third = -1, Value = 0.01722, SecondValue = 0.0, Label = 'Bore', Parameter = 'Tripod.LegRadius' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.013, SecondValue = -0.00026, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.000301475568, SecondValue = -0.0119728305, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.032, SecondValue = -0.00936, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.032, SecondValue = 0.00936, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = -0.000301475568, SecondValue = 0.0119728305, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.013, SecondValue = 0.00026, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.00124891341, SecondValue = -0.00026, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.00124891341, SecondValue = 0.00026, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0046, SecondValue = 0.0, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = 0.0019958652, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = 0.00359642482, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = 0.0044846684, Label = 'P12' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = 0.0044846684, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = 0.00359642482, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = 0.0019958652, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = -0.0046, SecondValue = 5.63337528e-19, Label = 'P16' },
+    { Kind = 1, First = 17, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = -0.0019958652, Label = 'P17' },
+    { Kind = 1, First = 18, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = -0.00359642482, Label = 'P18' },
+    { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = -0.0044846684, Label = 'P19' },
+    { Kind = 1, First = 20, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = -0.0044846684, Label = 'P20' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = -0.00359642482, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = -0.0019958652, Label = 'P22' },
   ]
 
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
 Label = 'Extrude#8'
-Caption = 'Leg1.UpperStage'
+Caption = 'Crown.Hinge1.Blade'
 Profile = 'Sketch#7'
-Extent = { Literal = 0.758954465 }
+Extent = { Literal = 0.0058 }
+Start = { Literal = -0.0058 }
 Combination = 4
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
@@ -287,11 +371,129 @@ Angle = { Literal = 0.0 }
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#9'
-Caption = 'Leg1.LowerStage'
-PlaneOrigin = [ 2.11423023e-17, 0.34528, 0.54748 ]
-PlaneXAxis = [ 1.0, -9.11363351e-18, 2.17942834e-17 ]
-PlaneYAxis = [ 0.0, -0.922584993, -0.385793896 ]
-PlaneZAxis = [ 2.3623063e-17, 0.385793896, -0.922584993 ]
+Caption = 'Crown.Hinge1.Pin'
+PlaneOrigin = [ 0.0134, 0.095, 1.217 ]
+PlaneXAxis = [ 6.123234e-17, 1.0, 0.0 ]
+PlaneYAxis = [ 0.0, 0.0, -1.0 ]
+PlaneZAxis = [ -1.0, 6.123234e-17, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0042, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0042, SecondValue = 0.0, Label = 'Radius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#10'
+Caption = 'Crown.Hinge1.Pin'
+Profile = 'Sketch#9'
+Extent = { Literal = 0.0268 }
+Combination = 4
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#11'
+Caption = 'Crown.Hinge1.PinHeadA'
+PlaneOrigin = [ 0.0134, 0.095, 1.217 ]
+PlaneXAxis = [ 6.123234e-17, 1.0, 0.0 ]
+PlaneYAxis = [ 1.0, -6.123234e-17, -0.0 ]
+PlaneZAxis = [ 0.0, 0.0, -1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00798, 0.0 ], [ 0.00798, 0.0022 ], [ 0.0, 0.0022 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0022, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0022, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#12'
+Caption = 'Crown.Hinge1.PinHeadA'
+Profile = 'Sketch#11'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#10'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#13'
+Caption = 'Crown.Hinge1.PinHeadB'
+PlaneOrigin = [ -0.0134, 0.095, 1.217 ]
+PlaneXAxis = [ 6.123234e-17, 1.0, 0.0 ]
+PlaneYAxis = [ -1.0, 6.123234e-17, 0.0 ]
+PlaneZAxis = [ 0.0, -0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00798, 0.0 ], [ 0.00798, 0.0022 ], [ 0.0, 0.0022 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0022, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0022, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#14'
+Caption = 'Crown.Hinge1.PinHeadB'
+Profile = 'Sketch#13'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#10'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#15'
+Caption = 'Leg1.Spigot'
+PlaneOrigin = [ 6.17718845e-18, 0.100881143, 1.20212008 ]
+PlaneXAxis = [ 1.0, -8.27302607e-18, 2.09316455e-17 ]
+PlaneYAxis = [ 0.0, -0.929995286, -0.367571447 ]
+PlaneZAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -309,268 +511,24 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#10'
-Caption = 'Leg1.LowerStage'
-Profile = 'Sketch#9'
-Extent = { Literal = 0.556566608 }
-Combination = 4
-AxisIdentifier = -1
-Angle = { Literal = 0.0 }
-
-[[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#11'
-Caption = 'Leg1.Clamp'
-PlaneOrigin = [ 2.09928954e-17, 0.34284, 0.553315 ]
-PlaneXAxis = [ 1.0, -9.11363351e-18, 2.17942834e-17 ]
-PlaneYAxis = [ 2.3623063e-17, 0.385793896, -0.922584993 ]
-PlaneZAxis = [ 0.0, 0.922584993, 0.385793896 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.021, 0.0 ], [ 0.0285, 0.0 ], [ 0.03, 0.0015 ], [ 0.03, 0.0425 ], [ 0.0285, 0.044 ], [ 0.021, 0.044 ] ]
-  Curves = [
-    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
-    { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 6, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 7, Start = 7, End = 8, Centre = -1, Radius = 1.0, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.021, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0285, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.03, SecondValue = 0.0015, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.03, SecondValue = 0.0425, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0285, SecondValue = 0.044, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.021, SecondValue = 0.044, Label = 'P8' },
-  ]
-
-[[Steps]]
-Kind = 2
-KindLabel = 'Revolve'
-Label = 'Revolve#12'
-Caption = 'Leg1.Clamp'
-Profile = 'Sketch#11'
-Extent = { Literal = 0.0 }
-Combination = 4
-AxisIdentifier = 1
-Angle = { Literal = 6.28318531 }
-
-[[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#13'
-Caption = 'Leg1.ClampLever'
-PlaneOrigin = [ 2.48953073e-17, 0.406571222, 0.552543943 ]
-PlaneXAxis = [ 5.64920379e-17, 0.922584993, 0.385793896 ]
-PlaneYAxis = [ 1.0, -6.123234e-17, 6.16297582e-33 ]
-PlaneZAxis = [ 2.3623063e-17, 0.385793896, -0.922584993 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.028, -0.003 ], [ -0.023, -0.008 ], [ 0.023, -0.008 ], [ 0.028, -0.003 ], [ 0.028, 0.003 ], [ 0.023, 0.008 ], [ -0.023, 0.008 ], [ -0.028, 0.003 ], [ -0.023, -0.003 ], [ 0.023, -0.003 ], [ 0.023, 0.003 ], [ -0.023, 0.003 ] ]
-  Curves = [
-    { Kind = 0, Identifier = 1, Start = 8, End = 1, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 2, Start = 1, End = 2, Centre = 9, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 4, Start = 3, End = 4, Centre = 10, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 5, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 6, Start = 5, End = 6, Centre = 11, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 7, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 8, Start = 7, End = 8, Centre = 12, Radius = 1.0, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.028, SecondValue = -0.003, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.023, SecondValue = -0.008, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.023, SecondValue = -0.008, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.028, SecondValue = -0.003, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.028, SecondValue = 0.003, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.023, SecondValue = 0.008, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.023, SecondValue = 0.008, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.028, SecondValue = 0.003, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = -0.023, SecondValue = -0.003, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.023, SecondValue = -0.003, Label = 'P10' },
-    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.023, SecondValue = 0.003, Label = 'P11' },
-    { Kind = 1, First = 12, Second = -1, Third = -1, Value = -0.023, SecondValue = 0.003, Label = 'P12' },
-  ]
-
-[[Steps]]
-Kind = 1
-KindLabel = 'Extrude'
-Label = 'Extrude#14'
-Caption = 'Leg1.ClampLever'
-Profile = 'Sketch#13'
-Extent = { Literal = 0.014 }
-Combination = 4
-AxisIdentifier = -1
-Angle = { Literal = 0.0 }
-
-[[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#15'
-Caption = 'Leg1.Collar'
-PlaneOrigin = [ 3.21984136e-17, 0.52584, 0.11569 ]
-PlaneXAxis = [ 1.0, -9.11363351e-18, 2.17942834e-17 ]
-PlaneYAxis = [ 2.3623063e-17, 0.385793896, -0.922584993 ]
-PlaneZAxis = [ 0.0, 0.922584993, 0.385793896 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0164, 0.0 ], [ 0.01941, 0.0 ], [ 0.02091, 0.0015 ], [ 0.02091, 0.0185 ], [ 0.01941, 0.02 ], [ 0.0164, 0.02 ] ]
-  Curves = [
-    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
-    { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 6, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 7, Start = 7, End = 8, Centre = -1, Radius = 1.0, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0164, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01941, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.02091, SecondValue = 0.0015, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.02091, SecondValue = 0.0185, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.01941, SecondValue = 0.02, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0164, SecondValue = 0.02, Label = 'P8' },
-  ]
-
-[[Steps]]
-Kind = 2
-KindLabel = 'Revolve'
-Label = 'Revolve#16'
-Caption = 'Leg1.Collar'
+Label = 'Extrude#16'
+Caption = 'Leg1.Spigot'
 Profile = 'Sketch#15'
-Extent = { Literal = 0.0 }
-Combination = 4
-AxisIdentifier = 1
-Angle = { Literal = 6.28318531 }
+Extent = { Literal = 0.056 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#8'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#17'
-Caption = 'Leg1.Foot'
-PlaneOrigin = [ 3.42901104e-17, 0.56, 0.0 ]
-PlaneXAxis = [ 1.0, 0.0, 0.0 ]
-PlaneYAxis = [ 0.0, 0.0, 1.0 ]
-PlaneZAxis = [ 0.0, -1.0, 0.0 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.01804, 0.0 ], [ 0.0235615756, 0.00416199167 ], [ 0.0254784936, 0.00900869061 ], [ 0.021030972, 0.0346674694 ], [ 0.0194476, 0.036 ], [ 0.01804, 0.036 ], [ 0.0205519535, 0.00815475699 ], [ 0.0194476, 0.0343930183 ] ]
-  Curves = [
-    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
-    { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 4, Start = 4, End = 5, Centre = 9, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 6, Start = 6, End = 7, Centre = 10, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 7, Start = 7, End = 8, Centre = -1, Radius = 1.0, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01804, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0235615756, SecondValue = 0.00416199167, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0254784936, SecondValue = 0.00900869061, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.021030972, SecondValue = 0.0346674694, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0194476, SecondValue = 0.036, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.01804, SecondValue = 0.036, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0205519535, SecondValue = 0.00815475699, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.0194476, SecondValue = 0.0343930183, Label = 'P10' },
-  ]
-
-[[Steps]]
-Kind = 2
-KindLabel = 'Revolve'
-Label = 'Revolve#18'
-Caption = 'Leg1.Foot'
-Profile = 'Sketch#17'
-Extent = { Literal = 0.0 }
-Combination = 4
-AxisIdentifier = 1
-Angle = { Literal = 6.28318531 }
-
-[[Steps]]
-Kind = 5
-KindLabel = 'SpaceCurve'
-Label = 'SpaceCurve#19'
-Caption = 'Spreader1.Arm.Path'
-Points = [
-  [ 1.8369702e-18, 0.03, 0.3 ],
-  [ 2.57175828e-17, 0.42, 0.258 ],
-  [ 1.74365211e-17, 0.28476, 0.59416 ],
-]
-Closed = false
-Tolerance = { Literal = 0.0002 }
-
-[[Steps]]
-Kind = 15
-KindLabel = 'Pipe'
-Label = 'Pipe#20'
-Caption = 'Spreader1.Arm'
-Sections = [ 'SpaceCurve#19' ]
-Size = { Literal = 0.0105 }
-Combination = 4
-
-[[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#21'
-Caption = 'Spreader1.Shoe'
-PlaneOrigin = [ 1.99470471e-17, 0.32576, 0.59416 ]
-PlaneXAxis = [ 1.0, -9.11363351e-18, 2.17942834e-17 ]
-PlaneYAxis = [ 0.0, -0.922584993, -0.385793896 ]
-PlaneZAxis = [ 2.3623063e-17, 0.385793896, -0.922584993 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
-  Curves = [
-    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.03, Construction = false },
-    { Kind = 1, Identifier = 2, Start = -1, End = -1, Centre = 1, Radius = 0.021, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
-    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
-    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.03, SecondValue = 0.0, Label = 'Radius' },
-    { Kind = 12, First = 1, Second = -1, Third = -1, Value = 0.021, SecondValue = 0.0, Label = 'Bore' },
-  ]
-
-[[Steps]]
-Kind = 1
-KindLabel = 'Extrude'
-Label = 'Extrude#22'
-Caption = 'Spreader1.Shoe'
-Profile = 'Sketch#21'
-Extent = { Literal = 0.026 }
-Combination = 4
-AxisIdentifier = -1
-Angle = { Literal = 0.0 }
-
-[[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#23'
-Caption = 'Leg2.UpperStage'
-PlaneOrigin = [ -0.0623538291, -0.036, 1.201 ]
-PlaneXAxis = [ 0.94253504, -0.0683775972, -0.327035475 ]
-PlaneYAxis = [ 0.0, -0.978833628, 0.204657588 ]
-PlaneZAxis = [ -0.334107315, -0.192896948, -0.922584993 ]
+Caption = 'Leg1.UpperStage'
+PlaneOrigin = [ 6.26721749e-18, 0.102351429, 1.19840009 ]
+PlaneXAxis = [ 1.0, -8.27302607e-18, 2.09316455e-17 ]
+PlaneYAxis = [ 0.0, -0.929995286, -0.367571447 ]
+PlaneZAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -590,23 +548,143 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#24'
-Caption = 'Leg2.UpperStage'
-Profile = 'Sketch#23'
-Extent = { Literal = 0.758954465 }
-Combination = 4
+Label = 'Extrude#18'
+Caption = 'Leg1.UpperStage'
+Profile = 'Sketch#17'
+Extent = { Literal = 0.739836106 }
+Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
+Target = 'Extrude#8'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#19'
+Caption = 'Leg1.HipBolt'
+PlaneOrigin = [ 0.026, 0.111908287, 1.17422022 ]
+PlaneXAxis = [ 6.123234e-17, 1.0, 0.0 ]
+PlaneYAxis = [ 0.0, 0.0, -1.0 ]
+PlaneZAxis = [ -1.0, 6.123234e-17, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0032, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0032, SecondValue = 0.0, Label = 'Radius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#20'
+Caption = 'Leg1.HipBolt'
+Profile = 'Sketch#19'
+Extent = { Literal = 0.052 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#8'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#21'
+Caption = 'Leg1.HipBoltHeadA'
+PlaneOrigin = [ 0.0235, 0.111908287, 1.17422022 ]
+PlaneXAxis = [ 6.123234e-17, 1.0, 0.0 ]
+PlaneYAxis = [ 1.0, -6.123234e-17, 0.0 ]
+PlaneZAxis = [ 0.0, 0.0, -1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.0062, 0.0 ], [ 0.0062, 0.0026 ], [ 0.0, 0.0026 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0026, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0026, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#22'
+Caption = 'Leg1.HipBoltHeadA'
+Profile = 'Sketch#21'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#8'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#23'
+Caption = 'Leg1.HipBoltHeadB'
+PlaneOrigin = [ -0.0235, 0.111908287, 1.17422022 ]
+PlaneXAxis = [ 6.123234e-17, 1.0, 0.0 ]
+PlaneYAxis = [ -1.0, 6.123234e-17, 0.0 ]
+PlaneZAxis = [ 0.0, -0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.0062, 0.0 ], [ 0.0062, 0.0026 ], [ 0.0, 0.0026 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0026, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0026, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#24'
+Caption = 'Leg1.HipBoltHeadB'
+Profile = 'Sketch#23'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#8'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#25'
-Caption = 'Leg2.LowerStage'
-PlaneOrigin = [ -0.299021251, -0.17264, 0.54748 ]
-PlaneXAxis = [ 0.94253504, -0.0683775972, -0.327035475 ]
-PlaneYAxis = [ 0.0, -0.978833628, 0.204657588 ]
-PlaneZAxis = [ -0.334107315, -0.192896948, -0.922584993 ]
+Caption = 'Leg1.LowerStage'
+PlaneOrigin = [ 2.20788758e-17, 0.360575406, 0.545065666 ]
+PlaneXAxis = [ 1.0, -8.27302607e-18, 2.09316455e-17 ]
+PlaneYAxis = [ 0.0, -0.929995286, -0.367571447 ]
+PlaneZAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -625,9 +703,9 @@ Elevation = { Literal = 0.0 }
 Kind = 1
 KindLabel = 'Extrude'
 Label = 'Extrude#26'
-Caption = 'Leg2.LowerStage'
+Caption = 'Leg1.LowerStage'
 Profile = 'Sketch#25'
-Extent = { Literal = 0.556566608 }
+Extent = { Literal = 0.542546478 }
 Combination = 4
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
@@ -636,11 +714,11 @@ Angle = { Literal = 0.0 }
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#27'
-Caption = 'Leg2.Clamp'
-PlaneOrigin = [ -0.296908149, -0.17142, 0.553315 ]
-PlaneXAxis = [ 0.94253504, -0.0683775972, -0.327035475 ]
-PlaneYAxis = [ -0.334107315, -0.192896948, -0.922584993 ]
-PlaneZAxis = [ 0.0, 0.978833628, -0.204657588 ]
+Caption = 'Leg1.Clamp'
+PlaneOrigin = [ 2.19401118e-17, 0.358309217, 0.550799367 ]
+PlaneXAxis = [ 1.0, -8.27302607e-18, 2.09316455e-17 ]
+PlaneYAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
+PlaneZAxis = [ 0.0, 0.929995286, 0.367571447 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -670,7 +748,7 @@ Elevation = { Literal = 0.0 }
 Kind = 2
 KindLabel = 'Revolve'
 Label = 'Revolve#28'
-Caption = 'Leg2.Clamp'
+Caption = 'Leg1.Clamp'
 Profile = 'Sketch#27'
 Extent = { Literal = 0.0 }
 Combination = 4
@@ -681,11 +759,11 @@ Angle = { Literal = 6.28318531 }
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#29'
-Caption = 'Leg2.ClampLever'
-PlaneOrigin = [ -0.352101007, -0.203285611, 0.552543943 ]
-PlaneXAxis = [ -0.798982041, -0.461292497, 0.385793896 ]
-PlaneYAxis = [ -0.5, 0.866025404, 0.0 ]
-PlaneZAxis = [ -0.334107315, -0.192896948, -0.922584993 ]
+Caption = 'Leg1.ClampLever'
+PlaneOrigin = [ 2.58264965e-17, 0.421778696, 0.549367494 ]
+PlaneXAxis = [ 5.69457875e-17, 0.929995286, 0.367571447 ]
+PlaneYAxis = [ 1.0, -6.123234e-17, -3.08148791e-33 ]
+PlaneZAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -720,7 +798,7 @@ Elevation = { Literal = 0.0 }
 Kind = 1
 KindLabel = 'Extrude'
 Label = 'Extrude#30'
-Caption = 'Leg2.ClampLever'
+Caption = 'Leg1.ClampLever'
 Profile = 'Sketch#29'
 Extent = { Literal = 0.014 }
 Combination = 4
@@ -731,11 +809,11 @@ Angle = { Literal = 0.0 }
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#31'
-Caption = 'Leg2.Collar'
-PlaneOrigin = [ -0.455390798, -0.26292, 0.11569 ]
-PlaneXAxis = [ 0.94253504, -0.0683775972, -0.327035475 ]
-PlaneYAxis = [ -0.334107315, -0.192896948, -0.922584993 ]
-PlaneZAxis = [ 0.0, 0.978833628, -0.204657588 ]
+Caption = 'Leg1.Collar'
+PlaneOrigin = [ 3.2347414e-17, 0.52827336, 0.120771811 ]
+PlaneXAxis = [ 1.0, -8.27302607e-18, 2.09316455e-17 ]
+PlaneYAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
+PlaneZAxis = [ 0.0, 0.929995286, 0.367571447 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -765,7 +843,7 @@ Elevation = { Literal = 0.0 }
 Kind = 2
 KindLabel = 'Revolve'
 Label = 'Revolve#32'
-Caption = 'Leg2.Collar'
+Caption = 'Leg1.Collar'
 Profile = 'Sketch#31'
 Extent = { Literal = 0.0 }
 Combination = 4
@@ -776,15 +854,50 @@ Angle = { Literal = 6.28318531 }
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#33'
-Caption = 'Leg2.Foot'
-PlaneOrigin = [ -0.484974226, -0.28, 0.0 ]
+Caption = 'Leg1.Foot.Stub'
+PlaneOrigin = [ 3.42901104e-17, 0.56, 0.0145 ]
+PlaneXAxis = [ 1.0, 0.0, 0.0 ]
+PlaneYAxis = [ 0.0, 1.0, 0.0 ]
+PlaneZAxis = [ 0.0, 0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0062, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0, Label = 'Radius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#34'
+Caption = 'Leg1.Foot.Stub'
+Profile = 'Sketch#33'
+Extent = { Literal = 0.032 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#26'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#35'
+Caption = 'Leg1.Foot.Cup'
+PlaneOrigin = [ 3.42901104e-17, 0.56, 0.0 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.01804, 0.0 ], [ 0.0235615756, 0.00416199167 ], [ 0.0254784936, 0.00900869061 ], [ 0.021030972, 0.0346674694 ], [ 0.0194476, 0.036 ], [ 0.01804, 0.036 ], [ 0.0205519535, 0.00815475699 ], [ 0.0194476, 0.0343930183 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0066, 0.0 ], [ 0.0230433341, 0.00339037816 ], [ 0.0253718616, 0.00695278754 ], [ 0.0218253944, 0.0236242143 ], [ 0.0188910535, 0.026 ], [ 0.0066, 0.026 ], [ 0.0224375207, 0.0063285732 ], [ 0.0188910535, 0.023 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -798,22 +911,22 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01804, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0235615756, SecondValue = 0.00416199167, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0254784936, SecondValue = 0.00900869061, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.021030972, SecondValue = 0.0346674694, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0194476, SecondValue = 0.036, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.01804, SecondValue = 0.036, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0205519535, SecondValue = 0.00815475699, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.0194476, SecondValue = 0.0343930183, Label = 'P10' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0066, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0230433341, SecondValue = 0.00339037816, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0253718616, SecondValue = 0.00695278754, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0218253944, SecondValue = 0.0236242143, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0188910535, SecondValue = 0.026, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0066, SecondValue = 0.026, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0224375207, SecondValue = 0.0063285732, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.0188910535, SecondValue = 0.023, Label = 'P10' },
   ]
 
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#34'
-Caption = 'Leg2.Foot'
-Profile = 'Sketch#33'
+Label = 'Revolve#36'
+Caption = 'Leg1.Foot.Cup'
+Profile = 'Sketch#35'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -822,12 +935,12 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 5
 KindLabel = 'SpaceCurve'
-Label = 'SpaceCurve#35'
-Caption = 'Spreader2.Arm.Path'
+Label = 'SpaceCurve#37'
+Caption = 'Spreader1.Arm.Path'
 Points = [
-  [ -0.0259807621, -0.015, 0.3 ],
-  [ -0.36373067, -0.21, 0.258 ],
-  [ -0.246609394, -0.14238, 0.59416 ],
+  [ 1.8369702e-18, 0.03, 0.3 ],
+  [ 2.57175828e-17, 0.42, 0.258 ],
+  [ 1.84582377e-17, 0.301445897, 0.590935272 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -835,22 +948,21 @@ Tolerance = { Literal = 0.0002 }
 [[Steps]]
 Kind = 15
 KindLabel = 'Pipe'
-Label = 'Pipe#36'
-Caption = 'Spreader2.Arm'
-Sections = [ 'SpaceCurve#35' ]
+Label = 'Pipe#38'
+Caption = 'Spreader1.Arm'
+Sections = [ 'SpaceCurve#37' ]
 Size = { Literal = 0.0105 }
-Combination = 1
-Target = 'Pipe#20'
+Combination = 4
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#37'
-Caption = 'Spreader2.Shoe'
-PlaneOrigin = [ -0.282116436, -0.16288, 0.59416 ]
-PlaneXAxis = [ 0.94253504, -0.0683775972, -0.327035475 ]
-PlaneYAxis = [ 0.0, -0.978833628, 0.204657588 ]
-PlaneZAxis = [ -0.334107315, -0.192896948, -0.922584993 ]
+Label = 'Sketch#39'
+Caption = 'Spreader1.Shoe'
+PlaneOrigin = [ 2.09687636e-17, 0.342445897, 0.590935272 ]
+PlaneXAxis = [ 1.0, -8.27302607e-18, 2.09316455e-17 ]
+PlaneYAxis = [ 0.0, -0.929995286, -0.367571447 ]
+PlaneZAxis = [ 2.25072598e-17, 0.367571447, -0.929995286 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -870,9 +982,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#38'
-Caption = 'Spreader2.Shoe'
-Profile = 'Sketch#37'
+Label = 'Extrude#40'
+Caption = 'Spreader1.Shoe'
+Profile = 'Sketch#39'
 Extent = { Literal = 0.026 }
 Combination = 4
 AxisIdentifier = -1
@@ -881,12 +993,386 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#39'
-Caption = 'Leg3.UpperStage'
-PlaneOrigin = [ 0.0623538291, -0.036, 1.201 ]
-PlaneXAxis = [ 0.94253504, 0.0683775972, 0.327035475 ]
-PlaneYAxis = [ 0.0, -0.978833628, 0.204657588 ]
-PlaneZAxis = [ 0.334107315, -0.192896948, -0.922584993 ]
+Label = 'Sketch#41'
+Caption = 'Crown.Hinge2.EarNear'
+PlaneOrigin = [ -0.0822724134, -0.0475, 1.217 ]
+PlaneXAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
+PlaneYAxis = [ 0.805399543, 0.464997643, -0.367571447 ]
+PlaneZAxis = [ 0.5, -0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ -0.034, -0.013 ], [ 0.00065, -0.013 ], [ 0.013, -0.00065 ], [ 0.013, 0.00065 ], [ 0.00065, 0.013 ], [ -0.034, 0.013 ], [ 0.00065, -0.00065 ], [ 0.00065, 0.00065 ], [ 0.0046, 0.0 ], [ 0.00414445679, 0.0019958652 ], [ 0.00286805309, 0.00359642482 ], [ 0.0010235963, 0.0044846684 ], [ -0.0010235963, 0.0044846684 ], [ -0.00286805309, 0.00359642482 ], [ -0.00414445679, 0.0019958652 ], [ -0.0046, 5.63337528e-19 ], [ -0.00414445679, -0.0019958652 ], [ -0.00286805309, -0.00359642482 ], [ -0.0010235963, -0.0044846684 ], [ 0.0010235963, -0.0044846684 ], [ 0.00286805309, -0.00359642482 ], [ 0.00414445679, -0.0019958652 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 3, Start = 2, End = 3, Centre = 7, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 5, Start = 4, End = 5, Centre = 8, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 22, End = 9, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 9, End = 10, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 9, Start = 10, End = 11, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 10, Start = 11, End = 12, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 11, Start = 12, End = 13, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 12, Start = 13, End = 14, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 13, Start = 14, End = 15, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 14, Start = 15, End = 16, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 15, Start = 16, End = 17, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 16, Start = 17, End = 18, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 17, Start = 18, End = 19, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 18, Start = 19, End = 20, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 19, Start = 20, End = 21, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 20, Start = 21, End = 22, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.034, SecondValue = -0.013, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.013, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.013, SecondValue = -0.00065, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.013, SecondValue = 0.00065, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.013, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.034, SecondValue = 0.013, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.00065, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.00065, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0046, SecondValue = 0.0, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = 0.0019958652, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = 0.00359642482, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = 0.0044846684, Label = 'P12' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = 0.0044846684, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = 0.00359642482, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = 0.0019958652, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = -0.0046, SecondValue = 5.63337528e-19, Label = 'P16' },
+    { Kind = 1, First = 17, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = -0.0019958652, Label = 'P17' },
+    { Kind = 1, First = 18, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = -0.00359642482, Label = 'P18' },
+    { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = -0.0044846684, Label = 'P19' },
+    { Kind = 1, First = 20, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = -0.0044846684, Label = 'P20' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = -0.00359642482, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = -0.0019958652, Label = 'P22' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#42'
+Caption = 'Crown.Hinge2.EarNear'
+Profile = 'Sketch#41'
+Extent = { Literal = -0.0062 }
+Start = { Literal = -0.0112 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Revolve#2'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#43'
+Caption = 'Crown.Hinge2.EarFar'
+PlaneOrigin = [ -0.0822724134, -0.0475, 1.217 ]
+PlaneXAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
+PlaneYAxis = [ 0.805399543, 0.464997643, -0.367571447 ]
+PlaneZAxis = [ 0.5, -0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ -0.034, -0.013 ], [ 0.00065, -0.013 ], [ 0.013, -0.00065 ], [ 0.013, 0.00065 ], [ 0.00065, 0.013 ], [ -0.034, 0.013 ], [ 0.00065, -0.00065 ], [ 0.00065, 0.00065 ], [ 0.0046, 0.0 ], [ 0.00414445679, 0.0019958652 ], [ 0.00286805309, 0.00359642482 ], [ 0.0010235963, 0.0044846684 ], [ -0.0010235963, 0.0044846684 ], [ -0.00286805309, 0.00359642482 ], [ -0.00414445679, 0.0019958652 ], [ -0.0046, 5.63337528e-19 ], [ -0.00414445679, -0.0019958652 ], [ -0.00286805309, -0.00359642482 ], [ -0.0010235963, -0.0044846684 ], [ 0.0010235963, -0.0044846684 ], [ 0.00286805309, -0.00359642482 ], [ 0.00414445679, -0.0019958652 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 3, Start = 2, End = 3, Centre = 7, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 5, Start = 4, End = 5, Centre = 8, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 22, End = 9, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 9, End = 10, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 9, Start = 10, End = 11, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 10, Start = 11, End = 12, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 11, Start = 12, End = 13, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 12, Start = 13, End = 14, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 13, Start = 14, End = 15, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 14, Start = 15, End = 16, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 15, Start = 16, End = 17, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 16, Start = 17, End = 18, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 17, Start = 18, End = 19, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 18, Start = 19, End = 20, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 19, Start = 20, End = 21, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 20, Start = 21, End = 22, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.034, SecondValue = -0.013, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.013, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.013, SecondValue = -0.00065, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.013, SecondValue = 0.00065, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.013, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.034, SecondValue = 0.013, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.00065, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.00065, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0046, SecondValue = 0.0, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = 0.0019958652, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = 0.00359642482, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = 0.0044846684, Label = 'P12' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = 0.0044846684, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = 0.00359642482, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = 0.0019958652, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = -0.0046, SecondValue = 5.63337528e-19, Label = 'P16' },
+    { Kind = 1, First = 17, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = -0.0019958652, Label = 'P17' },
+    { Kind = 1, First = 18, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = -0.00359642482, Label = 'P18' },
+    { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = -0.0044846684, Label = 'P19' },
+    { Kind = 1, First = 20, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = -0.0044846684, Label = 'P20' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = -0.00359642482, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = -0.0019958652, Label = 'P22' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#44'
+Caption = 'Crown.Hinge2.EarFar'
+Profile = 'Sketch#43'
+Extent = { Literal = 0.0112 }
+Start = { Literal = 0.0062 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Revolve#2'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#45'
+Caption = 'Crown.Hinge2.Blade'
+PlaneOrigin = [ -0.0822724134, -0.0475, 1.217 ]
+PlaneXAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
+PlaneYAxis = [ 0.805399543, 0.464997643, -0.367571447 ]
+PlaneZAxis = [ 0.5, -0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ -0.013, -0.00026 ], [ -0.000301475568, -0.0119728305 ], [ 0.032, -0.00936 ], [ 0.032, 0.00936 ], [ -0.000301475568, 0.0119728305 ], [ -0.013, 0.00026 ], [ -0.00124891341, -0.00026 ], [ -0.00124891341, 0.00026 ], [ 0.0046, 0.0 ], [ 0.00414445679, 0.0019958652 ], [ 0.00286805309, 0.00359642482 ], [ 0.0010235963, 0.0044846684 ], [ -0.0010235963, 0.0044846684 ], [ -0.00286805309, 0.00359642482 ], [ -0.00414445679, 0.0019958652 ], [ -0.0046, 5.63337528e-19 ], [ -0.00414445679, -0.0019958652 ], [ -0.00286805309, -0.00359642482 ], [ -0.0010235963, -0.0044846684 ], [ 0.0010235963, -0.0044846684 ], [ 0.00286805309, -0.00359642482 ], [ 0.00414445679, -0.0019958652 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 2, Start = 1, End = 2, Centre = 7, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 6, Start = 5, End = 6, Centre = 8, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 22, End = 9, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 9, End = 10, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 9, Start = 10, End = 11, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 10, Start = 11, End = 12, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 11, Start = 12, End = 13, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 12, Start = 13, End = 14, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 13, Start = 14, End = 15, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 14, Start = 15, End = 16, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 15, Start = 16, End = 17, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 16, Start = 17, End = 18, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 17, Start = 18, End = 19, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 18, Start = 19, End = 20, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 19, Start = 20, End = 21, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 20, Start = 21, End = 22, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.013, SecondValue = -0.00026, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.000301475568, SecondValue = -0.0119728305, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.032, SecondValue = -0.00936, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.032, SecondValue = 0.00936, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = -0.000301475568, SecondValue = 0.0119728305, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.013, SecondValue = 0.00026, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.00124891341, SecondValue = -0.00026, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.00124891341, SecondValue = 0.00026, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0046, SecondValue = 0.0, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = 0.0019958652, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = 0.00359642482, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = 0.0044846684, Label = 'P12' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = 0.0044846684, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = 0.00359642482, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = 0.0019958652, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = -0.0046, SecondValue = 5.63337528e-19, Label = 'P16' },
+    { Kind = 1, First = 17, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = -0.0019958652, Label = 'P17' },
+    { Kind = 1, First = 18, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = -0.00359642482, Label = 'P18' },
+    { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = -0.0044846684, Label = 'P19' },
+    { Kind = 1, First = 20, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = -0.0044846684, Label = 'P20' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = -0.00359642482, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = -0.0019958652, Label = 'P22' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#46'
+Caption = 'Crown.Hinge2.Blade'
+Profile = 'Sketch#45'
+Extent = { Literal = 0.0058 }
+Start = { Literal = -0.0058 }
+Combination = 4
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#47'
+Caption = 'Crown.Hinge2.Pin'
+PlaneOrigin = [ -0.0889724134, -0.0358952596, 1.217 ]
+PlaneXAxis = [ 0.866025404, 0.5, 0.0 ]
+PlaneYAxis = [ -0.0, 0.0, 1.0 ]
+PlaneZAxis = [ 0.5, -0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0042, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0042, SecondValue = 0.0, Label = 'Radius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#48'
+Caption = 'Crown.Hinge2.Pin'
+Profile = 'Sketch#47'
+Extent = { Literal = 0.0268 }
+Combination = 4
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#49'
+Caption = 'Crown.Hinge2.PinHeadA'
+PlaneOrigin = [ -0.0889724134, -0.0358952596, 1.217 ]
+PlaneXAxis = [ 0.866025404, 0.5, 0.0 ]
+PlaneYAxis = [ -0.5, 0.866025404, -0.0 ]
+PlaneZAxis = [ -0.0, 0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00798, 0.0 ], [ 0.00798, 0.0022 ], [ 0.0, 0.0022 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0022, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0022, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#50'
+Caption = 'Crown.Hinge2.PinHeadA'
+Profile = 'Sketch#49'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#48'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#51'
+Caption = 'Crown.Hinge2.PinHeadB'
+PlaneOrigin = [ -0.0755724134, -0.0591047404, 1.217 ]
+PlaneXAxis = [ 0.866025404, 0.5, 0.0 ]
+PlaneYAxis = [ 0.5, -0.866025404, 0.0 ]
+PlaneZAxis = [ 0.0, 0.0, -1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00798, 0.0 ], [ 0.00798, 0.0022 ], [ 0.0, 0.0022 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0022, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0022, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#52'
+Caption = 'Crown.Hinge2.PinHeadB'
+Profile = 'Sketch#51'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#48'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#53'
+Caption = 'Leg2.Spigot'
+PlaneOrigin = [ -0.0873656327, -0.0504405716, 1.20212008 ]
+PlaneXAxis = [ 0.947981236, -0.0617141045, -0.312286641 ]
+PlaneYAxis = [ 0.0, -0.981027103, 0.193870634 ]
+PlaneZAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0164, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0164, SecondValue = 0.0, Label = 'Radius', Parameter = 'Tripod.LegRadius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#54'
+Caption = 'Leg2.Spigot'
+Profile = 'Sketch#53'
+Extent = { Literal = 0.056 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#46'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#55'
+Caption = 'Leg2.UpperStage'
+PlaneOrigin = [ -0.0886389376, -0.0511757145, 1.19840009 ]
+PlaneXAxis = [ 0.947981236, -0.0617141045, -0.312286641 ]
+PlaneYAxis = [ 0.0, -0.981027103, 0.193870634 ]
+PlaneZAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -906,23 +1392,143 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#40'
-Caption = 'Leg3.UpperStage'
-Profile = 'Sketch#39'
-Extent = { Literal = 0.758954465 }
-Combination = 4
+Label = 'Extrude#56'
+Caption = 'Leg2.UpperStage'
+Profile = 'Sketch#55'
+Extent = { Literal = 0.739836106 }
+Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
+Target = 'Extrude#46'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#41'
-Caption = 'Leg3.LowerStage'
-PlaneOrigin = [ 0.299021251, -0.17264, 0.54748 ]
-PlaneXAxis = [ 0.94253504, 0.0683775972, 0.327035475 ]
-PlaneYAxis = [ 0.0, -0.978833628, 0.204657588 ]
-PlaneZAxis = [ 0.334107315, -0.192896948, -0.922584993 ]
+Label = 'Sketch#57'
+Caption = 'Leg2.HipBolt'
+PlaneOrigin = [ -0.109915419, -0.0334374828, 1.17422022 ]
+PlaneXAxis = [ 0.866025404, 0.5, 0.0 ]
+PlaneYAxis = [ -0.0, 0.0, 1.0 ]
+PlaneZAxis = [ 0.5, -0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0032, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0032, SecondValue = 0.0, Label = 'Radius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#58'
+Caption = 'Leg2.HipBolt'
+Profile = 'Sketch#57'
+Extent = { Literal = 0.052 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#46'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#59'
+Caption = 'Leg2.HipBoltHeadA'
+PlaneOrigin = [ -0.108665419, -0.0356025463, 1.17422022 ]
+PlaneXAxis = [ 0.866025404, 0.5, 0.0 ]
+PlaneYAxis = [ -0.5, 0.866025404, 0.0 ]
+PlaneZAxis = [ 0.0, -0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.0062, 0.0 ], [ 0.0062, 0.0026 ], [ 0.0, 0.0026 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0026, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0026, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#60'
+Caption = 'Leg2.HipBoltHeadA'
+Profile = 'Sketch#59'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#46'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#61'
+Caption = 'Leg2.HipBoltHeadB'
+PlaneOrigin = [ -0.0851654191, -0.0763057403, 1.17422022 ]
+PlaneXAxis = [ 0.866025404, 0.5, 0.0 ]
+PlaneYAxis = [ 0.5, -0.866025404, 0.0 ]
+PlaneZAxis = [ 0.0, 0.0, -1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.0062, 0.0 ], [ 0.0062, 0.0026 ], [ 0.0, 0.0026 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0026, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0026, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#62'
+Caption = 'Leg2.HipBoltHeadB'
+Profile = 'Sketch#61'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#46'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#63'
+Caption = 'Leg2.LowerStage'
+PlaneOrigin = [ -0.312267462, -0.180287703, 0.545065666 ]
+PlaneXAxis = [ 0.947981236, -0.0617141045, -0.312286641 ]
+PlaneYAxis = [ 0.0, -0.981027103, 0.193870634 ]
+PlaneZAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -940,10 +1546,10 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#42'
-Caption = 'Leg3.LowerStage'
-Profile = 'Sketch#41'
-Extent = { Literal = 0.556566608 }
+Label = 'Extrude#64'
+Caption = 'Leg2.LowerStage'
+Profile = 'Sketch#63'
+Extent = { Literal = 0.542546478 }
 Combination = 4
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
@@ -951,12 +1557,12 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#43'
-Caption = 'Leg3.Clamp'
-PlaneOrigin = [ 0.296908149, -0.17142, 0.553315 ]
-PlaneXAxis = [ 0.94253504, 0.0683775972, 0.327035475 ]
-PlaneYAxis = [ 0.334107315, -0.192896948, -0.922584993 ]
-PlaneZAxis = [ 0.0, 0.978833628, -0.204657588 ]
+Label = 'Sketch#65'
+Caption = 'Leg2.Clamp'
+PlaneOrigin = [ -0.310304885, -0.179154609, 0.550799367 ]
+PlaneXAxis = [ 0.947981236, -0.0617141045, -0.312286641 ]
+PlaneYAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
+PlaneZAxis = [ 0.0, 0.981027103, -0.193870634 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -985,9 +1591,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#44'
-Caption = 'Leg3.Clamp'
-Profile = 'Sketch#43'
+Label = 'Revolve#66'
+Caption = 'Leg2.Clamp'
+Profile = 'Sketch#65'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -996,12 +1602,12 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#45'
-Caption = 'Leg3.ClampLever'
-PlaneOrigin = [ 0.352101007, -0.203285611, 0.552543943 ]
-PlaneXAxis = [ 0.798982041, -0.461292497, 0.385793896 ]
-PlaneYAxis = [ -0.5, -0.866025404, -5.55111512e-17 ]
-PlaneZAxis = [ 0.334107315, -0.192896948, -0.922584993 ]
+Label = 'Sketch#67'
+Caption = 'Leg2.ClampLever'
+PlaneOrigin = [ -0.365271065, -0.210889348, 0.549367494 ]
+PlaneXAxis = [ -0.805399543, -0.464997643, 0.367571447 ]
+PlaneYAxis = [ -0.5, 0.866025404, 5.55111512e-17 ]
+PlaneZAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -1035,9 +1641,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#46'
-Caption = 'Leg3.ClampLever'
-Profile = 'Sketch#45'
+Label = 'Extrude#68'
+Caption = 'Leg2.ClampLever'
+Profile = 'Sketch#67'
 Extent = { Literal = 0.014 }
 Combination = 4
 AxisIdentifier = -1
@@ -1046,12 +1652,12 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#47'
-Caption = 'Leg3.Collar'
-PlaneOrigin = [ 0.455390798, -0.26292, 0.11569 ]
-PlaneXAxis = [ 0.94253504, 0.0683775972, 0.327035475 ]
-PlaneYAxis = [ 0.334107315, -0.192896948, -0.922584993 ]
-PlaneZAxis = [ 0.0, 0.978833628, -0.204657588 ]
+Label = 'Sketch#69'
+Caption = 'Leg2.Collar'
+PlaneOrigin = [ -0.45749815, -0.26413668, 0.120771811 ]
+PlaneXAxis = [ 0.947981236, -0.0617141045, -0.312286641 ]
+PlaneYAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
+PlaneZAxis = [ 0.0, 0.981027103, -0.193870634 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -1080,9 +1686,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#48'
-Caption = 'Leg3.Collar'
-Profile = 'Sketch#47'
+Label = 'Revolve#70'
+Caption = 'Leg2.Collar'
+Profile = 'Sketch#69'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -1091,16 +1697,51 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#49'
-Caption = 'Leg3.Foot'
-PlaneOrigin = [ 0.484974226, -0.28, 0.0 ]
+Label = 'Sketch#71'
+Caption = 'Leg2.Foot.Stub'
+PlaneOrigin = [ -0.484974226, -0.28, 0.0145 ]
+PlaneXAxis = [ 1.0, 0.0, 0.0 ]
+PlaneYAxis = [ 0.0, 1.0, 0.0 ]
+PlaneZAxis = [ 0.0, 0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0062, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0, Label = 'Radius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#72'
+Caption = 'Leg2.Foot.Stub'
+Profile = 'Sketch#71'
+Extent = { Literal = 0.032 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#64'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#73'
+Caption = 'Leg2.Foot.Cup'
+PlaneOrigin = [ -0.484974226, -0.28, 0.0 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.01804, 0.0 ], [ 0.0235615756, 0.00416199167 ], [ 0.0254784936, 0.00900869061 ], [ 0.021030972, 0.0346674694 ], [ 0.0194476, 0.036 ], [ 0.01804, 0.036 ], [ 0.0205519535, 0.00815475699 ], [ 0.0194476, 0.0343930183 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0066, 0.0 ], [ 0.0230433341, 0.00339037816 ], [ 0.0253718616, 0.00695278754 ], [ 0.0218253944, 0.0236242143 ], [ 0.0188910535, 0.026 ], [ 0.0066, 0.026 ], [ 0.0224375207, 0.0063285732 ], [ 0.0188910535, 0.023 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -1114,22 +1755,22 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01804, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0235615756, SecondValue = 0.00416199167, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0254784936, SecondValue = 0.00900869061, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.021030972, SecondValue = 0.0346674694, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0194476, SecondValue = 0.036, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.01804, SecondValue = 0.036, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0205519535, SecondValue = 0.00815475699, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.0194476, SecondValue = 0.0343930183, Label = 'P10' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0066, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0230433341, SecondValue = 0.00339037816, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0253718616, SecondValue = 0.00695278754, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0218253944, SecondValue = 0.0236242143, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0188910535, SecondValue = 0.026, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0066, SecondValue = 0.026, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0224375207, SecondValue = 0.0063285732, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.0188910535, SecondValue = 0.023, Label = 'P10' },
   ]
 
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#50'
-Caption = 'Leg3.Foot'
-Profile = 'Sketch#49'
+Label = 'Revolve#74'
+Caption = 'Leg2.Foot.Cup'
+Profile = 'Sketch#73'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -1138,12 +1779,12 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 5
 KindLabel = 'SpaceCurve'
-Label = 'SpaceCurve#51'
-Caption = 'Spreader3.Arm.Path'
+Label = 'SpaceCurve#75'
+Caption = 'Spreader2.Arm.Path'
 Points = [
-  [ 0.0259807621, -0.015, 0.3 ],
-  [ 0.36373067, -0.21, 0.258 ],
-  [ 0.246609394, -0.14238, 0.59416 ],
+  [ -0.0259807621, -0.015, 0.3 ],
+  [ -0.36373067, -0.21, 0.258 ],
+  [ -0.261059805, -0.150722949, 0.590935272 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -1151,22 +1792,22 @@ Tolerance = { Literal = 0.0002 }
 [[Steps]]
 Kind = 15
 KindLabel = 'Pipe'
-Label = 'Pipe#52'
-Caption = 'Spreader3.Arm'
-Sections = [ 'SpaceCurve#51' ]
+Label = 'Pipe#76'
+Caption = 'Spreader2.Arm'
+Sections = [ 'SpaceCurve#75' ]
 Size = { Literal = 0.0105 }
 Combination = 1
-Target = 'Pipe#20'
+Target = 'Pipe#38'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#53'
-Caption = 'Spreader3.Shoe'
-PlaneOrigin = [ 0.282116436, -0.16288, 0.59416 ]
-PlaneXAxis = [ 0.94253504, 0.0683775972, 0.327035475 ]
-PlaneYAxis = [ 0.0, -0.978833628, 0.204657588 ]
-PlaneZAxis = [ 0.334107315, -0.192896948, -0.922584993 ]
+Label = 'Sketch#77'
+Caption = 'Spreader2.Shoe'
+PlaneOrigin = [ -0.296566847, -0.171222949, 0.590935272 ]
+PlaneXAxis = [ 0.947981236, -0.0617141045, -0.312286641 ]
+PlaneYAxis = [ 0.0, -0.981027103, 0.193870634 ]
+PlaneZAxis = [ -0.318326211, -0.183785724, -0.929995286 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -1186,9 +1827,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#54'
-Caption = 'Spreader3.Shoe'
-Profile = 'Sketch#53'
+Label = 'Extrude#78'
+Caption = 'Spreader2.Shoe'
+Profile = 'Sketch#77'
 Extent = { Literal = 0.026 }
 Combination = 4
 AxisIdentifier = -1
@@ -1197,7 +1838,852 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#55'
+Label = 'Sketch#79'
+Caption = 'Crown.Hinge3.EarNear'
+PlaneOrigin = [ 0.0822724134, -0.0475, 1.217 ]
+PlaneXAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+PlaneYAxis = [ -0.805399543, 0.464997643, -0.367571447 ]
+PlaneZAxis = [ 0.5, 0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ -0.034, -0.013 ], [ 0.00065, -0.013 ], [ 0.013, -0.00065 ], [ 0.013, 0.00065 ], [ 0.00065, 0.013 ], [ -0.034, 0.013 ], [ 0.00065, -0.00065 ], [ 0.00065, 0.00065 ], [ 0.0046, 0.0 ], [ 0.00414445679, 0.0019958652 ], [ 0.00286805309, 0.00359642482 ], [ 0.0010235963, 0.0044846684 ], [ -0.0010235963, 0.0044846684 ], [ -0.00286805309, 0.00359642482 ], [ -0.00414445679, 0.0019958652 ], [ -0.0046, 5.63337528e-19 ], [ -0.00414445679, -0.0019958652 ], [ -0.00286805309, -0.00359642482 ], [ -0.0010235963, -0.0044846684 ], [ 0.0010235963, -0.0044846684 ], [ 0.00286805309, -0.00359642482 ], [ 0.00414445679, -0.0019958652 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 3, Start = 2, End = 3, Centre = 7, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 5, Start = 4, End = 5, Centre = 8, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 22, End = 9, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 9, End = 10, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 9, Start = 10, End = 11, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 10, Start = 11, End = 12, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 11, Start = 12, End = 13, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 12, Start = 13, End = 14, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 13, Start = 14, End = 15, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 14, Start = 15, End = 16, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 15, Start = 16, End = 17, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 16, Start = 17, End = 18, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 17, Start = 18, End = 19, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 18, Start = 19, End = 20, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 19, Start = 20, End = 21, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 20, Start = 21, End = 22, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.034, SecondValue = -0.013, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.013, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.013, SecondValue = -0.00065, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.013, SecondValue = 0.00065, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.013, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.034, SecondValue = 0.013, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.00065, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.00065, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0046, SecondValue = 0.0, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = 0.0019958652, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = 0.00359642482, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = 0.0044846684, Label = 'P12' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = 0.0044846684, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = 0.00359642482, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = 0.0019958652, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = -0.0046, SecondValue = 5.63337528e-19, Label = 'P16' },
+    { Kind = 1, First = 17, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = -0.0019958652, Label = 'P17' },
+    { Kind = 1, First = 18, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = -0.00359642482, Label = 'P18' },
+    { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = -0.0044846684, Label = 'P19' },
+    { Kind = 1, First = 20, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = -0.0044846684, Label = 'P20' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = -0.00359642482, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = -0.0019958652, Label = 'P22' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#80'
+Caption = 'Crown.Hinge3.EarNear'
+Profile = 'Sketch#79'
+Extent = { Literal = -0.0062 }
+Start = { Literal = -0.0112 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Revolve#2'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#81'
+Caption = 'Crown.Hinge3.EarFar'
+PlaneOrigin = [ 0.0822724134, -0.0475, 1.217 ]
+PlaneXAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+PlaneYAxis = [ -0.805399543, 0.464997643, -0.367571447 ]
+PlaneZAxis = [ 0.5, 0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ -0.034, -0.013 ], [ 0.00065, -0.013 ], [ 0.013, -0.00065 ], [ 0.013, 0.00065 ], [ 0.00065, 0.013 ], [ -0.034, 0.013 ], [ 0.00065, -0.00065 ], [ 0.00065, 0.00065 ], [ 0.0046, 0.0 ], [ 0.00414445679, 0.0019958652 ], [ 0.00286805309, 0.00359642482 ], [ 0.0010235963, 0.0044846684 ], [ -0.0010235963, 0.0044846684 ], [ -0.00286805309, 0.00359642482 ], [ -0.00414445679, 0.0019958652 ], [ -0.0046, 5.63337528e-19 ], [ -0.00414445679, -0.0019958652 ], [ -0.00286805309, -0.00359642482 ], [ -0.0010235963, -0.0044846684 ], [ 0.0010235963, -0.0044846684 ], [ 0.00286805309, -0.00359642482 ], [ 0.00414445679, -0.0019958652 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 3, Start = 2, End = 3, Centre = 7, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 5, Start = 4, End = 5, Centre = 8, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 22, End = 9, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 9, End = 10, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 9, Start = 10, End = 11, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 10, Start = 11, End = 12, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 11, Start = 12, End = 13, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 12, Start = 13, End = 14, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 13, Start = 14, End = 15, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 14, Start = 15, End = 16, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 15, Start = 16, End = 17, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 16, Start = 17, End = 18, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 17, Start = 18, End = 19, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 18, Start = 19, End = 20, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 19, Start = 20, End = 21, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 20, Start = 21, End = 22, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.034, SecondValue = -0.013, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.013, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.013, SecondValue = -0.00065, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.013, SecondValue = 0.00065, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.013, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.034, SecondValue = 0.013, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00065, SecondValue = -0.00065, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00065, SecondValue = 0.00065, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0046, SecondValue = 0.0, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = 0.0019958652, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = 0.00359642482, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = 0.0044846684, Label = 'P12' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = 0.0044846684, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = 0.00359642482, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = 0.0019958652, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = -0.0046, SecondValue = 5.63337528e-19, Label = 'P16' },
+    { Kind = 1, First = 17, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = -0.0019958652, Label = 'P17' },
+    { Kind = 1, First = 18, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = -0.00359642482, Label = 'P18' },
+    { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = -0.0044846684, Label = 'P19' },
+    { Kind = 1, First = 20, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = -0.0044846684, Label = 'P20' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = -0.00359642482, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = -0.0019958652, Label = 'P22' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#82'
+Caption = 'Crown.Hinge3.EarFar'
+Profile = 'Sketch#81'
+Extent = { Literal = 0.0112 }
+Start = { Literal = 0.0062 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Revolve#2'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#83'
+Caption = 'Crown.Hinge3.Blade'
+PlaneOrigin = [ 0.0822724134, -0.0475, 1.217 ]
+PlaneXAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+PlaneYAxis = [ -0.805399543, 0.464997643, -0.367571447 ]
+PlaneZAxis = [ 0.5, 0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ -0.013, -0.00026 ], [ -0.000301475568, -0.0119728305 ], [ 0.032, -0.00936 ], [ 0.032, 0.00936 ], [ -0.000301475568, 0.0119728305 ], [ -0.013, 0.00026 ], [ -0.00124891341, -0.00026 ], [ -0.00124891341, 0.00026 ], [ 0.0046, 0.0 ], [ 0.00414445679, 0.0019958652 ], [ 0.00286805309, 0.00359642482 ], [ 0.0010235963, 0.0044846684 ], [ -0.0010235963, 0.0044846684 ], [ -0.00286805309, 0.00359642482 ], [ -0.00414445679, 0.0019958652 ], [ -0.0046, 5.63337528e-19 ], [ -0.00414445679, -0.0019958652 ], [ -0.00286805309, -0.00359642482 ], [ -0.0010235963, -0.0044846684 ], [ 0.0010235963, -0.0044846684 ], [ 0.00286805309, -0.00359642482 ], [ 0.00414445679, -0.0019958652 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 2, Start = 1, End = 2, Centre = 7, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 6, Start = 5, End = 6, Centre = 8, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 22, End = 9, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 9, End = 10, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 9, Start = 10, End = 11, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 10, Start = 11, End = 12, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 11, Start = 12, End = 13, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 12, Start = 13, End = 14, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 13, Start = 14, End = 15, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 14, Start = 15, End = 16, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 15, Start = 16, End = 17, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 16, Start = 17, End = 18, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 17, Start = 18, End = 19, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 18, Start = 19, End = 20, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 19, Start = 20, End = 21, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 20, Start = 21, End = 22, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.013, SecondValue = -0.00026, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.000301475568, SecondValue = -0.0119728305, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.032, SecondValue = -0.00936, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.032, SecondValue = 0.00936, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = -0.000301475568, SecondValue = 0.0119728305, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.013, SecondValue = 0.00026, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.00124891341, SecondValue = -0.00026, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.00124891341, SecondValue = 0.00026, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0046, SecondValue = 0.0, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = 0.0019958652, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = 0.00359642482, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = 0.0044846684, Label = 'P12' },
+    { Kind = 1, First = 13, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = 0.0044846684, Label = 'P13' },
+    { Kind = 1, First = 14, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = 0.00359642482, Label = 'P14' },
+    { Kind = 1, First = 15, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = 0.0019958652, Label = 'P15' },
+    { Kind = 1, First = 16, Second = -1, Third = -1, Value = -0.0046, SecondValue = 5.63337528e-19, Label = 'P16' },
+    { Kind = 1, First = 17, Second = -1, Third = -1, Value = -0.00414445679, SecondValue = -0.0019958652, Label = 'P17' },
+    { Kind = 1, First = 18, Second = -1, Third = -1, Value = -0.00286805309, SecondValue = -0.00359642482, Label = 'P18' },
+    { Kind = 1, First = 19, Second = -1, Third = -1, Value = -0.0010235963, SecondValue = -0.0044846684, Label = 'P19' },
+    { Kind = 1, First = 20, Second = -1, Third = -1, Value = 0.0010235963, SecondValue = -0.0044846684, Label = 'P20' },
+    { Kind = 1, First = 21, Second = -1, Third = -1, Value = 0.00286805309, SecondValue = -0.00359642482, Label = 'P21' },
+    { Kind = 1, First = 22, Second = -1, Third = -1, Value = 0.00414445679, SecondValue = -0.0019958652, Label = 'P22' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#84'
+Caption = 'Crown.Hinge3.Blade'
+Profile = 'Sketch#83'
+Extent = { Literal = 0.0058 }
+Start = { Literal = -0.0058 }
+Combination = 4
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#85'
+Caption = 'Crown.Hinge3.Pin'
+PlaneOrigin = [ 0.0755724134, -0.0591047404, 1.217 ]
+PlaneXAxis = [ 0.866025404, -0.5, 0.0 ]
+PlaneYAxis = [ 0.0, 0.0, -1.0 ]
+PlaneZAxis = [ 0.5, 0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0042, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0042, SecondValue = 0.0, Label = 'Radius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#86'
+Caption = 'Crown.Hinge3.Pin'
+Profile = 'Sketch#85'
+Extent = { Literal = 0.0268 }
+Combination = 4
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#87'
+Caption = 'Crown.Hinge3.PinHeadA'
+PlaneOrigin = [ 0.0755724134, -0.0591047404, 1.217 ]
+PlaneXAxis = [ 0.866025404, -0.5, 0.0 ]
+PlaneYAxis = [ -0.5, -0.866025404, -0.0 ]
+PlaneZAxis = [ 0.0, 0.0, -1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00798, 0.0 ], [ 0.00798, 0.0022 ], [ 0.0, 0.0022 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0022, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0022, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#88'
+Caption = 'Crown.Hinge3.PinHeadA'
+Profile = 'Sketch#87'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#86'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#89'
+Caption = 'Crown.Hinge3.PinHeadB'
+PlaneOrigin = [ 0.0889724134, -0.0358952596, 1.217 ]
+PlaneXAxis = [ 0.866025404, -0.5, 0.0 ]
+PlaneYAxis = [ 0.5, 0.866025404, 0.0 ]
+PlaneZAxis = [ -0.0, 0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00798, 0.0 ], [ 0.00798, 0.0022 ], [ 0.0, 0.0022 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00798, SecondValue = 0.0022, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0022, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#90'
+Caption = 'Crown.Hinge3.PinHeadB'
+Profile = 'Sketch#89'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#86'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#91'
+Caption = 'Leg3.Spigot'
+PlaneOrigin = [ 0.0873656327, -0.0504405716, 1.20212008 ]
+PlaneXAxis = [ 0.947981236, 0.0617141045, 0.312286641 ]
+PlaneYAxis = [ 6.9388939e-18, -0.981027103, 0.193870634 ]
+PlaneZAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0164, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0164, SecondValue = 0.0, Label = 'Radius', Parameter = 'Tripod.LegRadius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#92'
+Caption = 'Leg3.Spigot'
+Profile = 'Sketch#91'
+Extent = { Literal = 0.056 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#84'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#93'
+Caption = 'Leg3.UpperStage'
+PlaneOrigin = [ 0.0886389376, -0.0511757145, 1.19840009 ]
+PlaneXAxis = [ 0.947981236, 0.0617141045, 0.312286641 ]
+PlaneYAxis = [ 6.9388939e-18, -0.981027103, 0.193870634 ]
+PlaneZAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0205, Construction = false },
+    { Kind = 1, Identifier = 2, Start = -1, End = -1, Centre = 1, Radius = 0.01722, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0205, SecondValue = 0.0, Label = 'Radius', Parameter = 'Tripod.LegRadius' },
+    { Kind = 12, First = 1, Second = -1, Third = -1, Value = 0.01722, SecondValue = 0.0, Label = 'Bore', Parameter = 'Tripod.LegRadius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#94'
+Caption = 'Leg3.UpperStage'
+Profile = 'Sketch#93'
+Extent = { Literal = 0.739836106 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#84'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#95'
+Caption = 'Leg3.HipBolt'
+PlaneOrigin = [ 0.0839154191, -0.0784708038, 1.17422022 ]
+PlaneXAxis = [ 0.866025404, -0.5, 0.0 ]
+PlaneYAxis = [ 0.0, 0.0, -1.0 ]
+PlaneZAxis = [ 0.5, 0.866025404, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0032, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0032, SecondValue = 0.0, Label = 'Radius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#96'
+Caption = 'Leg3.HipBolt'
+Profile = 'Sketch#95'
+Extent = { Literal = 0.052 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#84'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#97'
+Caption = 'Leg3.HipBoltHeadA'
+PlaneOrigin = [ 0.0851654191, -0.0763057403, 1.17422022 ]
+PlaneXAxis = [ 0.866025404, -0.5, 0.0 ]
+PlaneYAxis = [ -0.5, -0.866025404, 0.0 ]
+PlaneZAxis = [ 0.0, -0.0, -1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.0062, 0.0 ], [ 0.0062, 0.0026 ], [ 0.0, 0.0026 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0026, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0026, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#98'
+Caption = 'Leg3.HipBoltHeadA'
+Profile = 'Sketch#97'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#84'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#99'
+Caption = 'Leg3.HipBoltHeadB'
+PlaneOrigin = [ 0.108665419, -0.0356025463, 1.17422022 ]
+PlaneXAxis = [ 0.866025404, -0.5, 0.0 ]
+PlaneYAxis = [ 0.5, 0.866025404, 0.0 ]
+PlaneZAxis = [ -0.0, 0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.0062, 0.0 ], [ 0.0062, 0.0026 ], [ 0.0, 0.0026 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 6, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0026, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0026, Label = 'P6' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#100'
+Caption = 'Leg3.HipBoltHeadB'
+Profile = 'Sketch#99'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Extrude#84'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#101'
+Caption = 'Leg3.LowerStage'
+PlaneOrigin = [ 0.312267462, -0.180287703, 0.545065666 ]
+PlaneXAxis = [ 0.947981236, 0.0617141045, 0.312286641 ]
+PlaneYAxis = [ 6.9388939e-18, -0.981027103, 0.193870634 ]
+PlaneZAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0164, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0164, SecondValue = 0.0, Label = 'Radius', Parameter = 'Tripod.LegRadius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#102'
+Caption = 'Leg3.LowerStage'
+Profile = 'Sketch#101'
+Extent = { Literal = 0.542546478 }
+Combination = 4
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#103'
+Caption = 'Leg3.Clamp'
+PlaneOrigin = [ 0.310304885, -0.179154609, 0.550799367 ]
+PlaneXAxis = [ 0.947981236, 0.0617141045, 0.312286641 ]
+PlaneYAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+PlaneZAxis = [ -6.9388939e-18, 0.981027103, -0.193870634 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.021, 0.0 ], [ 0.0285, 0.0 ], [ 0.03, 0.0015 ], [ 0.03, 0.0425 ], [ 0.0285, 0.044 ], [ 0.021, 0.044 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 7, End = 8, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.021, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0285, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.03, SecondValue = 0.0015, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.03, SecondValue = 0.0425, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0285, SecondValue = 0.044, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.021, SecondValue = 0.044, Label = 'P8' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#104'
+Caption = 'Leg3.Clamp'
+Profile = 'Sketch#103'
+Extent = { Literal = 0.0 }
+Combination = 4
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#105'
+Caption = 'Leg3.ClampLever'
+PlaneOrigin = [ 0.365271065, -0.210889348, 0.549367494 ]
+PlaneXAxis = [ 0.805399543, -0.464997643, 0.367571447 ]
+PlaneYAxis = [ -0.5, -0.866025404, -5.55111512e-17 ]
+PlaneZAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ -0.028, -0.003 ], [ -0.023, -0.008 ], [ 0.023, -0.008 ], [ 0.028, -0.003 ], [ 0.028, 0.003 ], [ 0.023, 0.008 ], [ -0.023, 0.008 ], [ -0.028, 0.003 ], [ -0.023, -0.003 ], [ 0.023, -0.003 ], [ 0.023, 0.003 ], [ -0.023, 0.003 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 8, End = 1, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 2, Start = 1, End = 2, Centre = 9, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 4, Start = 3, End = 4, Centre = 10, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 6, Start = 5, End = 6, Centre = 11, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 8, Start = 7, End = 8, Centre = 12, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.028, SecondValue = -0.003, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.023, SecondValue = -0.008, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.023, SecondValue = -0.008, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.028, SecondValue = -0.003, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.028, SecondValue = 0.003, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.023, SecondValue = 0.008, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.023, SecondValue = 0.008, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.028, SecondValue = 0.003, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = -0.023, SecondValue = -0.003, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.023, SecondValue = -0.003, Label = 'P10' },
+    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.023, SecondValue = 0.003, Label = 'P11' },
+    { Kind = 1, First = 12, Second = -1, Third = -1, Value = -0.023, SecondValue = 0.003, Label = 'P12' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#106'
+Caption = 'Leg3.ClampLever'
+Profile = 'Sketch#105'
+Extent = { Literal = 0.014 }
+Combination = 4
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#107'
+Caption = 'Leg3.Collar'
+PlaneOrigin = [ 0.45749815, -0.26413668, 0.120771811 ]
+PlaneXAxis = [ 0.947981236, 0.0617141045, 0.312286641 ]
+PlaneYAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+PlaneZAxis = [ -6.9388939e-18, 0.981027103, -0.193870634 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0164, 0.0 ], [ 0.01941, 0.0 ], [ 0.02091, 0.0015 ], [ 0.02091, 0.0185 ], [ 0.01941, 0.02 ], [ 0.0164, 0.02 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 7, End = 8, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0164, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01941, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.02091, SecondValue = 0.0015, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.02091, SecondValue = 0.0185, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.01941, SecondValue = 0.02, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0164, SecondValue = 0.02, Label = 'P8' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#108'
+Caption = 'Leg3.Collar'
+Profile = 'Sketch#107'
+Extent = { Literal = 0.0 }
+Combination = 4
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#109'
+Caption = 'Leg3.Foot.Stub'
+PlaneOrigin = [ 0.484974226, -0.28, 0.0145 ]
+PlaneXAxis = [ 1.0, 0.0, 0.0 ]
+PlaneYAxis = [ 0.0, 1.0, 0.0 ]
+PlaneZAxis = [ 0.0, 0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.0062, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.0062, SecondValue = 0.0, Label = 'Radius' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#110'
+Caption = 'Leg3.Foot.Stub'
+Profile = 'Sketch#109'
+Extent = { Literal = 0.032 }
+Combination = 1
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+Target = 'Extrude#102'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#111'
+Caption = 'Leg3.Foot.Cup'
+PlaneOrigin = [ 0.484974226, -0.28, 0.0 ]
+PlaneXAxis = [ 1.0, 0.0, 0.0 ]
+PlaneYAxis = [ 0.0, 0.0, 1.0 ]
+PlaneZAxis = [ 0.0, -1.0, 0.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0066, 0.0 ], [ 0.0230433341, 0.00339037816 ], [ 0.0253718616, 0.00695278754 ], [ 0.0218253944, 0.0236242143 ], [ 0.0188910535, 0.026 ], [ 0.0066, 0.026 ], [ 0.0224375207, 0.0063285732 ], [ 0.0188910535, 0.023 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 4, Start = 4, End = 5, Centre = 9, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 2, Identifier = 6, Start = 6, End = 7, Centre = 10, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 7, End = 8, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0066, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0230433341, SecondValue = 0.00339037816, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0253718616, SecondValue = 0.00695278754, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0218253944, SecondValue = 0.0236242143, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0188910535, SecondValue = 0.026, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0066, SecondValue = 0.026, Label = 'P8' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0224375207, SecondValue = 0.0063285732, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.0188910535, SecondValue = 0.023, Label = 'P10' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#112'
+Caption = 'Leg3.Foot.Cup'
+Profile = 'Sketch#111'
+Extent = { Literal = 0.0 }
+Combination = 4
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+
+[[Steps]]
+Kind = 5
+KindLabel = 'SpaceCurve'
+Label = 'SpaceCurve#113'
+Caption = 'Spreader3.Arm.Path'
+Points = [
+  [ 0.0259807621, -0.015, 0.3 ],
+  [ 0.36373067, -0.21, 0.258 ],
+  [ 0.261059805, -0.150722949, 0.590935272 ],
+]
+Closed = false
+Tolerance = { Literal = 0.0002 }
+
+[[Steps]]
+Kind = 15
+KindLabel = 'Pipe'
+Label = 'Pipe#114'
+Caption = 'Spreader3.Arm'
+Sections = [ 'SpaceCurve#113' ]
+Size = { Literal = 0.0105 }
+Combination = 1
+Target = 'Pipe#38'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#115'
+Caption = 'Spreader3.Shoe'
+PlaneOrigin = [ 0.296566847, -0.171222949, 0.590935272 ]
+PlaneXAxis = [ 0.947981236, 0.0617141045, 0.312286641 ]
+PlaneYAxis = [ 6.9388939e-18, -0.981027103, 0.193870634 ]
+PlaneZAxis = [ 0.318326211, -0.183785724, -0.929995286 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ] ]
+  Curves = [
+    { Kind = 1, Identifier = 1, Start = -1, End = -1, Centre = 1, Radius = 0.03, Construction = false },
+    { Kind = 1, Identifier = 2, Start = -1, End = -1, Centre = 1, Radius = 0.021, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 5, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'X' },
+    { Kind = 6, First = 0, Second = 1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Y' },
+    { Kind = 12, First = 0, Second = -1, Third = -1, Value = 0.03, SecondValue = 0.0, Label = 'Radius' },
+    { Kind = 12, First = 1, Second = -1, Third = -1, Value = 0.021, SecondValue = 0.0, Label = 'Bore' },
+  ]
+
+[[Steps]]
+Kind = 1
+KindLabel = 'Extrude'
+Label = 'Extrude#116'
+Caption = 'Spreader3.Shoe'
+Profile = 'Sketch#115'
+Extent = { Literal = 0.026 }
+Combination = 4
+AxisIdentifier = -1
+Angle = { Literal = 0.0 }
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#117'
 Caption = 'Spreader.Hub'
 PlaneOrigin = [ 0.0, 0.0, 0.286 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1233,19 +2719,19 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#56'
+Label = 'Revolve#118'
 Caption = 'Spreader.Hub'
-Profile = 'Sketch#55'
+Profile = 'Sketch#117'
 Extent = { Literal = 0.0 }
 Combination = 1
 AxisIdentifier = 1
 Angle = { Literal = 6.28318531 }
-Target = 'Pipe#20'
+Target = 'Pipe#38'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#57'
+Label = 'Sketch#119'
 Caption = 'Bowl.Shell'
 PlaneOrigin = [ 0.0, 0.0, 1.253 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1279,9 +2765,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#58'
+Label = 'Revolve#120'
 Caption = 'Bowl.Shell'
-Profile = 'Sketch#57'
+Profile = 'Sketch#119'
 Extent = { Literal = 0.0 }
 Combination = 1
 AxisIdentifier = 1
@@ -1291,7 +2777,7 @@ Target = 'Revolve#2'
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#59'
+Label = 'Sketch#121'
 Caption = 'Bowl.Stem'
 PlaneOrigin = [ 0.0, 0.0, 1.183 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1314,9 +2800,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#60'
+Label = 'Extrude#122'
 Caption = 'Bowl.Stem'
-Profile = 'Sketch#59'
+Profile = 'Sketch#121'
 Extent = { Literal = 0.052 }
 Combination = 1
 AxisIdentifier = -1
@@ -1326,7 +2812,7 @@ Target = 'Revolve#2'
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#61'
+Label = 'Sketch#123'
 Caption = 'Bowl.LevelHandle'
 PlaneOrigin = [ 0.0, 0.0, 1.153 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1362,9 +2848,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#62'
+Label = 'Revolve#124'
 Caption = 'Bowl.LevelHandle'
-Profile = 'Sketch#61'
+Profile = 'Sketch#123'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -1373,7 +2859,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#63'
+Label = 'Sketch#125'
 Caption = 'Bowl.LevelHandle.Flute1'
 PlaneOrigin = [ 0.02496, 0.0, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1396,9 +2882,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#64'
+Label = 'Extrude#126'
 Caption = 'Bowl.LevelHandle.Flute1'
-Profile = 'Sketch#63'
+Profile = 'Sketch#125'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1407,7 +2893,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#65'
+Label = 'Sketch#127'
 Caption = 'Bowl.LevelHandle.Flute2'
 PlaneOrigin = [ 0.0201930642, 0.0146711199, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1430,9 +2916,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#66'
+Label = 'Extrude#128'
 Caption = 'Bowl.LevelHandle.Flute2'
-Profile = 'Sketch#65'
+Profile = 'Sketch#127'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1441,7 +2927,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#67'
+Label = 'Sketch#129'
 Caption = 'Bowl.LevelHandle.Flute3'
 PlaneOrigin = [ 0.00771306418, 0.0237383706, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1464,9 +2950,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#68'
+Label = 'Extrude#130'
 Caption = 'Bowl.LevelHandle.Flute3'
-Profile = 'Sketch#67'
+Profile = 'Sketch#129'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1475,7 +2961,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#69'
+Label = 'Sketch#131'
 Caption = 'Bowl.LevelHandle.Flute4'
 PlaneOrigin = [ -0.00771306418, 0.0237383706, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1498,9 +2984,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#70'
+Label = 'Extrude#132'
 Caption = 'Bowl.LevelHandle.Flute4'
-Profile = 'Sketch#69'
+Profile = 'Sketch#131'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1509,7 +2995,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#71'
+Label = 'Sketch#133'
 Caption = 'Bowl.LevelHandle.Flute5'
 PlaneOrigin = [ -0.0201930642, 0.0146711199, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1532,9 +3018,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#72'
+Label = 'Extrude#134'
 Caption = 'Bowl.LevelHandle.Flute5'
-Profile = 'Sketch#71'
+Profile = 'Sketch#133'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1543,7 +3029,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#73'
+Label = 'Sketch#135'
 Caption = 'Bowl.LevelHandle.Flute6'
 PlaneOrigin = [ -0.02496, 3.05671841e-18, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1566,9 +3052,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#74'
+Label = 'Extrude#136'
 Caption = 'Bowl.LevelHandle.Flute6'
-Profile = 'Sketch#73'
+Profile = 'Sketch#135'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1577,7 +3063,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#75'
+Label = 'Sketch#137'
 Caption = 'Bowl.LevelHandle.Flute7'
 PlaneOrigin = [ -0.0201930642, -0.0146711199, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1600,9 +3086,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#76'
+Label = 'Extrude#138'
 Caption = 'Bowl.LevelHandle.Flute7'
-Profile = 'Sketch#75'
+Profile = 'Sketch#137'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1611,7 +3097,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#77'
+Label = 'Sketch#139'
 Caption = 'Bowl.LevelHandle.Flute8'
 PlaneOrigin = [ -0.00771306418, -0.0237383706, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1634,9 +3120,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#78'
+Label = 'Extrude#140'
 Caption = 'Bowl.LevelHandle.Flute8'
-Profile = 'Sketch#77'
+Profile = 'Sketch#139'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1645,7 +3131,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#79'
+Label = 'Sketch#141'
 Caption = 'Bowl.LevelHandle.Flute9'
 PlaneOrigin = [ 0.00771306418, -0.0237383706, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1668,9 +3154,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#80'
+Label = 'Extrude#142'
 Caption = 'Bowl.LevelHandle.Flute9'
-Profile = 'Sketch#79'
+Profile = 'Sketch#141'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1679,7 +3165,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#81'
+Label = 'Sketch#143'
 Caption = 'Bowl.LevelHandle.Flute10'
 PlaneOrigin = [ 0.0201930642, -0.0146711199, 1.1545 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1702,9 +3188,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#82'
+Label = 'Extrude#144'
 Caption = 'Bowl.LevelHandle.Flute10'
-Profile = 'Sketch#81'
+Profile = 'Sketch#143'
 Extent = { Literal = 0.027 }
 Combination = 4
 AxisIdentifier = -1
@@ -1713,7 +3199,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#83'
+Label = 'Sketch#145'
 Caption = 'Head.PanBody'
 PlaneOrigin = [ 0.0, 0.0, 1.265 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1754,9 +3240,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#84'
+Label = 'Revolve#146'
 Caption = 'Head.PanBody'
-Profile = 'Sketch#83'
+Profile = 'Sketch#145'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -1765,7 +3251,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#85'
+Label = 'Sketch#147'
 Caption = 'Head.PanScale'
 PlaneOrigin = [ 0.0, 0.0, 1.299 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1795,19 +3281,19 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#86'
+Label = 'Revolve#148'
 Caption = 'Head.PanScale'
-Profile = 'Sketch#85'
+Profile = 'Sketch#147'
 Extent = { Literal = 0.0 }
 Combination = 1
 AxisIdentifier = 1
 Angle = { Literal = 6.28318531 }
-Target = 'Revolve#84'
+Target = 'Revolve#146'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#87'
+Label = 'Sketch#149'
 Caption = 'Head.PanTick'
 PlaneOrigin = [ 0.0638, 0.0, 1.3005 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1838,19 +3324,19 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#88'
+Label = 'Extrude#150'
 Caption = 'Head.PanTick'
-Profile = 'Sketch#87'
+Profile = 'Sketch#149'
 Extent = { Literal = 0.005 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
-Target = 'Revolve#84'
+Target = 'Revolve#146'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#89'
+Label = 'Sketch#151'
 Caption = 'Head.LeftCheek'
 PlaneOrigin = [ 0.0, -0.052, 1.315 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -1929,19 +3415,19 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#90'
+Label = 'Extrude#152'
 Caption = 'Head.LeftCheek'
-Profile = 'Sketch#89'
+Profile = 'Sketch#151'
 Extent = { Literal = 0.014 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
-Target = 'Revolve#84'
+Target = 'Revolve#146'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#91'
+Label = 'Sketch#153'
 Caption = 'Head.RightCheek'
 PlaneOrigin = [ 0.0, 0.052, 1.315 ]
 PlaneXAxis = [ -1.0, 0.0, 0.0 ]
@@ -2020,19 +3506,19 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#92'
+Label = 'Extrude#154'
 Caption = 'Head.RightCheek'
-Profile = 'Sketch#91'
+Profile = 'Sketch#153'
 Extent = { Literal = 0.014 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
-Target = 'Revolve#84'
+Target = 'Revolve#146'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#93'
+Label = 'Sketch#155'
 Caption = 'Head.TiltDrag'
 PlaneOrigin = [ 0.0, -0.0695, 1.373 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2068,9 +3554,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#94'
+Label = 'Revolve#156'
 Caption = 'Head.TiltDrag'
-Profile = 'Sketch#93'
+Profile = 'Sketch#155'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -2079,7 +3565,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#95'
+Label = 'Sketch#157'
 Caption = 'Head.TiltDrag.Flute1'
 PlaneOrigin = [ 0.0288, -0.071, 1.373 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2102,9 +3588,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#96'
+Label = 'Extrude#158'
 Caption = 'Head.TiltDrag.Flute1'
-Profile = 'Sketch#95'
+Profile = 'Sketch#157'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2113,7 +3599,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#97'
+Label = 'Sketch#159'
 Caption = 'Head.TiltDrag.Flute2'
 PlaneOrigin = [ 0.0249415316, -0.071, 1.3874 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2136,9 +3622,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#98'
+Label = 'Extrude#160'
 Caption = 'Head.TiltDrag.Flute2'
-Profile = 'Sketch#97'
+Profile = 'Sketch#159'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2147,7 +3633,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#99'
+Label = 'Sketch#161'
 Caption = 'Head.TiltDrag.Flute3'
 PlaneOrigin = [ 0.0144, -0.071, 1.39794153 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2170,9 +3656,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#100'
+Label = 'Extrude#162'
 Caption = 'Head.TiltDrag.Flute3'
-Profile = 'Sketch#99'
+Profile = 'Sketch#161'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2181,7 +3667,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#101'
+Label = 'Sketch#163'
 Caption = 'Head.TiltDrag.Flute4'
 PlaneOrigin = [ 1.76349139e-18, -0.071, 1.4018 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2204,9 +3690,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#102'
+Label = 'Extrude#164'
 Caption = 'Head.TiltDrag.Flute4'
-Profile = 'Sketch#101'
+Profile = 'Sketch#163'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2215,7 +3701,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#103'
+Label = 'Sketch#165'
 Caption = 'Head.TiltDrag.Flute5'
 PlaneOrigin = [ -0.0144, -0.071, 1.39794153 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2238,9 +3724,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#104'
+Label = 'Extrude#166'
 Caption = 'Head.TiltDrag.Flute5'
-Profile = 'Sketch#103'
+Profile = 'Sketch#165'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2249,7 +3735,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#105'
+Label = 'Sketch#167'
 Caption = 'Head.TiltDrag.Flute6'
 PlaneOrigin = [ -0.0249415316, -0.071, 1.3874 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2272,9 +3758,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#106'
+Label = 'Extrude#168'
 Caption = 'Head.TiltDrag.Flute6'
-Profile = 'Sketch#105'
+Profile = 'Sketch#167'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2283,7 +3769,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#107'
+Label = 'Sketch#169'
 Caption = 'Head.TiltDrag.Flute7'
 PlaneOrigin = [ -0.0288, -0.071, 1.373 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2306,9 +3792,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#108'
+Label = 'Extrude#170'
 Caption = 'Head.TiltDrag.Flute7'
-Profile = 'Sketch#107'
+Profile = 'Sketch#169'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2317,7 +3803,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#109'
+Label = 'Sketch#171'
 Caption = 'Head.TiltDrag.Flute8'
 PlaneOrigin = [ -0.0249415316, -0.071, 1.3586 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2340,9 +3826,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#110'
+Label = 'Extrude#172'
 Caption = 'Head.TiltDrag.Flute8'
-Profile = 'Sketch#109'
+Profile = 'Sketch#171'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2351,7 +3837,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#111'
+Label = 'Sketch#173'
 Caption = 'Head.TiltDrag.Flute9'
 PlaneOrigin = [ -0.0144, -0.071, 1.34805847 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2374,9 +3860,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#112'
+Label = 'Extrude#174'
 Caption = 'Head.TiltDrag.Flute9'
-Profile = 'Sketch#111'
+Profile = 'Sketch#173'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2385,7 +3871,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#113'
+Label = 'Sketch#175'
 Caption = 'Head.TiltDrag.Flute10'
 PlaneOrigin = [ -5.29047417e-18, -0.071, 1.3442 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2408,9 +3894,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#114'
+Label = 'Extrude#176'
 Caption = 'Head.TiltDrag.Flute10'
-Profile = 'Sketch#113'
+Profile = 'Sketch#175'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2419,7 +3905,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#115'
+Label = 'Sketch#177'
 Caption = 'Head.TiltDrag.Flute11'
 PlaneOrigin = [ 0.0144, -0.071, 1.34805847 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2442,9 +3928,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#116'
+Label = 'Extrude#178'
 Caption = 'Head.TiltDrag.Flute11'
-Profile = 'Sketch#115'
+Profile = 'Sketch#177'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2453,7 +3939,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#117'
+Label = 'Sketch#179'
 Caption = 'Head.TiltDrag.Flute12'
 PlaneOrigin = [ 0.0249415316, -0.071, 1.3586 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2476,9 +3962,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#118'
+Label = 'Extrude#180'
 Caption = 'Head.TiltDrag.Flute12'
-Profile = 'Sketch#117'
+Profile = 'Sketch#179'
 Extent = { Literal = 0.017 }
 Combination = 4
 AxisIdentifier = -1
@@ -2487,7 +3973,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#119'
+Label = 'Sketch#181'
 Caption = 'Head.TiltLock'
 PlaneOrigin = [ 0.0, 0.0695, 1.373 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2523,9 +4009,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#120'
+Label = 'Revolve#182'
 Caption = 'Head.TiltLock'
-Profile = 'Sketch#119'
+Profile = 'Sketch#181'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -2534,7 +4020,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#121'
+Label = 'Sketch#183'
 Caption = 'Head.TiltLock.Flute1'
 PlaneOrigin = [ 0.02304, 0.071, 1.373 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2557,9 +4043,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#122'
+Label = 'Extrude#184'
 Caption = 'Head.TiltLock.Flute1'
-Profile = 'Sketch#121'
+Profile = 'Sketch#183'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2568,7 +4054,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#123'
+Label = 'Sketch#185'
 Caption = 'Head.TiltLock.Flute2'
 PlaneOrigin = [ 0.0186397516, 0.071, 1.35945743 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2591,9 +4077,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#124'
+Label = 'Extrude#186'
 Caption = 'Head.TiltLock.Flute2'
-Profile = 'Sketch#123'
+Profile = 'Sketch#185'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2602,7 +4088,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#125'
+Label = 'Sketch#187'
 Caption = 'Head.TiltLock.Flute3'
 PlaneOrigin = [ 0.00711975155, 0.071, 1.35108766 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2625,9 +4111,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#126'
+Label = 'Extrude#188'
 Caption = 'Head.TiltLock.Flute3'
-Profile = 'Sketch#125'
+Profile = 'Sketch#187'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2636,7 +4122,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#127'
+Label = 'Sketch#189'
 Caption = 'Head.TiltLock.Flute4'
 PlaneOrigin = [ -0.00711975155, 0.071, 1.35108766 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2659,9 +4145,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#128'
+Label = 'Extrude#190'
 Caption = 'Head.TiltLock.Flute4'
-Profile = 'Sketch#127'
+Profile = 'Sketch#189'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2670,7 +4156,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#129'
+Label = 'Sketch#191'
 Caption = 'Head.TiltLock.Flute5'
 PlaneOrigin = [ -0.0186397516, 0.071, 1.35945743 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2693,9 +4179,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#130'
+Label = 'Extrude#192'
 Caption = 'Head.TiltLock.Flute5'
-Profile = 'Sketch#129'
+Profile = 'Sketch#191'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2704,7 +4190,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#131'
+Label = 'Sketch#193'
 Caption = 'Head.TiltLock.Flute6'
 PlaneOrigin = [ -0.02304, 0.071, 1.373 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2727,9 +4213,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#132'
+Label = 'Extrude#194'
 Caption = 'Head.TiltLock.Flute6'
-Profile = 'Sketch#131'
+Profile = 'Sketch#193'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2738,7 +4224,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#133'
+Label = 'Sketch#195'
 Caption = 'Head.TiltLock.Flute7'
 PlaneOrigin = [ -0.0186397516, 0.071, 1.38654257 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2761,9 +4247,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#134'
+Label = 'Extrude#196'
 Caption = 'Head.TiltLock.Flute7'
-Profile = 'Sketch#133'
+Profile = 'Sketch#195'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2772,7 +4258,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#135'
+Label = 'Sketch#197'
 Caption = 'Head.TiltLock.Flute8'
 PlaneOrigin = [ -0.00711975155, 0.071, 1.39491234 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2795,9 +4281,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#136'
+Label = 'Extrude#198'
 Caption = 'Head.TiltLock.Flute8'
-Profile = 'Sketch#135'
+Profile = 'Sketch#197'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2806,7 +4292,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#137'
+Label = 'Sketch#199'
 Caption = 'Head.TiltLock.Flute9'
 PlaneOrigin = [ 0.00711975155, 0.071, 1.39491234 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2829,9 +4315,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#138'
+Label = 'Extrude#200'
 Caption = 'Head.TiltLock.Flute9'
-Profile = 'Sketch#137'
+Profile = 'Sketch#199'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2840,7 +4326,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#139'
+Label = 'Sketch#201'
 Caption = 'Head.TiltLock.Flute10'
 PlaneOrigin = [ 0.0186397516, 0.071, 1.38654257 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -2863,9 +4349,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#140'
+Label = 'Extrude#202'
 Caption = 'Head.TiltLock.Flute10'
-Profile = 'Sketch#139'
+Profile = 'Sketch#201'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2874,7 +4360,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#141'
+Label = 'Sketch#203'
 Caption = 'Head.PanDrag'
 PlaneOrigin = [ 0.0685, 0.0, 1.281 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -2910,9 +4396,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#142'
+Label = 'Revolve#204'
 Caption = 'Head.PanDrag'
-Profile = 'Sketch#141'
+Profile = 'Sketch#203'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -2921,7 +4407,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#143'
+Label = 'Sketch#205'
 Caption = 'Head.PanDrag.Flute1'
 PlaneOrigin = [ 0.07, 0.02112, 1.281 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -2944,9 +4430,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#144'
+Label = 'Extrude#206'
 Caption = 'Head.PanDrag.Flute1'
-Profile = 'Sketch#143'
+Profile = 'Sketch#205'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2955,7 +4441,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#145'
+Label = 'Sketch#207'
 Caption = 'Head.PanDrag.Flute2'
 PlaneOrigin = [ 0.07, 0.0170864389, 1.29341402 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -2978,9 +4464,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#146'
+Label = 'Extrude#208'
 Caption = 'Head.PanDrag.Flute2'
-Profile = 'Sketch#145'
+Profile = 'Sketch#207'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -2989,7 +4475,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#147'
+Label = 'Sketch#209'
 Caption = 'Head.PanDrag.Flute3'
 PlaneOrigin = [ 0.07, 0.00652643892, 1.30108631 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -3012,9 +4498,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#148'
+Label = 'Extrude#210'
 Caption = 'Head.PanDrag.Flute3'
-Profile = 'Sketch#147'
+Profile = 'Sketch#209'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -3023,7 +4509,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#149'
+Label = 'Sketch#211'
 Caption = 'Head.PanDrag.Flute4'
 PlaneOrigin = [ 0.07, -0.00652643892, 1.30108631 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -3046,9 +4532,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#150'
+Label = 'Extrude#212'
 Caption = 'Head.PanDrag.Flute4'
-Profile = 'Sketch#149'
+Profile = 'Sketch#211'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -3057,7 +4543,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#151'
+Label = 'Sketch#213'
 Caption = 'Head.PanDrag.Flute5'
 PlaneOrigin = [ 0.07, -0.0170864389, 1.29341402 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -3080,9 +4566,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#152'
+Label = 'Extrude#214'
 Caption = 'Head.PanDrag.Flute5'
-Profile = 'Sketch#151'
+Profile = 'Sketch#213'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -3091,7 +4577,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#153'
+Label = 'Sketch#215'
 Caption = 'Head.PanDrag.Flute6'
 PlaneOrigin = [ 0.07, -0.02112, 1.281 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -3114,9 +4600,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#154'
+Label = 'Extrude#216'
 Caption = 'Head.PanDrag.Flute6'
-Profile = 'Sketch#153'
+Profile = 'Sketch#215'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -3125,7 +4611,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#155'
+Label = 'Sketch#217'
 Caption = 'Head.PanDrag.Flute7'
 PlaneOrigin = [ 0.07, -0.0170864389, 1.26858598 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -3148,9 +4634,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#156'
+Label = 'Extrude#218'
 Caption = 'Head.PanDrag.Flute7'
-Profile = 'Sketch#155'
+Profile = 'Sketch#217'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -3159,7 +4645,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#157'
+Label = 'Sketch#219'
 Caption = 'Head.PanDrag.Flute8'
 PlaneOrigin = [ 0.07, -0.00652643892, 1.26091369 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -3182,9 +4668,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#158'
+Label = 'Extrude#220'
 Caption = 'Head.PanDrag.Flute8'
-Profile = 'Sketch#157'
+Profile = 'Sketch#219'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -3193,7 +4679,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#159'
+Label = 'Sketch#221'
 Caption = 'Head.PanDrag.Flute9'
 PlaneOrigin = [ 0.07, 0.00652643892, 1.26091369 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -3216,9 +4702,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#160'
+Label = 'Extrude#222'
 Caption = 'Head.PanDrag.Flute9'
-Profile = 'Sketch#159'
+Profile = 'Sketch#221'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -3227,7 +4713,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#161'
+Label = 'Sketch#223'
 Caption = 'Head.PanDrag.Flute10'
 PlaneOrigin = [ 0.07, 0.0170864389, 1.26858598 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -3250,9 +4736,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#162'
+Label = 'Extrude#224'
 Caption = 'Head.PanDrag.Flute10'
-Profile = 'Sketch#161'
+Profile = 'Sketch#223'
 Extent = { Literal = 0.015 }
 Combination = 4
 AxisIdentifier = -1
@@ -3261,7 +4747,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#163'
+Label = 'Sketch#225'
 Caption = 'Head.PanDrag.Stem'
 PlaneOrigin = [ 0.0625, 0.0, 1.281 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
@@ -3284,9 +4770,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#164'
+Label = 'Extrude#226'
 Caption = 'Head.PanDrag.Stem'
-Profile = 'Sketch#163'
+Profile = 'Sketch#225'
 Extent = { Literal = 0.006 }
 Combination = 4
 AxisIdentifier = -1
@@ -3295,7 +4781,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#165'
+Label = 'Sketch#227'
 Caption = 'Head.TiltBody.Section1'
 PlaneOrigin = [ 0.0, 0.0, 1.331 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -3334,7 +4820,7 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#166'
+Label = 'Sketch#228'
 Caption = 'Head.TiltBody.Section2'
 PlaneOrigin = [ 0.0, 0.0, 1.331 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -3373,7 +4859,7 @@ Elevation = { Literal = 0.008 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#167'
+Label = 'Sketch#229'
 Caption = 'Head.TiltBody.Section3'
 PlaneOrigin = [ 0.0, 0.0, 1.331 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -3412,7 +4898,7 @@ Elevation = { Literal = 0.048 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#168'
+Label = 'Sketch#230'
 Caption = 'Head.TiltBody.Section4'
 PlaneOrigin = [ 0.0, 0.0, 1.331 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -3451,16 +4937,16 @@ Elevation = { Literal = 0.056 }
 [[Steps]]
 Kind = 6
 KindLabel = 'Loft'
-Label = 'Loft#169'
+Label = 'Loft#231'
 Caption = 'Head.TiltBody'
-Sections = [ 'Sketch#165', 'Sketch#166', 'Sketch#167', 'Sketch#168' ]
+Sections = [ 'Sketch#227', 'Sketch#228', 'Sketch#229', 'Sketch#230' ]
 Closed = true
 Combination = 4
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#170'
+Label = 'Sketch#232'
 Caption = 'Head.TiltTrunnionLeft'
 PlaneOrigin = [ 0.0, -0.049, 1.373 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -3483,19 +4969,19 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#171'
+Label = 'Extrude#233'
 Caption = 'Head.TiltTrunnionLeft'
-Profile = 'Sketch#170'
+Profile = 'Sketch#232'
 Extent = { Literal = 0.02 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
-Target = 'Loft#169'
+Target = 'Loft#231'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#172'
+Label = 'Sketch#234'
 Caption = 'Head.TiltTrunnionRight'
 PlaneOrigin = [ 0.0, 0.049, 1.373 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -3518,70 +5004,66 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#173'
+Label = 'Extrude#235'
 Caption = 'Head.TiltTrunnionRight'
-Profile = 'Sketch#172'
+Profile = 'Sketch#234'
 Extent = { Literal = 0.02 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
-Target = 'Loft#169'
+Target = 'Loft#231'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#174'
+Label = 'Sketch#236'
 Caption = 'Head.Cradle'
-PlaneOrigin = [ 0.0, 0.0, 1.387 ]
-PlaneXAxis = [ 1.0, 0.0, 0.0 ]
-PlaneYAxis = [ 0.0, 1.0, 0.0 ]
-PlaneZAxis = [ 0.0, 0.0, 1.0 ]
+PlaneOrigin = [ -0.078, 0.0, 1.387 ]
+PlaneXAxis = [ 0.0, 1.0, 0.0 ]
+PlaneYAxis = [ 0.0, 0.0, 1.0 ]
+PlaneZAxis = [ 1.0, 0.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.078, -0.034 ], [ -0.068, -0.044 ], [ 0.068, -0.044 ], [ 0.078, -0.034 ], [ 0.078, 0.034 ], [ 0.068, 0.044 ], [ -0.068, 0.044 ], [ -0.078, 0.034 ], [ -0.068, -0.034 ], [ 0.068, -0.034 ], [ 0.068, 0.034 ], [ -0.068, 0.034 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.044, 0.0 ], [ 0.044, 0.0 ], [ 0.044, 0.025 ], [ 0.032, 0.025 ], [ 0.032, 0.014 ], [ -0.032, 0.014 ], [ -0.032, 0.025 ], [ -0.044, 0.025 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 8, End = 1, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 2, Start = 1, End = 2, Centre = 9, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 4, Start = 3, End = 4, Centre = 10, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 5, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 6, Start = 5, End = 6, Centre = 11, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 7, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 2, Identifier = 8, Start = 7, End = 8, Centre = 12, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 8, Start = 7, End = 8, Centre = -1, Radius = 1.0, Construction = false },
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.078, SecondValue = -0.034, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.068, SecondValue = -0.044, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.068, SecondValue = -0.044, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.078, SecondValue = -0.034, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.078, SecondValue = 0.034, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.068, SecondValue = 0.044, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.068, SecondValue = 0.044, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.078, SecondValue = 0.034, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = -0.068, SecondValue = -0.034, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.068, SecondValue = -0.034, Label = 'P10' },
-    { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.068, SecondValue = 0.034, Label = 'P11' },
-    { Kind = 1, First = 12, Second = -1, Third = -1, Value = -0.068, SecondValue = 0.034, Label = 'P12' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.044, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.044, SecondValue = 0.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.044, SecondValue = 0.025, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.032, SecondValue = 0.025, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.032, SecondValue = 0.014, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.032, SecondValue = 0.014, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = -0.032, SecondValue = 0.025, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = -0.044, SecondValue = 0.025, Label = 'P8' },
   ]
 
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#175'
+Label = 'Extrude#237'
 Caption = 'Head.Cradle'
-Profile = 'Sketch#174'
-Extent = { Literal = 0.014 }
+Profile = 'Sketch#236'
+Extent = { Literal = 0.156 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
-Target = 'Loft#169'
+Target = 'Loft#231'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#176'
+Label = 'Sketch#238'
 Caption = 'Head.SlidingPlate'
 PlaneOrigin = [ 0.01, 0.0, 1.401 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -3608,9 +5090,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#177'
+Label = 'Extrude#239'
 Caption = 'Head.SlidingPlate'
-Profile = 'Sketch#176'
+Profile = 'Sketch#238'
 Extent = { Literal = 0.011 }
 Combination = 4
 AxisIdentifier = -1
@@ -3619,12 +5101,58 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#178'
-Caption = 'Head.PlateLock'
-PlaneOrigin = [ -0.06, 0.0445, 1.395 ]
+Label = 'Sketch#240'
+Caption = 'Head.PlateLockBoss'
+PlaneOrigin = [ -0.06, 0.044, 1.4065 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
+Elevation = { Literal = 0.0 }
+
+  [Steps.Sketch]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0053, 0.0 ], [ 0.0085, 0.0 ], [ 0.01, 0.0015 ], [ 0.01, 0.0145 ], [ 0.0085, 0.016 ], [ 0.0053, 0.016 ] ]
+  Curves = [
+    { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
+    { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 3, Start = 3, End = 4, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 4, Start = 4, End = 5, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 5, Start = 5, End = 6, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 6, Start = 6, End = 7, Centre = -1, Radius = 1.0, Construction = false },
+    { Kind = 0, Identifier = 7, Start = 7, End = 8, Centre = -1, Radius = 1.0, Construction = false },
+  ]
+  Constraints = [
+    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0053, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0085, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0015, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0145, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0085, SecondValue = 0.016, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0053, SecondValue = 0.016, Label = 'P8' },
+  ]
+
+[[Steps]]
+Kind = 2
+KindLabel = 'Revolve'
+Label = 'Revolve#241'
+Caption = 'Head.PlateLockBoss'
+Profile = 'Sketch#240'
+Extent = { Literal = 0.0 }
+Combination = 1
+AxisIdentifier = 1
+Angle = { Literal = 6.28318531 }
+Target = 'Loft#231'
+
+[[Steps]]
+Kind = 0
+KindLabel = 'Sketch'
+Label = 'Sketch#242'
+Caption = 'Head.PlateLock'
+PlaneOrigin = [ -0.06, 0.07, 1.4065 ]
+PlaneXAxis = [ 1.0, 0.0, 0.0 ]
+PlaneYAxis = [ 0.0, -1.0, 0.0 ]
+PlaneZAxis = [ 0.0, 0.0, -1.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -3653,9 +5181,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#179'
+Label = 'Revolve#243'
 Caption = 'Head.PlateLock'
-Profile = 'Sketch#178'
+Profile = 'Sketch#242'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -3664,7 +5192,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#180'
+Label = 'Sketch#244'
 Caption = 'Head.Bubble'
 PlaneOrigin = [ 0.038, 0.0, 1.317 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -3694,9 +5222,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#181'
+Label = 'Revolve#245'
 Caption = 'Head.Bubble'
-Profile = 'Sketch#180'
+Profile = 'Sketch#244'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -3705,7 +5233,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#182'
+Label = 'Sketch#246'
 Caption = 'PanBar.Rosette'
 PlaneOrigin = [ -0.036, 0.066, 1.339 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -3735,9 +5263,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#183'
+Label = 'Revolve#247'
 Caption = 'PanBar.Rosette'
-Profile = 'Sketch#182'
+Profile = 'Sketch#246'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -3746,7 +5274,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 5
 KindLabel = 'SpaceCurve'
-Label = 'SpaceCurve#184'
+Label = 'SpaceCurve#248'
 Caption = 'PanBar.Shaft.Path'
 Points = [
   [ -0.036, 0.0755, 1.339 ],
@@ -3759,17 +5287,17 @@ Tolerance = { Literal = 0.0002 }
 [[Steps]]
 Kind = 15
 KindLabel = 'Pipe'
-Label = 'Pipe#185'
+Label = 'Pipe#249'
 Caption = 'PanBar.Shaft'
-Sections = [ 'SpaceCurve#184' ]
+Sections = [ 'SpaceCurve#248' ]
 Size = { Literal = 0.0092 }
 Combination = 1
-Target = 'Revolve#183'
+Target = 'Revolve#247'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#186'
+Label = 'Sketch#250'
 Caption = 'PanBar.Grip'
 PlaneOrigin = [ -0.159, 0.1045, 1.2788 ]
 PlaneXAxis = [ 0.47713752, 0.381194223, -0.791852734 ]
@@ -3799,9 +5327,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#187'
+Label = 'Revolve#251'
 Caption = 'PanBar.Grip'
-Profile = 'Sketch#186'
+Profile = 'Sketch#250'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1

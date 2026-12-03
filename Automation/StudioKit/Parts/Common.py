@@ -6,7 +6,8 @@
 import math
 
 from Assembly import CircleLoop, RoundedRectangle, TaperProfile
-from Geometry import ArcTo, CircleLoop, Cross, FloorFrame, Frame, FrameAt, LineTo, PolygonLoop, RoundCorners
+from Geometry import (ArcTo, CircleLoop, Cross, FloorFrame, Frame, FrameAt, LineTo, Normalize,
+                      PolygonLoop, RoundCorners)
 
 
 def Lathe(Points):
@@ -218,23 +219,100 @@ def BowlAdapter(Target, Caption, Origin, Radius=0.050, Material='AnodizedBlack',
 #                                                      LIGHT STAND
 #------------------------------------------------------------------------------------------------------------------------
 
+def PinnedJoint(Target, Caption, Centre, Pin, Reach, Blade=0.030, Ear=0.013, Thickness=0.0045,
+                HalfGap=0.0055, PinRadius=0.0038, Material='AnodizedBlack',
+                PinMaterial='BrushedSteel', Ears=2, Root=0.014):
+    """📝 A joint that is actually a joint: bored ears on the fixed side, a bored blade on the moving side
+       sitting in the gap between them, and a pin through all three.
+
+       This replaces the temptation to weld a leg straight into a collar. A weld says "one piece of metal",
+       so the auditor stops looking — and the render shows a tube vanishing into a drum with nothing holding
+       it. Nothing in this kit that folds, tilts or swings may be welded to what it moves against.
+
+       `Pin` is the pivot direction, `Reach` the direction the moving part runs from the pivot. Returns the
+       world point at the blade tip: where the leg or brace it carries should start."""
+    Carrier = FrameAt(Centre, Pin, Reach)
+    Bore = CircleLoop(PinRadius + 0.0004, 14)
+    Sides = (('Near', -1.0), ('Far', 1.0))[:1] if Ears < 2 else (('Near', -1.0), ('Far', 1.0))
+    for Side, Sign in Sides:
+        Start = HalfGap if Sign > 0.0 else -(HalfGap + Thickness)
+        Target.Profile('%s.Ear%s' % (Caption, Side), Material, Carrier, RoundCorners(
+            [(-Root, -Ear), (Ear, -Ear), (Ear, Ear), (-Root, Ear)], Ear * 0.95, Skip=(0, 3)),
+            Start + Thickness, Start=Start, Inner=Bore)
+    Target.Profile('%s.Blade' % Caption, Material, Carrier, RoundCorners(
+        [(-Ear, -Ear), (Blade, -Ear * 0.72), (Blade, Ear * 0.72), (-Ear, Ear)], Ear * 0.95, Skip=(1, 2)),
+        HalfGap - 0.0004, Start=-(HalfGap - 0.0004), Inner=Bore)
+    Span = HalfGap + Thickness + 0.0022
+    Target.Cylinder('%s.Pin' % Caption, PinMaterial,
+                    FrameAt(Carrier.Place((0.0, 0.0, -Span)), Carrier.Direct((0.0, 0.0, 1.0))),
+                    PinRadius, 2.0 * Span, Segments=14)
+    for Tag, Sign in (('A', -1.0), ('B', 1.0))[:len(Sides) if Ears < 2 else 2]:
+        Target.Revolve('%s.PinHead%s' % (Caption, Tag), PinMaterial,
+                       FrameAt(Carrier.Place((0.0, 0.0, Sign * Span)), Carrier.Direct((0.0, 0.0, Sign))),
+                       Lathe([(0.0, 0.0), (PinRadius * 1.9, 0.0), (PinRadius * 1.9, 0.0022),
+                              (0.0, 0.0022)]), 14)
+    Target.Weld('%s.Pin' % Caption, '%s.PinHead*' % Caption)
+    return Carrier.Place((Blade, 0.0, 0.0))
+
+
+def SocketFoot(Target, Caption, Toe, Radius=0.017, Height=0.018, Stub=0.0045,
+               Material='GripRubber'):
+    """📝 A foot the leg is actually IN. The tube ends in a short vertical spigot and the rubber cup is bored
+       to take it, so the two share a cylinder of surface.
+
+       A cup parked under the end of an angled tube only ever touches it at a tangent point — which is what
+       the render showed: a leg hovering over its own foot."""
+    Target.Cylinder('%s.Stub' % Caption, 'AnodizedBlack',
+                    FloorFrame((Toe[0], Toe[1], Toe[2] - 0.026)), Stub, 0.032, Segments=14)
+    Target.Revolve('%s.Cup' % Caption, Material, FloorFrame((Toe[0], Toe[1], 0.0)), RoundedLathe(
+        [(Stub + 0.0004, 0.0), (Radius, 0.004), (Radius * 0.82, Height), (Stub + 0.0004, Height)],
+        0.003, Skip=(0, 3)), 18)
+    return '%s.Stub' % Caption
+
+
 def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Risers=2,
                BaseRadius=0.021, Material='AnodizedBlack', Turtle=False):
     """📝 Three-riser aluminium stand: a folding leg set, telescoping chrome risers with collar clamps and the
        16 mm spigot every head in the kit drops onto. Returns the spigot top in world coordinates."""
     Hub = (Origin[0], Origin[1], Origin[2] + 0.085)
-    Target.Cylinder('%s.Collar' % Caption, Material, FloorFrame(Hub), BaseRadius + 0.010, 0.052, Segments=22)
+    Collar = BaseRadius + 0.010
+    Target.Cylinder('%s.Collar' % Caption, Material, FloorFrame(Hub), Collar, 0.052, Segments=22)
+    #-- the sliding collar the folding braces pivot on ---------------------------------------------------
+    Riser = (Origin[0], Origin[1], Hub[2] + 0.070)
+    Sleeve(Target, '%s.BraceCollar' % Caption, Riser, (0.0, 0.0, 1.0),
+           BaseRadius + 0.0004, Collar - 0.004, 0.030, Material)
     for Step in range(Legs):
         Angle = 2.0 * math.pi * Step / Legs + (math.pi / Legs if Turtle else 0.0)
-        Toe = (Origin[0] + LegReach * math.cos(Angle), Origin[1] + LegReach * math.sin(Angle), Origin[2] + 0.014)
-        Target.Pipe('%s.Leg%d' % (Caption, Step + 1), Material,
-                    [(Hub[0], Hub[1], Hub[2] + 0.030), Toe], 0.0085, 10)
-        Target.Pipe('%s.Brace%d' % (Caption, Step + 1), 'BrushedSteel',
-                    [(Hub[0] + 0.030 * math.cos(Angle), Hub[1] + 0.030 * math.sin(Angle), Hub[2] + 0.086),
-                     (Origin[0] + LegReach * 0.56 * math.cos(Angle), Origin[1] + LegReach * 0.56 * math.sin(Angle),
-                      Origin[2] + 0.062)], 0.0048, 8)
-        Target.Revolve('%s.Foot%d' % (Caption, Step + 1), 'GripRubber', FloorFrame((Toe[0], Toe[1], Origin[2])),
-                       RoundedLathe([(0.0, 0.0), (0.017, 0.003), (0.014, 0.018), (0.0, 0.018)], 0.003, Skip=(0, 3)), 14)
+        Outward = (math.cos(Angle), math.sin(Angle), 0.0)
+        Sideways = (-math.sin(Angle), math.cos(Angle), 0.0)
+        Toe = (Origin[0] + LegReach * Outward[0], Origin[1] + LegReach * Outward[1], Origin[2] + 0.030)
+
+        #-- Leg: hinged off the base collar, not welded into it ------------------------------------------
+        Pivot = (Hub[0] + (Collar + 0.018) * Outward[0], Hub[1] + (Collar + 0.018) * Outward[1],
+                 Hub[2] + 0.030)
+        Reach = Normalize((Toe[0] - Pivot[0], Toe[1] - Pivot[1], Toe[2] - Pivot[2]))
+        Root = PinnedJoint(Target, '%s.LegHinge%d' % (Caption, Step + 1), Pivot, Sideways, Reach,
+                           Blade=0.030, Ear=0.013, Material=Material, Root=0.026)
+        Target.Pipe('%s.Leg%d' % (Caption, Step + 1), Material, [Root, Toe], 0.0085, 10)
+        SocketFoot(Target, '%s.Foot%d' % (Caption, Step + 1), Toe)
+
+        #-- Brace: bolted to the sliding collar at the top and to a lug on the leg at the bottom ---------
+        Seat = (Origin[0] + LegReach * 0.52 * Outward[0], Origin[1] + LegReach * 0.52 * Outward[1],
+                Origin[2] + 0.030 + (Hub[2] + 0.030 - Origin[2] - 0.030) * (1.0 - 0.52))
+        Above = Normalize(Cross(Sideways, Reach))
+        if Above[2] < 0.0:
+            Above = (-Above[0], -Above[1], -Above[2])
+        Knee = (Seat[0] + 0.024 * Above[0], Seat[1] + 0.024 * Above[1], Seat[2] + 0.024 * Above[2])
+        Upper = (Riser[0] + (Collar + 0.010) * Outward[0], Riser[1] + (Collar + 0.010) * Outward[1],
+                 Riser[2] + 0.015)
+        Down = Normalize((Knee[0] - Upper[0], Knee[1] - Upper[1], Knee[2] - Upper[2]))
+        Head = PinnedJoint(Target, '%s.BraceTop%d' % (Caption, Step + 1), Upper, Sideways, Down,
+                           Blade=0.022, Ear=0.010, Thickness=0.0038, HalfGap=0.0042, PinRadius=0.0030,
+                           Material=Material, Ears=1, Root=0.016)
+        Ankle = PinnedJoint(Target, '%s.BraceFoot%d' % (Caption, Step + 1), Knee, Sideways,
+                            (-Down[0], -Down[1], -Down[2]), Blade=0.020, Ear=0.010, Thickness=0.0038,
+                            HalfGap=0.0042, PinRadius=0.0030, Material=Material, Ears=1, Root=0.011)
+        Target.Pipe('%s.Brace%d' % (Caption, Step + 1), 'BrushedSteel', [Head, Ankle], 0.0048, 8)
 
     Travel = Height - 0.137
     Stage = Travel / max(1, Risers)
@@ -260,10 +338,15 @@ def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Rise
     #-- rooted inside the top riser, ending short of the yoke saddle it drops into -------------------------
     Target.Cylinder('%s.Spigot' % Caption, 'BrushedSteel',
                     FloorFrame((Origin[0], Origin[1], Top - 0.076)), 0.008, 0.062, Segments=16)
-    Target.Weld(*(['%s.Collar' % Caption, '%s.Riser1' % Caption]
-                  + ['%s.Leg%d' % (Caption, Step + 1) for Step in range(Legs)]
-                  + ['%s.Brace%d' % (Caption, Step + 1) for Step in range(Legs)]
-                  + ['%s.Foot%d' % (Caption, Step + 1) for Step in range(Legs)]))
+    #-- One body per thing that moves as one. The legs and braces are NOT part of the base casting: each
+    #   hangs on its own pin, which is the whole point of a folding stand.
+    Target.Weld('%s.Collar' % Caption, '%s.Riser1' % Caption, '%s.LegHinge*.Ear*' % Caption)
+    Target.Weld('%s.BraceCollar' % Caption, '%s.BraceTop*.Ear*' % Caption)
+    for Step in range(Legs):
+        Target.Weld('%s.Leg%d' % (Caption, Step + 1), '%s.LegHinge%d.Blade' % (Caption, Step + 1),
+                    '%s.BraceFoot%d.Ear*' % (Caption, Step + 1), '%s.Foot%d.Stub' % (Caption, Step + 1))
+        Target.Weld('%s.Brace%d' % (Caption, Step + 1), '%s.BraceTop%d.Blade' % (Caption, Step + 1),
+                    '%s.BraceFoot%d.Blade' % (Caption, Step + 1))
     return (Origin[0], Origin[1], Top)
 
 
@@ -295,12 +378,25 @@ def Yoke(Target, Caption, Centre, Span, Drop, Material='AnodizedBlack', Thicknes
 
 
 def BarnDoors(Target, Caption, Centre, Radius, Axis=(1.0, 0.0, 0.0), Material='MattPlastic',
-              Leaf=0.20, Flare=0.42):
-    """📝 Four hinged cutters on the front ring of a lighting head: two tall, two narrow, each flared out of the beam."""
+              Leaf=0.20, Flare=0.42, Bore=None):
+    """📝 Four hinged cutters on the front ring of a lighting head: two tall, two narrow, each flared out of the beam.
+
+       `Bore` is the head's front ring, which this one slides over and pinches. Left to float in front of the
+       lens the whole set has nothing holding it on."""
     Forward = FrameAt(Centre, Axis)
     RingOuter = Radius + 0.018
     Target.Cylinder('%s.Ring' % Caption, 'AnodizedBlack', Forward, RingOuter, 0.024,
-                    Inner=Radius + 0.002, Segments=44)
+                    Inner=(Radius + 0.002) if Bore is None else Bore, Segments=44)
+    if Bore is not None:
+        #-- the pinch screw that actually holds the set on the head, set between two leaves -------------
+        Lean = (math.cos(-math.pi / 4.0), math.sin(-math.pi / 4.0))
+        Target.Cylinder('%s.ClampBoss' % Caption, 'AnodizedBlack',
+                        FrameAt(Forward.Place((Lean[0] * (RingOuter - 0.004), Lean[1] * (RingOuter - 0.004),
+                                               0.012)), Forward.Direct((Lean[0], Lean[1], 0.0))),
+                        0.009, 0.013, Inner=0.0040, Segments=14)
+        ThumbScrew(Target, '%s.ClampScrew' % Caption,
+                   Forward.Place((Lean[0] * (RingOuter + 0.023), Lean[1] * (RingOuter + 0.023), 0.012)),
+                   Forward.Direct((-Lean[0], -Lean[1], 0.0)), 0.008)
     #  The hinge rod used to sit at 1.02 x Radius, which is INSIDE the ring it is supposed to hang off: four
     #  steel bars ran the full width of the ring face, and each leaf root was buried in the same metal. The
     #  rod now lies against the ring's outer wall with 0.6 mm of clearance, which is what a hinge does.
@@ -334,7 +430,7 @@ def BarnDoors(Target, Caption, Centre, Radius, Axis=(1.0, 0.0, 0.0), Material='M
             Target.Cylinder('%s.Lug%d%s' % (Caption, Index + 1, 'A' if Sign < 0.0 else 'B'), 'AnodizedBlack',
                             FrameAt(Base, Forward.Direct((Outward[0], Outward[1], 0.0))),
                             0.005, 0.0044, Segments=10)
-    Target.Weld('%s.Ring' % Caption, '%s.Lug*' % Caption)
+    Target.Weld('%s.Ring' % Caption, '%s.Lug*' % Caption, '%s.ClampBoss' % Caption)
 
 
 def PowerCable(Target, Caption, Start, End, Sag=0.26, Radius=0.0062, Material='CableJacket', Steps=18):

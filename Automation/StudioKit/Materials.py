@@ -30,6 +30,7 @@ StudioFinishes = {
                         'Emissive': (0.085, 0.120, 0.165)},
     'TrussAluminium':  {'Matcap': 'CncAluminium',     'BaseColour': (0.700, 0.712, 0.735), 'Metallic': 1.00, 'Roughness': 0.40},
     'CableJacket':     {'Matcap': 'VulcanRubber',     'BaseColour': (0.038, 0.038, 0.042), 'Metallic': 0.00, 'Roughness': 0.78},
+    'LampCeramic':     {'Matcap': 'Ceramic',          'BaseColour': (0.902, 0.886, 0.848), 'Metallic': 0.00, 'Roughness': 0.52},
 }
 
 
