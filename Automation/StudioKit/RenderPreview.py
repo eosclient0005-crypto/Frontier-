@@ -381,14 +381,20 @@ def Main():
     from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod
     from Parts.CineCameras import (BuildCompactBoxCamera, BuildFlagshipCineCamera,
                                    BuildLargeFormatCineCamera, BuildStudioShoulderCamera)
+    from Parts.Fixtures import (BuildChevronLineArray, BuildDomeShadePendant, BuildFoldedPlatePendant,
+                                BuildLinearTubePendant, BuildStrapSpotPendant, BuildTrackSpotRun,
+                                BuildTroughBattenPendant, BuildTwinTubeYokePendant)
     from Parts.Grip import (BuildAppleBox, BuildCableCoil, BuildCenturyStand, BuildLightingTruss,
                             BuildRoundReflector, BuildSandBag, BuildSolidFlag, BuildVideoVillageCart)
     from Parts.Lighting import BuildFresnelSpotLight, BuildLedPanelLight, BuildParabolicSoftbox
 
     Catalogue = [BuildFlagshipCineCamera, BuildLargeFormatCineCamera, BuildCompactBoxCamera,
                  BuildStudioShoulderCamera, BuildCameraTripod, BuildCameraSliderTrack, BuildFresnelSpotLight,
-                 BuildParabolicSoftbox, BuildLedPanelLight, BuildCenturyStand, BuildRoundReflector,
-                 BuildSolidFlag, BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
+                 BuildParabolicSoftbox, BuildLedPanelLight, BuildLinearTubePendant,
+                 BuildTwinTubeYokePendant, BuildTroughBattenPendant, BuildFoldedPlatePendant,
+                 BuildStrapSpotPendant, BuildTrackSpotRun, BuildDomeShadePendant,
+                 BuildChevronLineArray, BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
+                 BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
                  BuildVideoVillageCart]
 
     Parser = argparse.ArgumentParser(description='Render preview sheets for the studio kit.')

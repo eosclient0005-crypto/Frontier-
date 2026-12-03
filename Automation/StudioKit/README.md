@@ -1,6 +1,7 @@
 # Studio Kit
 
-Camera, lighting and grip assets for the lobby and advertisement-shoot scenes, modelled parametrically in
+Camera, lighting, architectural-fixture and grip assets for the lobby and advertisement-shoot scenes,
+modelled parametrically in
 SolidArc's own feature-tree format and tessellated to game-ready meshes.
 
 ```
@@ -22,7 +23,7 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Manifest | `Content/Geometry/StudioKit/StudioKitManifest.json` | Per-part bounds, triangle counts, parameter ranges. |
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 
-## The 17 parts
+## The 25 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -38,6 +39,15 @@ spreader), `CameraSliderTrack` (2 m twin-rail dolly track, carriage with a 100 m
 `ParabolicSoftbox` (monoblock on a speedring, parabolic skin, baffle, diffusion, rod array),
 `LedPanelLight` (bi-colour panel, egg-crate, control box with V-mount battery).
 
+**Fixtures** — the architectural lighting kit: eight suspended and ceiling-mounted luminaires, all hung on
+bored glands and socketed wire rather than parked on the end of a line. `LinearTubePendant` (1.8 m extruded
+tube, opal lens broken round each saddle, turned end caps, side-entry gland), `TwinTubeYokePendant` (two lit
+tubes in triangular yokes on bored collars), `TroughBattenPendant` (folded galvanised reflector over an
+exposed tube pinned into end cheeks), `FoldedPlatePendant` (a single cobalt folded plate with the diffuser
+bedded into its lips), `StrapSpotPendant` (a bent strap carrying a tilted spot barrel), `TrackSpotRun` (2 m
+track, four heads on offset stems reaching their barrels through a bored collar), `DomeShadePendant` (spun
+dome on a ceramic holder), `ChevronLineArray` (a continuous zig-zag run mitred into cast corner couplers).
+
 **Grip** — `CenturyStand`, `RoundReflector`, `SolidFlag`, `LightingTruss`, `AppleBox`, `SandBag`, `CableCoil`,
 `VideoVillageCart`.
 
@@ -51,7 +61,7 @@ Geometry.py          vectors, frames, profile loops, tangent-arc fillets, ear-cl
 MeshKit.py           extrusion / hollow extrusion / revolution / pipe / surface builders, normal solving,
                      OBJ + GLB writers
 SolidArcDocument.py  the .solidarc TOML encoder — parameters, sketches, steps, modifiers, appearance
-Materials.py         20 named finishes mapped onto the kernel's built-in matcaps
+Materials.py         29 named finishes mapped onto the kernel's built-in matcaps
 Assembly.py          the bridge: one solid record both tessellates and authors a feature-tree step
 Parts/               the actual models
 ValidateSolidArc.py  re-reads every document and applies the decoder's refusal rules
@@ -108,6 +118,28 @@ BallArm       the whole articulated arm as ONE weld group: ball, tube, stud, knu
 BatteryBlock  V-mount plate, rails and a latch standing OUTBOARD of them — between the rails it is swallowed
 RodClamp      jaws bored to the rod, strapped together, welded to each other and to whatever the bracket IS
               part of via `Extra`
+```
+
+`Parts/Fixtures.py` carries the vocabulary a suspended luminaire needs. A pendant is mostly air, so every one
+of these exists to stop a fitting being *near* the thing it is supposed to be joined to:
+
+```
+CableBoss     the bored lug a wire or a flex actually enters. `Sink` buries its base in whatever carries it,
+              so it is welded into that pressing instead of perched on its skin, and its `Height` has to beat
+              the bite the cable takes — the bore is a hole in THIS lug and in nothing else, so a cable that
+              reaches deeper is standing inside the tube the lug is sunk into
+CeilingRose   the canopy a suspension disappears into: bored plate, filleted spigot, returns the mouth
+DropWire      a wire socketed at BOTH ends, `Bite` up inside the rose and `Bite` down inside the lug. Drawn
+              face to face it touches each along a 1 mm circle — a near miss, not a joint
+LoopCord      a sagging flex as one cubic whose end tangents ARE the two fittings' axes, so the tail that
+              runs up inside each bore is collinear with the curve it continues
+SaddleSection a part-ring cradle that grips the TOP of a tube and stops short of the lens. A full ring round
+              an extruded tube dips below the glass and breaks the z = 0 contract
+BarrelDrop    the swept profile of a tilted spot barrel, bored, so a stem can reach it without piercing it
+LitTube       an extruded tube with its opal lens broken round each fitting, instead of one strip run
+              through the saddles that hold it
+TurnedCap     a lapped end cap that lands INSIDE the tube bore rather than butting its rim
+Outline       winds a point list counter-clockwise before rounding it (see the closure note below)
 ```
 
 `Sleeve` is the one that matters most. A solid cylinder drawn over a tube is the single most common modelling
@@ -168,8 +200,15 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 1489 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 1664 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
+
+That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the
+winding of the point list it is given, so a clockwise outline comes back with every arc swept the long way round
+its own circle. The tessellated loop then crosses itself, the ear clipper runs out of ears part way along and
+emits fewer than `n - 2` triangles, and the extrusion ships with a hole in each cap — walls intact, silhouette
+perfect, nothing else in the pipeline complaining. `Parts/Fixtures.Outline` winds a point list counter-clockwise
+before it rounds anything, which is why the fixtures close.
 
 ## Browser viewer
 

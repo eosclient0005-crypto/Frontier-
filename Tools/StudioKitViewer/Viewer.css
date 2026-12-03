@@ -12,6 +12,7 @@
   --Camera:     #6fb0ff;
   --Lighting:   #ffc46b;
   --Grip:       #7fd6a4;
+  --Fixtures:   #d39bff;
   --Accent:     #6fb0ff;
 }
 
@@ -98,6 +99,7 @@ body { display: flex; }
 #PartList button.Camera.Active   { border-left-color: var(--Camera); }
 #PartList button.Lighting.Active { border-left-color: var(--Lighting); }
 #PartList button.Grip.Active     { border-left-color: var(--Grip); }
+#PartList button.Fixtures.Active { border-left-color: var(--Fixtures); }
 
 #PartList .Name { display: block; font-weight: 520; }
 
@@ -123,6 +125,7 @@ body { display: flex; }
 .Swatch.Camera   { background: var(--Camera); }
 .Swatch.Lighting { background: var(--Lighting); }
 .Swatch.Grip     { background: var(--Grip); }
+.Swatch.Fixtures { background: var(--Fixtures); }
 
 /*--------------------------------------------------------------------------------------------------------------------- stage */
 

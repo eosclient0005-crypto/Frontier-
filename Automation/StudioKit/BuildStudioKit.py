@@ -24,6 +24,10 @@ from Parts.CineCameras import (                                                 
     BuildCompactBoxCamera, BuildFlagshipCineCamera, BuildLargeFormatCineCamera,
     BuildStudioShoulderCamera,
 )
+from Parts.Fixtures import (                                                                 # noqa: E402
+    BuildChevronLineArray, BuildDomeShadePendant, BuildFoldedPlatePendant, BuildLinearTubePendant,
+    BuildStrapSpotPendant, BuildTrackSpotRun, BuildTroughBattenPendant, BuildTwinTubeYokePendant,
+)
 from Parts.Grip import (                                                                     # noqa: E402
     BuildAppleBox, BuildCableCoil, BuildCenturyStand, BuildLightingTruss, BuildRoundReflector,
     BuildSandBag, BuildSolidFlag, BuildVideoVillageCart,
@@ -46,6 +50,14 @@ KitCatalogue = [
     ('Lighting', BuildFresnelSpotLight),
     ('Lighting', BuildParabolicSoftbox),
     ('Lighting', BuildLedPanelLight),
+    ('Fixtures', BuildLinearTubePendant),
+    ('Fixtures', BuildTwinTubeYokePendant),
+    ('Fixtures', BuildTroughBattenPendant),
+    ('Fixtures', BuildFoldedPlatePendant),
+    ('Fixtures', BuildStrapSpotPendant),
+    ('Fixtures', BuildTrackSpotRun),
+    ('Fixtures', BuildDomeShadePendant),
+    ('Fixtures', BuildChevronLineArray),
     ('Grip', BuildCenturyStand),
     ('Grip', BuildRoundReflector),
     ('Grip', BuildSolidFlag),

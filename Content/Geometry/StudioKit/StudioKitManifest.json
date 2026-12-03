@@ -258,6 +258,71 @@
       ],
       "Metallic": 0.0,
       "Roughness": 0.52
+    },
+    "PowderCoatBlack": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.055,
+        0.056,
+        0.06
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.68
+    },
+    "PowderCoatWhite": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.902,
+        0.906,
+        0.912
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.64
+    },
+    "PowderCoatGrey": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.368,
+        0.376,
+        0.39
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.66
+    },
+    "CobaltBlue": {
+      "Matcap": "BluePaint",
+      "BaseColour": [
+        0.098,
+        0.158,
+        0.572
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.58
+    },
+    "GalvanisedSteel": {
+      "Matcap": "BrushedSteel",
+      "BaseColour": [
+        0.6,
+        0.616,
+        0.64
+      ],
+      "Metallic": 1.0,
+      "Roughness": 0.54
+    },
+    "OpalDiffuser": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.958,
+        0.952,
+        0.936
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.38,
+      "Emissive": [
+        0.96,
+        0.904,
+        0.79
+      ]
     }
   },
   "Parts": [
@@ -770,6 +835,447 @@
         0.4991,
         0.4343,
         1.9005
+      ]
+    },
+    {
+      "Name": "LinearTubePendant",
+      "Title": "Linear Tube Pendant",
+      "Department": "Fixtures",
+      "Description": "Suspended LED tube luminaire \u00b7 1.8 m drawn tube \u00b7 bored suspension cradles \u00b7 fabric flex feed",
+      "Summary": "Architectural pendant: a slim lit tube hung on three wires with a looping fabric flex.",
+      "Notes": [
+        "Fixture.Drop lifts the ceiling roses only \u2014 the tube keeps its lit face on z = 0."
+      ],
+      "Document": "Content/SolidArc/StudioKit/LinearTubePendant.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/LinearTubePendant.glb",
+      "Wavefront": "Content/Geometry/StudioKit/LinearTubePendant.obj",
+      "Bodies": 22,
+      "Steps": 44,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Fixture.TubeLength",
+          "Value": 1.8,
+          "Low": 0.9,
+          "High": 3.0,
+          "Description": "tube length between end caps"
+        },
+        {
+          "Name": "Fixture.Drop",
+          "Value": 0.82,
+          "Low": 0.25,
+          "High": 2.0,
+          "Description": "ceiling plate to tube centre"
+        },
+        {
+          "Name": "Fixture.TubeRadius",
+          "Value": 0.021,
+          "Low": 0.014,
+          "High": 0.032,
+          "Description": "tube outside radius"
+        }
+      ],
+      "Triangles": 15576,
+      "Vertices": 9168,
+      "Extent": [
+        1822.0,
+        144.0,
+        843.0
+      ],
+      "Minimum": [
+        -0.911,
+        -0.033,
+        0.0
+      ],
+      "Maximum": [
+        0.911,
+        0.111,
+        0.843
+      ]
+    },
+    {
+      "Name": "TwinTubeYokePendant",
+      "Title": "Twin Tube Yoke Pendant",
+      "Department": "Fixtures",
+      "Description": "Twin LED tube pendant \u00b7 triangular yokes on bored collars \u00b7 1.6 m run \u00b7 wire suspension",
+      "Summary": "Architectural pendant: two lit tubes slung in triangular yokes on wire suspension.",
+      "Notes": [
+        "Fixture.TubeSpread drives the yokes with the tubes; the collars stay bored to the tube."
+      ],
+      "Document": "Content/SolidArc/StudioKit/TwinTubeYokePendant.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/TwinTubeYokePendant.glb",
+      "Wavefront": "Content/Geometry/StudioKit/TwinTubeYokePendant.obj",
+      "Bodies": 38,
+      "Steps": 76,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Fixture.TubeLength",
+          "Value": 1.6,
+          "Low": 0.8,
+          "High": 2.8,
+          "Description": "tube length"
+        },
+        {
+          "Name": "Fixture.TubeSpread",
+          "Value": 0.098,
+          "Low": 0.07,
+          "High": 0.18,
+          "Description": "centre distance between the tubes"
+        },
+        {
+          "Name": "Fixture.Drop",
+          "Value": 0.76,
+          "Low": 0.25,
+          "High": 2.0,
+          "Description": "ceiling plate to tube centre"
+        }
+      ],
+      "Triangles": 20592,
+      "Vertices": 12980,
+      "Extent": [
+        1624.2,
+        274.5,
+        780.5
+      ],
+      "Minimum": [
+        -0.811,
+        -0.0795,
+        0.0
+      ],
+      "Maximum": [
+        0.8132,
+        0.195,
+        0.7805
+      ]
+    },
+    {
+      "Name": "TroughBattenPendant",
+      "Title": "Trough Batten Pendant",
+      "Department": "Fixtures",
+      "Description": "Industrial reflector batten \u00b7 folded galvanised trough \u00b7 exposed tube on pinned hubs \u00b7 1.25 m",
+      "Summary": "Industrial pendant: a folded sheet reflector over an exposed lamp tube on wire suspension.",
+      "Notes": [
+        "The trough is one folded section; the cheeks, lugs and gland weld into it as one pressing."
+      ],
+      "Document": "Content/SolidArc/StudioKit/TroughBattenPendant.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/TroughBattenPendant.glb",
+      "Wavefront": "Content/Geometry/StudioKit/TroughBattenPendant.obj",
+      "Bodies": 23,
+      "Steps": 46,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Fixture.TroughLength",
+          "Value": 1.25,
+          "Low": 0.7,
+          "High": 2.4,
+          "Description": "trough length"
+        },
+        {
+          "Name": "Fixture.TroughWidth",
+          "Value": 0.38,
+          "Low": 0.24,
+          "High": 0.56,
+          "Description": "trough across the mouth"
+        },
+        {
+          "Name": "Fixture.Drop",
+          "Value": 0.7,
+          "Low": 0.25,
+          "High": 2.0,
+          "Description": "ceiling plate to the ridge"
+        }
+      ],
+      "Triangles": 14736,
+      "Vertices": 9690,
+      "Extent": [
+        1258.0,
+        382.1,
+        790.0
+      ],
+      "Minimum": [
+        -0.629,
+        -0.1911,
+        0.0
+      ],
+      "Maximum": [
+        0.629,
+        0.191,
+        0.79
+      ]
+    },
+    {
+      "Name": "FoldedPlatePendant",
+      "Title": "Folded Plate Pendant",
+      "Department": "Fixtures",
+      "Description": "Architectural folded-plate pendant \u00b7 single bent sheet \u00b7 bedded opal diffuser \u00b7 twin wire suspension",
+      "Summary": "Architectural pendant: one folded plate with a glowing diffuser bedded into its lips.",
+      "Notes": [
+        "Fixture.PlateSpan opens the fold; the diffuser is cut to the lips it beds into."
+      ],
+      "Document": "Content/SolidArc/StudioKit/FoldedPlatePendant.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/FoldedPlatePendant.glb",
+      "Wavefront": "Content/Geometry/StudioKit/FoldedPlatePendant.obj",
+      "Bodies": 11,
+      "Steps": 22,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Fixture.PlateWidth",
+          "Value": 0.64,
+          "Low": 0.3,
+          "High": 1.4,
+          "Description": "plate length along the run"
+        },
+        {
+          "Name": "Fixture.PlateSpan",
+          "Value": 0.264,
+          "Low": 0.18,
+          "High": 0.42,
+          "Description": "plate across the lips"
+        },
+        {
+          "Name": "Fixture.Drop",
+          "Value": 0.68,
+          "Low": 0.25,
+          "High": 2.0,
+          "Description": "ceiling plate to the ridge"
+        }
+      ],
+      "Triangles": 8696,
+      "Vertices": 5032,
+      "Extent": [
+        265.4,
+        640.0,
+        828.0
+      ],
+      "Minimum": [
+        -0.1327,
+        -0.32,
+        -0.0
+      ],
+      "Maximum": [
+        0.1327,
+        0.32,
+        0.828
+      ]
+    },
+    {
+      "Name": "StrapSpotPendant",
+      "Title": "Strap Spot Pendant",
+      "Department": "Fixtures",
+      "Description": "Cord-hung cylinder spot \u00b7 folded brass strap \u00b7 bored tilt collar \u00b7 looping fabric flex",
+      "Summary": "Designer pendant spot: a cylinder turning in a folded brass strap on a fabric flex.",
+      "Notes": [
+        "Fixture.Tilt swings the barrel in its collar and the strap toe follows the collar round."
+      ],
+      "Document": "Content/SolidArc/StudioKit/StrapSpotPendant.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/StrapSpotPendant.glb",
+      "Wavefront": "Content/Geometry/StudioKit/StrapSpotPendant.obj",
+      "Bodies": 10,
+      "Steps": 20,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Fixture.Drop",
+          "Value": 0.56,
+          "Low": 0.22,
+          "High": 1.6,
+          "Description": "strap arm to the ceiling plate"
+        },
+        {
+          "Name": "Fixture.Tilt",
+          "Value": 34.0,
+          "Low": 0.0,
+          "High": 70.0,
+          "Description": "spot tilt off vertical in degrees"
+        },
+        {
+          "Name": "Fixture.BarrelRadius",
+          "Value": 0.0255,
+          "Low": 0.018,
+          "High": 0.038,
+          "Description": "spot barrel radius"
+        }
+      ],
+      "Triangles": 8816,
+      "Vertices": 5088,
+      "Extent": [
+        201.2,
+        68.6,
+        807.9
+      ],
+      "Minimum": [
+        -0.1355,
+        -0.0343,
+        0.0001
+      ],
+      "Maximum": [
+        0.0658,
+        0.0343,
+        0.808
+      ]
+    },
+    {
+      "Name": "TrackSpotRun",
+      "Title": "Track Spot Run",
+      "Department": "Fixtures",
+      "Description": "Suspended three-circuit track \u00b7 2.0 m C-section rail \u00b7 four adjustable cylinder heads",
+      "Summary": "Retail track lighting: a suspended C-section rail carrying four adjustable cylinder spots.",
+      "Notes": [
+        "Fixture.HeadCount is read at build time; each head carries its own swing and tilt."
+      ],
+      "Document": "Content/SolidArc/StudioKit/TrackSpotRun.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/TrackSpotRun.glb",
+      "Wavefront": "Content/Geometry/StudioKit/TrackSpotRun.obj",
+      "Bodies": 45,
+      "Steps": 90,
+      "Modifiers": 4,
+      "Parameters": [
+        {
+          "Name": "Fixture.TrackLength",
+          "Value": 2.0,
+          "Low": 1.0,
+          "High": 4.0,
+          "Description": "track length"
+        },
+        {
+          "Name": "Fixture.Drop",
+          "Value": 0.42,
+          "Low": 0.15,
+          "High": 1.5,
+          "Description": "ceiling plate to the rail top"
+        },
+        {
+          "Name": "Fixture.HeadCount",
+          "Value": 4.0,
+          "Low": 2.0,
+          "High": 6.0,
+          "Description": "heads on the run"
+        }
+      ],
+      "Triangles": 29876,
+      "Vertices": 21356,
+      "Extent": [
+        2004.0,
+        103.3,
+        561.9
+      ],
+      "Minimum": [
+        -1.002,
+        -0.025,
+        0.0
+      ],
+      "Maximum": [
+        1.002,
+        0.0783,
+        0.562
+      ]
+    },
+    {
+      "Name": "DomeShadePendant",
+      "Title": "Dome Shade Pendant",
+      "Department": "Fixtures",
+      "Description": "Industrial dome pendant \u00b7 spun shade and stepped neck as one turning \u00b7 ceramic holder \u00b7 cord drop",
+      "Summary": "Industrial pendant: a spun dome shade on a stepped neck, a ceramic holder and a fabric cord.",
+      "Notes": [
+        "Fixture.ShadeRadius drives the spinning; the neck steps and the holder bore stay fixed."
+      ],
+      "Document": "Content/SolidArc/StudioKit/DomeShadePendant.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/DomeShadePendant.glb",
+      "Wavefront": "Content/Geometry/StudioKit/DomeShadePendant.obj",
+      "Bodies": 7,
+      "Steps": 14,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Fixture.ShadeRadius",
+          "Value": 0.168,
+          "Low": 0.11,
+          "High": 0.28,
+          "Description": "shade mouth radius"
+        },
+        {
+          "Name": "Fixture.Drop",
+          "Value": 0.86,
+          "Low": 0.3,
+          "High": 2.2,
+          "Description": "shade mouth to the ceiling plate"
+        }
+      ],
+      "Triangles": 20900,
+      "Vertices": 10920,
+      "Extent": [
+        336.0,
+        336.0,
+        1038.0
+      ],
+      "Minimum": [
+        -0.168,
+        -0.168,
+        0.0
+      ],
+      "Maximum": [
+        0.168,
+        0.168,
+        1.038
+      ]
+    },
+    {
+      "Name": "ChevronLineArray",
+      "Title": "Chevron Line Array",
+      "Department": "Fixtures",
+      "Description": "Continuous-run ceiling array \u00b7 four mitred LED battens \u00b7 cast corner couplers \u00b7 bored drop stems",
+      "Summary": "Architectural ceiling array: a zig-zag run of slim LED battens joined by cast corner couplers.",
+      "Notes": [
+        "Array.BayLength and Array.BayRise set the chevron; the couplers follow the corners."
+      ],
+      "Document": "Content/SolidArc/StudioKit/ChevronLineArray.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/ChevronLineArray.glb",
+      "Wavefront": "Content/Geometry/StudioKit/ChevronLineArray.obj",
+      "Bodies": 19,
+      "Steps": 38,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Array.BayLength",
+          "Value": 1.04,
+          "Low": 0.6,
+          "High": 1.8,
+          "Description": "batten length between corners"
+        },
+        {
+          "Name": "Array.BayRise",
+          "Value": 0.56,
+          "Low": 0.2,
+          "High": 1.1,
+          "Description": "how far each bay steps across"
+        },
+        {
+          "Name": "Array.Plenum",
+          "Value": 0.165,
+          "Low": 0.06,
+          "High": 0.6,
+          "Description": "batten top to the ceiling plate"
+        }
+      ],
+      "Triangles": 21776,
+      "Vertices": 12056,
+      "Extent": [
+        3567.4,
+        621.7,
+        251.0
+      ],
+      "Minimum": [
+        -1.7837,
+        -0.3108,
+        -0.0
+      ],
+      "Maximum": [
+        1.7837,
+        0.3108,
+        0.251
       ]
     },
     {

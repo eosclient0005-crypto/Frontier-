@@ -34,6 +34,14 @@ StudioFinishes = {
     'TrussAluminium':  {'Matcap': 'CncAluminium',     'BaseColour': (0.700, 0.712, 0.735), 'Metallic': 1.00, 'Roughness': 0.40},
     'CableJacket':     {'Matcap': 'VulcanRubber',     'BaseColour': (0.038, 0.038, 0.042), 'Metallic': 0.00, 'Roughness': 0.78},
     'LampCeramic':     {'Matcap': 'Ceramic',          'BaseColour': (0.902, 0.886, 0.848), 'Metallic': 0.00, 'Roughness': 0.52},
+    #-- architectural fixtures: powder coat rather than anodising, opal rather than fresnel glass ----------
+    'PowderCoatBlack': {'Matcap': 'SatinPlastic',     'BaseColour': (0.055, 0.056, 0.060), 'Metallic': 0.00, 'Roughness': 0.68},
+    'PowderCoatWhite': {'Matcap': 'Ceramic',          'BaseColour': (0.902, 0.906, 0.912), 'Metallic': 0.00, 'Roughness': 0.64},
+    'PowderCoatGrey':  {'Matcap': 'SatinPlastic',     'BaseColour': (0.368, 0.376, 0.390), 'Metallic': 0.00, 'Roughness': 0.66},
+    'CobaltBlue':      {'Matcap': 'BluePaint',        'BaseColour': (0.098, 0.158, 0.572), 'Metallic': 0.00, 'Roughness': 0.58},
+    'GalvanisedSteel': {'Matcap': 'BrushedSteel',     'BaseColour': (0.600, 0.616, 0.640), 'Metallic': 1.00, 'Roughness': 0.54},
+    'OpalDiffuser':    {'Matcap': 'Ceramic',          'BaseColour': (0.958, 0.952, 0.936), 'Metallic': 0.00, 'Roughness': 0.38,
+                        'Emissive': (0.960, 0.904, 0.790)},
 }
 
 
