@@ -1,7 +1,7 @@
 # Studio Kit
 
-Camera, lighting, architectural-fixture, grip and traffic assets for the lobby and advertisement-shoot
-scenes, modelled parametrically in
+Camera, lighting, architectural-fixture, grip, traffic and cargo assets for the lobby and
+advertisement-shoot scenes, modelled parametrically in
 SolidArc's own feature-tree format and tessellated to game-ready meshes.
 
 ```
@@ -23,7 +23,7 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Manifest | `Content/Geometry/StudioKit/StudioKitManifest.json` | Per-part bounds, triangle counts, parameter ranges. |
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 
-## The 29 parts
+## The 33 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -58,6 +58,15 @@ tip carrying a triangular sign), `RacingPylon` (460 mm soft autotest pylon, clos
 bands), `DrivingCone` (300 mm fluorescent-lime training marker with a bored eye over the crown for a slalom
 bar).
 
+**Cargo** — four intermodal containers, each the real thing underneath: eight bored corner castings, four
+corner posts and four rails welded into a frame, corrugated sheet skinned onto it, a plywood deck on cross
+members, and doors that are a separate weldment hung on pins. `ShippingContainer20` (ISO 1CC dry van,
+6058 x 2438 x 2591 mm, forklift pockets straight through the understructure), `HighCubeContainer40`
+(12192 x 2438 x 2896 mm, five roof bows on a live array), `ReeferContainer` (integral reefer — flat insulated
+skins instead of corrugations, and a 450 mm machinery well holding twin condenser fans, their guards, the
+intake grille, the control panel and the plug box), `SiteStoreContainer` (10 ft site store: louvre vents
+bolted to both door leaves and a welded lock box hooding the right-hand cam handle).
+
 **Grip** — `CenturyStand`, `RoundReflector`, `SolidFlag`, `LightingTruss`, `AppleBox`, `SandBag`, `CableCoil`,
 `VideoVillageCart`.
 
@@ -77,7 +86,7 @@ Geometry.py          vectors, frames, profile loops, tangent-arc fillets, ear-cl
 MeshKit.py           extrusion / hollow extrusion / revolution / pipe / surface builders, normal solving,
                      OBJ + GLB writers
 SolidArcDocument.py  the .solidarc TOML encoder — parameters, sketches, steps, modifiers, appearance
-Materials.py         34 named finishes mapped onto the kernel's built-in matcaps
+Materials.py         39 named finishes mapped onto the kernel's built-in matcaps
 Assembly.py          the bridge: one solid record both tessellates and authors a feature-tree step
 Parts/               the actual models
 ValidateSolidArc.py  re-reads every document and applies the decoder's refusal rules
@@ -164,6 +173,34 @@ Rise          the unit vector square to a tilted axis that points as near straig
 Outline       winds a point list counter-clockwise before rounding it (see the closure note below)
 ```
 
+`Parts/Containers.py` carries the container vocabulary. A container is a big simple object made entirely of
+details, and each of these is a detail that is wrong on most models of one:
+
+```
+CornerCasting the 178 x 162 x 118 block every corner is built around, with its oval aperture bored through.
+              A corner casting modelled as a plain block is the clearest tell that a box was eyeballed
+Beam          a rolled or folded member run along a heading from the centre of its section. `Bore` makes it
+              a tube — the bottom rail a forklift pocket runs through, the header you can see daylight in
+CorrugatedWall skin plus ONE live linear array of trapezoidal corrugations. The pitch is what the eye reads
+              the size of a box by, so it stays a slider; `Ribs=False` gives the flat skin of an insulated
+              reefer wall, which has no press tool anywhere near it
+BoredLug      the bracket a locking bar runs THROUGH. A bracket that merely touches the bar is a bracket
+              the bar falls out of, and one drawn as a block with the bar inside it is two parts in one
+              volume
+Louvre        a vent pan standing proud of the sheet with its slats on a live array. It has to stand proud:
+              a vent set flush into a corrugated wall has two 36 mm corrugations running through it
+Section       the frame for extruding a member along a heading — and it switches its hint for an upright
+              one, because a hint parallel to the member gives whatever the fallback picks, which is how
+              four corner posts came out 20 mm wider than the container they hold up
+```
+
+The door end is where a container model is won or lost, and the hinge is a joint in two planes: the pin
+stands on a blade welded to the post, the barrel is bored on the leaf and drops over it, and the two are
+stacked in z rather than side by side — the gap between the knuckles is the only reason the castings are not
+sharing a volume. The pin line also sits in FRONT of the leaf's own face, which is what lets the leaf reach
+all the way to the post; pull it back into the leaf and either the hinge is buried in the door or there is a
+60 mm slot down each side you can see the cargo through.
+
 Two of those are about which way round a part is derived. A track head's tongue hangs PLUMB under its
 adaptor and the barrel is hung off the end of it — derive the barrel's back face from where the tongue lands
 on its crown, never the other way about, or the barrel's tilt walks the stem out from under the track. And a
@@ -229,7 +266,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 1695 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 2026 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the

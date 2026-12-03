@@ -7,22 +7,16 @@ Description = '700 mm warning cone · twin reflective bands · bored socket cap 
 Parameters = [
   { Name = 'Cone.Height', Value = 0.7, Low = 0.4, High = 0.9, Description = 'cone tip above the ground' },
   { Name = 'Sign.Width', Value = 0.3, Low = 0.18, High = 0.42, Description = 'sign across the bottom edge' },
-  { Name = 'Cone.FacetPitch', Value = 0.0062, Low = 0.0035, High = 0.014, Description = 'cube-corner pitch on the sheeting' },
-]
-
-Modifiers = [
-  { Label = 'CircularArray#1', Kind = 3, KindLabel = 'CircularArray', Caption = 'Cone.BandLow.Cube.Pattern', Enabled = true, Target = 'Extrude#12', Count = { Literal = 78.0 }, Merge = false, Align = true, Angle = { Literal = 6.28318531 }, AxisOrigin = [ 0.0, 0.0, 0.02 ], AxisDirection = [ 0.0, 0.0, 1.0 ], Offset = { Literal = 0.0 } },
-  { Label = 'CircularArray#2', Kind = 3, KindLabel = 'CircularArray', Caption = 'Cone.BandHigh.Cube.Pattern', Enabled = true, Target = 'Extrude#16', Count = { Literal = 50.0 }, Merge = false, Align = true, Angle = { Literal = 6.28318531 }, AxisOrigin = [ 0.0, 0.0, 0.02 ], AxisDirection = [ 0.0, 0.0, 1.0 ], Offset = { Literal = 0.0 } },
 ]
 
 [Appearance]
 BodyMatcap = 'Studio'
 Bodies = [
   { Body = 'Loft#4', Matcap = 'RedPlastic' },
-  { Body = 'Revolve#10', Matcap = 'Chrome' },
-  { Body = 'Revolve#14', Matcap = 'Chrome' },
-  { Body = 'Revolve#18', Matcap = 'GlossBlackPlastic' },
-  { Body = 'Extrude#20', Matcap = 'SatinAluminium' },
+  { Body = 'Revolve#10', Matcap = 'Ceramic' },
+  { Body = 'Revolve#12', Matcap = 'Ceramic' },
+  { Body = 'Revolve#14', Matcap = 'GlossBlackPlastic' },
+  { Body = 'Extrude#16', Matcap = 'SatinAluminium' },
 ]
 
 [[Steps]]
@@ -296,43 +290,6 @@ Angle = { Literal = 6.28318531 }
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#11'
-Caption = 'Cone.BandLow.Cube'
-PlaneOrigin = [ 0.0867106904, 0.0, 0.27 ]
-PlaneXAxis = [ 0.987775116, 0.0, 0.155885602 ]
-PlaneYAxis = [ 0.0, 1.0, -0.0 ]
-PlaneZAxis = [ -0.155885602, 0.0, 0.987775116 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.003844, 0.0 ], [ -0.001922, 0.00332900165 ], [ -0.001922, -0.00332900165 ] ]
-  Curves = [
-    { Kind = 0, Identifier = 1, Start = 3, End = 1, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.003844, SecondValue = 0.0, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.001922, SecondValue = 0.00332900165, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = -0.001922, SecondValue = -0.00332900165, Label = 'P3' },
-  ]
-
-[[Steps]]
-Kind = 1
-KindLabel = 'Extrude'
-Label = 'Extrude#12'
-Caption = 'Cone.BandLow.Cube'
-Profile = 'Sketch#11'
-Extent = { Literal = 0.121485142 }
-Combination = 1
-AxisIdentifier = -1
-Angle = { Literal = 0.0 }
-Target = 'Revolve#10'
-
-[[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#13'
 Caption = 'Cone.BandHigh'
 PlaneOrigin = [ 0.0, 0.0, 0.02 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -362,9 +319,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#14'
+Label = 'Revolve#12'
 Caption = 'Cone.BandHigh'
-Profile = 'Sketch#13'
+Profile = 'Sketch#11'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -373,44 +330,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#15'
-Caption = 'Cone.BandHigh.Cube'
-PlaneOrigin = [ 0.0567258649, 0.0, 0.46 ]
-PlaneXAxis = [ 0.987775116, 0.0, 0.155885602 ]
-PlaneYAxis = [ 0.0, 1.0, -0.0 ]
-PlaneZAxis = [ -0.155885602, 0.0, 0.987775116 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.003844, 0.0 ], [ -0.001922, 0.00332900165 ], [ -0.001922, -0.00332900165 ] ]
-  Curves = [
-    { Kind = 0, Identifier = 1, Start = 3, End = 1, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.003844, SecondValue = 0.0, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.001922, SecondValue = 0.00332900165, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = -0.001922, SecondValue = -0.00332900165, Label = 'P3' },
-  ]
-
-[[Steps]]
-Kind = 1
-KindLabel = 'Extrude'
-Label = 'Extrude#16'
-Caption = 'Cone.BandHigh.Cube'
-Profile = 'Sketch#15'
-Extent = { Literal = 0.0911138564 }
-Combination = 1
-AxisIdentifier = -1
-Angle = { Literal = 0.0 }
-Target = 'Revolve#14'
-
-[[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#17'
+Label = 'Sketch#13'
 Caption = 'Cap'
 PlaneOrigin = [ 0.0, 0.0, 0.668 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -450,9 +370,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#18'
+Label = 'Revolve#14'
 Caption = 'Cap'
-Profile = 'Sketch#17'
+Profile = 'Sketch#13'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
@@ -461,7 +381,7 @@ Angle = { Literal = 6.28318531 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#19'
+Label = 'Sketch#15'
 Caption = 'Sign.Stem'
 PlaneOrigin = [ 0.0, 0.0, 0.672 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -484,9 +404,9 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#20'
+Label = 'Extrude#16'
 Caption = 'Sign.Stem'
-Profile = 'Sketch#19'
+Profile = 'Sketch#15'
 Extent = { Literal = 0.104 }
 Combination = 4
 AxisIdentifier = -1
@@ -495,7 +415,7 @@ Angle = { Literal = 0.0 }
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#21'
+Label = 'Sketch#17'
 Caption = 'Sign.Boss'
 PlaneOrigin = [ 0.0, 0.0, 0.746 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -518,19 +438,19 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#22'
+Label = 'Extrude#18'
 Caption = 'Sign.Boss'
-Profile = 'Sketch#21'
+Profile = 'Sketch#17'
 Extent = { Literal = 0.012 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
-Target = 'Extrude#20'
+Target = 'Extrude#16'
 
 [[Steps]]
 Kind = 0
 KindLabel = 'Sketch'
-Label = 'Sketch#23'
+Label = 'Sketch#19'
 Caption = 'Sign.Panel'
 PlaneOrigin = [ 0.0, -0.0045, 0.776 ]
 PlaneXAxis = [ -1.0, 0.0, 0.0 ]
@@ -564,12 +484,12 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 1
 KindLabel = 'Extrude'
-Label = 'Extrude#24'
+Label = 'Extrude#20'
 Caption = 'Sign.Panel'
-Profile = 'Sketch#23'
+Profile = 'Sketch#19'
 Extent = { Literal = 0.009 }
 Combination = 1
 AxisIdentifier = -1
 Angle = { Literal = 0.0 }
-Target = 'Extrude#20'
+Target = 'Extrude#16'
 

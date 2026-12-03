@@ -14,6 +14,7 @@
   --Grip:       #7fd6a4;
   --Fixtures:   #d39bff;
   --Traffic:    #ff7a45;
+  --Cargo:      #5fd0d6;
   --Accent:     #6fb0ff;
 }
 
@@ -102,6 +103,7 @@ body { display: flex; }
 #PartList button.Grip.Active     { border-left-color: var(--Grip); }
 #PartList button.Fixtures.Active { border-left-color: var(--Fixtures); }
 #PartList button.Traffic.Active  { border-left-color: var(--Traffic); }
+#PartList button.Cargo.Active    { border-left-color: var(--Cargo); }
 
 #PartList .Name { display: block; font-weight: 520; }
 
@@ -129,6 +131,7 @@ body { display: flex; }
 .Swatch.Grip     { background: var(--Grip); }
 .Swatch.Fixtures { background: var(--Fixtures); }
 .Swatch.Traffic  { background: var(--Traffic); }
+.Swatch.Cargo    { background: var(--Cargo); }
 
 /*--------------------------------------------------------------------------------------------------------------------- stage */
 

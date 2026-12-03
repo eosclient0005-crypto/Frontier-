@@ -27,6 +27,10 @@ from Parts.CineCameras import (                                                 
 from Parts.Cones import (                                                                    # noqa: E402
     BuildConstructionCone, BuildDrivingCone, BuildRacingPylon, BuildWarningCone,
 )
+from Parts.Containers import (                                                               # noqa: E402
+    BuildHighCubeContainer40, BuildReeferContainer, BuildShippingContainer20,
+    BuildSiteStoreContainer,
+)
 from Parts.Fixtures import (                                                                 # noqa: E402
     BuildChevronLineArray, BuildDomeShadePendant, BuildFoldedPlatePendant, BuildLinearTubePendant,
     BuildStrapSpotPendant, BuildTrackSpotRun, BuildTroughBattenPendant, BuildTwinTubeYokePendant,
@@ -65,6 +69,10 @@ KitCatalogue = [
     ('Traffic', BuildWarningCone),
     ('Traffic', BuildRacingPylon),
     ('Traffic', BuildDrivingCone),
+    ('Cargo', BuildShippingContainer20),
+    ('Cargo', BuildHighCubeContainer40),
+    ('Cargo', BuildReeferContainer),
+    ('Cargo', BuildSiteStoreContainer),
     ('Grip', BuildCenturyStand),
     ('Grip', BuildRoundReflector),
     ('Grip', BuildSolidFlag),

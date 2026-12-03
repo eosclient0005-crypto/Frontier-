@@ -7,12 +7,6 @@ Description = '900 mm PVC highway cone · recycled-rubber ballast base · two cu
 Parameters = [
   { Name = 'Cone.Height', Value = 0.9, Low = 0.45, High = 1.1, Description = 'cone tip above the ballast base' },
   { Name = 'Cone.BaseWidth', Value = 0.38, Low = 0.26, High = 0.48, Description = 'ballast base across the flats' },
-  { Name = 'Cone.FacetPitch', Value = 0.0062, Low = 0.0035, High = 0.014, Description = 'cube-corner pitch on the sheeting' },
-]
-
-Modifiers = [
-  { Label = 'CircularArray#1', Kind = 3, KindLabel = 'CircularArray', Caption = 'Cone.BandLow.Cube.Pattern', Enabled = true, Target = 'Extrude#14', Count = { Literal = 80.0 }, Merge = false, Align = true, Angle = { Literal = 6.28318531 }, AxisOrigin = [ 0.0, 0.0, 0.05 ], AxisDirection = [ 0.0, 0.0, 1.0 ], Offset = { Literal = 0.0 } },
-  { Label = 'CircularArray#2', Kind = 3, KindLabel = 'CircularArray', Caption = 'Cone.BandHigh.Cube.Pattern', Enabled = true, Target = 'Extrude#18', Count = { Literal = 57.0 }, Merge = false, Align = true, Angle = { Literal = 6.28318531 }, AxisOrigin = [ 0.0, 0.0, 0.05 ], AxisDirection = [ 0.0, 0.0, 1.0 ], Offset = { Literal = 0.0 } },
 ]
 
 [Appearance]
@@ -20,8 +14,8 @@ BodyMatcap = 'Studio'
 Bodies = [
   { Body = 'Loft#4', Matcap = 'VulcanRubber' },
   { Body = 'Revolve#10', Matcap = 'RedPlastic' },
-  { Body = 'Revolve#12', Matcap = 'Chrome' },
-  { Body = 'Revolve#16', Matcap = 'Chrome' },
+  { Body = 'Revolve#12', Matcap = 'Ceramic' },
+  { Body = 'Revolve#14', Matcap = 'Ceramic' },
 ]
 
 [[Steps]]
@@ -345,43 +339,6 @@ Angle = { Literal = 6.28318531 }
 Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#13'
-Caption = 'Cone.BandLow.Cube'
-PlaneOrigin = [ 0.0874425142, 0.0, 0.38 ]
-PlaneXAxis = [ 0.993993315, 0.0, 0.109440808 ]
-PlaneYAxis = [ 0.0, 1.0, -0.0 ]
-PlaneZAxis = [ -0.109440808, 0.0, 0.993993315 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.003844, 0.0 ], [ -0.001922, 0.00332900165 ], [ -0.001922, -0.00332900165 ] ]
-  Curves = [
-    { Kind = 0, Identifier = 1, Start = 3, End = 1, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.003844, SecondValue = 0.0, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.001922, SecondValue = 0.00332900165, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = -0.001922, SecondValue = -0.00332900165, Label = 'P3' },
-  ]
-
-[[Steps]]
-Kind = 1
-KindLabel = 'Extrude'
-Label = 'Extrude#14'
-Caption = 'Cone.BandLow.Cube'
-Profile = 'Sketch#13'
-Extent = { Literal = 0.150906448 }
-Combination = 1
-AxisIdentifier = -1
-Angle = { Literal = 0.0 }
-Target = 'Revolve#12'
-
-[[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#15'
 Caption = 'Cone.BandHigh'
 PlaneOrigin = [ 0.0, 0.0, 0.05 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
@@ -411,48 +368,11 @@ Elevation = { Literal = 0.0 }
 [[Steps]]
 Kind = 2
 KindLabel = 'Revolve'
-Label = 'Revolve#16'
+Label = 'Revolve#14'
 Caption = 'Cone.BandHigh'
-Profile = 'Sketch#15'
+Profile = 'Sketch#13'
 Extent = { Literal = 0.0 }
 Combination = 4
 AxisIdentifier = 1
 Angle = { Literal = 6.28318531 }
-
-[[Steps]]
-Kind = 0
-KindLabel = 'Sketch'
-Label = 'Sketch#17'
-Caption = 'Cone.BandHigh.Cube'
-PlaneOrigin = [ 0.0621190182, 0.0, 0.61 ]
-PlaneXAxis = [ 0.993993315, 0.0, 0.109440808 ]
-PlaneYAxis = [ 0.0, 1.0, -0.0 ]
-PlaneZAxis = [ -0.109440808, 0.0, 0.993993315 ]
-Elevation = { Literal = 0.0 }
-
-  [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.003844, 0.0 ], [ -0.001922, 0.00332900165 ], [ -0.001922, -0.00332900165 ] ]
-  Curves = [
-    { Kind = 0, Identifier = 1, Start = 3, End = 1, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
-    { Kind = 0, Identifier = 3, Start = 2, End = 3, Centre = -1, Radius = 1.0, Construction = false },
-  ]
-  Constraints = [
-    { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.003844, SecondValue = 0.0, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = -0.001922, SecondValue = 0.00332900165, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = -0.001922, SecondValue = -0.00332900165, Label = 'P3' },
-  ]
-
-[[Steps]]
-Kind = 1
-KindLabel = 'Extrude'
-Label = 'Extrude#18'
-Caption = 'Cone.BandHigh.Cube'
-Profile = 'Sketch#17'
-Extent = { Literal = 0.0955740834 }
-Combination = 1
-AxisIdentifier = -1
-Angle = { Literal = 0.0 }
-Target = 'Revolve#16'
 

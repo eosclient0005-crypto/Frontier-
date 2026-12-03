@@ -11,7 +11,7 @@
 import math
 
 from Assembly import Part, RoundedRectangle
-from Geometry import FloorFrame, FrameAt, Normalize
+from Geometry import FloorFrame, FrameAt
 from Parts.Common import Lathe, Outline, Sleeve
 
 Slip = 0.00030                      # the clearance a slip fit actually has
@@ -45,15 +45,6 @@ class ConeWall:
         Fraction = (Height - self.Skirt) / max(self.Crest - self.Skirt, 1.0e-6)
         return self.Spring + (self.Tip - self.Spring) * min(max(Fraction, 0.0), 1.0)
 
-    def Slant(self):
-        """Unit vector up the outside of the wall, in the meridian plane through +x."""
-        return Normalize((self.Tip - self.Spring, 0.0, self.Crest - self.Skirt))
-
-    def Normal(self):
-        """Unit vector out of the outside of the wall — where a bonded band's facets face."""
-        Along = self.Slant()
-        return Normalize((Along[2], 0.0, -Along[0]))
-
     def Profile(self, Open=True):
         """📝 The whole moulding as ONE closed lathe profile: up the outside, over the tip, back down the
            inside and out along the underside. Every arris is an explicit fold in the list — the break on the
@@ -83,34 +74,18 @@ class ConeWall:
         return Lathe(Points)
 
 
-def ReflectiveCollar(Target, Caption, Shell, Base, Low, High, Pitch=0.0062, Thick=0.0013,
+def ReflectiveCollar(Target, Caption, Shell, Base, Low, High, Thick=0.0013,
                      Material='ReflectiveTape', Segments=48):
-    """📝 A band of retroreflective sheeting — modelled, not painted.
+    """📝 A band of reflective sheeting bonded round the taper: a thin sleeve, flat finish, feathered at both
+       edges so the tape dies into the moulding instead of standing off it as a step.
 
-       Retroreflective tape is not a colour. It is a surface: a sheet of corner cubes that sends light back
-       along the ray it arrived on, which is why a cone lights up in headlights and a white-painted one does
-       not. There are no textures in this kernel and a flat silver ring would read as chrome, so the sheeting
-       is generated instead — a thin sleeve bonded round the taper, carrying one live circular array of
-       cube-corner prisms at `Pitch` spacing. The array is a modifier in the document, so the pitch stays a
-       slider and the facet count follows the radius it is wrapped at.
-
-       The band wraps a TAPER, so both its radii come from the wall it is stuck to and the prisms lie along
-       the wall's slant. A band cut as a cylinder stands off the cone at one end and sinks into it at the
-       other, which is the giveaway on every cone model that was built from a photograph."""
+       The band wraps a TAPER, so both of its radii come from the wall it is stuck to. A band cut as a
+       cylinder stands off the cone at one end and sinks into it at the other, which is the giveaway on every
+       cone model that was built from a photograph."""
     Lower, Upper = Shell.Radius(Low), Shell.Radius(High)
     Target.Revolve(Caption, Material, FloorFrame(Base), Lathe([
         (Lower - 0.0006, Low), (Lower + Thick, Low + 0.0012),
         (Upper + Thick, High - 0.0012), (Upper - 0.0006, High)]), Segments)
-
-    Slant, Normal = Shell.Slant(), Shell.Normal()
-    Spot = (Base[0] + Lower + Thick * 0.35, Base[1], Base[2] + Low)
-    Reach = math.hypot(Upper - Lower, High - Low)
-    Count = max(18, int(round(math.pi * (Lower + Upper) / Pitch)))
-    Cube = Target.Prism('%s.Cube' % Caption, Material, FrameAt(Spot, Slant, Normal),
-                        Pitch * 0.62, 3, Reach)
-    Target.Radial(Cube, Count, Base, (0.0, 0.0, 1.0))
-    Target.Weld(Caption, '%s.Cube' % Caption)
-    return Count
 
 
 def PillowBase(Target, Caption, Material, Base, Width, Height, Edge=0.0090, Round=0.022):
@@ -143,7 +118,6 @@ def BuildConstructionCone():
 
     Tall = Kit.Parameter('Cone.Height', 0.900, 0.450, 1.100, 'cone tip above the ballast base')
     Slab = Kit.Parameter('Cone.BaseWidth', 0.380, 0.260, 0.480, 'ballast base across the flats')
-    Pitch = Kit.Parameter('Cone.FacetPitch', 0.0062, 0.0035, 0.0140, 'cube-corner pitch on the sheeting')
 
     Deck, Rim = 0.0500, 0.0130                                # the slab, and the rim the cone drops into
     Shell = ConeWall(0.1500, Tall.Current, 0.0250, Wall=0.0042, Skirt=0.0120, Flare=0.0280)
@@ -162,10 +136,10 @@ def BuildConstructionCone():
 
     #-- the cone: one shell, seated in the rim, with two bands of sheeting bonded round the taper ----------
     Kit.Revolve('Cone', 'TrafficOrange', FloorFrame(Base), Shell.Profile(Open=True), 48)
-    ReflectiveCollar(Kit, 'Cone.BandLow', Shell, Base, 0.3300, 0.4800, Pitch.Current)
-    ReflectiveCollar(Kit, 'Cone.BandHigh', Shell, Base, 0.5600, 0.6550, Pitch.Current)
+    ReflectiveCollar(Kit, 'Cone.BandLow', Shell, Base, 0.3300, 0.4800)
+    ReflectiveCollar(Kit, 'Cone.BandHigh', Shell, Base, 0.5600, 0.6550)
 
-    Kit.Note('Cone.FacetPitch drives the cube-corner array on both bands; the counts follow the taper.')
+    Kit.Note('Both bands are cut from the wall they wrap, so the taper carries through the sheeting.')
     return Kit
 
 
@@ -228,7 +202,6 @@ def BuildWarningCone():
 
     Tall = Kit.Parameter('Cone.Height', 0.700, 0.400, 0.900, 'cone tip above the ground')
     Sign = Kit.Parameter('Sign.Width', 0.300, 0.180, 0.420, 'sign across the bottom edge')
-    Pitch = Kit.Parameter('Cone.FacetPitch', 0.0062, 0.0035, 0.0140, 'cube-corner pitch on the sheeting')
 
     Deck = 0.0200
     Shell = ConeWall(0.1450, Tall.Current - Deck, 0.0195, Wall=0.0040, Skirt=0.0140, Flare=0.0215)
@@ -241,8 +214,8 @@ def BuildWarningCone():
         (Shell.Spring, 0.0), (Shell.Foot + 0.0150, 0.0), (Shell.Foot + 0.0090, 0.0050),
         (Shell.Foot - 0.0010, 0.0142), (Shell.Spring, 0.0142)]), 46)
     Kit.Weld('Cone', 'Cone.Pad', 'Cone.Fillet')
-    ReflectiveCollar(Kit, 'Cone.BandLow', Shell, Base, 0.2500, 0.3700, Pitch.Current)
-    ReflectiveCollar(Kit, 'Cone.BandHigh', Shell, Base, 0.4400, 0.5300, Pitch.Current)
+    ReflectiveCollar(Kit, 'Cone.BandLow', Shell, Base, 0.2500, 0.3700)
+    ReflectiveCollar(Kit, 'Cone.BandHigh', Shell, Base, 0.4400, 0.5300)
 
     #-- the socket cap: tapered bore over the tip, parallel bore for the stem, shoulder between -----------
     Grip, Stem = 0.0320, 0.0085                               # how far it laps the tip, and the stem bore
@@ -291,7 +264,6 @@ def BuildDrivingCone():
 
     Tall = Kit.Parameter('Cone.Height', 0.300, 0.180, 0.460, 'crown above the ground')
     Bar = Kit.Parameter('Cone.BarBore', 0.0090, 0.0050, 0.0140, 'bore through the bar eye')
-    Pitch = Kit.Parameter('Cone.FacetPitch', 0.0052, 0.0030, 0.0120, 'cube-corner pitch on the sheeting')
 
     Deck = 0.0130
     Neck, Eye = 0.0180, 0.0150                                # the turned neck, and the bored eye on it
@@ -301,7 +273,7 @@ def BuildDrivingCone():
 
     PillowBase(Kit, 'Cone.Pad', 'FluoroLime', (0.0, 0.0, 0.0), 0.1950, Deck, 0.0070, 0.020)
     Kit.Revolve('Cone', 'FluoroLime', FloorFrame(Base), Shell.Profile(Open=False), 40)
-    ReflectiveCollar(Kit, 'Cone.Band', Shell, Base, 0.1750, 0.2150, Pitch.Current, Thick=0.0011)
+    ReflectiveCollar(Kit, 'Cone.Band', Shell, Base, 0.1750, 0.2150, Thick=0.0011)
 
     #-- the thickened neck over the crown, and the eye bored across it ------------------------------------
     Kit.Revolve('Cone.Neck', 'FluoroLime', FloorFrame((0.0, 0.0, Apex - 0.0090)), Lathe([

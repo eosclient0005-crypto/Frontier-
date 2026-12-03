@@ -46,13 +46,14 @@ StudioFinishes = {
     'TrafficOrange':   {'Matcap': 'RedPlastic',       'BaseColour': (0.945, 0.268, 0.047), 'Metallic': 0.00, 'Roughness': 0.30},
     'FluoroLime':      {'Matcap': 'SatinPlastic',     'BaseColour': (0.545, 0.880, 0.090), 'Metallic': 0.00, 'Roughness': 0.40},
     'ConeRubber':      {'Matcap': 'VulcanRubber',     'BaseColour': (0.048, 0.048, 0.052), 'Metallic': 0.00, 'Roughness': 0.92},
-    #-- Retroreflective sheeting is not a colour, it is a surface: thousands of corner cubes that send the
-    #   light back the way it came. Here that is modelled rather than painted — the band is a sleeve and the
-    #   cube corners are a live circular array on it — so the finish only has to be bright and very smooth.
-    'ReflectiveTape':  {'Matcap': 'Chrome',           'BaseColour': (0.902, 0.916, 0.932), 'Metallic': 0.88, 'Roughness': 0.055,
-                        'Emissive': (0.120, 0.126, 0.134)},
-    'SignFace':        {'Matcap': 'Ceramic',          'BaseColour': (0.918, 0.922, 0.930), 'Metallic': 0.10, 'Roughness': 0.22,
-                        'Emissive': (0.085, 0.088, 0.094)},
+    'ReflectiveTape':  {'Matcap': 'Ceramic',          'BaseColour': (0.905, 0.912, 0.918), 'Metallic': 0.00, 'Roughness': 0.52},
+    'SignFace':        {'Matcap': 'Ceramic',          'BaseColour': (0.918, 0.922, 0.930), 'Metallic': 0.00, 'Roughness': 0.40},
+    #-- intermodal containers: marine paint over corrugated steel, and the castings it is welded to --------
+    'ContainerBlue':   {'Matcap': 'BluePaint',        'BaseColour': (0.055, 0.232, 0.418), 'Metallic': 0.25, 'Roughness': 0.60},
+    'ContainerOxide':  {'Matcap': 'RedPlastic',       'BaseColour': (0.432, 0.148, 0.098), 'Metallic': 0.25, 'Roughness': 0.66},
+    'ContainerGreen':  {'Matcap': 'SatinPlastic',     'BaseColour': (0.118, 0.268, 0.182), 'Metallic': 0.25, 'Roughness': 0.64},
+    'ReeferSkin':      {'Matcap': 'SatinAluminium',   'BaseColour': (0.800, 0.812, 0.828), 'Metallic': 0.55, 'Roughness': 0.42},
+    'WeatheredSteel':  {'Matcap': 'Gunmetal',         'BaseColour': (0.228, 0.216, 0.202), 'Metallic': 0.90, 'Roughness': 0.74},
 }
 
 

@@ -381,6 +381,8 @@ def Main():
     from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod
     from Parts.Cones import (BuildConstructionCone, BuildDrivingCone, BuildRacingPylon,
                              BuildWarningCone)
+    from Parts.Containers import (BuildHighCubeContainer40, BuildReeferContainer,
+                                  BuildShippingContainer20, BuildSiteStoreContainer)
     from Parts.CineCameras import (BuildCompactBoxCamera, BuildFlagshipCineCamera,
                                    BuildLargeFormatCineCamera, BuildStudioShoulderCamera)
     from Parts.Fixtures import (BuildChevronLineArray, BuildDomeShadePendant, BuildFoldedPlatePendant,
@@ -396,7 +398,9 @@ def Main():
                  BuildTwinTubeYokePendant, BuildTroughBattenPendant, BuildFoldedPlatePendant,
                  BuildStrapSpotPendant, BuildTrackSpotRun, BuildDomeShadePendant,
                  BuildChevronLineArray, BuildConstructionCone, BuildWarningCone, BuildRacingPylon,
-                 BuildDrivingCone, BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
+                 BuildDrivingCone, BuildShippingContainer20, BuildHighCubeContainer40,
+                 BuildReeferContainer, BuildSiteStoreContainer,
+                 BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
                  BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
                  BuildVideoVillageCart]
 
@@ -405,8 +409,8 @@ def Main():
     Parser.add_argument('--width', type=int, default=760)
     Parser.add_argument('--height', type=int, default=0)
     Parser.add_argument('--samples', type=int, default=2, help='supersampling factor')
-    Parser.add_argument('--azimuth', type=float, default=38.0)
-    Parser.add_argument('--elevation', type=float, default=18.0)
+    Parser.add_argument('--azimuth', type=float, default=None)
+    Parser.add_argument('--elevation', type=float, default=None)
     Parser.add_argument('--focus', default='', help='frame a close-up on the solids matching this pattern')
     Parser.add_argument('--pad', type=float, default=0.040, help='metres of context around a --focus close-up')
     Parser.add_argument('--suffix', default='', help='write to Name+suffix.png instead of Name.png')
@@ -414,6 +418,9 @@ def Main():
     Parser.add_argument('--columns', type=int, default=4)
     Options = Parser.parse_args()
     Height = Options.height or int(Options.width * 0.72)
+    #   📝 A few parts have a business end, and the house angle looks at the wrong one. A reefer seen from
+    #      its doors is a white box: everything that makes it a reefer is on the other end.
+    HouseAngles = {'ReeferContainer': (150.0, 16.0)}
 
     PreviewRoot.mkdir(parents=True, exist_ok=True)
     Tiles = []
@@ -427,8 +434,13 @@ def Main():
         if Options.focus and Focus is None:
             print('%-24s no solid matches %r' % (Kit.Name, Options.focus))
             continue
+        Azimuth, Elevation = HouseAngles.get(Kit.Name, (38.0, 18.0))
+        if Options.azimuth is not None:
+            Azimuth = Options.azimuth
+        if Options.elevation is not None:
+            Elevation = Options.elevation
         Frame = RenderMesh(Mesh_, Options.width * Options.samples, Height * Options.samples,
-                           Options.azimuth, Options.elevation, Focus=Focus)
+                           Azimuth, Elevation, Focus=Focus)
         Frame, OutWidth, OutHeight = Downsample(Frame, Options.width * Options.samples,
                                                 Height * Options.samples, Options.samples)
         Low, High = Mesh_.Bounds()

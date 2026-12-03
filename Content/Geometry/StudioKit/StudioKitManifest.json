@@ -355,19 +355,14 @@
       "Roughness": 0.92
     },
     "ReflectiveTape": {
-      "Matcap": "Chrome",
+      "Matcap": "Ceramic",
       "BaseColour": [
-        0.902,
-        0.916,
-        0.932
+        0.905,
+        0.912,
+        0.918
       ],
-      "Metallic": 0.88,
-      "Roughness": 0.055,
-      "Emissive": [
-        0.12,
-        0.126,
-        0.134
-      ]
+      "Metallic": 0.0,
+      "Roughness": 0.52
     },
     "SignFace": {
       "Matcap": "Ceramic",
@@ -376,13 +371,58 @@
         0.922,
         0.93
       ],
-      "Metallic": 0.1,
-      "Roughness": 0.22,
-      "Emissive": [
-        0.085,
-        0.088,
-        0.094
-      ]
+      "Metallic": 0.0,
+      "Roughness": 0.4
+    },
+    "ContainerBlue": {
+      "Matcap": "BluePaint",
+      "BaseColour": [
+        0.055,
+        0.232,
+        0.418
+      ],
+      "Metallic": 0.25,
+      "Roughness": 0.6
+    },
+    "ContainerOxide": {
+      "Matcap": "RedPlastic",
+      "BaseColour": [
+        0.432,
+        0.148,
+        0.098
+      ],
+      "Metallic": 0.25,
+      "Roughness": 0.66
+    },
+    "ContainerGreen": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.118,
+        0.268,
+        0.182
+      ],
+      "Metallic": 0.25,
+      "Roughness": 0.64
+    },
+    "ReeferSkin": {
+      "Matcap": "SatinAluminium",
+      "BaseColour": [
+        0.8,
+        0.812,
+        0.828
+      ],
+      "Metallic": 0.55,
+      "Roughness": 0.42
+    },
+    "WeatheredSteel": {
+      "Matcap": "Gunmetal",
+      "BaseColour": [
+        0.228,
+        0.216,
+        0.202
+      ],
+      "Metallic": 0.9,
+      "Roughness": 0.74
     }
   },
   "Parts": [
@@ -1362,14 +1402,14 @@
       "Description": "900 mm PVC highway cone \u00b7 recycled-rubber ballast base \u00b7 two cube-corner reflective bands",
       "Summary": "Highway maintenance cone: a tall orange moulding seated in a heavy black rubber base.",
       "Notes": [
-        "Cone.FacetPitch drives the cube-corner array on both bands; the counts follow the taper."
+        "Both bands are cut from the wall they wrap, so the taper carries through the sheeting."
       ],
       "Document": "Content/SolidArc/StudioKit/ConstructionCone.solidarc",
       "Mesh": "Content/Geometry/StudioKit/ConstructionCone.glb",
       "Wavefront": "Content/Geometry/StudioKit/ConstructionCone.obj",
-      "Bodies": 8,
-      "Steps": 18,
-      "Modifiers": 2,
+      "Bodies": 6,
+      "Steps": 14,
+      "Modifiers": 0,
       "Parameters": [
         {
           "Name": "Cone.Height",
@@ -1384,17 +1424,10 @@
           "Low": 0.26,
           "High": 0.48,
           "Description": "ballast base across the flats"
-        },
-        {
-          "Name": "Cone.FacetPitch",
-          "Value": 0.0062,
-          "Low": 0.0035,
-          "High": 0.014,
-          "Description": "cube-corner pitch on the sheeting"
         }
       ],
-      "Triangles": 3696,
-      "Vertices": 4918,
+      "Triangles": 2600,
+      "Vertices": 2452,
       "Hover": 0.0,
       "Extent": [
         380.0,
@@ -1424,9 +1457,9 @@
       "Document": "Content/SolidArc/StudioKit/WarningCone.solidarc",
       "Mesh": "Content/Geometry/StudioKit/WarningCone.glb",
       "Wavefront": "Content/Geometry/StudioKit/WarningCone.obj",
-      "Bodies": 11,
-      "Steps": 24,
-      "Modifiers": 2,
+      "Bodies": 9,
+      "Steps": 20,
+      "Modifiers": 0,
       "Parameters": [
         {
           "Name": "Cone.Height",
@@ -1441,17 +1474,10 @@
           "Low": 0.18,
           "High": 0.42,
           "Description": "sign across the bottom edge"
-        },
-        {
-          "Name": "Cone.FacetPitch",
-          "Value": 0.0062,
-          "Low": 0.0035,
-          "High": 0.014,
-          "Description": "cube-corner pitch on the sheeting"
         }
       ],
-      "Triangles": 4408,
-      "Vertices": 5432,
+      "Triangles": 3384,
+      "Vertices": 3128,
       "Hover": 0.0,
       "Extent": [
         330.0,
@@ -1531,9 +1557,9 @@
       "Document": "Content/SolidArc/StudioKit/DrivingCone.solidarc",
       "Mesh": "Content/Geometry/StudioKit/DrivingCone.glb",
       "Wavefront": "Content/Geometry/StudioKit/DrivingCone.obj",
-      "Bodies": 6,
-      "Steps": 14,
-      "Modifiers": 1,
+      "Bodies": 5,
+      "Steps": 12,
+      "Modifiers": 0,
       "Parameters": [
         {
           "Name": "Cone.Height",
@@ -1548,17 +1574,10 @@
           "Low": 0.005,
           "High": 0.014,
           "Description": "bore through the bar eye"
-        },
-        {
-          "Name": "Cone.FacetPitch",
-          "Value": 0.0052,
-          "Low": 0.003,
-          "High": 0.012,
-          "Description": "cube-corner pitch on the sheeting"
         }
       ],
-      "Triangles": 2292,
-      "Vertices": 2476,
+      "Triangles": 1980,
+      "Vertices": 1774,
       "Hover": 0.0,
       "Extent": [
         195.0,
@@ -1574,6 +1593,220 @@
         0.0975,
         0.0975,
         0.3072
+      ]
+    },
+    {
+      "Name": "ShippingContainer20",
+      "Title": "Shipping Container 20 ft",
+      "Department": "Cargo",
+      "Description": "ISO 1CC dry van \u00b7 6058 x 2438 x 2591 mm \u00b7 corrugated steel \u00b7 forklift pockets \u00b7 twin cargo doors",
+      "Summary": "Standard 20-foot intermodal shipping container with cargo doors and forklift pockets.",
+      "Notes": [
+        "Container.Length re-counts the corrugations and re-spans the understructure."
+      ],
+      "Document": "Content/SolidArc/StudioKit/ShippingContainer20.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/ShippingContainer20.glb",
+      "Wavefront": "Content/Geometry/StudioKit/ShippingContainer20.obj",
+      "Bodies": 83,
+      "Steps": 166,
+      "Modifiers": 7,
+      "Parameters": [
+        {
+          "Name": "Container.Length",
+          "Value": 6.058,
+          "Low": 2.991,
+          "High": 12.192,
+          "Description": "length over the corner castings"
+        },
+        {
+          "Name": "Container.Height",
+          "Value": 2.591,
+          "Low": 2.2,
+          "High": 2.896,
+          "Description": "height over the corner castings"
+        }
+      ],
+      "Triangles": 11420,
+      "Vertices": 12632,
+      "Hover": 0.0,
+      "Extent": [
+        6058.0,
+        2438.0,
+        2591.0
+      ],
+      "Minimum": [
+        -3.029,
+        -1.219,
+        0.0
+      ],
+      "Maximum": [
+        3.029,
+        1.219,
+        2.591
+      ]
+    },
+    {
+      "Name": "HighCubeContainer40",
+      "Title": "High Cube Container 40 ft",
+      "Department": "Cargo",
+      "Description": "ISO 1AAA high cube \u00b7 12192 x 2438 x 2896 mm \u00b7 roof bows \u00b7 twin cargo doors",
+      "Summary": "40-foot high-cube intermodal container in oxide red, the long box of the stack.",
+      "Notes": [
+        "Container.Length drives the corrugation count, the cross members and the roof bows together."
+      ],
+      "Document": "Content/SolidArc/StudioKit/HighCubeContainer40.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/HighCubeContainer40.glb",
+      "Wavefront": "Content/Geometry/StudioKit/HighCubeContainer40.obj",
+      "Bodies": 78,
+      "Steps": 156,
+      "Modifiers": 8,
+      "Parameters": [
+        {
+          "Name": "Container.Length",
+          "Value": 12.192,
+          "Low": 6.058,
+          "High": 13.716,
+          "Description": "length over the corner castings"
+        },
+        {
+          "Name": "Container.Height",
+          "Value": 2.896,
+          "Low": 2.4,
+          "High": 2.896,
+          "Description": "height over the corner castings"
+        }
+      ],
+      "Triangles": 13360,
+      "Vertices": 15220,
+      "Hover": 0.0,
+      "Extent": [
+        12192.0,
+        2438.0,
+        2896.0
+      ],
+      "Minimum": [
+        -6.096,
+        -1.219,
+        0.0
+      ],
+      "Maximum": [
+        6.096,
+        1.219,
+        2.896
+      ]
+    },
+    {
+      "Name": "ReeferContainer",
+      "Title": "Reefer Container 20 ft",
+      "Department": "Cargo",
+      "Description": "ISO 1CC integral reefer \u00b7 flat insulated skins \u00b7 recessed machinery end \u00b7 twin condenser fans",
+      "Summary": "Refrigerated 20-foot container with its machinery end: condenser fans, control panel and plug box.",
+      "Notes": [
+        "Reefer.FanBlades is a live circular array on both condenser fans; the guards are a\n              second one."
+      ],
+      "Document": "Content/SolidArc/StudioKit/ReeferContainer.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/ReeferContainer.glb",
+      "Wavefront": "Content/Geometry/StudioKit/ReeferContainer.obj",
+      "Bodies": 92,
+      "Steps": 184,
+      "Modifiers": 6,
+      "Parameters": [
+        {
+          "Name": "Container.Length",
+          "Value": 6.058,
+          "Low": 5.0,
+          "High": 12.192,
+          "Description": "length over the corner castings"
+        },
+        {
+          "Name": "Container.Height",
+          "Value": 2.591,
+          "Low": 2.4,
+          "High": 2.896,
+          "Description": "height over the corner castings"
+        },
+        {
+          "Name": "Reefer.FanBlades",
+          "Value": 6.0,
+          "Low": 3.0,
+          "High": 9.0,
+          "Description": "blades on each condenser fan"
+        }
+      ],
+      "Triangles": 13720,
+      "Vertices": 14284,
+      "Hover": 0.0,
+      "Extent": [
+        6058.0,
+        2438.0,
+        2591.0
+      ],
+      "Minimum": [
+        -3.029,
+        -1.219,
+        0.0
+      ],
+      "Maximum": [
+        3.029,
+        1.219,
+        2.591
+      ]
+    },
+    {
+      "Name": "SiteStoreContainer",
+      "Title": "Site Store Container 10 ft",
+      "Department": "Cargo",
+      "Description": "ISO 1D site store \u00b7 2991 x 2438 x 2591 mm \u00b7 welded lock box \u00b7 louvre vents both sides",
+      "Summary": "10-foot site storage container: the lockable green box tools and materials live in on a job.",
+      "Notes": [
+        "Store.VentSlats is a live array in both louvres; the lock box hoods the right-hand handle."
+      ],
+      "Document": "Content/SolidArc/StudioKit/SiteStoreContainer.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/SiteStoreContainer.glb",
+      "Wavefront": "Content/Geometry/StudioKit/SiteStoreContainer.obj",
+      "Bodies": 83,
+      "Steps": 166,
+      "Modifiers": 9,
+      "Parameters": [
+        {
+          "Name": "Container.Length",
+          "Value": 2.991,
+          "Low": 2.4,
+          "High": 6.058,
+          "Description": "length over the corner castings"
+        },
+        {
+          "Name": "Container.Height",
+          "Value": 2.591,
+          "Low": 2.2,
+          "High": 2.896,
+          "Description": "height over the corner castings"
+        },
+        {
+          "Name": "Store.VentSlats",
+          "Value": 5.0,
+          "Low": 3.0,
+          "High": 9.0,
+          "Description": "slats in each louvre vent"
+        }
+      ],
+      "Triangles": 10748,
+      "Vertices": 11632,
+      "Hover": 0.0,
+      "Extent": [
+        2991.0,
+        2438.0,
+        2591.0
+      ],
+      "Minimum": [
+        -1.4955,
+        -1.219,
+        0.0
+      ],
+      "Maximum": [
+        1.4955,
+        1.219,
+        2.591
       ]
     },
     {

@@ -480,6 +480,8 @@ def Main():
     from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod
     from Parts.Cones import (BuildConstructionCone, BuildDrivingCone, BuildRacingPylon,
                              BuildWarningCone)
+    from Parts.Containers import (BuildHighCubeContainer40, BuildReeferContainer,
+                                  BuildShippingContainer20, BuildSiteStoreContainer)
     from Parts.CineCameras import (BuildCompactBoxCamera, BuildFlagshipCineCamera,
                                    BuildLargeFormatCineCamera, BuildStudioShoulderCamera)
     from Parts.Fixtures import (BuildChevronLineArray, BuildDomeShadePendant, BuildFoldedPlatePendant,
@@ -495,7 +497,9 @@ def Main():
                  BuildTwinTubeYokePendant, BuildTroughBattenPendant, BuildFoldedPlatePendant,
                  BuildStrapSpotPendant, BuildTrackSpotRun, BuildDomeShadePendant,
                  BuildChevronLineArray, BuildConstructionCone, BuildWarningCone, BuildRacingPylon,
-                 BuildDrivingCone, BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
+                 BuildDrivingCone, BuildShippingContainer20, BuildHighCubeContainer40,
+                 BuildReeferContainer, BuildSiteStoreContainer,
+                 BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
                  BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
                  BuildVideoVillageCart]
 
