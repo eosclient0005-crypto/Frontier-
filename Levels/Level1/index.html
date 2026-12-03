@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Level 1 — The Crossing · procedural suspension bridge</title>
+<link rel="stylesheet" href="Level1.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "/Tools/StudioKitViewer/vendor/three/three.module.js",
+    "three/addons/": "/Tools/StudioKitViewer/vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<div id="Stage"></div>
+
+<div id="Veil"><div class="Spinner"></div><span id="VeilText">Generating the crossing&hellip;</span></div>
+
+<aside id="Panel">
+  <header>
+    <h1>Level&nbsp;1 · The Crossing</h1>
+    <p class="Subtle">Every member generated from the numbers below. No mesh files, no textures on disk.</p>
+  </header>
+  <div id="Controls"></div>
+  <footer>
+    <button id="Randomise" type="button">Reseed</button>
+    <button id="Reset" type="button">Defaults</button>
+  </footer>
+</aside>
+
+<section id="Readout">
+  <h2>As built</h2>
+  <dl id="Facts"></dl>
+</section>
+
+<nav id="Views"></nav>
+
+<div id="Hint">
+  <kbd>drag</kbd> orbit · <kbd>scroll</kbd> zoom · <kbd>1</kbd>–<kbd>7</kbd> views · <kbd>h</kbd> hide panels · <kbd>f</kbd> wireframe
+</div>
+
+<script type="module" src="Main.js"></script>
+</body>
+</html>
