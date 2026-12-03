@@ -57,4 +57,5 @@ for (const Entry of Manifest.Parts) {
   });
 }
 console.log('-'.repeat(86));
-console.log(Faults ? Faults + ' fault(s)' : 'All 14 GLBs parse cleanly through the same loader the page uses.');
+console.log(Faults ? Faults + ' fault(s)'
+    : 'All ' + Manifest.Parts.length + ' GLBs parse cleanly through the same loader the page uses.');

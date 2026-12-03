@@ -7,6 +7,7 @@
 #    python3 Automation/StudioKit/BuildStudioKit.py [--only Name] [--skip-mesh] [--crease 42]
 
 import argparse
+import collections
 import json
 import sys
 import time
@@ -18,7 +19,11 @@ sys.path.insert(0, str(ToolRoot))
 
 import MeshKit                                                                               # noqa: E402
 from Materials import StudioFinishes                                                         # noqa: E402
-from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod, BuildCinemaCamera        # noqa: E402
+from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod                          # noqa: E402
+from Parts.CineCameras import (                                                             # noqa: E402
+    BuildCompactBoxCamera, BuildFlagshipCineCamera, BuildLargeFormatCineCamera,
+    BuildStudioShoulderCamera,
+)
 from Parts.Grip import (                                                                     # noqa: E402
     BuildAppleBox, BuildCableCoil, BuildCenturyStand, BuildLightingTruss, BuildRoundReflector,
     BuildSandBag, BuildSolidFlag, BuildVideoVillageCart,
@@ -32,7 +37,10 @@ MeshRoot = RepositoryRoot / 'Content' / 'Geometry' / 'StudioKit'
 GroundTolerance = 0.0005                                                                     # half a millimetre
 
 KitCatalogue = [
-    ('Camera', BuildCinemaCamera),
+    ('Camera', BuildFlagshipCineCamera),
+    ('Camera', BuildLargeFormatCineCamera),
+    ('Camera', BuildCompactBoxCamera),
+    ('Camera', BuildStudioShoulderCamera),
     ('Camera', BuildCameraTripod),
     ('Camera', BuildCameraSliderTrack),
     ('Lighting', BuildFresnelSpotLight),
@@ -51,6 +59,34 @@ KitCatalogue = [
 
 def FormatBounds(Low, High):
     return '%.0f x %.0f x %.0f mm' % tuple((High[Axis] - Low[Axis]) * 1000.0 for Axis in range(3))
+
+
+def OpenSolids(Kit):
+    """📝 Name every solid of this part whose surface is not closed.
+
+       `InspectKit` decides what is inside what by casting a ray and counting crossings, and `MeshKit`'s GLB
+       writer solves normals across shared edges — both are only meaningful on a closed surface. So this is a
+       standing contract rather than a sentence in a README, and the build enforces it.
+
+       Coincident vertices are merged first. A revolve or a loft deliberately duplicates its seam ring so the
+       two sides can carry different normals, which leaves unmatched directed edges in a surface that is
+       perfectly closed geometrically; comparing raw indices would fail a quarter of the kit for shading
+       bookkeeping. Merge by position, then every directed edge must have exactly one opposite."""
+    Faults = []
+    for Record in Kit.Solids:
+        Mesh = MeshKit.Mesh()
+        Record.Tessellate(Mesh)
+        Merge, Lookup = {}, {}
+        for Index, Point in enumerate(Mesh.Positions):
+            Merge[Index] = Lookup.setdefault(tuple(round(Value, 7) for Value in Point), Index)
+        Edges = collections.Counter()
+        for Face in Mesh.Triangles:
+            Welded = [Merge[Index] for Index in Face]
+            for Step in range(3):
+                Edges[(Welded[Step], Welded[(Step + 1) % 3])] += 1
+        if any(Edges[(Second, First)] != Count for (First, Second), Count in Edges.items()):
+            Faults.append(getattr(Record, 'Caption', '?'))
+    return Faults
 
 
 def Main():
@@ -94,6 +130,11 @@ def Main():
             #-- Contract: every part stands on z = 0 so it drops into a scene with no fix-up transform -----------
             if abs(Low[2]) > GroundTolerance:
                 Faults.append('sits %+.1f mm off the floor — the kit contract is min z = 0' % (Low[2] * 1000.0))
+                FaultCount += 1
+            #-- Contract: every solid is closed, or the auditor's ray casts and the normal solver are guesses -
+            Leaks = OpenSolids(Kit)
+            if Leaks:
+                Faults.append('%d solid(s) are not closed: %s' % (len(Leaks), ', '.join(Leaks[:4])))
                 FaultCount += 1
             MeshKit.WriteBinaryGltf(Mesh, StudioFinishes, MeshRoot / ('%s.glb' % Kit.Name), Kit.Name, Options.crease)
             Vertices, Triangles = MeshKit.WriteWavefront(
@@ -151,7 +192,7 @@ def Main():
     if FaultCount:
         print('\n%d fault(s) — fix these before the kit ships.' % FaultCount)
         return 1
-    print('Every document passes the Sketcher decoder rules; every part stands on z = 0.')
+    print('Every document passes the Sketcher decoder rules; every solid is closed; every part stands on z = 0.')
     return 0
 
 

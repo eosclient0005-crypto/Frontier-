@@ -26,6 +26,9 @@ StudioFinishes = {
                         'DoubleSided': True},
     'Plywood':         {'Matcap': 'CadClay',          'BaseColour': (0.576, 0.420, 0.238), 'Metallic': 0.00, 'Roughness': 0.72},
     'SignalRed':       {'Matcap': 'RedPlastic',       'BaseColour': (0.620, 0.062, 0.048), 'Metallic': 0.00, 'Roughness': 0.34},
+    #-- the two anodised accents a current camera body is read by: lock levers, collars and eject paddles ----
+    'AnodizedBlue':    {'Matcap': 'SteelBlue',        'BaseColour': (0.086, 0.228, 0.420), 'Metallic': 1.00, 'Roughness': 0.30},
+    'MachinedAlloy':   {'Matcap': 'CncAluminium',     'BaseColour': (0.470, 0.482, 0.512), 'Metallic': 1.00, 'Roughness': 0.38},
     'ScreenPanel':     {'Matcap': 'GlossBlackPlastic', 'BaseColour': (0.058, 0.070, 0.090), 'Metallic': 0.00, 'Roughness': 0.09,
                         'Emissive': (0.085, 0.120, 0.165)},
     'TrussAluminium':  {'Matcap': 'CncAluminium',     'BaseColour': (0.700, 0.712, 0.735), 'Metallic': 1.00, 'Roughness': 0.40},

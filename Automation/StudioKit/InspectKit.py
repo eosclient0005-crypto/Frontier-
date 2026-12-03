@@ -474,12 +474,15 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
 
 
 def Main():
-    from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod, BuildCinemaCamera
+    from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod
+    from Parts.CineCameras import (BuildCompactBoxCamera, BuildFlagshipCineCamera,
+                                   BuildLargeFormatCineCamera, BuildStudioShoulderCamera)
     from Parts.Grip import (BuildAppleBox, BuildCableCoil, BuildCenturyStand, BuildLightingTruss,
                             BuildRoundReflector, BuildSandBag, BuildSolidFlag, BuildVideoVillageCart)
     from Parts.Lighting import BuildFresnelSpotLight, BuildLedPanelLight, BuildParabolicSoftbox
 
-    Catalogue = [BuildCinemaCamera, BuildCameraTripod, BuildCameraSliderTrack, BuildFresnelSpotLight,
+    Catalogue = [BuildFlagshipCineCamera, BuildLargeFormatCineCamera, BuildCompactBoxCamera,
+                 BuildStudioShoulderCamera, BuildCameraTripod, BuildCameraSliderTrack, BuildFresnelSpotLight,
                  BuildParabolicSoftbox, BuildLedPanelLight, BuildCenturyStand, BuildRoundReflector,
                  BuildSolidFlag, BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
                  BuildVideoVillageCart]

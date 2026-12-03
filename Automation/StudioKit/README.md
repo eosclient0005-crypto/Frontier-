@@ -22,10 +22,16 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Manifest | `Content/Geometry/StudioKit/StudioKitManifest.json` | Per-part bounds, triangle counts, parameter ranges. |
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 
-## The 14 parts
+## The 17 parts
 
-**Camera** — `CinemaCameraBody` (shoulder-mount body, PL lens with ribbed focus ring, matte box, 15 mm rods,
-side monitor), `CameraTripod` (two-stage carbon legs, fluid head with sliding plate and pan bar, mid-level
+**Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
+mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
+recessed BNC bays, FSND hatch, 1st-AC side panel, twin antennas, studio finder on a ball arm),
+`CineCameraLargeFormat` (V-RAPTOR class — embossed relief panel, louvred intake, red mount ring, eject-latched
+media door, monitor on a ball arm), `CineCameraCompactBox` (KOMODO-X class — 112 mm cube, NATO rail and a
+cheese-plate lid), `CineCameraStudioShoulder` (URSA Cine class — shoulder pad, sliding baseplate with a milled
+scale, carbon top handle, 15 mm LWS rod train and a two-stage carbon matte box with a French flag).
+Support: `CameraTripod` (two-stage carbon legs, fluid head with sliding plate and pan bar, mid-level
 spreader), `CameraSliderTrack` (2 m twin-rail dolly track, carriage with a 100 mm bowl, levelling legs).
 
 **Lighting** — `FresnelSpotLight` (2 kW tungsten: stepped fresnel lens, barn doors, yoke, chimney, mains tail),
@@ -78,6 +84,30 @@ GripHead     C-stand knuckle, boss and handle. Pass `Jaw` and it gets the bored 
              without one the arm ends in mid-air beside the casting, touching along a tangent line
 Gusset       triangular web in the corner between two members
 Knurl        a grip band whose ridges are one live circular array, not 28 copied bodies
+```
+
+`Parts/CineCameras.py` adds the vocabulary a camera body needs, for the same reason: a 2026 cine body reads as
+machined because of its steps and shadow lines, and every one of them is a place two solids can go wrong.
+
+```
+WallFrame     a sketch plane lying ON a wall, +z out of it — the only safe way to place a feature on the
+              right-hand side without mirroring the sub-assembly
+MilledPocket  a raised land plus a sunk floor. A flat panel glued to a flat wall reads as moulded plastic;
+              the step round the pocket is what reads as machined. Keep pads and pockets in disjoint bands
+LouvreVent    an intake grille as one live linear array
+PortBank      a recessed connector bay with white-ringed BNCs standing in it
+Rosette       the ARRI accessory disc, raised body plus a live circular array of teeth
+LockLever     a pivot boss and the paddle swung off it. On a lens mount the swing is TANGENTIAL: a lever
+              pointed straight out of the ring reads as a crescent bolted to the front of the camera
+MountRing     the bored flange, its shoulder screws and the rotating lock collar. Both rings share one clear
+              aperture so the lens shank runs down INSIDE the mount instead of standing on its rim
+CineLens      a prime whose focus and iris rings are bored to the barrel and placed as fractions of the
+              barrel's own span — fixed millimetre positions put the iris ring inside the hood on a short lens
+BallArm       the whole articulated arm as ONE weld group: ball, tube, stud, knurled lock collars and the
+              payload it carries. Built as a chain of butted segments it is eight faults on its own
+BatteryBlock  V-mount plate, rails and a latch standing OUTBOARD of them — between the rails it is swallowed
+RodClamp      jaws bored to the rod, strapped together, welded to each other and to whatever the bracket IS
+              part of via `Extra`
 ```
 
 `Sleeve` is the one that matters most. A solid cylinder drawn over a tube is the single most common modelling
@@ -138,7 +168,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 713 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 1489 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 ## Browser viewer
@@ -151,8 +181,9 @@ python3 Tools/StudioKitViewer/Serve.py --port 8080
 ```
 
 Part list down the side, turntable/wireframe/grid/shadow toggles, orthographic-ish Front/Side/Top presets, a
-metric scale bar, and the part's live slider ranges in the corner. **Full kit** lays all 14 out on a grid. Arrow
-keys step through parts, `W` toggles wireframe, space toggles the turntable.
+metric scale bar, and the part's live slider ranges in the corner. **Full kit** lays them all on a grid — the
+tally comes from the manifest, so adding a part needs no edit here. Arrow keys step through parts, `W` toggles
+wireframe, space toggles the turntable.
 
 three.js r169 is vendored into `Tools/StudioKitViewer/vendor/three/` (module build plus GLTFLoader,
 OrbitControls and RoomEnvironment) so the page needs no CDN and works offline. `SmokeTest.mjs` runs the same

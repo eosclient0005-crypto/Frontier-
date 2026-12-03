@@ -130,12 +130,16 @@ def Knob(Target, Caption, Origin, Radius=0.016, Height=0.014, Axis=(0.0, 0.0, 1.
 
 
 def Knurl(Target, Caption, Origin, Axis, Radius, Length, Count=28, Depth=0.0012,
-          Material='AnodizedBlack', Start=0.0):
+          Material='AnodizedBlack', Start=0.0, Bore=0.0, Segments=0):
     """📝 A knurled grip band: the barrel plus a radial array of fine ridges. One array modifier in the document,
-       so the ridge count stays a live slider rather than 28 copied bodies."""
+       so the ridge count stays a live slider rather than 28 copied bodies.
+
+       Pass `Bore` whenever the band turns on something — a focus ring, a diopter, a lock collar. A solid disc
+       dropped over a barrel is the defect this kit keeps finding; the ring has to be a ring."""
     Carrier = FrameAt(Origin, Axis)
     Target.Revolve('%s.Band' % Caption, Material, Carrier, Lathe([
-        (0.0, Start), (Radius, Start), (Radius, Start + Length), (0.0, Start + Length)]), max(24, Count))
+        (Bore, Start), (Radius, Start), (Radius, Start + Length), (Bore, Start + Length)]),
+        Segments or max(24, Count))
     Ridge = Target.Cylinder('%s.Ridge' % Caption, Material,
                             FrameAt(Carrier.Place((Radius, 0.0, Start + 0.0015)), Axis),
                             Depth * 1.5, Length - 0.003, Segments=6)
@@ -144,12 +148,19 @@ def Knurl(Target, Caption, Origin, Axis, Radius, Length, Count=28, Depth=0.0012,
 
 
 def RodClamp(Target, Caption, Spot, Length, Height, Spread, Bore, Rise=0.009, Drop=0.0085,
-             Width=0.030, Material='AnodizedBlack', Sides=(-1.0, 1.0), Bridge=True, Round=0.005):
+             Width=0.030, Material='AnodizedBlack', Sides=(-1.0, 1.0), Bridge=True, Round=0.005,
+             Extra=()):
     """🧩 A rod clamp with a real bore, not a block parked on top of a rod.
 
        Every clamp in this kit used to be a solid loft with the rod running straight through it. From outside
        that looks right, which is exactly why it survived so long: nothing shows until you cut a section. Here
-       the jaw is an extruded profile with a circular inner loop, so the rod passes through a hole."""
+       the jaw is an extruded profile with a circular inner loop, so the rod passes through a hole.
+
+       The jaws and their strap are one machined bracket, so they are welded here rather than left to overlap
+       each other at the call site. `Extra` takes the captions of whatever this bracket IS part of — the plate
+       it is bolted to, or the matte box hanging off it — because a caption may belong to one weld group only
+       and a bracket that carries something is the same piece of metal as the thing it carries."""
+    Members = []
     for Sign in Sides:
         Side = 'Left' if Sign < 0.0 else 'Right'
         Outline = RoundCorners([(-0.5 * Width, -Drop), (0.5 * Width, -Drop),
@@ -157,11 +168,17 @@ def RodClamp(Target, Caption, Spot, Length, Height, Spread, Bore, Rise=0.009, Dr
         Target.Profile('%s.Jaw%s' % (Caption, Side), Material,
                        FrameAt((Spot - 0.5 * Length, Sign * Spread, Height), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
                        Outline, Length, Inner=CircleLoop(Bore, 20))
+        Members.append('%s.Jaw%s' % (Caption, Side))
     if Bridge and len(Sides) > 1:
         #-- a strap between the two bores, stopping short of both and sitting below the rod centreline, so it
         #   joins the jaws without eating either rod or the glass above them --------------------------------
         Target.Block('%s.Bridge' % Caption, Material, FloorFrame((Spot, 0.0, Height - Drop + 0.002)),
                      Length, 2.0 * (Spread - Bore - 0.0015), max(0.004, Drop - 0.003), Round)
+        Members.append('%s.Bridge' % Caption)
+    Members.extend(Extra)
+    if len(Members) > 1:
+        Target.Weld(*Members)
+    return Members
 
 
 def ThumbScrew(Target, Caption, Origin, Axis=(0.0, 0.0, 1.0), Radius=0.010, Material='BrushedSteel'):

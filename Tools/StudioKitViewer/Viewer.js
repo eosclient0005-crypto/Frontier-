@@ -235,9 +235,9 @@ async function LoadEverything() {
   for (const Button of document.querySelectorAll('#PartList button')) {
     Button.classList.toggle('Active', Button.dataset.name === '__All');
   }
-  ShowStatus('Loading all 14 parts …');
-
   const Parts = State.Manifest.Parts;
+  ShowStatus('Loading all ' + Parts.length + ' parts …');
+
   const Loaded = [];
   for (const Entry of Parts) {
     let Model = State.Cache.get(Entry.Name);
@@ -248,7 +248,7 @@ async function LoadEverything() {
       State.Cache.set(Entry.Name, Model);
     }
     Loaded.push([Entry, Model.clone(true)]);
-    ShowStatus('Loading all 14 parts … ' + Loaded.length + '/' + Parts.length);
+    ShowStatus('Loading all ' + Parts.length + ' parts … ' + Loaded.length + '/' + Parts.length);
   }
 
   ClearPivot();
@@ -289,7 +289,7 @@ async function LoadEverything() {
   UpdateWireframe();
   UpdateScaleBar();
 
-  Element('PartTitle').textContent = 'Full kit — 14 parts';
+  Element('PartTitle').textContent = 'Full kit — ' + Parts.length + ' parts';
   Element('PartDescription').textContent =
     'Everything laid out on a 1.55 m grid, sorted tallest first. Click a part on the left to inspect it alone.';
   Element('PartFacts').innerHTML =
@@ -456,10 +456,15 @@ async function Boot() {
     return;
   }
 
+  const Tally = State.Manifest.Parts.length;
+  const Subtitle = Element('PartTally');
+  if (Subtitle) Subtitle.textContent = Tally + ' parts';
+
   const List = Element('PartList');
   const All = document.createElement('button');
   All.dataset.name = '__All';
-  All.innerHTML = '<span class="Name">Full kit</span><span class="Meta">all 14 parts together</span>';
+  All.innerHTML = '<span class="Name">Full kit</span>'
+                + '<span class="Meta">all ' + Tally + ' parts together</span>';
   All.addEventListener('click', () => LoadEverything());
   List.appendChild(All);
 

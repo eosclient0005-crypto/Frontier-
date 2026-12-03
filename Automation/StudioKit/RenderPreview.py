@@ -378,12 +378,15 @@ def FocusBox(Kit, Pattern, Pad):
 
 
 def Main():
-    from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod, BuildCinemaCamera
+    from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod
+    from Parts.CineCameras import (BuildCompactBoxCamera, BuildFlagshipCineCamera,
+                                   BuildLargeFormatCineCamera, BuildStudioShoulderCamera)
     from Parts.Grip import (BuildAppleBox, BuildCableCoil, BuildCenturyStand, BuildLightingTruss,
                             BuildRoundReflector, BuildSandBag, BuildSolidFlag, BuildVideoVillageCart)
     from Parts.Lighting import BuildFresnelSpotLight, BuildLedPanelLight, BuildParabolicSoftbox
 
-    Catalogue = [BuildCinemaCamera, BuildCameraTripod, BuildCameraSliderTrack, BuildFresnelSpotLight,
+    Catalogue = [BuildFlagshipCineCamera, BuildLargeFormatCineCamera, BuildCompactBoxCamera,
+                 BuildStudioShoulderCamera, BuildCameraTripod, BuildCameraSliderTrack, BuildFresnelSpotLight,
                  BuildParabolicSoftbox, BuildLedPanelLight, BuildCenturyStand, BuildRoundReflector,
                  BuildSolidFlag, BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
                  BuildVideoVillageCart]
@@ -441,7 +444,8 @@ def Main():
         SheetHeight = Rows * TileHeight + (Rows + 1) * Gap + Lip
         Sheet = bytearray([17, 18, 22] * (SheetWidth * SheetHeight))
         DrawText(Sheet, SheetWidth, SheetHeight, Gap + 8, 14,
-                 'FRONTIER STUDIO KIT - 14 PARTS - SOLIDARC PARAMETRIC SOURCE - METRES Z UP', (210, 218, 236), 3)
+                 'FRONTIER STUDIO KIT - %d PARTS - SOLIDARC PARAMETRIC SOURCE - METRES Z UP' % len(Tiles),
+                 (210, 218, 236), 3)
         for Index, (Frame, TileW, TileH) in enumerate(Tiles):
             Column = Gap + (Index % Columns) * (TileWidth + Gap)
             Row = Lip + Gap + (Index // Columns) * (TileHeight + Gap)
