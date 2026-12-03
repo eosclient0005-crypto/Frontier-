@@ -449,8 +449,8 @@
           "Description": "beam tilt below horizontal (degrees)"
         }
       ],
-      "Triangles": 57584,
-      "Vertices": 39131,
+      "Triangles": 57488,
+      "Vertices": 39035,
       "Extent": [
         823.1,
         998.7,
@@ -512,8 +512,8 @@
           "Description": "support rod count"
         }
       ],
-      "Triangles": 49108,
-      "Vertices": 35029,
+      "Triangles": 49012,
+      "Vertices": 34933,
       "Extent": [
         1162.9,
         1324.0,
@@ -568,12 +568,12 @@
           "Description": "egg-crate depth"
         }
       ],
-      "Triangles": 40148,
-      "Vertices": 28437,
+      "Triangles": 41748,
+      "Vertices": 28997,
       "Extent": [
         757.0,
         868.6,
-        1905.3
+        1900.5
       ],
       "Minimum": [
         -0.2579,
@@ -583,7 +583,7 @@
       "Maximum": [
         0.4991,
         0.4343,
-        1.9053
+        1.9005
       ]
     },
     {
@@ -673,8 +673,8 @@
           "Description": "bow depth at the centre"
         }
       ],
-      "Triangles": 33148,
-      "Vertices": 22543,
+      "Triangles": 33052,
+      "Vertices": 22447,
       "Extent": [
         723.9,
         1138.0,

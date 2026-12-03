@@ -279,24 +279,27 @@ def PinnedJoint(Target, Caption, Centre, Pin, Reach, Blade=0.030, Ear=0.013, Thi
     if Shank > 0.0:
         Lead = Carrier.Direct((1.0, 0.0, 0.0))
         TaperCollar(Target, '%s.Shank' % Caption,
-                    tuple(Tip[Axis] - Lead[Axis] * 0.011 for Axis in range(3)), Lead,
-                    max(Ear * 0.82, Shank + 0.0010), Shank + 0.0008, 0.023, Material, 0.0012)
+                    tuple(Tip[Axis] - Lead[Axis] * 0.006 for Axis in range(3)), Lead,
+                    max(Ear * 0.78, Shank + 0.0010), Shank + 0.0008, 0.023, Material, 0.0012)
     return Tip
 
 
 def ForkEars(Target, Caption, Pivot, Pin, Up, Stem, Ear=0.010, Thickness=0.0038, HalfGap=0.0042,
-             Material='AnodizedBlack', Ears=2):
+             Material='AnodizedBlack', Ears=2, PinRadius=0.0030, Flare=1.28):
     """📝 The fixed half of a pivot drawn as what it really is: a lollipop. A round head bored for the pin, a
        waisted stem running back `Stem` along `Up` into the member below, which the weld then fuses.
 
        The rectangular ear this replaces started AT the pivot, so on a round tube it stood on one chord of
        the wall at whatever angle the brace happened to leave at — the plate-stuck-on-a-pipe look. A stem
        sunk past the tube wall cannot show a seam, because by the time the plate reaches daylight it is
-       already inside the casting."""
+       already inside the casting.
+
+       `Flare` widens the root: a cast lug is thickest where the load goes into the member and narrowest at
+       the eye. Waisted the other way round it looks like a paddle pushed into a pipe."""
     Carrier = FrameAt(Pivot, Pin, Up)
-    Bore = CircleLoop(0.0034, 14)
-    Waist = Ear * 0.74
-    Loop = RoundCorners([(-Stem, -Waist), (Ear, -Ear), (Ear, Ear), (-Stem, Waist)], Ear * 0.92, Skip=(0, 3))
+    Bore = CircleLoop(PinRadius + 0.0004, 14)
+    Root = Ear * Flare
+    Loop = RoundCorners([(-Stem, -Root), (Ear, -Ear), (Ear, Ear), (-Stem, Root)], Ear * 0.92, Skip=(0, 3))
     for Side, Sign in (('Near', -1.0), ('Far', 1.0))[:max(1, min(2, Ears))]:
         Start = HalfGap if Sign > 0.0 else -(HalfGap + Thickness)
         Target.Profile('%s.Ear%s' % (Caption, Side), Material, Carrier, Loop, Start + Thickness,
@@ -304,7 +307,8 @@ def ForkEars(Target, Caption, Pivot, Pin, Up, Stem, Ear=0.010, Thickness=0.0038,
 
 
 def BandLug(Target, Caption, Seat, Axis, Bore, Up, Lift, Pin, Material='AnodizedBlack',
-            Wall=0.0042, Length=0.030, Ear=0.010, Thickness=0.0038, HalfGap=0.0042, Ears=2):
+            Wall=0.0036, Length=0.030, Ear=0.010, Thickness=0.0038, HalfGap=0.0042, Ears=2,
+            PinRadius=0.0030, Band='SatinAluminium'):
     """📝 A pivot carried on a band clamped round a tube: the brace foot of every real stand.
 
        `Seat` is on the tube's centre line, `Axis` the tube's direction, `Bore` its radius, `Up` the way out
@@ -312,9 +316,10 @@ def BandLug(Target, Caption, Seat, Axis, Bore, Up, Lift, Pin, Material='Anodized
        construction, the lug cannot end up skewed however the brace runs. Returns the pivot point."""
     Along = Normalize(Axis)
     Heel = tuple(Seat[Index] - Along[Index] * Length * 0.5 for Index in range(3))
-    Sleeve(Target, '%s.Band' % Caption, Heel, Along, Bore + 0.0004, Bore + Wall, Length, Material, 0.0012)
+    Sleeve(Target, '%s.Band' % Caption, Heel, Along, Bore + 0.0004, Bore + Wall, Length, Band, 0.0014)
     Pivot = tuple(Seat[Index] + Up[Index] * Lift for Index in range(3))
-    ForkEars(Target, Caption, Pivot, Pin, Up, Lift - Bore * 0.35, Ear, Thickness, HalfGap, Material, Ears)
+    ForkEars(Target, Caption, Pivot, Pin, Up, Lift + Bore * 0.55, Ear, Thickness, HalfGap, Material, Ears,
+             PinRadius)
     return Pivot
 
 
@@ -387,8 +392,8 @@ def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Rise
         #-- The brace foot rides a band clamped round the leg, square to it by construction. The plate that
         #   used to sit here began at the pivot and leaned at whatever angle the brace left on, which is
         #   the skewed lug in the review: a flat ear touching a round tube along one chord.
-        Knee = BandLug(Target, '%s.BraceFoot%d' % (Caption, Step + 1), Seat, Reach, 0.0085, Above, 0.027,
-                       Sideways, Material, Wall=0.0042, Length=0.034, Ear=0.010)
+        Knee = BandLug(Target, '%s.BraceFoot%d' % (Caption, Step + 1), Seat, Reach, 0.0085, Above, 0.0255,
+                       Sideways, Material, Wall=0.0036, Length=0.034, Ear=0.010)
         Upper = (Riser[0] + (Collar + 0.010) * Outward[0], Riser[1] + (Collar + 0.010) * Outward[1],
                  Riser[2] + 0.015)
         Down = Normalize((Knee[0] - Upper[0], Knee[1] - Upper[1], Knee[2] - Upper[2]))

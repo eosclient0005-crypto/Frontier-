@@ -269,11 +269,17 @@ def BuildLedPanelLight():
     GridDepth = Kit.Parameter('Panel.GridDepth', 0.046, 0.020, 0.090, 'egg-crate depth')
 
     Axis = StandHeight.Current
-    LightStand(Kit, 'Stand', (0.0, 0.0, 0.0), Axis - 0.100, 3, 0.440, 2, 0.020)
-
     Width = PanelWidth.Current
-    Head = BeamFrame((0.0, 0.0, Axis), -14.0)
     Half = 0.5 * Width
+    #-- the arms have to reach past the bottom of the frame, or the saddle ends up inside the panel ------
+    Drop = Half + 0.040
+    LightStand(Kit, 'Stand', (0.0, 0.0, 0.0), Axis - Drop, 3, 0.440, 2, 0.020)
+
+    #-- The tilt axis runs through the MIDDLE of the frame's depth. Put it on the face, as it was, and the
+    #   trunnion, its boss and the tilt handle all stand out in front of the light — hardware overlapping
+    #   the very thing it is carrying.
+    Beam = BeamFrame((0.0, 0.0, Axis), -14.0)
+    Head = FrameAt(Beam.Place((0.0, 0.0, 0.020)), Beam.ZAxis, Beam.XAxis)
 
     #-- Panel body ------------------------------------------------------------------------------------------------------
     Kit.Profile('Panel.Chassis', 'AnodizedBlack', FrameAt(Head.Place((0.0, 0.0, -0.040)), Head.ZAxis),
@@ -282,29 +288,38 @@ def BuildLedPanelLight():
     Kit.Profile('Panel.Face', 'LampEmissive', FrameAt(Head.Place((0.0, 0.0, 0.0)), Head.ZAxis),
                 RoundCorners([(-Half, -Half), (Half, -Half), (Half, Half), (-Half, Half)], 0.008), 0.004,
                 Start=-0.002)
-    Kit.Profile('Panel.Bezel', 'MattPlastic', FrameAt(Head.Place((0.0, 0.0, 0.002)), Head.ZAxis),
-                RoundCorners([(-Half - 0.014, -Half - 0.014), (Half + 0.014, -Half - 0.014),
-                              (Half + 0.014, Half + 0.014), (-Half - 0.014, Half + 0.014)], 0.014), 0.008,
-                Inner=RoundCorners([(-Half, -Half), (Half, -Half), (Half, Half), (-Half, Half)], 0.008))
+    #-- the bezel is flush with the chassis and LAPS OVER the diffuser's edge. Sized 2 mm inside the body
+    #   with its opening exactly on the diffuser's rim, it drew a second silhouette round the panel and
+    #   left two coincident faces for the viewer to flicker between.
+    Kit.Profile('Panel.Bezel', 'MattPlastic', FrameAt(Head.Place((0.0, 0.0, 0.0)), Head.ZAxis),
+                RoundCorners([(-Half - 0.016, -Half - 0.016), (Half + 0.016, -Half - 0.016),
+                              (Half + 0.016, Half + 0.016), (-Half - 0.016, Half + 0.016)], 0.016), 0.012,
+                Inner=RoundCorners([(-Half + 0.003, -Half + 0.003), (Half - 0.003, -Half + 0.003),
+                                    (Half - 0.003, Half - 0.003), (-Half + 0.003, Half - 0.003)], 0.008))
 
     #-- Egg-crate honeycomb ---------------------------------------------------------------------------------------------
     Cells = 5
     Pitch = Width / Cells
     Depth = GridDepth.Current
+    #-- the crate clips into the bezel's mouth: its frame is inset, and the blades run INTO that frame
+    #   rather than stopping dead on its inner wall, so the whole crate is one moulding.
+    Mouth = 0.0125
+    Reach = Half + 0.002
     Blade = Kit.Profile('Panel.GridBladeU', 'MattPlastic',
-                        FrameAt(Head.Place((-Half + Pitch, 0.0, 0.010)), Head.XAxis, Head.ZAxis),
-                        PolygonLoop([(0.0, -Half), (Depth, -Half), (Depth, Half), (0.0, Half)]), 0.0016,
+                        FrameAt(Head.Place((-Half + Pitch, 0.0, Mouth)), Head.XAxis, Head.ZAxis),
+                        PolygonLoop([(0.0, -Reach), (Depth, -Reach), (Depth, Reach), (0.0, Reach)]), 0.0016,
                         Start=-0.0008)
     Kit.Linear(Blade, Cells - 1, Head.XAxis, Pitch)
     Blade = Kit.Profile('Panel.GridBladeV', 'MattPlastic',
-                        FrameAt(Head.Place((0.0, -Half + Pitch, 0.010)), Head.YAxis, Head.ZAxis),
-                        PolygonLoop([(0.0, -Half), (Depth, -Half), (Depth, Half), (0.0, Half)]), 0.0016,
+                        FrameAt(Head.Place((0.0, -Half + Pitch, Mouth)), Head.YAxis, Head.ZAxis),
+                        PolygonLoop([(0.0, -Reach), (Depth, -Reach), (Depth, Reach), (0.0, Reach)]), 0.0016,
                         Start=-0.0008)
     Kit.Linear(Blade, Cells - 1, Head.YAxis, Pitch)
-    Kit.Profile('Panel.GridFrame', 'MattPlastic', FrameAt(Head.Place((0.0, 0.0, 0.010)), Head.ZAxis),
-                RoundCorners([(-Half - 0.004, -Half - 0.004), (Half + 0.004, -Half - 0.004),
-                              (Half + 0.004, Half + 0.004), (-Half - 0.004, Half + 0.004)], 0.008), Depth,
-                Inner=RoundCorners([(-Half, -Half), (Half, -Half), (Half, Half), (-Half, Half)], 0.006))
+    Kit.Profile('Panel.GridFrame', 'MattPlastic', FrameAt(Head.Place((0.0, 0.0, Mouth)), Head.ZAxis),
+                RoundCorners([(-Half - 0.010, -Half - 0.010), (Half + 0.010, -Half - 0.010),
+                              (Half + 0.010, Half + 0.010), (-Half - 0.010, Half + 0.010)], 0.012), Depth,
+                Inner=RoundCorners([(-Half + 0.001, -Half + 0.001), (Half - 0.001, -Half + 0.001),
+                                    (Half - 0.001, Half - 0.001), (-Half + 0.001, Half - 0.001)], 0.008))
 
     #-- Control box and power -------------------------------------------------------------------------------------------
     Back = FrameAt(Head.Place((0.0, 0.0, -0.040)), (-Head.ZAxis[0], -Head.ZAxis[1], -Head.ZAxis[2]))
@@ -322,20 +337,21 @@ def BuildLedPanelLight():
     Kit.Block('Control.BatteryLabel', 'SatinAluminium',
               FrameAt(Back.Place((0.004, 0.0, 0.100)), Back.ZAxis), 0.052, 0.026, 0.002)
 
-    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), Width + 0.086, 0.100, 'AnodizedBlack', 0.009, 0.030, Trunnion=0.0138)
+    Yoke(Kit, 'Yoke', (0.0, 0.0, Axis), Width + 0.086, Drop, 'AnodizedBlack', 0.009, 0.030, Trunnion=0.0138)
     #-- The panel hangs on trunnions off a pair of side cheeks. Sat between the arms with 27 mm of air on
     #   each side it was held up by nothing but its own bottom edge resting on the saddle — and a boss on
     #   the tilt axis cannot do the job here, because that axis runs across the FACE of the frame: the
     #   cheek reaches back from it into the chassis, which is where there is metal to be cast into.
-    ForkEars(Kit, 'Panel.Cheek', (0.0, 0.0, Axis), (0.0, 1.0, 0.0),
-             tuple(-Value for Value in Head.ZAxis), 0.040, Ear=0.024, Thickness=0.008,
-             HalfGap=Half + 0.014, Material='AnodizedBlack')
     for Side, Sign in (('Left', -1.0), ('Right', 1.0)):
+        TaperCollar(Kit, 'Panel.TrunnionBoss%s' % Side, (0.0, Sign * (Half + 0.001), Axis),
+                    (0.0, Sign, 0.0), 0.0195, 0.0160, 0.025, 'AnodizedBlack', 0.002, 22)
         Kit.Cylinder('Panel.Trunnion%s' % Side, 'BrushedSteel',
-                     FrameAt((0.0, Sign * (Half + 0.018), Axis), (0.0, Sign, 0.0)), 0.0132,
-                     0.0245, Segments=20)
+                     FrameAt((0.0, Sign * (Half + 0.020), Axis), (0.0, Sign, 0.0)), 0.0132,
+                     0.0225, Segments=20)
     PowerCable(Kit, 'Control.MainsTail', Back.Place((0.0, -0.050, 0.030)), (-0.240, -0.300, 0.010), 0.22, 0.0060)
 
     Kit.Note('Panel.Width drives the chassis, bezel and the egg-crate pitch together.')
-    Kit.Weld('Panel.Chassis', 'Panel.Face', 'Panel.Cheek*', 'Panel.Trunnion*')   # panel frame
+    Kit.Weld('Panel.Chassis', 'Panel.Face', 'Panel.Bezel',                       # one moulded panel body ...
+             'Panel.TrunnionBoss*', 'Panel.Trunnion*')
+    Kit.Weld('Panel.GridFrame', 'Panel.GridBlade*')                              # ... and one egg crate
     return Kit

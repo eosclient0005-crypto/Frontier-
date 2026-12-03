@@ -539,14 +539,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#17'
 Caption = 'Stand.LegHinge1.Shank'
-PlaneOrigin = [ 0.0686393222, 0.0, 0.111315483 ]
+PlaneOrigin = [ 0.073544407, 0.0, 0.110345873 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.981016959, 0.0, -0.193921957 ]
 PlaneZAxis = [ -0.193921957, 0.0, -0.981016959 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00938694746, 0.0 ], [ 0.0105848551, 0.0012708328 ], [ 0.00936676815, 0.0218708328 ], [ 0.00816886051, 0.023 ], [ 0.0, 0.023 ], [ 0.00938694746, 0.0012 ], [ 0.00816886051, 0.0218 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00889537388, 0.0 ], [ 0.0100945744, 0.00124379689 ], [ 0.00934222655, 0.0218437969 ], [ 0.00814302605, 0.023 ], [ 0.0, 0.023 ], [ 0.00889537388, 0.0012 ], [ 0.00814302605, 0.0218 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -561,13 +561,13 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00938694746, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0105848551, SecondValue = 0.0012708328, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00936676815, SecondValue = 0.0218708328, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00816886051, SecondValue = 0.023, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00889537388, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0100945744, SecondValue = 0.00124379689, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00934222655, SecondValue = 0.0218437969, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00814302605, SecondValue = 0.023, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.023, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00938694746, SecondValue = 0.0012, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00816886051, SecondValue = 0.0218, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00889537388, SecondValue = 0.0012, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00814302605, SecondValue = 0.0218, Label = 'P10' },
   ]
 
 [[Steps]]
@@ -777,7 +777,7 @@ PlaneZAxis = [ -0.193921957, 0.0, -0.981016959 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0089, 0.0 ], [ 0.0115, 0.0 ], [ 0.0127, 0.0012 ], [ 0.0127, 0.0328 ], [ 0.0115, 0.034 ], [ 0.0089, 0.034 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0089, 0.0 ], [ 0.0107, 0.0 ], [ 0.0121, 0.0014 ], [ 0.0121, 0.0326 ], [ 0.0107, 0.034 ], [ 0.0089, 0.034 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -792,10 +792,10 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0115, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0127, SecondValue = 0.0012, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0127, SecondValue = 0.0328, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0115, SecondValue = 0.034, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0014, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0326, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.034, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.034, Label = 'P8' },
   ]
 
@@ -816,14 +816,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#29'
 Caption = 'Stand.BraceFoot1.EarNear'
-PlaneOrigin = [ 0.254835893, 0.0, 0.0972874579 ]
+PlaneOrigin = [ 0.25454501, 0.0, 0.0958159325 ]
 PlaneXAxis = [ 0.193921957, -0.0, 0.981016959 ]
 PlaneYAxis = [ 0.981016959, 0.0, -0.193921957 ]
 PlaneZAxis = [ -0.0, 1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.024025, -0.0074 ], [ 0.000228487192, -0.0092533157 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000228487192, 0.0092533157 ], [ -0.024025, 0.0074 ], [ 0.00092029089, -0.0002 ], [ 0.00092029089, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.030175, -0.0128 ], [ 0.00143964315, -0.0105966148 ], [ 0.01, -0.00141887778 ], [ 0.01, 0.00141887778 ], [ 0.00143964315, 0.0105966148 ], [ -0.030175, 0.0128 ], [ 0.0008, -0.00141887778 ], [ 0.0008, 0.00141887778 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -848,14 +848,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.024025, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = -0.0092533157, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = 0.0092533157, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.024025, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.030175, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = -0.0105966148, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00141887778, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00141887778, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = 0.0105966148, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.030175, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00141887778, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00141887778, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -890,14 +890,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#31'
 Caption = 'Stand.BraceFoot1.EarFar'
-PlaneOrigin = [ 0.254835893, 0.0, 0.0972874579 ]
+PlaneOrigin = [ 0.25454501, 0.0, 0.0958159325 ]
 PlaneXAxis = [ 0.193921957, -0.0, 0.981016959 ]
 PlaneYAxis = [ 0.981016959, 0.0, -0.193921957 ]
 PlaneZAxis = [ -0.0, 1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.024025, -0.0074 ], [ 0.000228487192, -0.0092533157 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000228487192, 0.0092533157 ], [ -0.024025, 0.0074 ], [ 0.00092029089, -0.0002 ], [ 0.00092029089, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.030175, -0.0128 ], [ 0.00143964315, -0.0105966148 ], [ 0.01, -0.00141887778 ], [ 0.01, 0.00141887778 ], [ 0.00143964315, 0.0105966148 ], [ -0.030175, 0.0128 ], [ 0.0008, -0.00141887778 ], [ 0.0008, 0.00141887778 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -922,14 +922,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.024025, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = -0.0092533157, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = 0.0092533157, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.024025, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.030175, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = -0.0105966148, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00141887778, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00141887778, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = 0.0105966148, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.030175, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00141887778, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00141887778, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -971,7 +971,7 @@ PlaneZAxis = [ -0.0, 1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0074 ], [ 0.000241978725, -0.00909389802 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000241978725, 0.00909389802 ], [ -0.018, 0.0074 ], [ 0.00106784068, -0.0002 ], [ 0.00106784068, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0128 ], [ 0.00171543421, -0.0108284566 ], [ 0.01, -0.00167411443 ], [ 0.01, 0.00167411443 ], [ 0.00171543421, 0.0108284566 ], [ -0.018, 0.0128 ], [ 0.0008, -0.00167411443 ], [ 0.0008, 0.00167411443 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -996,14 +996,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = -0.00909389802, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = 0.00909389802, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = -0.0108284566, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00167411443, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00167411443, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = 0.0108284566, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00167411443, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00167411443, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -1045,7 +1045,7 @@ PlaneZAxis = [ -0.0, 1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0074 ], [ 0.000241978725, -0.00909389802 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000241978725, 0.00909389802 ], [ -0.018, 0.0074 ], [ 0.00106784068, -0.0002 ], [ 0.00106784068, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0128 ], [ 0.00171543421, -0.0108284566 ], [ 0.01, -0.00167411443 ], [ 0.01, 0.00167411443 ], [ 0.00171543421, 0.0108284566 ], [ -0.018, 0.0128 ], [ 0.0008, -0.00167411443 ], [ 0.0008, 0.00167411443 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -1070,14 +1070,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = -0.00909389802, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = 0.00909389802, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = -0.0108284566, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00167411443, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00167411443, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = 0.0108284566, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00167411443, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00167411443, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -1113,8 +1113,8 @@ KindLabel = 'Sketch'
 Label = 'Sketch#37'
 Caption = 'Stand.BraceTop1.Blade'
 PlaneOrigin = [ 0.042, 0.0, 0.17 ]
-PlaneXAxis = [ 0.946299712, 0.0, -0.323290666 ]
-PlaneYAxis = [ -0.323290666, 0.0, -0.946299712 ]
+PlaneXAxis = [ 0.944144275, 0.0, -0.329532378 ]
+PlaneYAxis = [ -0.329532378, 0.0, -0.944144275 ]
 PlaneZAxis = [ -0.0, 1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -1303,14 +1303,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#45'
 Caption = 'Stand.BraceTop1.Shank'
-PlaneOrigin = [ 0.0524092968, 0.0, 0.166443803 ]
+PlaneOrigin = [ 0.0571063084, 0.0, 0.164727482 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
-PlaneYAxis = [ 0.946299712, 0.0, -0.323290666 ]
-PlaneZAxis = [ -0.323290666, 0.0, -0.946299712 ]
+PlaneYAxis = [ 0.944144275, 0.0, -0.329532378 ]
+PlaneZAxis = [ -0.329532378, 0.0, -0.944144275 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00685670487, 0.0 ], [ 0.00804911028, 0.00133479366 ], [ 0.00572041463, 0.0219347937 ], [ 0.00452800922, 0.023 ], [ 0.0, 0.023 ], [ 0.00685670487, 0.0012 ], [ 0.00452800922, 0.0218 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00647974029, 0.0 ], [ 0.00767428807, 0.00131426109 ], [ 0.00570385329, 0.0219142611 ], [ 0.00450930551, 0.023 ], [ 0.0, 0.023 ], [ 0.00647974029, 0.0012 ], [ 0.00450930551, 0.0218 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -1325,13 +1325,13 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00804911028, SecondValue = 0.00133479366, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00572041463, SecondValue = 0.0219347937, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.023, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00767428807, SecondValue = 0.00131426109, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00570385329, SecondValue = 0.0219142611, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.023, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.023, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0012, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.0218, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0012, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.0218, Label = 'P10' },
   ]
 
 [[Steps]]
@@ -1351,9 +1351,9 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#47'
 Caption = 'Stand.BraceFoot1.Blade'
-PlaneOrigin = [ 0.254835893, 0.0, 0.0972874579 ]
-PlaneXAxis = [ -0.946299712, -0.0, 0.323290666 ]
-PlaneYAxis = [ 0.323290666, 0.0, 0.946299712 ]
+PlaneOrigin = [ 0.25454501, 0.0, 0.0958159325 ]
+PlaneXAxis = [ -0.944144275, -0.0, 0.329532378 ]
+PlaneYAxis = [ 0.329532378, 0.0, 0.944144275 ]
 PlaneZAxis = [ -0.0, 1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -1425,7 +1425,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#49'
 Caption = 'Stand.BraceFoot1.Pin'
-PlaneOrigin = [ 0.254835893, -0.0102, 0.0972874579 ]
+PlaneOrigin = [ 0.25454501, -0.0102, 0.0958159325 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, -1.0 ]
 PlaneZAxis = [ 0.0, 1.0, 0.0 ]
@@ -1459,7 +1459,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#51'
 Caption = 'Stand.BraceFoot1.PinHeadA'
-PlaneOrigin = [ 0.254835893, -0.0102, 0.0972874579 ]
+PlaneOrigin = [ 0.25454501, -0.0102, 0.0958159325 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -1501,7 +1501,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#53'
 Caption = 'Stand.BraceFoot1.PinHeadB'
-PlaneOrigin = [ 0.254835893, 0.0102, 0.0972874579 ]
+PlaneOrigin = [ 0.25454501, 0.0102, 0.0958159325 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1543,14 +1543,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#55'
 Caption = 'Stand.BraceFoot1.Shank'
-PlaneOrigin = [ 0.246319195, 0.0, 0.100197074 ]
+PlaneOrigin = [ 0.24132699, 0.0, 0.100429386 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
-PlaneYAxis = [ -0.946299712, 0.0, 0.323290666 ]
-PlaneZAxis = [ 0.323290666, -0.0, 0.946299712 ]
+PlaneYAxis = [ -0.944144275, 0.0, 0.329532378 ]
+PlaneZAxis = [ 0.329532378, -0.0, 0.944144275 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00685670487, 0.0 ], [ 0.00804911028, 0.00133479366 ], [ 0.00572041463, 0.0219347937 ], [ 0.00452800922, 0.023 ], [ 0.0, 0.023 ], [ 0.00685670487, 0.0012 ], [ 0.00452800922, 0.0218 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00647974029, 0.0 ], [ 0.00767428807, 0.00131426109 ], [ 0.00570385329, 0.0219142611 ], [ 0.00450930551, 0.023 ], [ 0.0, 0.023 ], [ 0.00647974029, 0.0012 ], [ 0.00450930551, 0.0218 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -1565,13 +1565,13 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00804911028, SecondValue = 0.00133479366, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00572041463, SecondValue = 0.0219347937, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.023, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00767428807, SecondValue = 0.00131426109, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00570385329, SecondValue = 0.0219142611, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.023, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.023, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0012, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.0218, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0012, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.0218, Label = 'P10' },
   ]
 
 [[Steps]]
@@ -1592,8 +1592,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#57'
 Caption = 'Stand.Brace1.Path'
 Points = [
-  [ 0.0628185937, 0.0, 0.162887605 ],
-  [ 0.235909899, 0.0, 0.103753271 ],
+  [ 0.062771174, 0.0, 0.162750288 ],
+  [ 0.235662124, 0.0, 0.10240658 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -1952,14 +1952,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#71'
 Caption = 'Stand.LegHinge2.Shank'
-PlaneOrigin = [ -0.0343196611, 0.0594433967, 0.111315483 ]
+PlaneOrigin = [ -0.0367722035, 0.0636913248, 0.110345873 ]
 PlaneXAxis = [ 0.871436418, 0.478209237, -0.109153534 ]
 PlaneYAxis = [ -0.49050848, 0.849585608, -0.193921957 ]
 PlaneZAxis = [ 1.38777878e-17, 0.22253139, 0.974925526 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00938694746, 0.0 ], [ 0.0105848551, 0.0012708328 ], [ 0.00936676815, 0.0218708328 ], [ 0.00816886051, 0.023 ], [ 0.0, 0.023 ], [ 0.00938694746, 0.0012 ], [ 0.00816886051, 0.0218 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00889537388, 0.0 ], [ 0.0100945744, 0.00124379689 ], [ 0.00934222655, 0.0218437969 ], [ 0.00814302605, 0.023 ], [ 0.0, 0.023 ], [ 0.00889537388, 0.0012 ], [ 0.00814302605, 0.0218 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -1974,13 +1974,13 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00938694746, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0105848551, SecondValue = 0.0012708328, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00936676815, SecondValue = 0.0218708328, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00816886051, SecondValue = 0.023, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00889537388, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0100945744, SecondValue = 0.00124379689, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00934222655, SecondValue = 0.0218437969, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00814302605, SecondValue = 0.023, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.023, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00938694746, SecondValue = 0.0012, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00816886051, SecondValue = 0.0218, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00889537388, SecondValue = 0.0012, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00814302605, SecondValue = 0.0218, Label = 'P10' },
   ]
 
 [[Steps]]
@@ -2190,7 +2190,7 @@ PlaneZAxis = [ 1.38777878e-17, 0.22253139, 0.974925526 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0089, 0.0 ], [ 0.0115, 0.0 ], [ 0.0127, 0.0012 ], [ 0.0127, 0.0328 ], [ 0.0115, 0.034 ], [ 0.0089, 0.034 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0089, 0.0 ], [ 0.0107, 0.0 ], [ 0.0121, 0.0014 ], [ 0.0121, 0.0326 ], [ 0.0107, 0.034 ], [ 0.0089, 0.034 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -2205,10 +2205,10 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0115, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0127, SecondValue = 0.0012, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0127, SecondValue = 0.0328, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0115, SecondValue = 0.034, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0014, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0326, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.034, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.034, Label = 'P8' },
   ]
 
@@ -2229,14 +2229,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#83'
 Caption = 'Stand.BraceFoot2.EarNear'
-PlaneOrigin = [ -0.127417946, 0.220694357, 0.0972874579 ]
+PlaneOrigin = [ -0.127272505, 0.220442445, 0.0958159325 ]
 PlaneXAxis = [ -0.0969609785, 0.167941341, 0.981016959 ]
 PlaneYAxis = [ -0.49050848, 0.849585608, -0.193921957 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.024025, -0.0074 ], [ 0.000228487192, -0.0092533157 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000228487192, 0.0092533157 ], [ -0.024025, 0.0074 ], [ 0.00092029089, -0.0002 ], [ 0.00092029089, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.030175, -0.0128 ], [ 0.00143964315, -0.0105966148 ], [ 0.01, -0.00141887778 ], [ 0.01, 0.00141887778 ], [ 0.00143964315, 0.0105966148 ], [ -0.030175, 0.0128 ], [ 0.0008, -0.00141887778 ], [ 0.0008, 0.00141887778 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -2261,14 +2261,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.024025, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = -0.0092533157, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = 0.0092533157, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.024025, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.030175, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = -0.0105966148, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00141887778, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00141887778, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = 0.0105966148, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.030175, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00141887778, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00141887778, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -2303,14 +2303,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#85'
 Caption = 'Stand.BraceFoot2.EarFar'
-PlaneOrigin = [ -0.127417946, 0.220694357, 0.0972874579 ]
+PlaneOrigin = [ -0.127272505, 0.220442445, 0.0958159325 ]
 PlaneXAxis = [ -0.0969609785, 0.167941341, 0.981016959 ]
 PlaneYAxis = [ -0.49050848, 0.849585608, -0.193921957 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.024025, -0.0074 ], [ 0.000228487192, -0.0092533157 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000228487192, 0.0092533157 ], [ -0.024025, 0.0074 ], [ 0.00092029089, -0.0002 ], [ 0.00092029089, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.030175, -0.0128 ], [ 0.00143964315, -0.0105966148 ], [ 0.01, -0.00141887778 ], [ 0.01, 0.00141887778 ], [ 0.00143964315, 0.0105966148 ], [ -0.030175, 0.0128 ], [ 0.0008, -0.00141887778 ], [ 0.0008, 0.00141887778 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -2335,14 +2335,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.024025, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = -0.0092533157, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = 0.0092533157, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.024025, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.030175, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = -0.0105966148, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00141887778, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00141887778, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = 0.0105966148, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.030175, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00141887778, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00141887778, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -2384,7 +2384,7 @@ PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0074 ], [ 0.000241978725, -0.00909389802 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000241978725, 0.00909389802 ], [ -0.018, 0.0074 ], [ 0.00106784068, -0.0002 ], [ 0.00106784068, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0128 ], [ 0.00171543421, -0.0108284566 ], [ 0.01, -0.00167411443 ], [ 0.01, 0.00167411443 ], [ 0.00171543421, 0.0108284566 ], [ -0.018, 0.0128 ], [ 0.0008, -0.00167411443 ], [ 0.0008, 0.00167411443 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -2409,14 +2409,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = -0.00909389802, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = 0.00909389802, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = -0.0108284566, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00167411443, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00167411443, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = 0.0108284566, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00167411443, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00167411443, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -2458,7 +2458,7 @@ PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0074 ], [ 0.000241978725, -0.00909389802 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000241978725, 0.00909389802 ], [ -0.018, 0.0074 ], [ 0.00106784068, -0.0002 ], [ 0.00106784068, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0128 ], [ 0.00171543421, -0.0108284566 ], [ 0.01, -0.00167411443 ], [ 0.01, 0.00167411443 ], [ 0.00171543421, 0.0108284566 ], [ -0.018, 0.0128 ], [ 0.0008, -0.00167411443 ], [ 0.0008, 0.00167411443 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -2483,14 +2483,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = -0.00909389802, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = 0.00909389802, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = -0.0108284566, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00167411443, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00167411443, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = 0.0108284566, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00167411443, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00167411443, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -2526,8 +2526,8 @@ KindLabel = 'Sketch'
 Label = 'Sketch#91'
 Caption = 'Stand.BraceTop2.Blade'
 PlaneOrigin = [ -0.021, 0.036373067, 0.17 ]
-PlaneXAxis = [ -0.473149856, 0.81951959, -0.323290666 ]
-PlaneYAxis = [ 0.161645333, -0.27997793, -0.946299712 ]
+PlaneXAxis = [ -0.472072137, 0.817652927, -0.329532378 ]
+PlaneYAxis = [ 0.164766189, -0.285383411, -0.944144275 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -2716,14 +2716,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#99'
 Caption = 'Stand.BraceTop2.Shank'
-PlaneOrigin = [ -0.0262046484, 0.0453877825, 0.166443803 ]
-PlaneXAxis = [ 0.88098196, 0.4401402, -0.173630039 ]
-PlaneYAxis = [ -0.473149856, 0.81951959, -0.323290666 ]
-PlaneZAxis = [ -2.77555756e-17, 0.366966273, 0.930234247 ]
+PlaneOrigin = [ -0.0285531542, 0.0494555138, 0.164727482 ]
+PlaneXAxis = [ 0.881559923, 0.437850173, -0.176463392 ]
+PlaneYAxis = [ -0.472072137, 0.817652927, -0.329532378 ]
+PlaneZAxis = [ 0.0, 0.373805989, 0.927506918 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00685670487, 0.0 ], [ 0.00804911028, 0.00133479366 ], [ 0.00572041463, 0.0219347937 ], [ 0.00452800922, 0.023 ], [ 0.0, 0.023 ], [ 0.00685670487, 0.0012 ], [ 0.00452800922, 0.0218 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00647974029, 0.0 ], [ 0.00767428807, 0.00131426109 ], [ 0.00570385329, 0.0219142611 ], [ 0.00450930551, 0.023 ], [ 0.0, 0.023 ], [ 0.00647974029, 0.0012 ], [ 0.00450930551, 0.0218 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -2738,13 +2738,13 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00804911028, SecondValue = 0.00133479366, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00572041463, SecondValue = 0.0219347937, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.023, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00767428807, SecondValue = 0.00131426109, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00570385329, SecondValue = 0.0219142611, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.023, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.023, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0012, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.0218, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0012, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.0218, Label = 'P10' },
   ]
 
 [[Steps]]
@@ -2764,9 +2764,9 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#101'
 Caption = 'Stand.BraceFoot2.Blade'
-PlaneOrigin = [ -0.127417946, 0.220694357, 0.0972874579 ]
-PlaneXAxis = [ 0.473149856, -0.81951959, 0.323290666 ]
-PlaneYAxis = [ -0.161645333, 0.27997793, 0.946299712 ]
+PlaneOrigin = [ -0.127272505, 0.220442445, 0.0958159325 ]
+PlaneXAxis = [ 0.472072137, -0.817652927, 0.329532378 ]
+PlaneYAxis = [ -0.164766189, 0.285383411, 0.944144275 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -2838,7 +2838,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#103'
 Caption = 'Stand.BraceFoot2.Pin'
-PlaneOrigin = [ -0.118584487, 0.225794357, 0.0972874579 ]
+PlaneOrigin = [ -0.118439046, 0.225542445, 0.0958159325 ]
 PlaneXAxis = [ 0.5, -0.866025404, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
@@ -2872,7 +2872,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#105'
 Caption = 'Stand.BraceFoot2.PinHeadA'
-PlaneOrigin = [ -0.118584487, 0.225794357, 0.0972874579 ]
+PlaneOrigin = [ -0.118439046, 0.225542445, 0.0958159325 ]
 PlaneXAxis = [ 0.5, -0.866025404, 0.0 ]
 PlaneYAxis = [ 0.866025404, 0.5, 0.0 ]
 PlaneZAxis = [ -0.0, 0.0, 1.0 ]
@@ -2914,7 +2914,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#107'
 Caption = 'Stand.BraceFoot2.PinHeadB'
-PlaneOrigin = [ -0.136251406, 0.215594357, 0.0972874579 ]
+PlaneOrigin = [ -0.136105964, 0.215342445, 0.0958159325 ]
 PlaneXAxis = [ 0.5, -0.866025404, 0.0 ]
 PlaneYAxis = [ -0.866025404, -0.5, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, -1.0 ]
@@ -2956,14 +2956,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#109'
 Caption = 'Stand.BraceFoot2.Shank'
-PlaneOrigin = [ -0.123159598, 0.213318681, 0.100197074 ]
-PlaneXAxis = [ 0.88098196, 0.4401402, -0.173630039 ]
-PlaneYAxis = [ 0.473149856, -0.81951959, 0.323290666 ]
-PlaneZAxis = [ 2.77555756e-17, -0.366966273, -0.930234247 ]
+PlaneOrigin = [ -0.120663495, 0.208995304, 0.100429386 ]
+PlaneXAxis = [ 0.881559923, 0.437850173, -0.176463392 ]
+PlaneYAxis = [ 0.472072137, -0.817652927, 0.329532378 ]
+PlaneZAxis = [ 0.0, -0.373805989, -0.927506918 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00685670487, 0.0 ], [ 0.00804911028, 0.00133479366 ], [ 0.00572041463, 0.0219347937 ], [ 0.00452800922, 0.023 ], [ 0.0, 0.023 ], [ 0.00685670487, 0.0012 ], [ 0.00452800922, 0.0218 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00647974029, 0.0 ], [ 0.00767428807, 0.00131426109 ], [ 0.00570385329, 0.0219142611 ], [ 0.00450930551, 0.023 ], [ 0.0, 0.023 ], [ 0.00647974029, 0.0012 ], [ 0.00450930551, 0.0218 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -2978,13 +2978,13 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00804911028, SecondValue = 0.00133479366, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00572041463, SecondValue = 0.0219347937, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.023, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00767428807, SecondValue = 0.00131426109, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00570385329, SecondValue = 0.0219142611, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.023, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.023, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0012, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.0218, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0012, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.0218, Label = 'P10' },
   ]
 
 [[Steps]]
@@ -3005,8 +3005,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#111'
 Caption = 'Stand.Brace2.Path'
 Points = [
-  [ -0.0314092968, 0.0544024979, 0.162887605 ],
-  [ -0.117954949, 0.204303965, 0.103753271 ],
+  [ -0.031385587, 0.0543614313, 0.162750288 ],
+  [ -0.117831062, 0.204089386, 0.10240658 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -3365,14 +3365,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#125'
 Caption = 'Stand.LegHinge3.Shank'
-PlaneOrigin = [ -0.0343196611, -0.0594433967, 0.111315483 ]
+PlaneOrigin = [ -0.0367722035, -0.0636913248, 0.110345873 ]
 PlaneXAxis = [ 0.871436418, -0.478209237, -0.109153534 ]
 PlaneYAxis = [ -0.49050848, -0.849585608, -0.193921957 ]
 PlaneZAxis = [ 1.38777878e-17, 0.22253139, -0.974925526 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00938694746, 0.0 ], [ 0.0105848551, 0.0012708328 ], [ 0.00936676815, 0.0218708328 ], [ 0.00816886051, 0.023 ], [ 0.0, 0.023 ], [ 0.00938694746, 0.0012 ], [ 0.00816886051, 0.0218 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00889537388, 0.0 ], [ 0.0100945744, 0.00124379689 ], [ 0.00934222655, 0.0218437969 ], [ 0.00814302605, 0.023 ], [ 0.0, 0.023 ], [ 0.00889537388, 0.0012 ], [ 0.00814302605, 0.0218 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -3387,13 +3387,13 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00938694746, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0105848551, SecondValue = 0.0012708328, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00936676815, SecondValue = 0.0218708328, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00816886051, SecondValue = 0.023, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00889537388, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0100945744, SecondValue = 0.00124379689, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00934222655, SecondValue = 0.0218437969, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00814302605, SecondValue = 0.023, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.023, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00938694746, SecondValue = 0.0012, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00816886051, SecondValue = 0.0218, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00889537388, SecondValue = 0.0012, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00814302605, SecondValue = 0.0218, Label = 'P10' },
   ]
 
 [[Steps]]
@@ -3603,7 +3603,7 @@ PlaneZAxis = [ -1.38777878e-17, 0.22253139, -0.974925526 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0089, 0.0 ], [ 0.0115, 0.0 ], [ 0.0127, 0.0012 ], [ 0.0127, 0.0328 ], [ 0.0115, 0.034 ], [ 0.0089, 0.034 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0089, 0.0 ], [ 0.0107, 0.0 ], [ 0.0121, 0.0014 ], [ 0.0121, 0.0326 ], [ 0.0107, 0.034 ], [ 0.0089, 0.034 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -3618,10 +3618,10 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0115, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0127, SecondValue = 0.0012, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0127, SecondValue = 0.0328, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0115, SecondValue = 0.034, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0014, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0326, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.034, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.034, Label = 'P8' },
   ]
 
@@ -3642,14 +3642,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#137'
 Caption = 'Stand.BraceFoot3.EarNear'
-PlaneOrigin = [ -0.127417946, -0.220694357, 0.0972874579 ]
+PlaneOrigin = [ -0.127272505, -0.220442445, 0.0958159325 ]
 PlaneXAxis = [ -0.0969609785, -0.167941341, 0.981016959 ]
 PlaneYAxis = [ -0.49050848, -0.849585608, -0.193921957 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.024025, -0.0074 ], [ 0.000228487192, -0.0092533157 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000228487192, 0.0092533157 ], [ -0.024025, 0.0074 ], [ 0.00092029089, -0.0002 ], [ 0.00092029089, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.030175, -0.0128 ], [ 0.00143964315, -0.0105966148 ], [ 0.01, -0.00141887778 ], [ 0.01, 0.00141887778 ], [ 0.00143964315, 0.0105966148 ], [ -0.030175, 0.0128 ], [ 0.0008, -0.00141887778 ], [ 0.0008, 0.00141887778 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -3674,14 +3674,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.024025, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = -0.0092533157, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = 0.0092533157, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.024025, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.030175, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = -0.0105966148, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00141887778, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00141887778, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = 0.0105966148, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.030175, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00141887778, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00141887778, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -3716,14 +3716,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#139'
 Caption = 'Stand.BraceFoot3.EarFar'
-PlaneOrigin = [ -0.127417946, -0.220694357, 0.0972874579 ]
+PlaneOrigin = [ -0.127272505, -0.220442445, 0.0958159325 ]
 PlaneXAxis = [ -0.0969609785, -0.167941341, 0.981016959 ]
 PlaneYAxis = [ -0.49050848, -0.849585608, -0.193921957 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.024025, -0.0074 ], [ 0.000228487192, -0.0092533157 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000228487192, 0.0092533157 ], [ -0.024025, 0.0074 ], [ 0.00092029089, -0.0002 ], [ 0.00092029089, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.030175, -0.0128 ], [ 0.00143964315, -0.0105966148 ], [ 0.01, -0.00141887778 ], [ 0.01, 0.00141887778 ], [ 0.00143964315, 0.0105966148 ], [ -0.030175, 0.0128 ], [ 0.0008, -0.00141887778 ], [ 0.0008, 0.00141887778 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -3748,14 +3748,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.024025, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = -0.0092533157, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000228487192, SecondValue = 0.0092533157, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.024025, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00092029089, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.030175, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = -0.0105966148, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00141887778, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00141887778, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00143964315, SecondValue = 0.0105966148, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.030175, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00141887778, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00141887778, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -3797,7 +3797,7 @@ PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0074 ], [ 0.000241978725, -0.00909389802 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000241978725, 0.00909389802 ], [ -0.018, 0.0074 ], [ 0.00106784068, -0.0002 ], [ 0.00106784068, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0128 ], [ 0.00171543421, -0.0108284566 ], [ 0.01, -0.00167411443 ], [ 0.01, 0.00167411443 ], [ 0.00171543421, 0.0108284566 ], [ -0.018, 0.0128 ], [ 0.0008, -0.00167411443 ], [ 0.0008, 0.00167411443 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -3822,14 +3822,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = -0.00909389802, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = 0.00909389802, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = -0.0108284566, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00167411443, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00167411443, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = 0.0108284566, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00167411443, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00167411443, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -3871,7 +3871,7 @@ PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0074 ], [ 0.000241978725, -0.00909389802 ], [ 0.01, -0.0002 ], [ 0.01, 0.0002 ], [ 0.000241978725, 0.00909389802 ], [ -0.018, 0.0074 ], [ 0.00106784068, -0.0002 ], [ 0.00106784068, 0.0002 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
+  Points = [ [ 0.0, 0.0 ], [ -0.018, -0.0128 ], [ 0.00171543421, -0.0108284566 ], [ 0.01, -0.00167411443 ], [ 0.01, 0.00167411443 ], [ 0.00171543421, 0.0108284566 ], [ -0.018, 0.0128 ], [ 0.0008, -0.00167411443 ], [ 0.0008, 0.00167411443 ], [ 0.0034, 0.0 ], [ 0.00306329415, 0.00147520471 ], [ 0.00211986533, 0.00265822704 ], [ 0.000756571175, 0.0033147549 ], [ -0.000756571175, 0.0033147549 ], [ -0.00211986533, 0.00265822704 ], [ -0.00306329415, 0.00147520471 ], [ -0.0034, 4.16379912e-19 ], [ -0.00306329415, -0.00147520471 ], [ -0.00211986533, -0.00265822704 ], [ -0.000756571175, -0.0033147549 ], [ 0.000756571175, -0.0033147549 ], [ 0.00211986533, -0.00265822704 ], [ 0.00306329415, -0.00147520471 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 6, End = 1, Centre = -1, Radius = 1.0, Construction = false },
     { Kind = 0, Identifier = 2, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = false },
@@ -3896,14 +3896,14 @@ Elevation = { Literal = 0.0 }
   ]
   Constraints = [
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
-    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0074, Label = 'P1' },
-    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = -0.00909389802, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.0002, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.0002, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.000241978725, SecondValue = 0.00909389802, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0074, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = -0.0002, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.00106784068, SecondValue = 0.0002, Label = 'P8' },
+    { Kind = 1, First = 1, Second = -1, Third = -1, Value = -0.018, SecondValue = -0.0128, Label = 'P1' },
+    { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = -0.0108284566, Label = 'P2' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.01, SecondValue = -0.00167411443, Label = 'P3' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.01, SecondValue = 0.00167411443, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00171543421, SecondValue = 0.0108284566, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = -0.018, SecondValue = 0.0128, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0008, SecondValue = -0.00167411443, Label = 'P7' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0008, SecondValue = 0.00167411443, Label = 'P8' },
     { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.0034, SecondValue = 0.0, Label = 'P9' },
     { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00306329415, SecondValue = 0.00147520471, Label = 'P10' },
     { Kind = 1, First = 11, Second = -1, Third = -1, Value = 0.00211986533, SecondValue = 0.00265822704, Label = 'P11' },
@@ -3939,8 +3939,8 @@ KindLabel = 'Sketch'
 Label = 'Sketch#145'
 Caption = 'Stand.BraceTop3.Blade'
 PlaneOrigin = [ -0.021, -0.036373067, 0.17 ]
-PlaneXAxis = [ -0.473149856, -0.81951959, -0.323290666 ]
-PlaneYAxis = [ 0.161645333, 0.27997793, -0.946299712 ]
+PlaneXAxis = [ -0.472072137, -0.817652927, -0.329532378 ]
+PlaneYAxis = [ 0.164766189, 0.285383411, -0.944144275 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -4129,14 +4129,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#153'
 Caption = 'Stand.BraceTop3.Shank'
-PlaneOrigin = [ -0.0262046484, -0.0453877825, 0.166443803 ]
-PlaneXAxis = [ 0.88098196, -0.4401402, -0.173630039 ]
-PlaneYAxis = [ -0.473149856, -0.81951959, -0.323290666 ]
-PlaneZAxis = [ 2.77555756e-17, 0.366966273, -0.930234247 ]
+PlaneOrigin = [ -0.0285531542, -0.0494555138, 0.164727482 ]
+PlaneXAxis = [ 0.881559923, -0.437850173, -0.176463392 ]
+PlaneYAxis = [ -0.472072137, -0.817652927, -0.329532378 ]
+PlaneZAxis = [ 2.77555756e-17, 0.373805989, -0.927506918 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00685670487, 0.0 ], [ 0.00804911028, 0.00133479366 ], [ 0.00572041463, 0.0219347937 ], [ 0.00452800922, 0.023 ], [ 0.0, 0.023 ], [ 0.00685670487, 0.0012 ], [ 0.00452800922, 0.0218 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00647974029, 0.0 ], [ 0.00767428807, 0.00131426109 ], [ 0.00570385329, 0.0219142611 ], [ 0.00450930551, 0.023 ], [ 0.0, 0.023 ], [ 0.00647974029, 0.0012 ], [ 0.00450930551, 0.0218 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -4151,13 +4151,13 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00804911028, SecondValue = 0.00133479366, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00572041463, SecondValue = 0.0219347937, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.023, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00767428807, SecondValue = 0.00131426109, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00570385329, SecondValue = 0.0219142611, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.023, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.023, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0012, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.0218, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0012, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.0218, Label = 'P10' },
   ]
 
 [[Steps]]
@@ -4177,9 +4177,9 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#155'
 Caption = 'Stand.BraceFoot3.Blade'
-PlaneOrigin = [ -0.127417946, -0.220694357, 0.0972874579 ]
-PlaneXAxis = [ 0.473149856, 0.81951959, 0.323290666 ]
-PlaneYAxis = [ -0.161645333, -0.27997793, 0.946299712 ]
+PlaneOrigin = [ -0.127272505, -0.220442445, 0.0958159325 ]
+PlaneXAxis = [ 0.472072137, 0.817652927, 0.329532378 ]
+PlaneYAxis = [ -0.164766189, -0.285383411, 0.944144275 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -4251,7 +4251,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#157'
 Caption = 'Stand.BraceFoot3.Pin'
-PlaneOrigin = [ -0.136251406, -0.215594357, 0.0972874579 ]
+PlaneOrigin = [ -0.136105964, -0.215342445, 0.0958159325 ]
 PlaneXAxis = [ 0.5, 0.866025404, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
@@ -4285,7 +4285,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#159'
 Caption = 'Stand.BraceFoot3.PinHeadA'
-PlaneOrigin = [ -0.136251406, -0.215594357, 0.0972874579 ]
+PlaneOrigin = [ -0.136105964, -0.215342445, 0.0958159325 ]
 PlaneXAxis = [ 0.5, 0.866025404, 0.0 ]
 PlaneYAxis = [ -0.866025404, 0.5, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, 1.0 ]
@@ -4327,7 +4327,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#161'
 Caption = 'Stand.BraceFoot3.PinHeadB'
-PlaneOrigin = [ -0.118584487, -0.225794357, 0.0972874579 ]
+PlaneOrigin = [ -0.118439046, -0.225542445, 0.0958159325 ]
 PlaneXAxis = [ 0.5, 0.866025404, 0.0 ]
 PlaneYAxis = [ 0.866025404, -0.5, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -4369,14 +4369,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#163'
 Caption = 'Stand.BraceFoot3.Shank'
-PlaneOrigin = [ -0.123159598, -0.213318681, 0.100197074 ]
-PlaneXAxis = [ 0.88098196, -0.4401402, -0.173630039 ]
-PlaneYAxis = [ 0.473149856, 0.81951959, 0.323290666 ]
-PlaneZAxis = [ -2.77555756e-17, -0.366966273, 0.930234247 ]
+PlaneOrigin = [ -0.120663495, -0.208995304, 0.100429386 ]
+PlaneXAxis = [ 0.881559923, -0.437850173, -0.176463392 ]
+PlaneYAxis = [ 0.472072137, 0.817652927, 0.329532378 ]
+PlaneZAxis = [ -2.77555756e-17, -0.373805989, 0.927506918 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00685670487, 0.0 ], [ 0.00804911028, 0.00133479366 ], [ 0.00572041463, 0.0219347937 ], [ 0.00452800922, 0.023 ], [ 0.0, 0.023 ], [ 0.00685670487, 0.0012 ], [ 0.00452800922, 0.0218 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0, 0.0 ], [ 0.00647974029, 0.0 ], [ 0.00767428807, 0.00131426109 ], [ 0.00570385329, 0.0219142611 ], [ 0.00450930551, 0.023 ], [ 0.0, 0.023 ], [ 0.00647974029, 0.0012 ], [ 0.00450930551, 0.0218 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -4391,13 +4391,13 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
     { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P3' },
-    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0, Label = 'P4' },
-    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00804911028, SecondValue = 0.00133479366, Label = 'P5' },
-    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00572041463, SecondValue = 0.0219347937, Label = 'P6' },
-    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.023, Label = 'P7' },
+    { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0, Label = 'P4' },
+    { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.00767428807, SecondValue = 0.00131426109, Label = 'P5' },
+    { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.00570385329, SecondValue = 0.0219142611, Label = 'P6' },
+    { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.023, Label = 'P7' },
     { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.023, Label = 'P8' },
-    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00685670487, SecondValue = 0.0012, Label = 'P9' },
-    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00452800922, SecondValue = 0.0218, Label = 'P10' },
+    { Kind = 1, First = 9, Second = -1, Third = -1, Value = 0.00647974029, SecondValue = 0.0012, Label = 'P9' },
+    { Kind = 1, First = 10, Second = -1, Third = -1, Value = 0.00450930551, SecondValue = 0.0218, Label = 'P10' },
   ]
 
 [[Steps]]
@@ -4418,8 +4418,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#165'
 Caption = 'Stand.Brace3.Path'
 Points = [
-  [ -0.0314092968, -0.0544024979, 0.162887605 ],
-  [ -0.117954949, -0.204303965, 0.103753271 ],
+  [ -0.031385587, -0.0543614313, 0.162750288 ],
+  [ -0.117831062, -0.204089386, 0.10240658 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
