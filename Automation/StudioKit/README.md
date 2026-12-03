@@ -1,7 +1,7 @@
 # Studio Kit
 
-Camera, lighting, architectural-fixture and grip assets for the lobby and advertisement-shoot scenes,
-modelled parametrically in
+Camera, lighting, architectural-fixture, grip and traffic assets for the lobby and advertisement-shoot
+scenes, modelled parametrically in
 SolidArc's own feature-tree format and tessellated to game-ready meshes.
 
 ```
@@ -23,7 +23,7 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Manifest | `Content/Geometry/StudioKit/StudioKitManifest.json` | Per-part bounds, triangle counts, parameter ranges. |
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 
-## The 25 parts
+## The 29 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -51,11 +51,24 @@ the eye on its tab), `TrackSpotRun` (2 m C-section rail, four heads on graduated
 plumb under its adaptor and landing on a cast boss on the barrel's crown), `DomeShadePendant` (spun dome with
 a rolled rim on a ceramic holder), `ChevronLineArray` (a continuous zig-zag run into cast corner couplers).
 
+**Traffic** — four moulded cones, each a hollow PVC shell about 4 mm thick that is open underneath, the way
+they really are so they stack: `ConstructionCone` (900 mm highway cone with two bands of sheeting, seated in a
+separate recycled-rubber ballast slab), `WarningCone` (700 mm, two bands, a twin-bored socket cap over its open
+tip carrying a triangular sign), `RacingPylon` (460 mm soft autotest pylon, closed crown, pillowed pad, no
+bands), `DrivingCone` (300 mm fluorescent-lime training marker with a bored eye over the crown for a slalom
+bar).
+
 **Grip** — `CenturyStand`, `RoundReflector`, `SolidFlag`, `LightingTruss`, `AppleBox`, `SandBag`, `CableCoil`,
 `VideoVillageCart`.
 
-Units are metres, Z is up, and every part stands on `z = 0` so it drops into a scene without a fix-up transform.
-The camera looks along `+x`.
+Units are metres and Z is up. Anything that stands on something stands on `z = 0`, so it drops into a scene
+without a fix-up transform. **A pendant does not stand on anything**: the eight fixtures are drawn from their
+own ceiling plate down and hoisted to a 3 m storey, and each one declares the clearance under it as `Hover` in
+the manifest. That is the difference between a luminaire and a luminaire lying on the floor — you look UP into
+a light fitting, and a model you cannot get underneath is no use for the shot it exists for. `Part.Hoist()`
+does the lift, `BuildStudioKit.py` checks `min z == Hover` instead of `min z == 0`, the assembly auditor treats
+the hover plane as that part's floor, and the viewer seats each part on the plane it declares and draws the
+soffit it hangs from. The camera looks along `+x`.
 
 ## How it is put together
 
@@ -64,7 +77,7 @@ Geometry.py          vectors, frames, profile loops, tangent-arc fillets, ear-cl
 MeshKit.py           extrusion / hollow extrusion / revolution / pipe / surface builders, normal solving,
                      OBJ + GLB writers
 SolidArcDocument.py  the .solidarc TOML encoder — parameters, sketches, steps, modifiers, appearance
-Materials.py         29 named finishes mapped onto the kernel's built-in matcaps
+Materials.py         34 named finishes mapped onto the kernel's built-in matcaps
 Assembly.py          the bridge: one solid record both tessellates and authors a feature-tree step
 Parts/               the actual models
 ValidateSolidArc.py  re-reads every document and applies the decoder's refusal rules
@@ -186,7 +199,7 @@ A watertight solid in the right bounding box can still be wrong. `InspectKit.py`
 own and asks four questions about every pair that share space:
 
 ```
-FLOATING          nothing within contact tolerance and the part is off the floor
+FLOATING          nothing within contact tolerance and the solid is off the part's own ground plane
 BURIED            over 93 % of one solid lies inside another — geometry nobody will ever see
 INTERPENETRATING  18-93 % both ways, between different materials — two solids sharing one volume
 DETACHED GROUP    the touch graph has more than one connected component
@@ -216,14 +229,14 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 1667 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 1695 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the
 winding of the point list it is given, so a clockwise outline comes back with every arc swept the long way round
 its own circle. The tessellated loop then crosses itself, the ear clipper runs out of ears part way along and
 emits fewer than `n - 2` triangles, and the extrusion ships with a hole in each cap — walls intact, silhouette
-perfect, nothing else in the pipeline complaining. `Parts/Fixtures.Outline` winds a point list counter-clockwise
+perfect, nothing else in the pipeline complaining. `Parts/Common.Outline` winds a point list counter-clockwise
 before it rounds anything, which is why the fixtures close.
 
 ## Browser viewer

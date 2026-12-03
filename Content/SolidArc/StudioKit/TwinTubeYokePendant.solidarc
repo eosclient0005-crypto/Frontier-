@@ -41,7 +41,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#1'
 Caption = 'TubeNear.Body'
-PlaneOrigin = [ -0.8, -0.052, 0.0243 ]
+PlaneOrigin = [ -0.8, -0.052, 2.122 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -75,7 +75,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#3'
 Caption = 'TubeNear.Body.Lens1'
-PlaneOrigin = [ 0.0, -0.052, 0.0103 ]
+PlaneOrigin = [ 0.0, -0.052, 2.108 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -126,7 +126,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#5'
 Caption = 'TubeNear.Body.Lens2'
-PlaneOrigin = [ 0.0, -0.052, 0.0103 ]
+PlaneOrigin = [ 0.0, -0.052, 2.108 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -177,7 +177,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#7'
 Caption = 'TubeNear.Body.Lens3'
-PlaneOrigin = [ 0.0, -0.052, 0.0103 ]
+PlaneOrigin = [ 0.0, -0.052, 2.108 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -228,7 +228,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#9'
 Caption = 'TubeNear.Body.Lens4'
-PlaneOrigin = [ 0.0, -0.052, 0.0103 ]
+PlaneOrigin = [ 0.0, -0.052, 2.108 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -279,7 +279,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#11'
 Caption = 'TubeNear.PinAft'
-PlaneOrigin = [ -0.796, -0.052, 0.0243 ]
+PlaneOrigin = [ -0.796, -0.052, 2.122 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ -1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, 1.0 ]
@@ -325,7 +325,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#13'
 Caption = 'TubeNear.PinFore'
-PlaneOrigin = [ 0.796, -0.052, 0.0243 ]
+PlaneOrigin = [ 0.796, -0.052, 2.122 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -371,7 +371,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#15'
 Caption = 'TubeFar.Body'
-PlaneOrigin = [ -0.8, 0.052, 0.0583 ]
+PlaneOrigin = [ -0.8, 0.052, 2.156 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -405,7 +405,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#17'
 Caption = 'TubeFar.Body.Lens1'
-PlaneOrigin = [ 0.0, 0.052, 0.0443 ]
+PlaneOrigin = [ 0.0, 0.052, 2.142 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -456,7 +456,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#19'
 Caption = 'TubeFar.Body.Lens2'
-PlaneOrigin = [ 0.0, 0.052, 0.0443 ]
+PlaneOrigin = [ 0.0, 0.052, 2.142 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -507,7 +507,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#21'
 Caption = 'TubeFar.Body.Lens3'
-PlaneOrigin = [ 0.0, 0.052, 0.0443 ]
+PlaneOrigin = [ 0.0, 0.052, 2.142 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -558,7 +558,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#23'
 Caption = 'TubeFar.Body.Lens4'
-PlaneOrigin = [ 0.0, 0.052, 0.0443 ]
+PlaneOrigin = [ 0.0, 0.052, 2.142 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -609,7 +609,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#25'
 Caption = 'TubeFar.PinAft'
-PlaneOrigin = [ -0.796, 0.052, 0.0583 ]
+PlaneOrigin = [ -0.796, 0.052, 2.156 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ -1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, 1.0 ]
@@ -655,7 +655,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#27'
 Caption = 'TubeFar.PinFore'
-PlaneOrigin = [ 0.796, 0.052, 0.0583 ]
+PlaneOrigin = [ 0.796, 0.052, 2.156 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -701,7 +701,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#29'
 Caption = 'Yoke1.CollarNear'
-PlaneOrigin = [ -0.535, -0.052, 0.0243 ]
+PlaneOrigin = [ -0.535, -0.052, 2.122 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -746,7 +746,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#31'
 Caption = 'Yoke1.CollarFar'
-PlaneOrigin = [ -0.535, 0.052, 0.0583 ]
+PlaneOrigin = [ -0.535, 0.052, 2.156 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -792,7 +792,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#33'
 Caption = 'Yoke1.LegNear'
-PlaneOrigin = [ -0.5221, 0.0, 0.0 ]
+PlaneOrigin = [ -0.5221, 0.0, 2.0977 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -843,7 +843,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#35'
 Caption = 'Yoke1.LegFar'
-PlaneOrigin = [ -0.5221, 0.0, 0.0 ]
+PlaneOrigin = [ -0.5221, 0.0, 2.0977 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -894,7 +894,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#37'
 Caption = 'Yoke1.Tie'
-PlaneOrigin = [ -0.5221, 0.0, 0.0 ]
+PlaneOrigin = [ -0.5221, 0.0, 2.0977 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -945,7 +945,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#39'
 Caption = 'Yoke1.Pad.Section1'
-PlaneOrigin = [ -0.52, 0.0, 0.1243 ]
+PlaneOrigin = [ -0.52, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -984,7 +984,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#40'
 Caption = 'Yoke1.Pad.Section2'
-PlaneOrigin = [ -0.52, 0.0, 0.1243 ]
+PlaneOrigin = [ -0.52, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1023,7 +1023,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#41'
 Caption = 'Yoke1.Pad.Section3'
-PlaneOrigin = [ -0.52, 0.0, 0.1243 ]
+PlaneOrigin = [ -0.52, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1062,7 +1062,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#42'
 Caption = 'Yoke1.Pad.Section4'
-PlaneOrigin = [ -0.52, 0.0, 0.1243 ]
+PlaneOrigin = [ -0.52, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1111,7 +1111,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#44'
 Caption = 'Yoke1.Boss'
-PlaneOrigin = [ -0.52, 0.0, 0.1423 ]
+PlaneOrigin = [ -0.52, 0.0, 2.24 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1156,7 +1156,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#46'
 Caption = 'Yoke1.Rose'
-PlaneOrigin = [ -0.52, 0.0, 0.8838 ]
+PlaneOrigin = [ -0.52, 0.0, 2.9815 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1216,8 +1216,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#48'
 Caption = 'Yoke1.Wire.Path'
 Points = [
-  [ -0.52, 0.0, 0.8968 ],
-  [ -0.52, 0.0, 0.1463 ],
+  [ -0.52, 0.0, 2.9945 ],
+  [ -0.52, 0.0, 2.244 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -1236,7 +1236,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#50'
 Caption = 'Yoke2.CollarNear'
-PlaneOrigin = [ -0.015, -0.052, 0.0243 ]
+PlaneOrigin = [ -0.015, -0.052, 2.122 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -1281,7 +1281,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#52'
 Caption = 'Yoke2.CollarFar'
-PlaneOrigin = [ -0.015, 0.052, 0.0583 ]
+PlaneOrigin = [ -0.015, 0.052, 2.156 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -1327,7 +1327,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#54'
 Caption = 'Yoke2.LegNear'
-PlaneOrigin = [ -0.0021, 0.0, 0.0 ]
+PlaneOrigin = [ -0.0021, 0.0, 2.0977 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -1378,7 +1378,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#56'
 Caption = 'Yoke2.LegFar'
-PlaneOrigin = [ -0.0021, 0.0, 0.0 ]
+PlaneOrigin = [ -0.0021, 0.0, 2.0977 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -1429,7 +1429,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#58'
 Caption = 'Yoke2.Tie'
-PlaneOrigin = [ -0.0021, 0.0, 0.0 ]
+PlaneOrigin = [ -0.0021, 0.0, 2.0977 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -1480,7 +1480,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#60'
 Caption = 'Yoke2.Pad.Section1'
-PlaneOrigin = [ 0.0, 0.0, 0.1243 ]
+PlaneOrigin = [ 0.0, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1519,7 +1519,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#61'
 Caption = 'Yoke2.Pad.Section2'
-PlaneOrigin = [ 0.0, 0.0, 0.1243 ]
+PlaneOrigin = [ 0.0, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1558,7 +1558,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#62'
 Caption = 'Yoke2.Pad.Section3'
-PlaneOrigin = [ 0.0, 0.0, 0.1243 ]
+PlaneOrigin = [ 0.0, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1597,7 +1597,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#63'
 Caption = 'Yoke2.Pad.Section4'
-PlaneOrigin = [ 0.0, 0.0, 0.1243 ]
+PlaneOrigin = [ 0.0, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1646,7 +1646,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#65'
 Caption = 'Yoke2.Boss'
-PlaneOrigin = [ 0.0, 0.0, 0.1423 ]
+PlaneOrigin = [ 0.0, 0.0, 2.24 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1691,7 +1691,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#67'
 Caption = 'Yoke2.Rose'
-PlaneOrigin = [ 0.0, 0.0, 0.8838 ]
+PlaneOrigin = [ 0.0, 0.0, 2.9815 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -1751,8 +1751,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#69'
 Caption = 'Yoke2.Wire.Path'
 Points = [
-  [ 0.0, 0.0, 0.8968 ],
-  [ 0.0, 0.0, 0.1463 ],
+  [ 0.0, 0.0, 2.9945 ],
+  [ 0.0, 0.0, 2.244 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -1771,7 +1771,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#71'
 Caption = 'Yoke3.CollarNear'
-PlaneOrigin = [ 0.505, -0.052, 0.0243 ]
+PlaneOrigin = [ 0.505, -0.052, 2.122 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -1816,7 +1816,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#73'
 Caption = 'Yoke3.CollarFar'
-PlaneOrigin = [ 0.505, 0.052, 0.0583 ]
+PlaneOrigin = [ 0.505, 0.052, 2.156 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 1.0, 0.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -1862,7 +1862,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#75'
 Caption = 'Yoke3.LegNear'
-PlaneOrigin = [ 0.5179, 0.0, 0.0 ]
+PlaneOrigin = [ 0.5179, 0.0, 2.0977 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -1913,7 +1913,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#77'
 Caption = 'Yoke3.LegFar'
-PlaneOrigin = [ 0.5179, 0.0, 0.0 ]
+PlaneOrigin = [ 0.5179, 0.0, 2.0977 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -1964,7 +1964,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#79'
 Caption = 'Yoke3.Tie'
-PlaneOrigin = [ 0.5179, 0.0, 0.0 ]
+PlaneOrigin = [ 0.5179, 0.0, 2.0977 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 1.0, 0.0, 0.0 ]
@@ -2015,7 +2015,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#81'
 Caption = 'Yoke3.Pad.Section1'
-PlaneOrigin = [ 0.52, 0.0, 0.1243 ]
+PlaneOrigin = [ 0.52, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -2054,7 +2054,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#82'
 Caption = 'Yoke3.Pad.Section2'
-PlaneOrigin = [ 0.52, 0.0, 0.1243 ]
+PlaneOrigin = [ 0.52, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -2093,7 +2093,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#83'
 Caption = 'Yoke3.Pad.Section3'
-PlaneOrigin = [ 0.52, 0.0, 0.1243 ]
+PlaneOrigin = [ 0.52, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -2132,7 +2132,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#84'
 Caption = 'Yoke3.Pad.Section4'
-PlaneOrigin = [ 0.52, 0.0, 0.1243 ]
+PlaneOrigin = [ 0.52, 0.0, 2.222 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -2181,7 +2181,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#86'
 Caption = 'Yoke3.Boss'
-PlaneOrigin = [ 0.507, 0.0, 0.1423 ]
+PlaneOrigin = [ 0.507, 0.0, 2.24 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -2226,7 +2226,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#88'
 Caption = 'Yoke3.Gland'
-PlaneOrigin = [ 0.533, 0.0, 0.1403 ]
+PlaneOrigin = [ 0.533, 0.0, 2.238 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -2271,7 +2271,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#90'
 Caption = 'Yoke3.Rose'
-PlaneOrigin = [ 0.507, 0.0, 0.8838 ]
+PlaneOrigin = [ 0.507, 0.0, 2.9815 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -2331,8 +2331,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#92'
 Caption = 'Yoke3.Wire.Path'
 Points = [
-  [ 0.507, 0.0, 0.8968 ],
-  [ 0.507, 0.0, 0.1463 ],
+  [ 0.507, 0.0, 2.9945 ],
+  [ 0.507, 0.0, 2.244 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -2351,7 +2351,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#94'
 Caption = 'Feed.Rose'
-PlaneOrigin = [ 0.7, 0.12, 0.8838 ]
+PlaneOrigin = [ 0.7, 0.12, 2.9815 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -2411,31 +2411,31 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#96'
 Caption = 'Feed.Cord.Path'
 Points = [
-  [ 0.7, 0.12, 0.8958 ],
-  [ 0.7, 0.12, 0.8838 ],
-  [ 0.698996243, 0.119278738, 0.848654996 ],
-  [ 0.696110443, 0.117205109, 0.814090383 ],
-  [ 0.691530804, 0.11391435, 0.780048122 ],
-  [ 0.68544553, 0.109541698, 0.746470173 ],
-  [ 0.678042825, 0.104222389, 0.713298497 ],
-  [ 0.669510894, 0.0980916604, 0.680475056 ],
-  [ 0.660037941, 0.0912847483, 0.647941811 ],
-  [ 0.649812171, 0.0839368896, 0.615640721 ],
-  [ 0.639021788, 0.0761833208, 0.583513749 ],
-  [ 0.627854996, 0.0681592787, 0.551502855 ],
-  [ 0.6165, 0.06, 0.51955 ],
-  [ 0.605145004, 0.0518407213, 0.487597145 ],
-  [ 0.593978212, 0.0438166792, 0.455586251 ],
-  [ 0.583187829, 0.0360631104, 0.423459279 ],
-  [ 0.572962059, 0.0287152517, 0.391158189 ],
-  [ 0.563489106, 0.0219083396, 0.358624944 ],
-  [ 0.554957175, 0.0157776108, 0.325801503 ],
-  [ 0.54755447, 0.010458302, 0.292629827 ],
-  [ 0.541469196, 0.00608564989, 0.259051878 ],
-  [ 0.536889557, 0.00279489106, 0.225009617 ],
-  [ 0.534003757, 0.000721262209, 0.190445004 ],
-  [ 0.533, 0.0, 0.1553 ],
-  [ 0.533, 0.0, 0.1433 ],
+  [ 0.7, 0.12, 2.9935 ],
+  [ 0.7, 0.12, 2.9815 ],
+  [ 0.698996243, 0.119278738, 2.946355 ],
+  [ 0.696110443, 0.117205109, 2.91179038 ],
+  [ 0.691530804, 0.11391435, 2.87774812 ],
+  [ 0.68544553, 0.109541698, 2.84417017 ],
+  [ 0.678042825, 0.104222389, 2.8109985 ],
+  [ 0.669510894, 0.0980916604, 2.77817506 ],
+  [ 0.660037941, 0.0912847483, 2.74564181 ],
+  [ 0.649812171, 0.0839368896, 2.71334072 ],
+  [ 0.639021788, 0.0761833208, 2.68121375 ],
+  [ 0.627854996, 0.0681592787, 2.64920285 ],
+  [ 0.6165, 0.06, 2.61725 ],
+  [ 0.605145004, 0.0518407213, 2.58529715 ],
+  [ 0.593978212, 0.0438166792, 2.55328625 ],
+  [ 0.583187829, 0.0360631104, 2.52115928 ],
+  [ 0.572962059, 0.0287152517, 2.48885819 ],
+  [ 0.563489106, 0.0219083396, 2.45632494 ],
+  [ 0.554957175, 0.0157776108, 2.4235015 ],
+  [ 0.54755447, 0.010458302, 2.39032983 ],
+  [ 0.541469196, 0.00608564989, 2.35675188 ],
+  [ 0.536889557, 0.00279489106, 2.32270962 ],
+  [ 0.534003757, 0.000721262209, 2.288145 ],
+  [ 0.533, 0.0, 2.253 ],
+  [ 0.533, 0.0, 2.241 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }

@@ -1,0 +1,46 @@
+# Frontier Studio Kit material library — WarningCone
+
+newmtl MattPlastic
+Kd 0.0440 0.0450 0.0500
+Ka 0.0022 0.0022 0.0025
+Ks 0.5000 0.5000 0.5000
+Ns 252.81
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl ReflectiveTape
+Kd 0.9020 0.9160 0.9320
+Ka 0.0451 0.0458 0.0466
+Ks 0.9400 0.9400 0.9400
+Ns 803.72
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl SatinAluminium
+Kd 0.7900 0.8050 0.8400
+Ka 0.0395 0.0403 0.0420
+Ks 1.0000 1.0000 1.0000
+Ns 392.04
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl SignFace
+Kd 0.9180 0.9220 0.9300
+Ka 0.0459 0.0461 0.0465
+Ks 0.5500 0.5500 0.5500
+Ns 547.56
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl TrafficOrange
+Kd 0.9450 0.2680 0.0470
+Ka 0.0473 0.0134 0.0024
+Ks 0.5000 0.5000 0.5000
+Ns 441.00
+Ni 1.45
+d 1.000
+illum 2

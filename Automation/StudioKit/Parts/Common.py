@@ -7,12 +7,27 @@ import math
 
 from Assembly import CircleLoop, RoundedRectangle, TaperProfile
 from Geometry import (ArcTo, CircleLoop, Cross, FloorFrame, Frame, FrameAt, LineTo, Normalize,
-                      PolygonLoop, RoundCorners)
+                      PolygonLoop, RoundCorners, SignedArea)
 
 
 def Lathe(Points):
     """A revolve profile from (radius, height) pairs, closed back to the first pair."""
     return PolygonLoop([(float(Radius), float(Height)) for Radius, Height in Points])
+
+
+def Outline(Points, Round=0.0, Skip=()):
+    """📝 Close a point list into a loop, wound counter-clockwise first.
+
+       RoundCorners tags every fillet with the sense its arc must be swept in, and it reads that sense off
+       the winding of the list it is handed. Give it a clockwise list and each fillet comes back swept the
+       long way round its circle: the tessellated outline crosses itself, the ear clipper gives up part way
+       through the cap, and the extrusion ships with a hole in it that nothing but a closed-surface check
+       will ever find. Wind the list the right way round before rounding anything."""
+    Points = list(Points)
+    if SignedArea(Points) < 0.0:
+        Points.reverse()
+        Skip = tuple(len(Points) - 1 - Index for Index in Skip)
+    return RoundCorners(Points, Round, Skip) if Round > 0.0 else PolygonLoop(Points)
 
 
 def RoundedLathe(Points, Radius, Skip=()):

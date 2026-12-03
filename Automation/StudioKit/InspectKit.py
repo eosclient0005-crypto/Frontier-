@@ -357,6 +357,9 @@ def Crossing(First, Second, Limit=320):
 
 
 def InspectPart(Kit, Tolerance=ContactTolerance):
+    #-- A hanging part declares the clearance under it, and THAT plane is its floor. A pendant whose lens
+    #   is 2.1 m up is not unsupported: it is screwed to a ceiling the model does not include.
+    Ground = getattr(Kit, 'Hover', 0.0)
     Probes = [SolidProbe(Record, Index) for Index, Record in enumerate(Kit.Solids)]
     Probes = [Probe for Probe in Probes if Probe.Triangles]
     Count = len(Probes)
@@ -418,7 +421,7 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
     for Index, Probe in enumerate(Probes):
         if Touching[Index]:
             continue
-        if Probe.Low[2] <= Tolerance:
+        if Probe.Low[2] <= Ground + Tolerance:
             continue
         Floating.append(Probe)
 
@@ -454,7 +457,7 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
     #   coiled on the ground are not "unsupported" just because nothing is bolted to them.
     Grounded = set()
     for Number, Group in enumerate(Firm):
-        if any(Probes[Index].Low[2] <= Tolerance for Index in Group):
+        if any(Probes[Index].Low[2] <= Ground + Tolerance for Index in Group):
             Grounded.add(Number)
     Order = {id(Probe): Index for Index, Probe in enumerate(Probes)}
     Loose = []
@@ -475,6 +478,8 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
 
 def Main():
     from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod
+    from Parts.Cones import (BuildConstructionCone, BuildDrivingCone, BuildRacingPylon,
+                             BuildWarningCone)
     from Parts.CineCameras import (BuildCompactBoxCamera, BuildFlagshipCineCamera,
                                    BuildLargeFormatCineCamera, BuildStudioShoulderCamera)
     from Parts.Fixtures import (BuildChevronLineArray, BuildDomeShadePendant, BuildFoldedPlatePendant,
@@ -489,7 +494,8 @@ def Main():
                  BuildParabolicSoftbox, BuildLedPanelLight, BuildLinearTubePendant,
                  BuildTwinTubeYokePendant, BuildTroughBattenPendant, BuildFoldedPlatePendant,
                  BuildStrapSpotPendant, BuildTrackSpotRun, BuildDomeShadePendant,
-                 BuildChevronLineArray, BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
+                 BuildChevronLineArray, BuildConstructionCone, BuildWarningCone, BuildRacingPylon,
+                 BuildDrivingCone, BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
                  BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
                  BuildVideoVillageCart]
 

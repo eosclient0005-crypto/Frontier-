@@ -28,7 +28,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#1'
 Caption = 'Shell.Body'
-PlaneOrigin = [ 0.0, -0.55, 0.0 ]
+PlaneOrigin = [ 0.0, -0.55, 2.21 ]
 PlaneXAxis = [ -1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -0.0, 1.0 ]
 PlaneZAxis = [ 0.0, 1.0, 0.0 ]
@@ -88,7 +88,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#3'
 Caption = 'Shell.Soffit'
-PlaneOrigin = [ -0.186, -0.55, 0.0015 ]
+PlaneOrigin = [ -0.186, -0.55, 2.2115 ]
 PlaneXAxis = [ -1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -0.0, 1.0 ]
 PlaneZAxis = [ 0.0, 1.0, 0.0 ]
@@ -139,7 +139,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#5'
 Caption = 'Shell.Rail.Section1'
-PlaneOrigin = [ -0.058, -0.536, 0.0175 ]
+PlaneOrigin = [ -0.058, -0.536, 2.2275 ]
 PlaneXAxis = [ -1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -0.0, 1.0 ]
 PlaneZAxis = [ 0.0, 1.0, 0.0 ]
@@ -178,7 +178,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#6'
 Caption = 'Shell.Rail.Section2'
-PlaneOrigin = [ -0.058, -0.536, 0.0175 ]
+PlaneOrigin = [ -0.058, -0.536, 2.2275 ]
 PlaneXAxis = [ -1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -0.0, 1.0 ]
 PlaneZAxis = [ 0.0, 1.0, 0.0 ]
@@ -217,7 +217,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#7'
 Caption = 'Shell.Rail.Section3'
-PlaneOrigin = [ -0.058, -0.536, 0.0175 ]
+PlaneOrigin = [ -0.058, -0.536, 2.2275 ]
 PlaneXAxis = [ -1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -0.0, 1.0 ]
 PlaneZAxis = [ 0.0, 1.0, 0.0 ]
@@ -256,7 +256,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#8'
 Caption = 'Shell.Rail.Section4'
-PlaneOrigin = [ -0.058, -0.536, 0.0175 ]
+PlaneOrigin = [ -0.058, -0.536, 2.2275 ]
 PlaneXAxis = [ -1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -0.0, 1.0 ]
 PlaneZAxis = [ 0.0, 1.0, 0.0 ]
@@ -305,7 +305,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#10'
 Caption = 'Shell.Rail.Lens'
-PlaneOrigin = [ -0.058, -0.532, 0.0053 ]
+PlaneOrigin = [ -0.058, -0.532, 2.2153 ]
 PlaneXAxis = [ -1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -0.0, 1.0 ]
 PlaneZAxis = [ 0.0, 1.0, 0.0 ]
@@ -355,7 +355,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#12'
 Caption = 'Shell.Lug1'
-PlaneOrigin = [ 0.0, -0.38, 0.138 ]
+PlaneOrigin = [ 0.0, -0.38, 2.348 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -400,7 +400,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#14'
 Caption = 'Hanger1.Rose'
-PlaneOrigin = [ 0.0, -0.38, 0.7715 ]
+PlaneOrigin = [ 0.0, -0.38, 2.9815 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -460,8 +460,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#16'
 Caption = 'Hanger1.Wire.Path'
 Points = [
-  [ 0.0, -0.38, 0.7845 ],
-  [ 0.0, -0.38, 0.142 ],
+  [ 0.0, -0.38, 2.9945 ],
+  [ 0.0, -0.38, 2.352 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -480,7 +480,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#18'
 Caption = 'Shell.Lug2'
-PlaneOrigin = [ 0.0, 0.38, 0.138 ]
+PlaneOrigin = [ 0.0, 0.38, 2.348 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -525,7 +525,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#20'
 Caption = 'Hanger2.Rose'
-PlaneOrigin = [ 0.0, 0.38, 0.7715 ]
+PlaneOrigin = [ 0.0, 0.38, 2.9815 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -585,8 +585,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#22'
 Caption = 'Hanger2.Wire.Path'
 Points = [
-  [ 0.0, 0.38, 0.7845 ],
-  [ 0.0, 0.38, 0.142 ],
+  [ 0.0, 0.38, 2.9945 ],
+  [ 0.0, 0.38, 2.352 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -605,7 +605,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#24'
 Caption = 'Shell.Gland'
-PlaneOrigin = [ 0.0, 0.26, 0.138 ]
+PlaneOrigin = [ 0.0, 0.26, 2.348 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -650,7 +650,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#26'
 Caption = 'Feed.Rose'
-PlaneOrigin = [ 0.1, 0.14, 0.7715 ]
+PlaneOrigin = [ 0.1, 0.14, 2.9815 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -710,31 +710,31 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#28'
 Caption = 'Feed.Cord.Path'
 Points = [
-  [ 0.1, 0.14, 0.7835 ],
-  [ 0.1, 0.14, 0.7715 ],
-  [ 0.0993989482, 0.140721262, 0.744110068 ],
-  [ 0.0976709241, 0.142794891, 0.716500376 ],
-  [ 0.0949286251, 0.14608565, 0.6886929 ],
-  [ 0.0912847483, 0.150458302, 0.660709617 ],
-  [ 0.086851991, 0.155777611, 0.632572502 ],
-  [ 0.0817430503, 0.16190834, 0.604303531 ],
-  [ 0.0760706236, 0.168715252, 0.575924681 ],
-  [ 0.069947408, 0.17606311, 0.547457926 ],
-  [ 0.0634861007, 0.183816679, 0.518925244 ],
-  [ 0.0567993989, 0.191840721, 0.49034861 ],
-  [ 0.05, 0.2, 0.46175 ],
-  [ 0.0432006011, 0.208159279, 0.43315139 ],
-  [ 0.0365138993, 0.216183321, 0.404574756 ],
-  [ 0.030052592, 0.22393689, 0.376042074 ],
-  [ 0.0239293764, 0.231284748, 0.347575319 ],
-  [ 0.0182569497, 0.23809166, 0.319196469 ],
-  [ 0.013148009, 0.244222389, 0.290927498 ],
-  [ 0.00871525169, 0.249541698, 0.262790383 ],
-  [ 0.00507137491, 0.25391435, 0.2348071 ],
-  [ 0.00232907588, 0.257205109, 0.206999624 ],
-  [ 0.000601051841, 0.259278738, 0.179389932 ],
-  [ 0.0, 0.26, 0.152 ],
-  [ 0.0, 0.26, 0.14 ],
+  [ 0.1, 0.14, 2.9935 ],
+  [ 0.1, 0.14, 2.9815 ],
+  [ 0.0993989482, 0.140721262, 2.95411007 ],
+  [ 0.0976709241, 0.142794891, 2.92650038 ],
+  [ 0.0949286251, 0.14608565, 2.8986929 ],
+  [ 0.0912847483, 0.150458302, 2.87070962 ],
+  [ 0.086851991, 0.155777611, 2.8425725 ],
+  [ 0.0817430503, 0.16190834, 2.81430353 ],
+  [ 0.0760706236, 0.168715252, 2.78592468 ],
+  [ 0.069947408, 0.17606311, 2.75745793 ],
+  [ 0.0634861007, 0.183816679, 2.72892524 ],
+  [ 0.0567993989, 0.191840721, 2.70034861 ],
+  [ 0.05, 0.2, 2.67175 ],
+  [ 0.0432006011, 0.208159279, 2.64315139 ],
+  [ 0.0365138993, 0.216183321, 2.61457476 ],
+  [ 0.030052592, 0.22393689, 2.58604207 ],
+  [ 0.0239293764, 0.231284748, 2.55757532 ],
+  [ 0.0182569497, 0.23809166, 2.52919647 ],
+  [ 0.013148009, 0.244222389, 2.5009275 ],
+  [ 0.00871525169, 0.249541698, 2.47279038 ],
+  [ 0.00507137491, 0.25391435, 2.4448071 ],
+  [ 0.00232907588, 0.257205109, 2.41699962 ],
+  [ 0.000601051841, 0.259278738, 2.38938993 ],
+  [ 0.0, 0.26, 2.362 ],
+  [ 0.0, 0.26, 2.35 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }

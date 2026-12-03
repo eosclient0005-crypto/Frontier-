@@ -1,0 +1,28 @@
+# Frontier Studio Kit material library — ConstructionCone
+
+newmtl ConeRubber
+Kd 0.0480 0.0480 0.0520
+Ka 0.0024 0.0024 0.0026
+Ks 0.5000 0.5000 0.5000
+Ns 5.76
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl ReflectiveTape
+Kd 0.9020 0.9160 0.9320
+Ka 0.0451 0.0458 0.0466
+Ks 0.9400 0.9400 0.9400
+Ns 803.72
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl TrafficOrange
+Kd 0.9450 0.2680 0.0470
+Ka 0.0473 0.0134 0.0024
+Ks 0.5000 0.5000 0.5000
+Ns 441.00
+Ni 1.45
+d 1.000
+illum 2

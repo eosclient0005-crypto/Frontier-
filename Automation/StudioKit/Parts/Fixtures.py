@@ -24,9 +24,10 @@
 import math
 
 from Assembly import Part, RoundedRectangle
-from Geometry import Cross, Dot, FloorFrame, FrameAt, Normalize, PolygonLoop, RoundCorners, SignedArea
-from Parts.Common import Knurl, Lathe, RoundedLathe, Sleeve
+from Geometry import Cross, Dot, FloorFrame, FrameAt, Normalize
+from Parts.Common import Knurl, Lathe, Outline, RoundedLathe, Sleeve
 
+Storey = 3.000                      # 📝 every fixture here hangs from a 3 m ceiling, not off the floor
 Slip = 0.00030                      # every bore in this file is cut this much over the shaft that enters it
 Break = 0.0018                      # the house chamfer: every cut end of every extrusion and turning carries it
 WireRadius = 0.00110                # suspension wire
@@ -66,21 +67,6 @@ def SectionFrame(Origin, Heading):
     if math.hypot(*Across[:2]) < 1.0e-9:
         Across = (1.0, 0.0, 0.0)
     return FrameAt(Origin, Normalize(Heading), Normalize(Across))
-
-
-def Outline(Points, Round=0.0, Skip=()):
-    """📝 Close a point list into a loop, wound counter-clockwise first.
-
-       RoundCorners tags every fillet with the sense its arc must be swept in, and it reads that sense off
-       the winding of the list it is handed. Give it a clockwise list and each fillet comes back swept the
-       long way round its circle: the tessellated outline crosses itself, the ear clipper gives up part way
-       through the cap, and the extrusion ships with a hole in it that nothing but a closed-surface check
-       will ever find. Wind the list the right way round before rounding anything."""
-    Points = list(Points)
-    if SignedArea(Points) < 0.0:
-        Points.reverse()
-        Skip = tuple(len(Points) - 1 - Index for Index in Skip)
-    return RoundCorners(Points, Round, Skip) if Round > 0.0 else PolygonLoop(Points)
 
 
 def ChamferedBar(Target, Caption, Material, Frame_, Width, Depth, Length, Round=0.0030,
@@ -168,13 +154,17 @@ def BarSection(Start, End, Width, Round=0.0):
     return Outline(Corners, Round)
 
 
-def BarrelProfile(Radius, Length, Bezel=0.0024):
+def BarrelProfile(Radius, Length, Bezel=0.0024, Wall=0.0048):
     """📝 The lathe profile of a cylinder spot, as (radius, height) from the centre of its back face.
 
        The barrel, the break on its back arris, the bezel standing proud at the mouth and the bore the
        reflector sits in are all folds in this ONE profile. A bezel modelled as a ring slipped over the front
-       looks turned from outside and is two parts sharing a wall in section; this cannot come apart."""
-    Bore = Radius - 0.0115
+       looks turned from outside and is two parts sharing a wall in section; this cannot come apart.
+
+       `Wall` is what makes a spot read as a spot. A cylinder with a 12 mm wall is a bollard: the mouth is
+       all metal and the aperture a porthole in the middle of it. A spun or die-cast barrel is about 5 mm,
+       so nearly the whole face of the fitting is the reflector you are looking into."""
+    Bore = Radius - Wall
     return [
         (0.0, 0.0), (Radius - 0.0030, 0.0), (Radius, 0.0030),
         (Radius, Length - 0.0190), (Radius + Bezel, Length - 0.0160),
@@ -182,11 +172,11 @@ def BarrelProfile(Radius, Length, Bezel=0.0024):
         (Bore + 0.0022, Length), (Bore, Length - 0.0060), (Bore, 0.0090), (0.0, 0.0090)]
 
 
-def BarrelDrop(Radius, Length, Lean, Bezel=0.0024):
+def BarrelDrop(Radius, Length, Lean, Bezel=0.0024, Wall=0.0048):
     """How far the lowest point of a tilted spot barrel falls below the centre of its back face — the number
        that puts the rim of a leaning cylinder exactly on the floor."""
     return max(Height * math.cos(Lean) + Rim * math.sin(Lean)
-               for Rim, Height in BarrelProfile(Radius, Length, Bezel))
+               for Rim, Height in BarrelProfile(Radius, Length, Bezel, Wall))
 
 
 def CableBoss(Target, Caption, Origin, Axis=(0.0, 0.0, 1.0), Radius=0.0090, Height=0.018,
@@ -255,8 +245,8 @@ def LoopCord(Target, Caption, Top, Bottom, HeadAxis=(0.0, 0.0, -1.0), TailAxis=(
     Target.Pipe(Caption, Material, Points, Radius, 12)
 
 
-def SpotBarrel(Target, Caption, Origin, Axis, Radius=0.0255, Length=0.090, Material='PowderCoatBlack',
-               Glass='OpalDiffuser', Bezel=0.0024, Segments=32):
+def SpotBarrel(Target, Caption, Origin, Axis, Radius=0.0195, Length=0.095, Material='PowderCoatBlack',
+               Glass='OpalDiffuser', Bezel=0.0024, Wall=0.0048, Segments=32):
     """📝 A cylinder spot turned as ONE body, with the faceted reflector recessed inside it and the lamp
        capsule at the cone's throat. `Origin` is the centre of the back face, which is also what comes back.
 
@@ -264,10 +254,10 @@ def SpotBarrel(Target, Caption, Origin, Axis, Radius=0.0255, Length=0.090, Mater
        you look INTO a spot and find a reflector set back behind the aperture, not a disc across it."""
     Direction = Normalize(Axis)
     Carrier = FrameAt(Origin, Direction)
-    Bore = Radius - 0.0115
+    Bore = Radius - Wall
     Floor, Throat = 0.0090, 0.0215
     Target.Revolve('%s.Barrel' % Caption, Material, Carrier,
-                   RoundedLathe(BarrelProfile(Radius, Length, Bezel), 0.0014, Skip=(0, 10)), Segments)
+                   RoundedLathe(BarrelProfile(Radius, Length, Bezel, Wall), 0.0014, Skip=(0, 10)), Segments)
     Target.Revolve('%s.Barrel.Cone' % Caption, 'SatinAluminium',
                    FrameAt(Along(Origin, Direction, Throat), Direction), Lathe(
                        [(0.0075, 0.0), (0.0097, 0.0), (Bore + 0.0004, Length - 0.0062 - Throat),
@@ -360,6 +350,7 @@ def BuildLinearTubePendant():
              Gland, Sag=0.30)
 
     Kit.Note('Fixture.Drop lifts the ceiling roses only — the turned fittings keep their underside on z = 0.')
+    Kit.Hoist(Storey - Ceiling)                               # the ceiling plate lands at 3.0 m
     return Kit
 
 
@@ -466,6 +457,7 @@ def BuildTwinTubeYokePendant():
              Gland, Sag=0.26)
 
     Kit.Note('Fixture.TubeSpread opens the yokes with the tubes; the collars stay bored to the tube.')
+    Kit.Hoist(Storey - Ceiling)                               # the ceiling plate lands at 3.0 m
     return Kit
 
 
@@ -558,6 +550,7 @@ def BuildTroughBattenPendant():
              Gland, Sag=0.26)
 
     Kit.Note('The trough is one folded section; the cheeks, lugs and bracket blades weld into it.')
+    Kit.Hoist(Storey - Ceiling)                               # the ceiling plate lands at 3.0 m
     return Kit
 
 
@@ -624,6 +617,7 @@ def BuildFoldedPlatePendant():
              Gland, Sag=0.20)
 
     Kit.Note('Fixture.PlateWidth runs the soffit out; the fold, the fin and the lit rail follow it.')
+    Kit.Hoist(Storey - Ceiling)                               # the ceiling plate lands at 3.0 m
     return Kit
 
 
@@ -646,9 +640,9 @@ def BuildStrapSpotPendant():
 
     Drop = Kit.Parameter('Fixture.Drop', 0.560, 0.220, 1.600, 'strap tab to the ceiling plate')
     Tilt = Kit.Parameter('Fixture.Tilt', 24.0, 0.0, 60.0, 'spot tilt off vertical in degrees')
-    Gauge = Kit.Parameter('Fixture.BarrelRadius', 0.0260, 0.0180, 0.0380, 'spot barrel radius')
+    Gauge = Kit.Parameter('Fixture.BarrelRadius', 0.0205, 0.0150, 0.0320, 'spot barrel radius')
 
-    Radius, Length, Strap = Gauge.Current, 0.0920, 0.0220
+    Radius, Length, Strap = Gauge.Current, 0.1020, 0.0200
     Angle = math.radians(Tilt.Current)
     Aim = Normalize((math.sin(Angle), 0.0, -math.cos(Angle)))
     Square = (math.cos(Angle), 0.0, math.sin(Angle))          # in-plane normal, on the strap's side
@@ -657,7 +651,7 @@ def BuildStrapSpotPendant():
     SpotBarrel(Kit, 'Head', Back, Aim, Radius, Length, 'CobaltBlue')
 
     #-- the tilt collar, bored over the barrel and chamfered both ends ------------------------------------
-    Ring = Radius + 0.0115
+    Ring = Radius + 0.0078
     Seat = Along(Back, Aim, 0.0420)
     Sleeve(Kit, 'Head.Collar', Seat, Aim, Radius + Slip, Ring, 0.0200, 'CobaltBlue', 0.0022, 32)
 
@@ -689,6 +683,7 @@ def BuildStrapSpotPendant():
              TailAxis=tuple(-Value for Value in Aim), Sag=0.080, Bite=0.008)
 
     Kit.Note('Fixture.Tilt swings the barrel in its collar and the strap toe follows the collar round.')
+    Kit.Hoist(Storey - Ceiling)                               # the ceiling plate lands at 3.0 m
     return Kit
 
 
@@ -713,7 +708,7 @@ def BuildTrackSpotRun():
     Drop = Kit.Parameter('Fixture.Drop', 0.420, 0.150, 1.500, 'ceiling plate to the rail top')
     Heads = Kit.Parameter('Fixture.HeadCount', 4.0, 2.0, 6.0, 'heads on the run')
 
-    Radius, Length, Pitch = 0.0235, 0.0780, 0.4400
+    Radius, Length, Pitch = 0.0182, 0.0900, 0.4400
     Count = int(round(Heads.Current))
     Swings = (-24.0, 16.0, -9.0, 32.0, -17.0, 23.0)
     Tilts = (30.0, 44.0, 22.0, 38.0, 26.0, 34.0)
@@ -788,6 +783,7 @@ def BuildTrackSpotRun():
         Kit.Weld('%s.Adaptor' % Name, '%s.Tongue' % Name, '%s.Boss' % Name, '%s.Barrel' % Name)
 
     Kit.Note('Fixture.HeadCount is read at build time; each head carries its own swing and tilt.')
+    Kit.Hoist(Storey - Ceiling)                               # the ceiling plate lands at 3.0 m
     return Kit
 
 
@@ -841,6 +837,7 @@ def BuildDomeShadePendant():
              (0.0, 0.0, Neck + 0.0180), Radius=CordRadius, Material='CableJacket')
 
     Kit.Note('Fixture.ShadeRadius drives the spinning; the neck steps and the holder bore stay fixed.')
+    Kit.Hoist(Storey - Ceiling)                               # the ceiling plate lands at 3.0 m
     return Kit
 
 
@@ -903,4 +900,5 @@ def BuildChevronLineArray():
         CeilingRose(Kit, '%s.Rose' % Name, (Spot[0], Spot[1], Ceiling), 0.030, Bore=0.0079 + Slip)
 
     Kit.Note('Array.BayLength and Array.BayRise set the chevron; the couplers follow the corners.')
+    Kit.Hoist(Storey - Ceiling)                               # the ceiling plate lands at 3.0 m
     return Kit

@@ -26,6 +26,10 @@ class Solid:
         self.Caption = Caption
         self.Material = Material
 
+    def Hoist(self, Height):
+        """Lift this body in world z. Nearly every solid is placed by one frame, so one shift does it."""
+        self.Frame = self.Frame.Shifted((0.0, 0.0, Height))
+
 
 class ProfileSolid(Solid):
     """Closed planar loop extruded along the frame's +z (SolidArc: Sketch → Extrude)."""
@@ -245,6 +249,9 @@ class PipeSolid(Solid):
         self.Segments = Segments
         self.Closed = Closed
 
+    def Hoist(self, Height):
+        self.Points = [(Point[0], Point[1], Point[2] + Height) for Point in self.Points]
+
     def Tessellate(self, Target):
         MeshKit.BuildPipe(Target, self.Points, Arc.Resolve(self.Radius).Value, self.Material,
                           self.Segments, self.Closed)
@@ -266,6 +273,10 @@ class RadialPattern(Solid):
         self.AxisOrigin = AxisOrigin
         self.AxisDirection = Geometry.Normalize(AxisDirection)
         self.Angle = Angle
+
+    def Hoist(self, Height):
+        self.Record.Hoist(Height)
+        self.AxisOrigin = (self.AxisOrigin[0], self.AxisOrigin[1], self.AxisOrigin[2] + Height)
 
     def Tessellate(self, Target):
         Count = int(Arc.Resolve(self.Count).Value)
@@ -296,6 +307,9 @@ class LinearPattern(Solid):
         self.Count = Count
         self.Direction = Geometry.Normalize(Direction)
         self.Distance = Distance
+
+    def Hoist(self, Height):
+        self.Record.Hoist(Height)
 
     def Tessellate(self, Target):
         Count = int(Arc.Resolve(self.Count).Value)
@@ -394,6 +408,7 @@ class Part:
         self.PendingParameters = []
         self.Notes = []
         self.WeldGroups = []
+        self.Hover = 0.0
 
     #--------------------------------------------------------------------------------------------------------------------
 
@@ -458,6 +473,24 @@ class Part:
 
     def Note(self, Text):
         self.Notes.append(Text)
+
+    def Hoist(self, Height):
+        """📝 Lift the finished part off the floor and declare the clearance left under it.
+
+           Most props stand on something, so the kit's contract is min z = 0 and nothing needs this. A
+           pendant does not: it hangs from a ceiling, and a luminaire authored with its lens on the floor
+           is a luminaire you can never look up into — which is exactly how you look at one. So a hanging
+           part is drawn from its own ceiling plate down, hoisted to the storey height at the end, and
+           `Hover` carries the clearance so the floor checks, the auditor and the viewer all know the
+           part is meant to be up there rather than fallen short of the ground.
+
+           Call this LAST, once every body is in: it shifts the ones already added."""
+        if Height <= 0.0:
+            return self.Hover
+        for Record in self.Solids:
+            Record.Hoist(Height)
+        self.Hover += Height
+        return self.Hover
 
     #--------------------------------------------------------------------------------------------------------------------
 

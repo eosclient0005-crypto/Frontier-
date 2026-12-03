@@ -323,6 +323,66 @@
         0.904,
         0.79
       ]
+    },
+    "TrafficOrange": {
+      "Matcap": "RedPlastic",
+      "BaseColour": [
+        0.945,
+        0.268,
+        0.047
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.3
+    },
+    "FluoroLime": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.545,
+        0.88,
+        0.09
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.4
+    },
+    "ConeRubber": {
+      "Matcap": "VulcanRubber",
+      "BaseColour": [
+        0.048,
+        0.048,
+        0.052
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.92
+    },
+    "ReflectiveTape": {
+      "Matcap": "Chrome",
+      "BaseColour": [
+        0.902,
+        0.916,
+        0.932
+      ],
+      "Metallic": 0.88,
+      "Roughness": 0.055,
+      "Emissive": [
+        0.12,
+        0.126,
+        0.134
+      ]
+    },
+    "SignFace": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.918,
+        0.922,
+        0.93
+      ],
+      "Metallic": 0.1,
+      "Roughness": 0.22,
+      "Emissive": [
+        0.085,
+        0.088,
+        0.094
+      ]
     }
   },
   "Parts": [
@@ -366,6 +426,7 @@
       ],
       "Triangles": 53502,
       "Vertices": 39285,
+      "Hover": 0.0,
       "Extent": [
         485.4,
         225.8,
@@ -422,6 +483,7 @@
       ],
       "Triangles": 40714,
       "Vertices": 30490,
+      "Hover": 0.0,
       "Extent": [
         435.4,
         209.2,
@@ -478,6 +540,7 @@
       ],
       "Triangles": 21614,
       "Vertices": 17355,
+      "Hover": 0.0,
       "Extent": [
         271.3,
         118.0,
@@ -534,6 +597,7 @@
       ],
       "Triangles": 61304,
       "Vertices": 48819,
+      "Hover": 0.0,
       "Extent": [
         674.3,
         217.0,
@@ -590,6 +654,7 @@
       ],
       "Triangles": 27854,
       "Vertices": 20287,
+      "Hover": 0.0,
       "Extent": [
         1028.7,
         897.3,
@@ -646,6 +711,7 @@
       ],
       "Triangles": 29136,
       "Vertices": 18735,
+      "Hover": 0.0,
       "Extent": [
         2080.0,
         355.4,
@@ -702,6 +768,7 @@
       ],
       "Triangles": 57488,
       "Vertices": 39035,
+      "Hover": 0.0,
       "Extent": [
         823.1,
         998.7,
@@ -765,6 +832,7 @@
       ],
       "Triangles": 49012,
       "Vertices": 34933,
+      "Hover": 0.0,
       "Extent": [
         1162.9,
         1324.0,
@@ -821,6 +889,7 @@
       ],
       "Triangles": 41748,
       "Vertices": 28997,
+      "Hover": 0.0,
       "Extent": [
         757.0,
         868.6,
@@ -877,6 +946,7 @@
       ],
       "Triangles": 13196,
       "Vertices": 8032,
+      "Hover": 2.1264,
       "Extent": [
         1800.0,
         142.8,
@@ -885,12 +955,12 @@
       "Minimum": [
         -0.9,
         -0.0268,
-        0.0
+        2.1264
       ],
       "Maximum": [
         0.9,
         0.116,
-        0.8736
+        3.0
       ]
     },
     {
@@ -933,6 +1003,7 @@
       ],
       "Triangles": 18244,
       "Vertices": 13160,
+      "Hover": 2.0977,
       "Extent": [
         1624.0,
         222.3,
@@ -941,12 +1012,12 @@
       "Minimum": [
         -0.812,
         -0.0763,
-        0.0001
+        2.0978
       ],
       "Maximum": [
         0.812,
         0.146,
-        0.9023
+        3.0
       ]
     },
     {
@@ -989,6 +1060,7 @@
       ],
       "Triangles": 12788,
       "Vertices": 9642,
+      "Hover": 2.195,
       "Extent": [
         1250.0,
         363.0,
@@ -997,12 +1069,12 @@
       "Minimum": [
         -0.625,
         -0.1815,
-        0.0
+        2.195
       ],
       "Maximum": [
         0.625,
         0.1815,
-        0.805
+        3.0
       ]
     },
     {
@@ -1045,6 +1117,7 @@
       ],
       "Triangles": 9604,
       "Vertices": 5666,
+      "Hover": 2.21,
       "Extent": [
         426.0,
         1100.0,
@@ -1053,12 +1126,12 @@
       "Minimum": [
         -0.3,
         -0.55,
-        0.0
+        2.21
       ],
       "Maximum": [
         0.126,
         0.55,
-        0.79
+        3.0
       ]
     },
     {
@@ -1093,28 +1166,29 @@
         },
         {
           "Name": "Fixture.BarrelRadius",
-          "Value": 0.026,
-          "Low": 0.018,
-          "High": 0.038,
+          "Value": 0.0205,
+          "Low": 0.015,
+          "High": 0.032,
           "Description": "spot barrel radius"
         }
       ],
-      "Triangles": 9932,
-      "Vertices": 5660,
+      "Triangles": 9940,
+      "Vertices": 5668,
+      "Hover": 2.1337,
       "Extent": [
-        116.2,
-        75.0,
-        859.2
+        114.2,
+        56.6,
+        866.1
       ],
       "Minimum": [
         -0.0535,
-        -0.0375,
-        0.0002
+        -0.0283,
+        2.1339
       ],
       "Maximum": [
-        0.0627,
-        0.0375,
-        0.8594
+        0.0607,
+        0.0283,
+        3.0
       ]
     },
     {
@@ -1157,20 +1231,21 @@
       ],
       "Triangles": 34372,
       "Vertices": 23796,
+      "Hover": 2.4068,
       "Extent": [
         2004.0,
-        86.8,
-        591.6
+        72.6,
+        593.0
       ],
       "Minimum": [
         -1.002,
-        -0.046,
-        0.0001
+        -0.0387,
+        2.407
       ],
       "Maximum": [
         1.002,
-        0.0409,
-        0.5917
+        0.0338,
+        3.0
       ]
     },
     {
@@ -1206,6 +1281,7 @@
       ],
       "Triangles": 21284,
       "Vertices": 11064,
+      "Hover": 1.944,
       "Extent": [
         344.0,
         344.0,
@@ -1214,12 +1290,12 @@
       "Minimum": [
         -0.172,
         -0.172,
-        0.0
+        1.944
       ],
       "Maximum": [
         0.172,
         0.172,
-        1.056
+        3.0
       ]
     },
     {
@@ -1262,6 +1338,7 @@
       ],
       "Triangles": 20360,
       "Vertices": 11984,
+      "Hover": 2.767,
       "Extent": [
         3565.4,
         618.8,
@@ -1270,12 +1347,233 @@
       "Minimum": [
         -1.7827,
         -0.31,
-        -0.0
+        2.767
       ],
       "Maximum": [
         1.7827,
         0.3088,
-        0.233
+        3.0
+      ]
+    },
+    {
+      "Name": "ConstructionCone",
+      "Title": "Construction Cone",
+      "Department": "Traffic",
+      "Description": "900 mm PVC highway cone \u00b7 recycled-rubber ballast base \u00b7 two cube-corner reflective bands",
+      "Summary": "Highway maintenance cone: a tall orange moulding seated in a heavy black rubber base.",
+      "Notes": [
+        "Cone.FacetPitch drives the cube-corner array on both bands; the counts follow the taper."
+      ],
+      "Document": "Content/SolidArc/StudioKit/ConstructionCone.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/ConstructionCone.glb",
+      "Wavefront": "Content/Geometry/StudioKit/ConstructionCone.obj",
+      "Bodies": 8,
+      "Steps": 18,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Cone.Height",
+          "Value": 0.9,
+          "Low": 0.45,
+          "High": 1.1,
+          "Description": "cone tip above the ballast base"
+        },
+        {
+          "Name": "Cone.BaseWidth",
+          "Value": 0.38,
+          "Low": 0.26,
+          "High": 0.48,
+          "Description": "ballast base across the flats"
+        },
+        {
+          "Name": "Cone.FacetPitch",
+          "Value": 0.0062,
+          "Low": 0.0035,
+          "High": 0.014,
+          "Description": "cube-corner pitch on the sheeting"
+        }
+      ],
+      "Triangles": 3696,
+      "Vertices": 4918,
+      "Hover": 0.0,
+      "Extent": [
+        380.0,
+        380.0,
+        950.0
+      ],
+      "Minimum": [
+        -0.19,
+        -0.19,
+        0.0
+      ],
+      "Maximum": [
+        0.19,
+        0.19,
+        0.95
+      ]
+    },
+    {
+      "Name": "WarningCone",
+      "Title": "Warning Cone",
+      "Department": "Traffic",
+      "Description": "700 mm warning cone \u00b7 twin reflective bands \u00b7 bored socket cap \u00b7 triangular sign on a stem",
+      "Summary": "Roadside warning cone: a banded cone carrying a blank triangular sign on a socketed stem.",
+      "Notes": [
+        "Sign.Width sets the triangle; the stem and the cap bores stay a slip fit on the cone tip."
+      ],
+      "Document": "Content/SolidArc/StudioKit/WarningCone.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/WarningCone.glb",
+      "Wavefront": "Content/Geometry/StudioKit/WarningCone.obj",
+      "Bodies": 11,
+      "Steps": 24,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Cone.Height",
+          "Value": 0.7,
+          "Low": 0.4,
+          "High": 0.9,
+          "Description": "cone tip above the ground"
+        },
+        {
+          "Name": "Sign.Width",
+          "Value": 0.3,
+          "Low": 0.18,
+          "High": 0.42,
+          "Description": "sign across the bottom edge"
+        },
+        {
+          "Name": "Cone.FacetPitch",
+          "Value": 0.0062,
+          "Low": 0.0035,
+          "High": 0.014,
+          "Description": "cube-corner pitch on the sheeting"
+        }
+      ],
+      "Triangles": 4408,
+      "Vertices": 5432,
+      "Hover": 0.0,
+      "Extent": [
+        330.0,
+        330.0,
+        977.8
+      ],
+      "Minimum": [
+        -0.165,
+        -0.165,
+        0.0
+      ],
+      "Maximum": [
+        0.165,
+        0.165,
+        0.9778
+      ]
+    },
+    {
+      "Name": "RacingPylon",
+      "Title": "Racing Pylon",
+      "Department": "Traffic",
+      "Description": "460 mm sport pylon \u00b7 soft one-piece fluorescent moulding \u00b7 pillowed square pad \u00b7 closed crown",
+      "Summary": "Motorsport marker pylon: the soft 18-inch cone that autotest and slalom courses are laid out with.",
+      "Notes": [
+        "Cone.Height drives the taper; the pad and the crown keep their moulded sections."
+      ],
+      "Document": "Content/SolidArc/StudioKit/RacingPylon.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/RacingPylon.glb",
+      "Wavefront": "Content/Geometry/StudioKit/RacingPylon.obj",
+      "Bodies": 3,
+      "Steps": 8,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Cone.Height",
+          "Value": 0.46,
+          "Low": 0.23,
+          "High": 0.76,
+          "Description": "pylon height overall"
+        },
+        {
+          "Name": "Cone.BaseWidth",
+          "Value": 0.265,
+          "Low": 0.18,
+          "High": 0.38,
+          "Description": "pad across the flats"
+        }
+      ],
+      "Triangles": 1596,
+      "Vertices": 1408,
+      "Hover": 0.0,
+      "Extent": [
+        265.0,
+        265.0,
+        460.0
+      ],
+      "Minimum": [
+        -0.1325,
+        -0.1325,
+        0.0
+      ],
+      "Maximum": [
+        0.1325,
+        0.1325,
+        0.46
+      ]
+    },
+    {
+      "Name": "DrivingCone",
+      "Title": "Driving Cone",
+      "Department": "Traffic",
+      "Description": "300 mm training marker \u00b7 fluorescent lime moulding \u00b7 one reflective band \u00b7 bored bar eye",
+      "Summary": "Driver-training marker cone with a bored eye over the crown for a slalom bar.",
+      "Notes": [
+        "Cone.BarBore is the slalom bar fit; Cone.Height keeps the crown, the neck and the eye stacked."
+      ],
+      "Document": "Content/SolidArc/StudioKit/DrivingCone.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/DrivingCone.glb",
+      "Wavefront": "Content/Geometry/StudioKit/DrivingCone.obj",
+      "Bodies": 6,
+      "Steps": 14,
+      "Modifiers": 1,
+      "Parameters": [
+        {
+          "Name": "Cone.Height",
+          "Value": 0.3,
+          "Low": 0.18,
+          "High": 0.46,
+          "Description": "crown above the ground"
+        },
+        {
+          "Name": "Cone.BarBore",
+          "Value": 0.009,
+          "Low": 0.005,
+          "High": 0.014,
+          "Description": "bore through the bar eye"
+        },
+        {
+          "Name": "Cone.FacetPitch",
+          "Value": 0.0052,
+          "Low": 0.003,
+          "High": 0.012,
+          "Description": "cube-corner pitch on the sheeting"
+        }
+      ],
+      "Triangles": 2292,
+      "Vertices": 2476,
+      "Hover": 0.0,
+      "Extent": [
+        195.0,
+        195.0,
+        307.2
+      ],
+      "Minimum": [
+        -0.0975,
+        -0.0975,
+        0.0
+      ],
+      "Maximum": [
+        0.0975,
+        0.0975,
+        0.3072
       ]
     },
     {
@@ -1311,6 +1609,7 @@
       ],
       "Triangles": 24184,
       "Vertices": 13970,
+      "Hover": 0.0,
       "Extent": [
         1552.4,
         895.0,
@@ -1367,6 +1666,7 @@
       ],
       "Triangles": 33052,
       "Vertices": 22447,
+      "Hover": 0.0,
       "Extent": [
         723.9,
         1138.0,
@@ -1416,6 +1716,7 @@
       ],
       "Triangles": 1152,
       "Vertices": 1173,
+      "Hover": 0.0,
       "Extent": [
         628.5,
         31.7,
@@ -1472,6 +1773,7 @@
       ],
       "Triangles": 4112,
       "Vertices": 4224,
+      "Hover": 0.0,
       "Extent": [
         3144.0,
         352.0,
@@ -1528,6 +1830,7 @@
       ],
       "Triangles": 464,
       "Vertices": 536,
+      "Hover": 0.0,
       "Extent": [
         508.0,
         323.0,
@@ -1577,6 +1880,7 @@
       ],
       "Triangles": 4328,
       "Vertices": 2540,
+      "Hover": 0.0,
       "Extent": [
         240.7,
         513.9,
@@ -1633,6 +1937,7 @@
       ],
       "Triangles": 7364,
       "Vertices": 3969,
+      "Hover": 0.0,
       "Extent": [
         689.2,
         458.0,
@@ -1689,6 +1994,7 @@
       ],
       "Triangles": 12116,
       "Vertices": 9101,
+      "Hover": 0.0,
       "Extent": [
         783.0,
         570.8,

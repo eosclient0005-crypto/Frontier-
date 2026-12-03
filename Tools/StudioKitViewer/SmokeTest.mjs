@@ -46,7 +46,11 @@ for (const Entry of Manifest.Parts) {
         if (Math.abs(Got[A] - Want[A]) > 1.5) Local.push('axis ' + A + ' is ' + Got[A].toFixed(1) + ' not ' + Want[A]);
       }
       if (Math.round(Triangles) !== Entry.Triangles) Local.push('tris ' + Triangles + ' vs ' + Entry.Triangles);
-      if (Math.abs(Box.min.y) > 1e-3) Local.push('not standing on y=0 (min.y=' + Box.min.y.toFixed(4) + ')');
+      const Hover = Entry.Hover || 0;
+      if (Math.abs(Box.min.y - Hover) > 1e-3) {
+        Local.push('sits ' + ((Box.min.y - Hover) * 1000).toFixed(1) + ' mm off its declared plane (y=' +
+                   Hover.toFixed(3) + ')');
+      }
       console.log('%s %s %s %s %s %s', Entry.Name.padEnd(20), String(Meshes).padStart(7),
                   String(Materials.size).padStart(5), Triangles.toLocaleString().padStart(8),
                   Got.map((V) => Math.round(V)).join(' x ').padStart(22),

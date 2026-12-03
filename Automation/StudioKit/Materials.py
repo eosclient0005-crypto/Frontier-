@@ -42,6 +42,17 @@ StudioFinishes = {
     'GalvanisedSteel': {'Matcap': 'BrushedSteel',     'BaseColour': (0.600, 0.616, 0.640), 'Metallic': 1.00, 'Roughness': 0.54},
     'OpalDiffuser':    {'Matcap': 'Ceramic',          'BaseColour': (0.958, 0.952, 0.936), 'Metallic': 0.00, 'Roughness': 0.38,
                         'Emissive': (0.960, 0.904, 0.790)},
+    #-- traffic cones: moulded PVC, recycled-rubber ballast and retroreflective sheeting -------------------
+    'TrafficOrange':   {'Matcap': 'RedPlastic',       'BaseColour': (0.945, 0.268, 0.047), 'Metallic': 0.00, 'Roughness': 0.30},
+    'FluoroLime':      {'Matcap': 'SatinPlastic',     'BaseColour': (0.545, 0.880, 0.090), 'Metallic': 0.00, 'Roughness': 0.40},
+    'ConeRubber':      {'Matcap': 'VulcanRubber',     'BaseColour': (0.048, 0.048, 0.052), 'Metallic': 0.00, 'Roughness': 0.92},
+    #-- Retroreflective sheeting is not a colour, it is a surface: thousands of corner cubes that send the
+    #   light back the way it came. Here that is modelled rather than painted — the band is a sleeve and the
+    #   cube corners are a live circular array on it — so the finish only has to be bright and very smooth.
+    'ReflectiveTape':  {'Matcap': 'Chrome',           'BaseColour': (0.902, 0.916, 0.932), 'Metallic': 0.88, 'Roughness': 0.055,
+                        'Emissive': (0.120, 0.126, 0.134)},
+    'SignFace':        {'Matcap': 'Ceramic',          'BaseColour': (0.918, 0.922, 0.930), 'Metallic': 0.10, 'Roughness': 0.22,
+                        'Emissive': (0.085, 0.088, 0.094)},
 }
 
 

@@ -379,6 +379,8 @@ def FocusBox(Kit, Pattern, Pad):
 
 def Main():
     from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod
+    from Parts.Cones import (BuildConstructionCone, BuildDrivingCone, BuildRacingPylon,
+                             BuildWarningCone)
     from Parts.CineCameras import (BuildCompactBoxCamera, BuildFlagshipCineCamera,
                                    BuildLargeFormatCineCamera, BuildStudioShoulderCamera)
     from Parts.Fixtures import (BuildChevronLineArray, BuildDomeShadePendant, BuildFoldedPlatePendant,
@@ -393,7 +395,8 @@ def Main():
                  BuildParabolicSoftbox, BuildLedPanelLight, BuildLinearTubePendant,
                  BuildTwinTubeYokePendant, BuildTroughBattenPendant, BuildFoldedPlatePendant,
                  BuildStrapSpotPendant, BuildTrackSpotRun, BuildDomeShadePendant,
-                 BuildChevronLineArray, BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
+                 BuildChevronLineArray, BuildConstructionCone, BuildWarningCone, BuildRacingPylon,
+                 BuildDrivingCone, BuildCenturyStand, BuildRoundReflector, BuildSolidFlag,
                  BuildLightingTruss, BuildAppleBox, BuildSandBag, BuildCableCoil,
                  BuildVideoVillageCart]
 

@@ -84,6 +84,14 @@ Grid.material.transparent = true;
 Grid.material.opacity = 0.55;
 Scene.add(Grid);
 
+//-- A pendant is screwed to a ceiling this scene does not contain, so draw the plane it hangs from. Without
+//   it a hoisted fitting reads as a part that has come loose rather than one you are standing underneath.
+const Soffit = new THREE.GridHelper(40, 40, 0x4a5168, 0x2a2e38);
+Soffit.material.transparent = true;
+Soffit.material.opacity = 0.42;
+Soffit.visible = false;
+Scene.add(Soffit);
+
 //------------------------------------------------------------------------------------------------------------------------
 //                                                        VIEWER STATE
 //------------------------------------------------------------------------------------------------------------------------
@@ -143,21 +151,25 @@ function AddWireOverlay(Root) {
   for (const [Node, Overlay] of Overlays) Node.add(Overlay);
 }
 
-function MeasureAndPlace(Root) {
+function MeasureAndPlace(Root, Hover) {
+  const Lift = Hover || 0;
   const Box = new THREE.Box3().setFromObject(Root);
   const Size = Box.getSize(new THREE.Vector3());
   const Centre = Box.getCenter(new THREE.Vector3());
-  Root.position.y -= Box.min.y;                                                              // stand it on the floor
+  Root.position.y -= Box.min.y - Lift;                                   // onto the plane the part declares
   State.Radius = Math.max(Size.length() * 0.5, 0.05);
-  State.Centre.set(0, Centre.y - Box.min.y, 0);
+  State.Centre.set(0, Centre.y - Box.min.y + Lift, 0);
   Ground.position.y = 0;
+  Soffit.visible = Lift > 0.01;
+  Soffit.position.y = Lift + Size.y;
+  Soffit.scale.setScalar(Math.max(0.25, Math.min(4, Math.max(Size.x, Size.z) / 2)));
   const Reach = Math.max(Size.x, Size.z) * 1.8 + 2;
   KeyLight.shadow.camera.left = -Reach;
   KeyLight.shadow.camera.right = Reach;
-  KeyLight.shadow.camera.top = Reach;
-  KeyLight.shadow.camera.bottom = -Reach;
-  KeyLight.shadow.camera.far = Reach * 6;
-  KeyLight.position.set(-Size.x - 1.6, Size.y * 1.9 + 2.2, Size.z + 2.4);
+  KeyLight.shadow.camera.top = Reach + Lift;
+  KeyLight.shadow.camera.bottom = -Reach - Lift;
+  KeyLight.shadow.camera.far = Reach * 6 + Lift * 4;
+  KeyLight.position.set(-Size.x - 1.6, Lift + Size.y * 1.9 + 2.2, Size.z + 2.4);
   KeyLight.target.position.copy(State.Centre);
   KeyLight.target.updateMatrixWorld();
   KeyLight.shadow.camera.updateProjectionMatrix();
@@ -218,7 +230,7 @@ async function LoadPart(Entry) {
   Model.position.set(0, 0, 0);
   Pivot.add(Model);
   Pivot.rotation.y = 0;
-  const Size = MeasureAndPlace(Model);
+  const Size = MeasureAndPlace(Model, Entry.Hover);
   FrameModel();
   UpdateWireframe();
   UpdateScaleBar();
@@ -253,7 +265,8 @@ async function LoadEverything() {
 
   ClearPivot();
   //-- Lay the kit out in rows, sorted tallest first so the back row reads behind the front ---------------------------
-  const Sorted = Loaded.slice().sort((A, B) => B[0].Extent[2] - A[0].Extent[2]);
+  const Sorted = Loaded.slice().sort(
+    (A, B) => (B[0].Extent[2] + (B[0].Hover || 0) * 1000) - (A[0].Extent[2] + (A[0].Hover || 0) * 1000));
   const Columns = 5;
   const Spacing = 1.55;
   let Index = 0;
@@ -262,7 +275,7 @@ async function LoadEverything() {
     const Row = Math.floor(Index / Columns);
     const Column = Index % Columns;
     const Box = new THREE.Box3().setFromObject(Model);
-    Model.position.set((Column - (Columns - 1) / 2) * Spacing, -Box.min.y,
+    Model.position.set((Column - (Columns - 1) / 2) * Spacing, -Box.min.y + (Entry.Hover || 0),
                        (Row - 1) * Spacing * 1.45);
     Pivot.add(Model);
     TotalTriangles += Entry.Triangles;
@@ -284,6 +297,7 @@ async function LoadEverything() {
   KeyLight.target.updateMatrixWorld();
   KeyLight.shadow.camera.updateProjectionMatrix();
   Grid.scale.setScalar(1);
+  Soffit.visible = false;
   Pivot.rotation.y = 0;
   FrameModel();
   UpdateWireframe();
@@ -319,6 +333,7 @@ function DrawReadout(Entry) {
 
   Element('PartFacts').innerHTML =
     Fact('Size', Entry.Extent.map((Value) => Math.round(Value)).join(' × ') + ' mm') +
+    (Entry.Hover > 0.01 ? Fact('Hangs at', Entry.Hover.toFixed(2) + ' m clear of the floor') : '') +
     Fact('Bodies', Entry.Bodies + ' · ' + Entry.Steps + ' steps') +
     Fact('Modifiers', String(Entry.Modifiers)) +
     Fact('Triangles', Entry.Triangles.toLocaleString()) +

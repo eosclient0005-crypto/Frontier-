@@ -26,7 +26,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#1'
 Caption = 'Shade.Body'
-PlaneOrigin = [ 0.0, 0.0, 0.0 ]
+PlaneOrigin = [ 0.0, 0.0, 1.944 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -168,7 +168,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#3'
 Caption = 'Shade.Body.Collar'
-PlaneOrigin = [ 0.0, 0.0, 0.19 ]
+PlaneOrigin = [ 0.0, 0.0, 2.134 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -212,7 +212,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#5'
 Caption = 'Lamp.Holder'
-PlaneOrigin = [ 0.0, 0.0, 0.1 ]
+PlaneOrigin = [ 0.0, 0.0, 2.044 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -264,7 +264,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#7'
 Caption = 'Lamp.Holder.Spigot'
-PlaneOrigin = [ 0.0, 0.0, 0.136 ]
+PlaneOrigin = [ 0.0, 0.0, 2.08 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -300,7 +300,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#9'
 Caption = 'Lamp.Globe'
-PlaneOrigin = [ 0.0, 0.0, 0.012 ]
+PlaneOrigin = [ 0.0, 0.0, 1.956 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -359,7 +359,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#11'
 Caption = 'Feed.Rose'
-PlaneOrigin = [ 0.0, 0.0, 1.0375 ]
+PlaneOrigin = [ 0.0, 0.0, 2.9815 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.0, -1.0, 0.0 ]
@@ -419,8 +419,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#13'
 Caption = 'Feed.Cord.Path'
 Points = [
-  [ 0.0, 0.0, 1.0505 ],
-  [ 0.0, 0.0, 0.201 ],
+  [ 0.0, 0.0, 2.9945 ],
+  [ 0.0, 0.0, 2.145 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }

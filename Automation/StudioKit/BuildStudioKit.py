@@ -1,7 +1,7 @@
 #==========================================================================================================================================
 #                                                        BUILDSTUDIOKIT.PY
 #==========================================================================================================================================
-# 🧩 Generate the camera, lighting and grip asset kit: parametric .solidarc documents plus tessellated .glb/.obj
+# 🧩 Generate the camera, lighting, fixture, grip and traffic asset kit: parametric .solidarc documents plus tessellated .glb/.obj
 #    meshes, then validate every document against the Sketcher decoder rules.
 #
 #    python3 Automation/StudioKit/BuildStudioKit.py [--only Name] [--skip-mesh] [--crease 42]
@@ -23,6 +23,9 @@ from Parts.Camera import BuildCameraSliderTrack, BuildCameraTripod              
 from Parts.CineCameras import (                                                             # noqa: E402
     BuildCompactBoxCamera, BuildFlagshipCineCamera, BuildLargeFormatCineCamera,
     BuildStudioShoulderCamera,
+)
+from Parts.Cones import (                                                                    # noqa: E402
+    BuildConstructionCone, BuildDrivingCone, BuildRacingPylon, BuildWarningCone,
 )
 from Parts.Fixtures import (                                                                 # noqa: E402
     BuildChevronLineArray, BuildDomeShadePendant, BuildFoldedPlatePendant, BuildLinearTubePendant,
@@ -58,6 +61,10 @@ KitCatalogue = [
     ('Fixtures', BuildTrackSpotRun),
     ('Fixtures', BuildDomeShadePendant),
     ('Fixtures', BuildChevronLineArray),
+    ('Traffic', BuildConstructionCone),
+    ('Traffic', BuildWarningCone),
+    ('Traffic', BuildRacingPylon),
+    ('Traffic', BuildDrivingCone),
     ('Grip', BuildCenturyStand),
     ('Grip', BuildRoundReflector),
     ('Grip', BuildSolidFlag),
@@ -139,9 +146,14 @@ def Main():
         if not Options.skip_mesh:
             Mesh = Kit.Tessellate()
             Low, High = Mesh.Bounds()
-            #-- Contract: every part stands on z = 0 so it drops into a scene with no fix-up transform -----------
-            if abs(Low[2]) > GroundTolerance:
-                Faults.append('sits %+.1f mm off the floor — the kit contract is min z = 0' % (Low[2] * 1000.0))
+            #-- Contract: a part sits exactly on the plane it declares, so it drops into a scene with no
+            #   fix-up transform. Standing props declare nothing and land on z = 0; a pendant declares the
+            #   clearance it hangs at, because a luminaire resting its lens on the floor is the wrong
+            #   model of a luminaire and nothing downstream can tell that from a part that fell short.
+            if abs(Low[2] - Kit.Hover) > GroundTolerance:
+                Faults.append('sits %+.1f mm off its %s — declared hover is %.0f mm'
+                              % ((Low[2] - Kit.Hover) * 1000.0,
+                                 'hanging plane' if Kit.Hover else 'floor', Kit.Hover * 1000.0))
                 FaultCount += 1
             #-- Contract: every solid is closed, or the auditor's ray casts and the normal solver are guesses -
             Leaks = OpenSolids(Kit)
@@ -179,6 +191,7 @@ def Main():
                 for Entry in Document.Parameters],
             'Triangles': Triangles,
             'Vertices': Vertices,
+            'Hover': round(Kit.Hover, 4),
             'Extent': [round((High[Axis] - Low[Axis]) * 1000.0, 1) for Axis in range(3)],
             'Minimum': [round(Low[Axis], 4) for Axis in range(3)],
             'Maximum': [round(High[Axis], 4) for Axis in range(3)],
@@ -204,7 +217,8 @@ def Main():
     if FaultCount:
         print('\n%d fault(s) — fix these before the kit ships.' % FaultCount)
         return 1
-    print('Every document passes the Sketcher decoder rules; every solid is closed; every part stands on z = 0.')
+    print('Every document passes the Sketcher decoder rules; every solid is closed; '
+          'every part sits on the plane it declares.')
     return 0
 
 
