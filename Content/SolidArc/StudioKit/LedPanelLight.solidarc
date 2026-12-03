@@ -774,14 +774,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#27'
 Caption = 'Stand.BraceFoot1.Band'
-PlaneOrigin = [ 0.212186092, 0.0, 0.0744025057 ]
+PlaneOrigin = [ 0.221801875, 0.0, 0.0773133689 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
 PlaneYAxis = [ 0.977288731, 0.0, -0.211912097 ]
 PlaneZAxis = [ -0.211912097, 0.0, -0.977288731 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0089, 0.0 ], [ 0.0107, 0.0 ], [ 0.0121, 0.0014 ], [ 0.0121, 0.0326 ], [ 0.0107, 0.034 ], [ 0.0089, 0.034 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0077, 0.0 ], [ 0.0107, 0.0 ], [ 0.0121, 0.0014 ], [ 0.0121, 0.0326 ], [ 0.0107, 0.034 ], [ 0.0077, 0.034 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -795,12 +795,12 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0077, SecondValue = 0.0, Label = 'P3' },
     { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.0, Label = 'P4' },
     { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0014, Label = 'P5' },
     { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0326, Label = 'P6' },
     { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.034, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.034, Label = 'P8' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0077, SecondValue = 0.034, Label = 'P8' },
   ]
 
 [[Steps]]
@@ -820,7 +820,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#29'
 Caption = 'Stand.BraceFoot1.EarNear'
-PlaneOrigin = [ 0.234203758, 0.0, 0.0957208626 ]
+PlaneOrigin = [ 0.243819542, 0.0, 0.0986317259 ]
 PlaneXAxis = [ 0.211912097, -0.0, 0.977288731 ]
 PlaneYAxis = [ 0.977288731, 0.0, -0.211912097 ]
 PlaneZAxis = [ -0.0, 1.0, 0.0 ]
@@ -894,7 +894,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#31'
 Caption = 'Stand.BraceFoot1.EarFar'
-PlaneOrigin = [ 0.234203758, 0.0, 0.0957208626 ]
+PlaneOrigin = [ 0.243819542, 0.0, 0.0986317259 ]
 PlaneXAxis = [ 0.211912097, -0.0, 0.977288731 ]
 PlaneYAxis = [ 0.977288731, 0.0, -0.211912097 ]
 PlaneZAxis = [ -0.0, 1.0, 0.0 ]
@@ -1117,8 +1117,8 @@ KindLabel = 'Sketch'
 Label = 'Sketch#37'
 Caption = 'Stand.BraceTop1.Blade'
 PlaneOrigin = [ 0.04, 0.0, 0.17 ]
-PlaneXAxis = [ 0.934012107, 0.0, -0.357241354 ]
-PlaneYAxis = [ -0.357241354, 0.0, -0.934012107 ]
+PlaneXAxis = [ 0.943812961, 0.0, -0.330480097 ]
+PlaneYAxis = [ -0.330480097, 0.0, -0.943812961 ]
 PlaneZAxis = [ -0.0, 1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -1307,10 +1307,10 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#45'
 Caption = 'Stand.BraceTop1.Shank'
-PlaneOrigin = [ 0.0549441937, 0.0, 0.164284138 ]
+PlaneOrigin = [ 0.0551010074, 0.0, 0.164712318 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
-PlaneYAxis = [ 0.934012107, 0.0, -0.357241354 ]
-PlaneZAxis = [ -0.357241354, 0.0, -0.934012107 ]
+PlaneYAxis = [ 0.943812961, 0.0, -0.330480097 ]
+PlaneZAxis = [ -0.330480097, 0.0, -0.943812961 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -1355,9 +1355,9 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#47'
 Caption = 'Stand.BraceFoot1.Blade'
-PlaneOrigin = [ 0.234203758, 0.0, 0.0957208626 ]
-PlaneXAxis = [ -0.934012107, -0.0, 0.357241354 ]
-PlaneYAxis = [ 0.357241354, 0.0, 0.934012107 ]
+PlaneOrigin = [ 0.243819542, 0.0, 0.0986317259 ]
+PlaneXAxis = [ -0.943812961, -0.0, 0.330480097 ]
+PlaneYAxis = [ 0.330480097, 0.0, 0.943812961 ]
 PlaneZAxis = [ -0.0, 1.0, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -1429,7 +1429,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#49'
 Caption = 'Stand.BraceFoot1.Pin'
-PlaneOrigin = [ 0.234203758, -0.0102, 0.0957208626 ]
+PlaneOrigin = [ 0.243819542, -0.0102, 0.0986317259 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, -1.0 ]
 PlaneZAxis = [ 0.0, 1.0, 0.0 ]
@@ -1463,7 +1463,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#51'
 Caption = 'Stand.BraceFoot1.PinHeadA'
-PlaneOrigin = [ 0.234203758, -0.0102, 0.0957208626 ]
+PlaneOrigin = [ 0.243819542, -0.0102, 0.0986317259 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, -1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -1505,7 +1505,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#53'
 Caption = 'Stand.BraceFoot1.PinHeadB'
-PlaneOrigin = [ 0.234203758, 0.0102, 0.0957208626 ]
+PlaneOrigin = [ 0.243819542, 0.0102, 0.0986317259 ]
 PlaneXAxis = [ 1.0, 0.0, 0.0 ]
 PlaneYAxis = [ 0.0, 1.0, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, 1.0 ]
@@ -1547,10 +1547,10 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#55'
 Caption = 'Stand.BraceFoot1.Shank'
-PlaneOrigin = [ 0.221127589, 0.0, 0.100722242 ]
+PlaneOrigin = [ 0.230606161, 0.0, 0.103258447 ]
 PlaneXAxis = [ 0.0, 1.0, 0.0 ]
-PlaneYAxis = [ -0.934012107, 0.0, 0.357241354 ]
-PlaneZAxis = [ 0.357241354, -0.0, 0.934012107 ]
+PlaneYAxis = [ -0.943812961, 0.0, 0.330480097 ]
+PlaneZAxis = [ 0.330480097, -0.0, 0.943812961 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -1596,8 +1596,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#57'
 Caption = 'Stand.Brace1.Path'
 Points = [
-  [ 0.0605482663, 0.0, 0.16214069 ],
-  [ 0.215523516, 0.0, 0.10286569 ],
+  [ 0.0607638851, 0.0, 0.162729438 ],
+  [ 0.224943283, 0.0, 0.105241328 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -2187,14 +2187,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#81'
 Caption = 'Stand.BraceFoot2.Band'
-PlaneOrigin = [ -0.106093046, 0.183758546, 0.0744025057 ]
+PlaneOrigin = [ -0.110900938, 0.192086058, 0.0773133689 ]
 PlaneXAxis = [ 0.872483057, 0.474012087, -0.118683855 ]
 PlaneYAxis = [ -0.488644365, 0.846356868, -0.211912097 ]
 PlaneZAxis = [ 0.0, 0.242883911, 0.970055362 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0089, 0.0 ], [ 0.0107, 0.0 ], [ 0.0121, 0.0014 ], [ 0.0121, 0.0326 ], [ 0.0107, 0.034 ], [ 0.0089, 0.034 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0077, 0.0 ], [ 0.0107, 0.0 ], [ 0.0121, 0.0014 ], [ 0.0121, 0.0326 ], [ 0.0107, 0.034 ], [ 0.0077, 0.034 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -2208,12 +2208,12 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0077, SecondValue = 0.0, Label = 'P3' },
     { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.0, Label = 'P4' },
     { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0014, Label = 'P5' },
     { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0326, Label = 'P6' },
     { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.034, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.034, Label = 'P8' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0077, SecondValue = 0.034, Label = 'P8' },
   ]
 
 [[Steps]]
@@ -2233,7 +2233,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#83'
 Caption = 'Stand.BraceFoot2.EarNear'
-PlaneOrigin = [ -0.117101879, 0.202826405, 0.0957208626 ]
+PlaneOrigin = [ -0.121909771, 0.211153917, 0.0986317259 ]
 PlaneXAxis = [ -0.105956049, 0.18352126, 0.977288731 ]
 PlaneYAxis = [ -0.488644365, 0.846356868, -0.211912097 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
@@ -2307,7 +2307,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#85'
 Caption = 'Stand.BraceFoot2.EarFar'
-PlaneOrigin = [ -0.117101879, 0.202826405, 0.0957208626 ]
+PlaneOrigin = [ -0.121909771, 0.211153917, 0.0986317259 ]
 PlaneXAxis = [ -0.105956049, 0.18352126, 0.977288731 ]
 PlaneYAxis = [ -0.488644365, 0.846356868, -0.211912097 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
@@ -2530,8 +2530,8 @@ KindLabel = 'Sketch'
 Label = 'Sketch#91'
 Caption = 'Stand.BraceTop2.Blade'
 PlaneOrigin = [ -0.02, 0.0346410162, 0.17 ]
-PlaneXAxis = [ -0.467006053, 0.808878212, -0.357241354 ]
-PlaneYAxis = [ 0.178620677, -0.309380088, -0.934012107 ]
+PlaneXAxis = [ -0.47190648, 0.817366001, -0.330480097 ]
+PlaneYAxis = [ 0.165240049, -0.28620416, -0.943812961 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -2720,10 +2720,10 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#99'
 Caption = 'Stand.BraceTop2.Shank'
-PlaneOrigin = [ -0.0274720969, 0.0475830675, 0.164284138 ]
-PlaneXAxis = [ 0.884254119, 0.427197356, -0.188671866 ]
-PlaneYAxis = [ -0.467006053, 0.808878212, -0.357241354 ]
-PlaneZAxis = [ 0.0, 0.404003042, 0.914757641 ]
+PlaneOrigin = [ -0.0275505037, 0.0477188722, 0.164712318 ]
+PlaneXAxis = [ 0.881648611, 0.437498917, -0.176890994 ]
+PlaneYAxis = [ -0.47190648, 0.817366001, -0.330480097 ]
+PlaneZAxis = [ 2.77555756e-17, 0.374843326, 0.927088173 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -2768,9 +2768,9 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#101'
 Caption = 'Stand.BraceFoot2.Blade'
-PlaneOrigin = [ -0.117101879, 0.202826405, 0.0957208626 ]
-PlaneXAxis = [ 0.467006053, -0.808878212, 0.357241354 ]
-PlaneYAxis = [ -0.178620677, 0.309380088, 0.934012107 ]
+PlaneOrigin = [ -0.121909771, 0.211153917, 0.0986317259 ]
+PlaneXAxis = [ 0.47190648, -0.817366001, 0.330480097 ]
+PlaneYAxis = [ -0.165240049, 0.28620416, 0.943812961 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -2842,7 +2842,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#103'
 Caption = 'Stand.BraceFoot2.Pin'
-PlaneOrigin = [ -0.10826842, 0.207926405, 0.0957208626 ]
+PlaneOrigin = [ -0.113076312, 0.216253917, 0.0986317259 ]
 PlaneXAxis = [ 0.5, -0.866025404, 0.0 ]
 PlaneYAxis = [ 0.0, 0.0, 1.0 ]
 PlaneZAxis = [ -0.866025404, -0.5, 0.0 ]
@@ -2876,7 +2876,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#105'
 Caption = 'Stand.BraceFoot2.PinHeadA'
-PlaneOrigin = [ -0.10826842, 0.207926405, 0.0957208626 ]
+PlaneOrigin = [ -0.113076312, 0.216253917, 0.0986317259 ]
 PlaneXAxis = [ 0.5, -0.866025404, 0.0 ]
 PlaneYAxis = [ 0.866025404, 0.5, 0.0 ]
 PlaneZAxis = [ -0.0, 0.0, 1.0 ]
@@ -2918,7 +2918,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#107'
 Caption = 'Stand.BraceFoot2.PinHeadB'
-PlaneOrigin = [ -0.125935338, 0.197726405, 0.0957208626 ]
+PlaneOrigin = [ -0.13074323, 0.206053917, 0.0986317259 ]
 PlaneXAxis = [ 0.5, -0.866025404, 0.0 ]
 PlaneYAxis = [ -0.866025404, -0.5, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, -1.0 ]
@@ -2960,10 +2960,10 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#109'
 Caption = 'Stand.BraceFoot2.Shank'
-PlaneOrigin = [ -0.110563794, 0.19150211, 0.100722242 ]
-PlaneXAxis = [ 0.884254119, 0.427197356, -0.188671866 ]
-PlaneYAxis = [ 0.467006053, -0.808878212, 0.357241354 ]
-PlaneZAxis = [ 0.0, -0.404003042, -0.914757641 ]
+PlaneOrigin = [ -0.11530308, 0.199710793, 0.103258447 ]
+PlaneXAxis = [ 0.881648611, 0.437498917, -0.176890994 ]
+PlaneYAxis = [ 0.47190648, -0.817366001, 0.330480097 ]
+PlaneZAxis = [ -2.77555756e-17, -0.374843326, -0.927088173 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -3009,8 +3009,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#111'
 Caption = 'Stand.Brace2.Path'
 Points = [
-  [ -0.0302741332, 0.0524363368, 0.16214069 ],
-  [ -0.107761758, 0.18664884, 0.10286569 ],
+  [ -0.0303819426, 0.0526230682, 0.162729438 ],
+  [ -0.112471641, 0.194806597, 0.105241328 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }
@@ -3600,14 +3600,14 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#135'
 Caption = 'Stand.BraceFoot3.Band'
-PlaneOrigin = [ -0.106093046, -0.183758546, 0.0744025057 ]
+PlaneOrigin = [ -0.110900938, -0.192086058, 0.0773133689 ]
 PlaneXAxis = [ 0.872483057, -0.474012087, -0.118683855 ]
 PlaneYAxis = [ -0.488644365, -0.846356868, -0.211912097 ]
 PlaneZAxis = [ 1.38777878e-17, 0.242883911, -0.970055362 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
-  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0089, 0.0 ], [ 0.0107, 0.0 ], [ 0.0121, 0.0014 ], [ 0.0121, 0.0326 ], [ 0.0107, 0.034 ], [ 0.0089, 0.034 ] ]
+  Points = [ [ 0.0, 0.0 ], [ 0.0, 0.0 ], [ 0.0, 1.0 ], [ 0.0077, 0.0 ], [ 0.0107, 0.0 ], [ 0.0121, 0.0014 ], [ 0.0121, 0.0326 ], [ 0.0107, 0.034 ], [ 0.0077, 0.034 ] ]
   Curves = [
     { Kind = 0, Identifier = 1, Start = 1, End = 2, Centre = -1, Radius = 1.0, Construction = true },
     { Kind = 0, Identifier = 2, Start = 8, End = 3, Centre = -1, Radius = 1.0, Construction = false },
@@ -3621,12 +3621,12 @@ Elevation = { Literal = 0.0 }
     { Kind = 1, First = 0, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'Origin' },
     { Kind = 1, First = 1, Second = -1, Third = -1, Value = 0.0, SecondValue = 0.0, Label = 'P1' },
     { Kind = 1, First = 2, Second = -1, Third = -1, Value = 0.0, SecondValue = 1.0, Label = 'P2' },
-    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.0, Label = 'P3' },
+    { Kind = 1, First = 3, Second = -1, Third = -1, Value = 0.0077, SecondValue = 0.0, Label = 'P3' },
     { Kind = 1, First = 4, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.0, Label = 'P4' },
     { Kind = 1, First = 5, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0014, Label = 'P5' },
     { Kind = 1, First = 6, Second = -1, Third = -1, Value = 0.0121, SecondValue = 0.0326, Label = 'P6' },
     { Kind = 1, First = 7, Second = -1, Third = -1, Value = 0.0107, SecondValue = 0.034, Label = 'P7' },
-    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0089, SecondValue = 0.034, Label = 'P8' },
+    { Kind = 1, First = 8, Second = -1, Third = -1, Value = 0.0077, SecondValue = 0.034, Label = 'P8' },
   ]
 
 [[Steps]]
@@ -3646,7 +3646,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#137'
 Caption = 'Stand.BraceFoot3.EarNear'
-PlaneOrigin = [ -0.117101879, -0.202826405, 0.0957208626 ]
+PlaneOrigin = [ -0.121909771, -0.211153917, 0.0986317259 ]
 PlaneXAxis = [ -0.105956049, -0.18352126, 0.977288731 ]
 PlaneYAxis = [ -0.488644365, -0.846356868, -0.211912097 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
@@ -3720,7 +3720,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#139'
 Caption = 'Stand.BraceFoot3.EarFar'
-PlaneOrigin = [ -0.117101879, -0.202826405, 0.0957208626 ]
+PlaneOrigin = [ -0.121909771, -0.211153917, 0.0986317259 ]
 PlaneXAxis = [ -0.105956049, -0.18352126, 0.977288731 ]
 PlaneYAxis = [ -0.488644365, -0.846356868, -0.211912097 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
@@ -3943,8 +3943,8 @@ KindLabel = 'Sketch'
 Label = 'Sketch#145'
 Caption = 'Stand.BraceTop3.Blade'
 PlaneOrigin = [ -0.02, -0.0346410162, 0.17 ]
-PlaneXAxis = [ -0.467006053, -0.808878212, -0.357241354 ]
-PlaneYAxis = [ 0.178620677, 0.309380088, -0.934012107 ]
+PlaneXAxis = [ -0.47190648, -0.817366001, -0.330480097 ]
+PlaneYAxis = [ 0.165240049, 0.28620416, -0.943812961 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -4133,10 +4133,10 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#153'
 Caption = 'Stand.BraceTop3.Shank'
-PlaneOrigin = [ -0.0274720969, -0.0475830675, 0.164284138 ]
-PlaneXAxis = [ 0.884254119, -0.427197356, -0.188671866 ]
-PlaneYAxis = [ -0.467006053, -0.808878212, -0.357241354 ]
-PlaneZAxis = [ -2.77555756e-17, 0.404003042, -0.914757641 ]
+PlaneOrigin = [ -0.0275505037, -0.0477188722, 0.164712318 ]
+PlaneXAxis = [ 0.881648611, -0.437498917, -0.176890994 ]
+PlaneYAxis = [ -0.47190648, -0.817366001, -0.330480097 ]
+PlaneZAxis = [ 2.77555756e-17, 0.374843326, -0.927088173 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -4181,9 +4181,9 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#155'
 Caption = 'Stand.BraceFoot3.Blade'
-PlaneOrigin = [ -0.117101879, -0.202826405, 0.0957208626 ]
-PlaneXAxis = [ 0.467006053, 0.808878212, 0.357241354 ]
-PlaneYAxis = [ -0.178620677, -0.309380088, 0.934012107 ]
+PlaneOrigin = [ -0.121909771, -0.211153917, 0.0986317259 ]
+PlaneXAxis = [ 0.47190648, 0.817366001, 0.330480097 ]
+PlaneYAxis = [ -0.165240049, -0.28620416, 0.943812961 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
 Elevation = { Literal = 0.0 }
 
@@ -4255,7 +4255,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#157'
 Caption = 'Stand.BraceFoot3.Pin'
-PlaneOrigin = [ -0.125935338, -0.197726405, 0.0957208626 ]
+PlaneOrigin = [ -0.13074323, -0.206053917, 0.0986317259 ]
 PlaneXAxis = [ 0.5, 0.866025404, 0.0 ]
 PlaneYAxis = [ -0.0, 0.0, 1.0 ]
 PlaneZAxis = [ 0.866025404, -0.5, 0.0 ]
@@ -4289,7 +4289,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#159'
 Caption = 'Stand.BraceFoot3.PinHeadA'
-PlaneOrigin = [ -0.125935338, -0.197726405, 0.0957208626 ]
+PlaneOrigin = [ -0.13074323, -0.206053917, 0.0986317259 ]
 PlaneXAxis = [ 0.5, 0.866025404, 0.0 ]
 PlaneYAxis = [ -0.866025404, 0.5, 0.0 ]
 PlaneZAxis = [ 0.0, -0.0, 1.0 ]
@@ -4331,7 +4331,7 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#161'
 Caption = 'Stand.BraceFoot3.PinHeadB'
-PlaneOrigin = [ -0.10826842, -0.207926405, 0.0957208626 ]
+PlaneOrigin = [ -0.113076312, -0.216253917, 0.0986317259 ]
 PlaneXAxis = [ 0.5, 0.866025404, 0.0 ]
 PlaneYAxis = [ 0.866025404, -0.5, 0.0 ]
 PlaneZAxis = [ 0.0, 0.0, -1.0 ]
@@ -4373,10 +4373,10 @@ Kind = 0
 KindLabel = 'Sketch'
 Label = 'Sketch#163'
 Caption = 'Stand.BraceFoot3.Shank'
-PlaneOrigin = [ -0.110563794, -0.19150211, 0.100722242 ]
-PlaneXAxis = [ 0.884254119, -0.427197356, -0.188671866 ]
-PlaneYAxis = [ 0.467006053, 0.808878212, 0.357241354 ]
-PlaneZAxis = [ 2.77555756e-17, -0.404003042, 0.914757641 ]
+PlaneOrigin = [ -0.11530308, -0.199710793, 0.103258447 ]
+PlaneXAxis = [ 0.881648611, -0.437498917, -0.176890994 ]
+PlaneYAxis = [ 0.47190648, 0.817366001, 0.330480097 ]
+PlaneZAxis = [ -2.77555756e-17, -0.374843326, 0.927088173 ]
 Elevation = { Literal = 0.0 }
 
   [Steps.Sketch]
@@ -4422,8 +4422,8 @@ KindLabel = 'SpaceCurve'
 Label = 'SpaceCurve#165'
 Caption = 'Stand.Brace3.Path'
 Points = [
-  [ -0.0302741332, -0.0524363368, 0.16214069 ],
-  [ -0.107761758, -0.18664884, 0.10286569 ],
+  [ -0.0303819426, -0.0526230682, 0.162729438 ],
+  [ -0.112471641, -0.194806597, 0.105241328 ],
 ]
 Closed = false
 Tolerance = { Literal = 0.0002 }

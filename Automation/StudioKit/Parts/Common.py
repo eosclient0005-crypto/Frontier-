@@ -171,9 +171,15 @@ def ThumbScrew(Target, Caption, Origin, Axis=(0.0, 0.0, 1.0), Radius=0.010, Mate
 
 
 def GripHead(Target, Caption, Origin, Axis=(0.0, 0.0, 1.0), Radius=0.034, Material='AnodizedBlack',
-             Stem=0.0, StemAxis=(0.0, 0.0, -1.0), StemRadius=0.0):
+             Stem=0.0, StemAxis=(0.0, 0.0, -1.0), StemRadius=0.0, Jaw=0.0, JawAxis=(1.0, 0.0, 0.0),
+             JawOffset=(0.0, 0.0, 0.0), JawStart=0.010, JawLength=0.050):
     """The cast grip head of a C-stand: a knuckle disc, the hub boss and its tightening handle. `Stem` drops a
-       spigot out of the knuckle along `StemAxis` — without it the head has nothing to hold on to."""
+       spigot out of the knuckle along `StemAxis` — without it the head has nothing to hold on to.
+
+       📝 `Jaw` is the radius of the rod this head grips, and it matters: a grip head with no jaw leaves the
+       arm's cut end hanging in the air beside the knuckle, touching it along one tangent line. The jaw is a
+       boss bored to that rod, rooted inside the knuckle and standing out past its rim, so the rod runs into
+       a hole in the casting the way it does on the real thing."""
     Carrier = FrameAt(Origin, Axis)
     if Stem > 0.0:
         Target.Cylinder('%s.Stem' % Caption, 'PolishedChrome',
@@ -183,7 +189,11 @@ def GripHead(Target, Caption, Origin, Axis=(0.0, 0.0, 1.0), Radius=0.034, Materi
     Target.Cylinder('%s.Boss' % Caption, Material,
                     FrameAt(Carrier.Place((0.0, 0.0, 0.014)), Axis), Radius * 0.42, 0.012, Segments=20)
     Knob(Target, '%s.Handle' % Caption, Carrier.Place((0.0, 0.0, 0.026)), 0.017, 0.013, Axis, 'AnodizedBlack', 10)
-    Target.Weld('%s.Knuckle' % Caption, '%s.Boss' % Caption, '%s.Stem' % Caption)
+    if Jaw > 0.0:
+        Lead = Normalize(JawAxis)
+        Seat = tuple(Origin[Index] + JawOffset[Index] + Lead[Index] * JawStart for Index in range(3))
+        Sleeve(Target, '%s.Jaw' % Caption, Seat, Lead, Jaw + 0.0005, Jaw + 0.0090, JawLength, Material, 0.0014)
+    Target.Weld('%s.Knuckle' % Caption, '%s.Boss' % Caption, '%s.Stem' % Caption, '%s.Jaw' % Caption)
 
 
 def Castor(Target, Caption, Origin, Radius=0.051, Width=0.030):
@@ -316,7 +326,9 @@ def BandLug(Target, Caption, Seat, Axis, Bore, Up, Lift, Pin, Material='Anodized
        construction, the lug cannot end up skewed however the brace runs. Returns the pivot point."""
     Along = Normalize(Axis)
     Heel = tuple(Seat[Index] - Along[Index] * Length * 0.5 for Index in range(3))
-    Sleeve(Target, '%s.Band' % Caption, Heel, Along, Bore + 0.0004, Bore + Wall, Length, Band, 0.0014)
+    #-- bored a shade UNDER the tube: the band is welded to it, and a clearance fit against a faceted
+    #   tube leaves a half-millimetre of daylight showing between the facets at close range.
+    Sleeve(Target, '%s.Band' % Caption, Heel, Along, Bore - 0.0008, Bore + Wall, Length, Band, 0.0014)
     Pivot = tuple(Seat[Index] + Up[Index] * Lift for Index in range(3))
     ForkEars(Target, Caption, Pivot, Pin, Up, Lift + Bore * 0.55, Ear, Thickness, HalfGap, Material, Ears,
              PinRadius)
@@ -384,8 +396,11 @@ def LightStand(Target, Caption, Origin, Height=1.95, Legs=3, LegReach=0.46, Rise
         Target.Pipe('%s.Leg%d' % (Caption, Step + 1), Material, [Root, Hem], 0.0085, 14)
 
         #-- Brace: bolted to the sliding collar at the top and to a lug on the leg at the bottom ---------
-        Seat = (Origin[0] + LegReach * 0.52 * Outward[0], Origin[1] + LegReach * 0.52 * Outward[1],
-                Origin[2] + 0.030 + (Hub[2] + 0.030 - Origin[2] - 0.030) * (1.0 - 0.52))
+        #-- The seat is measured ALONG the leg from its own root. Interpolating a radius and a height
+        #   separately put it 7 mm off the centre line, and the band hung under the tube with daylight
+        #   showing through its bore — the offset in the review.
+        Length_ = math.sqrt(sum((Hem[Index] - Root[Index]) ** 2 for Index in range(3)))
+        Seat = tuple(Root[Index] + Reach[Index] * Length_ * 0.46 for Index in range(3))
         Above = Normalize(Cross(Sideways, Reach))
         if Above[2] < 0.0:
             Above = (-Above[0], -Above[1], -Above[2])

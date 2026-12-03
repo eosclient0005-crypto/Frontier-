@@ -7,9 +7,11 @@
 import math
 
 from Assembly import Part
-from Geometry import ArcTo, FloorFrame, Frame, FrameAt, LineTo, Normalize, PolygonLoop, RoundCorners
+from Geometry import (ArcTo, Cross, FloorFrame, Frame, FrameAt, LineTo, Normalize, PolygonLoop,
+    RoundCorners)
 from Parts.Common import (
-    Castor, GripHead, Knob, Lathe, LevellingFoot, PowerCable, RoundedLathe, Sleeve, ThumbScrew,
+    Castor, GripHead, Knob, Lathe, LevellingFoot, PowerCable, RoundedLathe, Sleeve, SocketFoot,
+    TaperCollar, ThumbScrew,
 )
 
 
@@ -37,47 +39,71 @@ def BuildCenturyStand():
         Angle = 2.0 * math.pi * Step / 3 + math.pi / 2.0
         Outward = (math.cos(Angle), math.sin(Angle), 0.0)
         Toe = (0.470 * Outward[0], 0.470 * Outward[1], 0.0418)
-        Kit.Pipe('Base.Leg%d' % (Step + 1), 'AnodizedBlack',
-                 [(0.030 * Outward[0], 0.030 * Outward[1], 0.052 + Lift), Toe], 0.0115, 12)
-        Kit.Revolve('Base.LegKnuckle%d' % (Step + 1), 'AnodizedBlack',
-                    FrameAt((0.030 * Outward[0], 0.030 * Outward[1], 0.052 + Lift), Outward),
-                    Lathe([(0.0, 0.0), (0.020, 0.0), (0.020, 0.024), (0.0, 0.024)]), 18)
-        Kit.Revolve('Base.Foot%d' % (Step + 1), 'GripRubber', FloorFrame((Toe[0], Toe[1], 0.0)), RoundedLathe(
-            [(0.0, 0.0), (0.021, 0.004), (0.017, 0.030), (0.0, 0.030)], 0.004, Skip=(0, 3)), 16)
+        Root = (0.030 * Outward[0], 0.030 * Outward[1], 0.052 + Lift)
+        Slope = Normalize((Toe[0] - Root[0], Toe[1] - Root[1], Toe[2] - Root[2]))
+        #-- the foot is on the END of the leg, at the leg's own angle: the rubber cup used to stand on the
+        #   floor under the toe, touching the tube along one tangent line and reading as a dropped lid.
+        Hem = SocketFoot(Kit, 'Base.Foot%d' % (Step + 1), Toe, Radius=0.023, Height=0.028, Stub=0.0060,
+                         Axis=Slope, Shank=0.0115)
+        Kit.Pipe('Base.Leg%d' % (Step + 1), 'AnodizedBlack', [Root, Hem], 0.0115, 16)
+        #-- a cast swelling where the leg leaves the hub, rather than a drum dropped over the joint -----
+        TaperCollar(Kit, 'Base.LegKnuckle%d' % (Step + 1), Root, Slope, 0.0215, 0.0138, 0.040,
+                    'AnodizedBlack', 0.0022, 20)
 
     #-- Risers ----------------------------------------------------------------------------------------------------------
     Kit.Cylinder('Column.Lower', 'AnodizedBlack', FloorFrame((0.0, 0.0, 0.136)), 0.0205,
                  (Height - 0.136) * 0.52, Segments=22)
     Lock = 0.136 + (Height - 0.136) * 0.52
-    Kit.Revolve('Column.LowerClamp', 'AnodizedBlack', FloorFrame((0.0, 0.0, Lock)), RoundedLathe(
-        [(0.017, 0.0), (0.029, 0.0), (0.029, 0.034), (0.017, 0.034)], 0.005, Skip=(0, 3)), 22)
+    #-- sunk into the tube it is welded to: started exactly on its cut face, the two shared a surface -----
+    Kit.Revolve('Column.LowerClamp', 'AnodizedBlack', FloorFrame((0.0, 0.0, Lock - 0.010)), RoundedLathe(
+        [(0.017, 0.0), (0.029, 0.0), (0.029, 0.044), (0.017, 0.044)], 0.005, Skip=(0, 3)), 22)
     Knob(Kit, 'Column.LowerKnob', (0.029, 0.0, Lock + 0.017), 0.015, 0.013, (1.0, 0.0, 0.0), 'AnodizedBlack', 8)
+    #-- bored, so the grip head's spigot slides down inside it instead of butting onto its rim -----------
     Kit.Cylinder('Column.Upper', 'PolishedChrome', FloorFrame((0.0, 0.0, Lock + 0.006)), 0.0165,
-                 Height - Lock - 0.052, Segments=20)
-    Kit.Revolve('Column.UpperClamp', 'AnodizedBlack', FloorFrame((0.0, 0.0, Height - 0.070)), RoundedLathe(
+                 Height - Lock - 0.048, Inner=0.0130, Segments=20)
+    Kit.Revolve('Column.UpperClamp', 'AnodizedBlack', FloorFrame((0.0, 0.0, Height - 0.082)), RoundedLathe(
         [(0.017, 0.0), (0.025, 0.0), (0.025, 0.030), (0.017, 0.030)], 0.004, Skip=(0, 3)), 20)
 
     #-- Grip heads and gobo arm -----------------------------------------------------------------------------------------
-    GripHead(Kit, 'Head.Top', (0.0, 0.0, Height), (0.0, 1.0, 0.0), 0.034, Stem=0.046,
-         StemAxis=(0.0, 0.0, -1.0), StemRadius=0.0160)
+    GripHead(Kit, 'Head.Top', (0.0, 0.0, Height), (0.0, 1.0, 0.0), 0.034, Stem=0.052,
+             StemAxis=(0.0, 0.0, -1.0), StemRadius=0.0126,
+             Jaw=0.0125, JawAxis=(1.0, 0.0, 0.0), JawStart=0.008, JawLength=0.054)
     ArmHeight = Height
-    #-- the arm starts inside the grip head's knuckle, the way it is really clamped through it ------------------
+    #-- the arm runs into the jaw bored through that head. Started at the knuckle's rim it stood off the
+    #   casting by half a millimetre on the axis and three at the edge: an arm floating beside its mount.
     Kit.Cylinder('Arm.Shaft', 'PolishedChrome',
-                 FrameAt((0.0345, 0.0, ArmHeight), (1.0, 0.0, 0.0)), 0.0125, ArmReach + 0.0055, Segments=20)
+                 FrameAt((0.0355, 0.0, ArmHeight), (1.0, 0.0, 0.0)), 0.0125, ArmReach + 0.0045, Segments=20)
+    #-- pressed onto the rod, lapping its last 8 mm: a cap on the cut face is two coincident discs ------
     Kit.Revolve('Arm.EndStop', 'AnodizedBlack',
-                FrameAt((0.040 + Reach, 0.0, ArmHeight), (1.0, 0.0, 0.0)),
-                Lathe([(0.0, 0.0), (0.018, 0.0), (0.018, 0.012), (0.0, 0.012)]), 18)
-    GripHead(Kit, 'Head.Outer', (0.040 + Reach * 0.72, 0.0, ArmHeight - 0.0425), (0.0, 1.0, 0.0), 0.030)
+                FrameAt((0.032 + Reach, 0.0, ArmHeight), (1.0, 0.0, 0.0)), RoundedLathe(
+                    [(0.0, 0.0), (0.018, 0.0), (0.018, 0.016), (0.0, 0.016)], 0.004, Skip=(0, 3)), 18)
+    Kit.Weld('Arm.Shaft', 'Arm.EndStop')
+    GripHead(Kit, 'Head.Outer', (0.040 + Reach * 0.72, 0.0, ArmHeight - 0.0425), (0.0, 1.0, 0.0), 0.030,
+             Jaw=0.0125, JawAxis=(1.0, 0.0, 0.0), JawOffset=(0.0, 0.0, 0.0425), JawStart=-0.027,
+             JawLength=0.054)
 
     #-- Counterweight ---------------------------------------------------------------------------------------------------
-    Kit.Revolve('Counterweight.Bag', 'BlackFabric', FloorFrame((-0.130, 0.0, 0.106)), RoundedLathe(
+    #-- A sandbag sits on the floor and its strap is tied round a leg. Hung in mid-air off a strap whose
+    #   end stopped inside the column, it was a bag floating beside a pole.
+    Bag = (0.105, 0.250, 0.0)
+    Kit.Revolve('Counterweight.Bag', 'BlackFabric', FloorFrame(Bag), RoundedLathe(
         [(0.0, 0.0), (0.072, 0.012), (0.082, 0.072), (0.052, 0.128), (0.0, 0.134)], 0.020, Skip=(0, 4)), 22)
-    Kit.Pipe('Counterweight.Strap', 'BlackFabric', [
-        (-0.130, 0.0, 0.238), (-0.108, 0.0, 0.300), (-0.056, 0.0, 0.330),
-        (-0.012, 0.0, 0.300), (-0.004, 0.0, 0.240)], 0.0085, 8)
+    Hold = (0.0, 0.250, 0.0619)                                   # a point on the first base leg
+    Slope = Normalize((0.0, 0.440, -0.0402))
+    Side = (1.0, 0.0, 0.0)
+    Over = Cross(Slope, Side)
+    Girth = 0.0115 + 0.0088
+    Loop = [(Bag[0] - 0.040, Bag[1], 0.122)]
+    for Step in range(12):
+        Angle = 2.0 * math.pi * Step / 12.0
+        Loop.append(tuple(Hold[Index] + Girth * (math.cos(Angle) * Side[Index] + math.sin(Angle) * Over[Index])
+                          for Index in range(3)))
+    Loop.append((Bag[0] + 0.040, Bag[1], 0.122))
+    Kit.Pipe('Counterweight.Strap', 'BlackFabric', Loop, 0.0080, 8)
 
     Kit.Note('Stand.ArmReach drives the gobo arm and the outer grip head position together.')
-    Kit.Weld('Base.Hub', 'Base.Leg*', 'Base.LegKnuckle*')                        # welded turtle base
+    Kit.Weld('Base.Hub', 'Base.Leg*', 'Base.LegKnuckle*', 'Base.Foot*.*')        # welded turtle base
+    Kit.Weld('Column.Lower', 'Column.LowerClamp')                                # clamp cast on the tube
     Kit.Weld('Counterweight.Bag', 'Counterweight.Strap')                         # strap sewn to the bag
     return Kit
 

@@ -74,6 +74,8 @@ BandLug      ForkEars on a Sleeve — a pivot carried on a band clamped round a 
              construction, which is the only way a lug on a round member cannot come out skewed
 SocketFoot   swaged ferrule, ball and a rubber socket: a foot that swivels, so the leg can stand at its
              own angle while the cup sits flat. Returns the hem where the leg tube must stop
+GripHead     C-stand knuckle, boss and handle. Pass `Jaw` and it gets the bored boss the rod runs INTO;
+             without one the arm ends in mid-air beside the casting, touching along a tangent line
 Gusset       triangular web in the corner between two members
 Knurl        a grip band whose ridges are one live circular array, not 28 copied bodies
 ```
@@ -87,6 +89,14 @@ foot, blade into brace, housing into trunnion, ring into hinge knuckle — there
 `FilletRing` or `ChamferRing` carrying one section into the next, and the pieces either side of it are named
 in the same `Part.Weld` group so the authored document unions them into one body. A seam with no transition
 is the defect; a chamfer at the seam is the fix.
+
+One rule has no helper to enforce it: **a fixture's seat must be measured ALONG the member it clamps, never
+interpolated as a radius and a height separately.** The C-stand brace band was placed by lerping its radial
+distance and its height independently; because the leg is a straight tube and that pair of lerps is not, the
+band landed 7 mm off the centre line and hung under the leg with daylight through its bore. Take the member's
+own direction and step along it from its root. For the same reason every `Sleeve` welded to a tube is bored a
+few tenths UNDER the tube's radius: a clearance fit against a faceted tube shows a hairline of background
+between the facets at close range.
 
 Smooth transitions come from `Part.Loft`, which skins a solid through a stack of closed sections and emits a
 real `Loft` step (`FeatureStepKind` 6, `Closed = true`) rather than faking the chamfer with a bevel texture. A
