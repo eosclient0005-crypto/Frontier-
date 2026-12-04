@@ -1,10 +1,10 @@
 # Studio Kit
 
-Camera, lighting, architectural-fixture, grip, traffic, cargo, robotics, aircraft, crane and factory-
-automation assets for the lobby, advertisement-shoot and factory scenes, modelled parametrically in
-SolidArc's own feature-tree format and tessellated to game-ready meshes. The robots, the aircraft, the
-cranes and the driverless carts are rigged: they declare their joints in the document and carry named
-motion clips the viewer plays.
+Camera, lighting, architectural-fixture, grip, traffic, cargo, robotics, aircraft, crane, factory-
+automation and armoured-vehicle assets for the lobby, advertisement-shoot, factory and backlot scenes,
+modelled parametrically in SolidArc's own feature-tree format and tessellated to game-ready meshes. The
+robots, the aircraft, the cranes, the driverless carts and the tanks are rigged: they declare their joints
+in the document and carry named motion clips the viewer plays.
 
 ```
 python3 Automation/StudioKit/BuildStudioKit.py          # author documents + meshes, then validate
@@ -26,7 +26,7 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 | Rig | the same `.glb`, plus `Links` and `Clips` in the manifest | One node per joint, one keyframe track per link. |
 
-## The 59 parts
+## The 63 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -222,6 +222,29 @@ does the lift, `BuildStudioKit.py` checks `min z == Hover` instead of `min z == 
 the hover plane as that part's floor, and the viewer seats each part on the plane it declares and draws the
 soffit it hangs from. The camera looks along `+x`.
 
+**Armour** — a tracked running-gear module and three vehicles built on it, all **rigged**, all in desert tan:
+`TrackUnit` (a bare 3.6 m bogie — drive sprocket, idler, four torsion-arm road wheels, two return rollers,
+a 24-sided belt with guide horns, a bolted top deck and a skirt — meant to be dropped under anything that
+needs to crawl), `MainBattleTank` (9.0 m over the gun, 62 t class — six road wheels a side, rear drive, a
+lofted eight-sided turret on an external mantlet, a 125 mm gun that elevates on a real pin, commander's and
+loader's hatches and a driver's hatch offset to clear the gun), `TrackedIfv` (6.8 m, front drive, six wheels
+and three return rollers a side, a two-man turret with a 30 mm cannon and a four-cell missile box, and a
+rear ramp that drops on its own hinge), `ReconTank` (6.7 m air-portable light tank — five wheels a side, a
+turret drawn 18% small, and a muzzle-braked 105 mm gun nearly as long as the MBT's, which is exactly why a
+light tank looks the way it does).
+
+Everything below the sponson comes out of `Parts/Tracks.py`, so a vehicle only has to agree with two numbers:
+the wall plane the suspension lands on and the crown the fenders clear. Two rules decide whether the result
+survives an audit. The first is that **the belt is static and everything that turns must be held off it** —
+the kit cannot express a crawling track, so the chain is one welded body, the sprocket, idler, rollers and
+road wheels are all cleared from it by `Slack`, and the hull is welded to the static guard rail rather than
+to the belt. The second is that **a turret is placed by the circle it sweeps, not by the box it sits in**:
+the IFV's back corners are 1.07 m from the ring, so the engine grille, the exhaust and the driver's hatch
+all stand outside a 2.14 m circle, and on the recon hull there was no way to fit all three until the turret
+itself was redrawn smaller. Elevating guns cost one more: a mantlet is a fraction of the shield radius
+everywhere, so the same `GunMount` serves a 125 mm gun and a 30 mm cannon, and its arms stop a quarter of a
+shield short of the trunnion — an arm that reaches the axis is an arm with the pin inside it.
+
 ## How it is put together
 
 ```
@@ -379,8 +402,8 @@ chamfered housing is four sections: a small one, the full one, the full one agai
 ## Rigs and clips
 
 A robot that cannot move is a sculpture of a robot, and the same is true of an aeroplane and a crane. The
-five machines in **Robotics**, the three in **Aircraft**, the four in **Cranes** and the four in
-**Automation** therefore declare a
+five machines in **Robotics**, the three in **Aircraft**, the four in **Cranes**, the four in
+**Automation** and the four in **Armour** therefore declare a
 kinematic chain alongside their geometry, in the same file, built from the same points the castings are built
 from:
 
@@ -521,7 +544,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 4543 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 5177 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the

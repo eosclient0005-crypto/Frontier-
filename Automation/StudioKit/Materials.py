@@ -86,6 +86,10 @@ StudioFinishes = {
     'IntermediateBlue': {'Matcap': 'BluePaint',       'BaseColour': (0.258, 0.356, 0.472), 'Metallic': 0.05, 'Roughness': 0.52},
     'InsigniaWhite':   {'Matcap': 'Ceramic',          'BaseColour': (0.858, 0.868, 0.872), 'Metallic': 0.00, 'Roughness': 0.52},
     'OliveDrab':       {'Matcap': 'SatinPlastic',     'BaseColour': (0.226, 0.216, 0.146), 'Metallic': 0.00, 'Roughness': 0.70},
+    #-- armour: CARC desert tan, the shaded tone its own panel lines read in, and track steel ----
+    'DesertSand':      {'Matcap': 'SatinPlastic',     'BaseColour': (0.604, 0.532, 0.382), 'Metallic': 0.00, 'Roughness': 0.76},
+    'DesertShadow':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.432, 0.376, 0.268), 'Metallic': 0.00, 'Roughness': 0.78},
+    'TrackSteel':      {'Matcap': 'Gunmetal',         'BaseColour': (0.085, 0.082, 0.079), 'Metallic': 0.00, 'Roughness': 0.88},
     'NeutralGrey':     {'Matcap': 'SatinPlastic',     'BaseColour': (0.418, 0.424, 0.432), 'Metallic': 0.00, 'Roughness': 0.66},
     'RafDarkGreen':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.142, 0.186, 0.130), 'Metallic': 0.00, 'Roughness': 0.68},
     'RafOceanGrey':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.326, 0.350, 0.366), 'Metallic': 0.00, 'Roughness': 0.64},

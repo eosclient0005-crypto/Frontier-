@@ -635,6 +635,36 @@
       "Metallic": 0.0,
       "Roughness": 0.7
     },
+    "DesertSand": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.604,
+        0.532,
+        0.382
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.76
+    },
+    "DesertShadow": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.432,
+        0.376,
+        0.268
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.78
+    },
+    "TrackSteel": {
+      "Matcap": "Gunmetal",
+      "BaseColour": [
+        0.085,
+        0.082,
+        0.079
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.88
+    },
     "NeutralGrey": {
       "Matcap": "SatinPlastic",
       "BaseColour": [
@@ -16479,6 +16509,5060 @@
         5.7114,
         1.9,
         8.8455
+      ]
+    },
+    {
+      "Name": "TrackUnit",
+      "Title": "Modular Track Unit",
+      "Department": "Armour",
+      "Description": "Bolt-on tracked running gear \u00b7 4.0 m over a 500 mm belt \u00b7 four torsion-arm road wheels, drive sprocket, adjustable idler and two return rollers on a bolted hull-side plate \u00b7 every wheel turns, every arm travels",
+      "Summary": "A single tracked running gear unit on a workshop floor, sand-coloured mounting plate over dark steel track links, rubber-tyred road wheels on torsion arms.",
+      "Notes": [
+        "The belt stands on z = 0 and everything else is measured off it: end axles at radius plus link thickness, road wheels three millimetres clear of the chain so a turning wheel can never bite it, return rollers in the gaps between road wheels rather than over them."
+      ],
+      "Document": "Content/SolidArc/StudioKit/TrackUnit.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/TrackUnit.glb",
+      "Wavefront": "Content/Geometry/StudioKit/TrackUnit.obj",
+      "Bodies": 62,
+      "Steps": 128,
+      "Modifiers": 27,
+      "Parameters": [],
+      "Triangles": 25660,
+      "Vertices": 26636,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "UnitSprocket",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.42,
+            0.0,
+            0.314
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the drive sprocket, turned by the final drive behind it"
+        },
+        {
+          "Name": "UnitIdler",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.42,
+            0.0,
+            0.314
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the idler at the other end, which is also the track tensioner"
+        },
+        {
+          "Name": "UnitRoller1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.275,
+            0.0,
+            0.491
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "UnitRoller2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.565,
+            0.0,
+            0.491
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "UnitArm1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.23,
+            -0.185,
+            0.337
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "UnitWheel1",
+          "Parent": "UnitArm1",
+          "Kind": "Revolute",
+          "Origin": [
+            0.95,
+            0.0,
+            0.267
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "UnitArm2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.88,
+            -0.185,
+            0.337
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "UnitWheel2",
+          "Parent": "UnitArm2",
+          "Kind": "Revolute",
+          "Origin": [
+            1.6,
+            0.0,
+            0.267
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "UnitArm3",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.52,
+            -0.185,
+            0.337
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "UnitWheel3",
+          "Parent": "UnitArm3",
+          "Kind": "Revolute",
+          "Origin": [
+            2.24,
+            0.0,
+            0.267
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "UnitArm4",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.17,
+            -0.185,
+            0.337
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "UnitWheel4",
+          "Parent": "UnitArm4",
+          "Kind": "Revolute",
+          "Origin": [
+            2.89,
+            0.0,
+            0.267
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Run the Track",
+          "Duration": 10.0,
+          "Loop": true,
+          "Note": "every wheel turning as the unit runs forward",
+          "Tracks": {
+            "UnitSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "UnitIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "UnitRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "UnitRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "UnitWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "UnitWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "UnitWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "UnitWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Rough Ground",
+          "Duration": 8.0,
+          "Loop": true,
+          "Note": "the arms working, which is what a torsion bar is for",
+          "Tracks": {
+            "UnitSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                220.0
+              ]
+            ],
+            "UnitIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                220.0
+              ]
+            ],
+            "UnitRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                220.0
+              ]
+            ],
+            "UnitRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                220.0
+              ]
+            ],
+            "UnitWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                220.0
+              ]
+            ],
+            "UnitWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                220.0
+              ]
+            ],
+            "UnitWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                220.0
+              ]
+            ],
+            "UnitWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                220.0
+              ]
+            ],
+            "UnitArm1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.6,
+                0.0
+              ],
+              [
+                1.8,
+                7.0
+              ],
+              [
+                3.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "UnitArm2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.0
+              ],
+              [
+                2.7,
+                7.0
+              ],
+              [
+                3.9,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "UnitArm3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                0.0
+              ],
+              [
+                3.6,
+                7.0
+              ],
+              [
+                4.8,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "UnitArm4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.3,
+                0.0
+              ],
+              [
+                4.5,
+                7.0
+              ],
+              [
+                5.7,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        3628.0,
+        805.1,
+        708.0
+      ],
+      "Rest": [
+        3628.0,
+        805.1,
+        708.0
+      ],
+      "Minimum": [
+        0.106,
+        -0.4751,
+        0.0
+      ],
+      "Maximum": [
+        3.734,
+        0.33,
+        0.708
+      ]
+    },
+    {
+      "Name": "MainBattleTank",
+      "Title": "Main Battle Tank",
+      "Department": "Armour",
+      "Description": "Modern MBT \u00b7 9.1 m over the gun, 7.0 m hull, 3.66 m wide \u00b7 six torsion-arm road wheels a side, rear drive sprockets, traversing turret with an external mantlet, elevating 125 mm gun and three opening hatches \u00b7 desert tan",
+      "Summary": "A modern main battle tank in desert tan standing on a studio floor, long sloped glacis, faceted turret, gun level, hatches shut.",
+      "Notes": [
+        "Hull wall planes at y = \u00b11.100 m are what the running gear was drawn to land on; the fenders sit on the track guards at z = 0.956 m. Move either and the suspension has to move with it."
+      ],
+      "Document": "Content/SolidArc/StudioKit/MainBattleTank.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/MainBattleTank.glb",
+      "Wavefront": "Content/Geometry/StudioKit/MainBattleTank.obj",
+      "Bodies": 184,
+      "Steps": 381,
+      "Modifiers": 63,
+      "Parameters": [],
+      "Triangles": 78360,
+      "Vertices": 80280,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "LeftSprocket",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.62,
+            1.52,
+            0.458
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the drive sprocket, turned by the final drive behind it"
+        },
+        {
+          "Name": "LeftIdler",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            6.5,
+            1.52,
+            0.458
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the idler at the other end, which is also the track tensioner"
+        },
+        {
+          "Name": "LeftArm1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.88,
+            1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel1",
+          "Parent": "LeftArm1",
+          "Kind": "Revolute",
+          "Origin": [
+            1.46,
+            1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.72,
+            1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel2",
+          "Parent": "LeftArm2",
+          "Kind": "Revolute",
+          "Origin": [
+            2.3,
+            1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm3",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.56,
+            1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel3",
+          "Parent": "LeftArm3",
+          "Kind": "Revolute",
+          "Origin": [
+            3.14,
+            1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm4",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.4,
+            1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel4",
+          "Parent": "LeftArm4",
+          "Kind": "Revolute",
+          "Origin": [
+            3.98,
+            1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm5",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            5.24,
+            1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel5",
+          "Parent": "LeftArm5",
+          "Kind": "Revolute",
+          "Origin": [
+            4.82,
+            1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm6",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            6.08,
+            1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel6",
+          "Parent": "LeftArm6",
+          "Kind": "Revolute",
+          "Origin": [
+            5.66,
+            1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightSprocket",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.62,
+            -1.52,
+            0.458
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the drive sprocket, turned by the final drive behind it"
+        },
+        {
+          "Name": "RightIdler",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            6.5,
+            -1.52,
+            0.458
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the idler at the other end, which is also the track tensioner"
+        },
+        {
+          "Name": "RightArm1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.88,
+            -1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel1",
+          "Parent": "RightArm1",
+          "Kind": "Revolute",
+          "Origin": [
+            1.46,
+            -1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.72,
+            -1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel2",
+          "Parent": "RightArm2",
+          "Kind": "Revolute",
+          "Origin": [
+            2.3,
+            -1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm3",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.56,
+            -1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel3",
+          "Parent": "RightArm3",
+          "Kind": "Revolute",
+          "Origin": [
+            3.14,
+            -1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm4",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.4,
+            -1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel4",
+          "Parent": "RightArm4",
+          "Kind": "Revolute",
+          "Origin": [
+            3.98,
+            -1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm5",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            5.24,
+            -1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel5",
+          "Parent": "RightArm5",
+          "Kind": "Revolute",
+          "Origin": [
+            4.82,
+            -1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm6",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            6.08,
+            -1.335,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel6",
+          "Parent": "RightArm6",
+          "Kind": "Revolute",
+          "Origin": [
+            5.66,
+            -1.52,
+            0.441
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "Turret",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.7,
+            0.0,
+            1.32
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "turret traverse"
+        },
+        {
+          "Name": "Gun",
+          "Parent": "Turret",
+          "Kind": "Revolute",
+          "Origin": [
+            5.445223,
+            0.0,
+            1.9
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -9.0,
+            20.0
+          ],
+          "Note": "gun elevation, positive upward"
+        },
+        {
+          "Name": "Commander",
+          "Parent": "Turret",
+          "Kind": "Revolute",
+          "Origin": [
+            3.74,
+            0.64,
+            2.458
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            74.0
+          ],
+          "Note": "a crew hatch"
+        },
+        {
+          "Name": "Loader",
+          "Parent": "Turret",
+          "Kind": "Revolute",
+          "Origin": [
+            3.7,
+            -0.68,
+            2.438
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            68.0
+          ],
+          "Note": "a crew hatch"
+        },
+        {
+          "Name": "Driver",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            5.94,
+            -0.76,
+            1.418
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            62.0
+          ],
+          "Note": "a crew hatch"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Run the Track",
+          "Duration": 10.0,
+          "Loop": true,
+          "Note": "rolling forward: every wheel and both sprockets",
+          "Tracks": {
+            "LeftSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Rough Ground",
+          "Duration": 9.0,
+          "Loop": true,
+          "Note": "the torsion bars working one wheel station at a time",
+          "Tracks": {
+            "LeftSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftArm1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.5,
+                0.0
+              ],
+              [
+                1.5,
+                7.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.3,
+                0.0
+              ],
+              [
+                2.3,
+                7.0
+              ],
+              [
+                3.4,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.1,
+                0.0
+              ],
+              [
+                3.1,
+                7.0
+              ],
+              [
+                4.2,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.9,
+                0.0
+              ],
+              [
+                3.9,
+                7.0
+              ],
+              [
+                5.0,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.7,
+                0.0
+              ],
+              [
+                4.7,
+                7.0
+              ],
+              [
+                5.8,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                5.5,
+                7.0
+              ],
+              [
+                6.6,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightArm1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.5,
+                0.0
+              ],
+              [
+                1.5,
+                7.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.3,
+                0.0
+              ],
+              [
+                2.3,
+                7.0
+              ],
+              [
+                3.4,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.1,
+                0.0
+              ],
+              [
+                3.1,
+                7.0
+              ],
+              [
+                4.2,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.9,
+                0.0
+              ],
+              [
+                3.9,
+                7.0
+              ],
+              [
+                5.0,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.7,
+                0.0
+              ],
+              [
+                4.7,
+                7.0
+              ],
+              [
+                5.8,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                5.5,
+                7.0
+              ],
+              [
+                6.6,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Engage a Target",
+          "Duration": 12.0,
+          "Loop": true,
+          "Note": "traverse left, lay the gun, elevate and come back",
+          "Tracks": {
+            "Turret": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                -46.0
+              ],
+              [
+                7.0,
+                -46.0
+              ],
+              [
+                10.5,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Gun": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                4.5,
+                14.0
+              ],
+              [
+                6.5,
+                14.0
+              ],
+              [
+                8.5,
+                -6.0
+              ],
+              [
+                11.0,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Crew Up",
+          "Duration": 6.0,
+          "Loop": false,
+          "Note": "all three hatches opening",
+          "Tracks": {
+            "Commander": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                3.4,
+                74.0
+              ],
+              [
+                6.0,
+                74.0
+              ]
+            ],
+            "Loader": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                3.4,
+                68.0
+              ],
+              [
+                6.0,
+                68.0
+              ]
+            ],
+            "Driver": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                3.4,
+                62.0
+              ],
+              [
+                6.0,
+                62.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        8995.2,
+        5696.7,
+        3331.8
+      ],
+      "Rest": [
+        8995.2,
+        3660.0,
+        3331.8
+      ],
+      "Minimum": [
+        0.09,
+        -3.8667,
+        -0.0
+      ],
+      "Maximum": [
+        9.0852,
+        1.83,
+        3.3318
+      ]
+    },
+    {
+      "Name": "TrackedIfv",
+      "Title": "Tracked Infantry Fighting Vehicle",
+      "Department": "Armour",
+      "Description": "Modern tracked IFV \u00b7 6.2 m hull, 3.30 m wide, 6.8 m over the gun \u00b7 front drive sprockets, six road wheels and three return rollers a side, traversing turret with a 30 mm cannon and missile box, dropping rear ramp and three hatches \u00b7 desert tan",
+      "Summary": "A modern tracked infantry fighting vehicle in desert tan on a studio floor, boxy hull with sloped glacis, small turret with an autocannon, rear ramp closed.",
+      "Notes": [
+        "Front drive sprockets, so the final drives and the transmission sit beside the driver and the whole back of the hull is troop space with a ramp across it."
+      ],
+      "Document": "Content/SolidArc/StudioKit/TrackedIfv.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/TrackedIfv.glb",
+      "Wavefront": "Content/Geometry/StudioKit/TrackedIfv.obj",
+      "Bodies": 211,
+      "Steps": 435,
+      "Modifiers": 68,
+      "Parameters": [],
+      "Triangles": 78344,
+      "Vertices": 80176,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "LeftSprocket",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            5.26,
+            1.38,
+            0.354
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the drive sprocket, turned by the final drive behind it"
+        },
+        {
+          "Name": "LeftIdler",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.52,
+            1.38,
+            0.354
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the idler at the other end, which is also the track tensioner"
+        },
+        {
+          "Name": "LeftRoller1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.46,
+            1.38,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "LeftRoller2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.86,
+            1.38,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "LeftRoller3",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.26,
+            1.38,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "LeftArm1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.43,
+            1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel1",
+          "Parent": "LeftArm1",
+          "Kind": "Revolute",
+          "Origin": [
+            1.11,
+            1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.13,
+            1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel2",
+          "Parent": "LeftArm2",
+          "Kind": "Revolute",
+          "Origin": [
+            1.81,
+            1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm3",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.83,
+            1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel3",
+          "Parent": "LeftArm3",
+          "Kind": "Revolute",
+          "Origin": [
+            2.51,
+            1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm4",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.53,
+            1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel4",
+          "Parent": "LeftArm4",
+          "Kind": "Revolute",
+          "Origin": [
+            3.21,
+            1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm5",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.23,
+            1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel5",
+          "Parent": "LeftArm5",
+          "Kind": "Revolute",
+          "Origin": [
+            3.91,
+            1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm6",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.93,
+            1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel6",
+          "Parent": "LeftArm6",
+          "Kind": "Revolute",
+          "Origin": [
+            4.61,
+            1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightSprocket",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            5.26,
+            -1.38,
+            0.354
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the drive sprocket, turned by the final drive behind it"
+        },
+        {
+          "Name": "RightIdler",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.52,
+            -1.38,
+            0.354
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the idler at the other end, which is also the track tensioner"
+        },
+        {
+          "Name": "RightRoller1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.46,
+            -1.38,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "RightRoller2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.86,
+            -1.38,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "RightRoller3",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.26,
+            -1.38,
+            0.561
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "RightArm1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.43,
+            -1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel1",
+          "Parent": "RightArm1",
+          "Kind": "Revolute",
+          "Origin": [
+            1.11,
+            -1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.13,
+            -1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel2",
+          "Parent": "RightArm2",
+          "Kind": "Revolute",
+          "Origin": [
+            1.81,
+            -1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm3",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.83,
+            -1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel3",
+          "Parent": "RightArm3",
+          "Kind": "Revolute",
+          "Origin": [
+            2.51,
+            -1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm4",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.53,
+            -1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel4",
+          "Parent": "RightArm4",
+          "Kind": "Revolute",
+          "Origin": [
+            3.21,
+            -1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm5",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.23,
+            -1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel5",
+          "Parent": "RightArm5",
+          "Kind": "Revolute",
+          "Origin": [
+            3.91,
+            -1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm6",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.93,
+            -1.195,
+            0.427
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            7.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel6",
+          "Parent": "RightArm6",
+          "Kind": "Revolute",
+          "Origin": [
+            4.61,
+            -1.38,
+            0.287
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "Ramp",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.01,
+            0.0,
+            0.45
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            112.0
+          ],
+          "Note": "the rear ramp"
+        },
+        {
+          "Name": "Driver",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            5.11,
+            -0.62,
+            1.338
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            66.0
+          ],
+          "Note": "a crew hatch"
+        },
+        {
+          "Name": "Troop",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.41,
+            0.56,
+            1.348
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            80.0
+          ],
+          "Note": "a crew hatch"
+        },
+        {
+          "Name": "Turret",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.4,
+            0.0,
+            1.24
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "turret traverse"
+        },
+        {
+          "Name": "Gun",
+          "Parent": "Turret",
+          "Kind": "Revolute",
+          "Origin": [
+            4.312594,
+            0.0,
+            1.56
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -10.0,
+            45.0
+          ],
+          "Note": "gun elevation, positive upward"
+        },
+        {
+          "Name": "Commander",
+          "Parent": "Turret",
+          "Kind": "Revolute",
+          "Origin": [
+            3.42,
+            0.28,
+            1.918
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            72.0
+          ],
+          "Note": "a crew hatch"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Run the Track",
+          "Duration": 10.0,
+          "Loop": true,
+          "Note": "rolling forward: every wheel, roller and sprocket",
+          "Tracks": {
+            "LeftSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftRoller3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "LeftWheel6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightRoller3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ],
+            "RightWheel6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                10.0,
+                360.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Rough Ground",
+          "Duration": 9.0,
+          "Loop": true,
+          "Note": "the torsion bars working one wheel station at a time",
+          "Tracks": {
+            "LeftSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftRoller3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftWheel6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "LeftArm1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.5,
+                0.0
+              ],
+              [
+                1.5,
+                7.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                0.0
+              ],
+              [
+                2.2,
+                7.0
+              ],
+              [
+                3.3,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.9,
+                0.0
+              ],
+              [
+                2.9,
+                7.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                3.6,
+                7.0
+              ],
+              [
+                4.7,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.3,
+                0.0
+              ],
+              [
+                4.3,
+                7.0
+              ],
+              [
+                5.4,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "LeftArm6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                7.0
+              ],
+              [
+                6.1,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightRoller3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightWheel6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                151.2
+              ]
+            ],
+            "RightArm1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.5,
+                0.0
+              ],
+              [
+                1.5,
+                7.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                0.0
+              ],
+              [
+                2.2,
+                7.0
+              ],
+              [
+                3.3,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.9,
+                0.0
+              ],
+              [
+                2.9,
+                7.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                3.6,
+                7.0
+              ],
+              [
+                4.7,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.3,
+                0.0
+              ],
+              [
+                4.3,
+                7.0
+              ],
+              [
+                5.4,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "RightArm6": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                7.0
+              ],
+              [
+                6.1,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Engage a Target",
+          "Duration": 11.0,
+          "Loop": true,
+          "Note": "traverse right and lay the cannon high",
+          "Tracks": {
+            "Turret": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.5,
+                62.0
+              ],
+              [
+                6.0,
+                62.0
+              ],
+              [
+                9.5,
+                0.0
+              ],
+              [
+                11.0,
+                0.0
+              ]
+            ],
+            "Gun": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                4.0,
+                38.0
+              ],
+              [
+                7.0,
+                38.0
+              ],
+              [
+                9.5,
+                -4.0
+              ],
+              [
+                11.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Debus",
+          "Duration": 7.0,
+          "Loop": false,
+          "Note": "ramp down and the hatches open",
+          "Tracks": {
+            "Ramp": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.6,
+                0.0
+              ],
+              [
+                3.4,
+                112.0
+              ],
+              [
+                7.0,
+                112.0
+              ]
+            ],
+            "Troop": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                0.0
+              ],
+              [
+                3.8,
+                80.0
+              ],
+              [
+                7.0,
+                80.0
+              ]
+            ],
+            "Commander": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                0.0
+              ],
+              [
+                3.8,
+                72.0
+              ],
+              [
+                7.0,
+                72.0
+              ]
+            ],
+            "Driver": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                0.0
+              ],
+              [
+                3.8,
+                66.0
+              ],
+              [
+                7.0,
+                66.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        7519.5,
+        4530.9,
+        3068.9
+      ],
+      "Rest": [
+        6775.1,
+        3300.0,
+        2696.9
+      ],
+      "Minimum": [
+        -0.7944,
+        -1.65,
+        -0.0
+      ],
+      "Maximum": [
+        6.7251,
+        2.8809,
+        3.0689
+      ]
+    },
+    {
+      "Name": "ReconTank",
+      "Title": "Light Reconnaissance Tank",
+      "Department": "Armour",
+      "Description": "Air-portable light tank \u00b7 4.8 m hull, 2.80 m wide, 6.7 m over the gun \u00b7 five torsion-arm road wheels and two return rollers a side, front drive sprockets, low turret with a muzzle-braked 105 mm gun and two opening hatches \u00b7 desert tan",
+      "Summary": "A small fast light tank in desert tan on a studio floor, low flat turret, long gun with a muzzle brake, hatches shut.",
+      "Notes": [
+        "Everything here is the tank above at about two thirds scale except the gun, which is only a little shorter \u2014 which is exactly why a light tank looks the way it does."
+      ],
+      "Document": "Content/SolidArc/StudioKit/ReconTank.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/ReconTank.glb",
+      "Wavefront": "Content/Geometry/StudioKit/ReconTank.obj",
+      "Bodies": 177,
+      "Steps": 365,
+      "Modifiers": 61,
+      "Parameters": [],
+      "Triangles": 69180,
+      "Vertices": 70780,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "LeftSprocket",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.18,
+            1.18,
+            0.312
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the drive sprocket, turned by the final drive behind it"
+        },
+        {
+          "Name": "LeftIdler",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.46,
+            1.18,
+            0.312
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the idler at the other end, which is also the track tensioner"
+        },
+        {
+          "Name": "LeftRoller1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.33,
+            1.18,
+            0.489
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "LeftRoller2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.25,
+            1.18,
+            0.489
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "LeftArm1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.27,
+            0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel1",
+          "Parent": "LeftArm1",
+          "Kind": "Revolute",
+          "Origin": [
+            1.01,
+            1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.91,
+            0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel2",
+          "Parent": "LeftArm2",
+          "Kind": "Revolute",
+          "Origin": [
+            1.65,
+            1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm3",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.55,
+            0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel3",
+          "Parent": "LeftArm3",
+          "Kind": "Revolute",
+          "Origin": [
+            2.29,
+            1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm4",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.19,
+            0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel4",
+          "Parent": "LeftArm4",
+          "Kind": "Revolute",
+          "Origin": [
+            2.93,
+            1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "LeftArm5",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.83,
+            0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "LeftWheel5",
+          "Parent": "LeftArm5",
+          "Kind": "Revolute",
+          "Origin": [
+            3.57,
+            1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightSprocket",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.18,
+            -1.18,
+            0.312
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the drive sprocket, turned by the final drive behind it"
+        },
+        {
+          "Name": "RightIdler",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.46,
+            -1.18,
+            0.312
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "the idler at the other end, which is also the track tensioner"
+        },
+        {
+          "Name": "RightRoller1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.33,
+            -1.18,
+            0.489
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "RightRoller2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.25,
+            -1.18,
+            0.489
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a return roller holding up the top run"
+        },
+        {
+          "Name": "RightArm1",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.27,
+            -0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel1",
+          "Parent": "RightArm1",
+          "Kind": "Revolute",
+          "Origin": [
+            1.01,
+            -1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm2",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            1.91,
+            -0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel2",
+          "Parent": "RightArm2",
+          "Kind": "Revolute",
+          "Origin": [
+            1.65,
+            -1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm3",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.55,
+            -0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel3",
+          "Parent": "RightArm3",
+          "Kind": "Revolute",
+          "Origin": [
+            2.29,
+            -1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm4",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.19,
+            -0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel4",
+          "Parent": "RightArm4",
+          "Kind": "Revolute",
+          "Origin": [
+            2.93,
+            -1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "RightArm5",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            3.83,
+            -0.995,
+            0.315
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            6.0
+          ],
+          "Note": "a torsion arm"
+        },
+        {
+          "Name": "RightWheel5",
+          "Parent": "RightArm5",
+          "Kind": "Revolute",
+          "Origin": [
+            3.57,
+            -1.18,
+            0.265
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "a road wheel"
+        },
+        {
+          "Name": "Driver",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            4.19,
+            -0.88,
+            1.178
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            64.0
+          ],
+          "Note": "a crew hatch"
+        },
+        {
+          "Name": "Turret",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            2.6,
+            0.0,
+            1.08
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -360.0,
+            360.0
+          ],
+          "Note": "turret traverse"
+        },
+        {
+          "Name": "Gun",
+          "Parent": "Turret",
+          "Kind": "Revolute",
+          "Origin": [
+            3.684272,
+            0.0,
+            1.4
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -8.0,
+            22.0
+          ],
+          "Note": "gun elevation, positive upward"
+        },
+        {
+          "Name": "Commander",
+          "Parent": "Turret",
+          "Kind": "Revolute",
+          "Origin": [
+            2.91,
+            0.3,
+            1.728
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            76.0
+          ],
+          "Note": "a crew hatch"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Run the Track",
+          "Duration": 9.0,
+          "Loop": true,
+          "Note": "rolling forward: every wheel, roller and sprocket",
+          "Tracks": {
+            "LeftSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "LeftIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "LeftRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "LeftRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "LeftWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "LeftWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "LeftWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "LeftWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "LeftWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "RightSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "RightIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "RightRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "RightRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "RightWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "RightWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "RightWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "RightWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ],
+            "RightWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                9.0,
+                360.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Rough Ground",
+          "Duration": 8.0,
+          "Loop": true,
+          "Note": "the torsion bars working one wheel station at a time",
+          "Tracks": {
+            "LeftSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "LeftIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "LeftRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "LeftRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "LeftWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "LeftWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "LeftWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "LeftWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "LeftWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "LeftArm1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.5,
+                0.0
+              ],
+              [
+                1.5,
+                6.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftArm2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.1,
+                0.0
+              ],
+              [
+                2.1,
+                6.0
+              ],
+              [
+                3.2,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftArm3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.7,
+                0.0
+              ],
+              [
+                2.7,
+                6.0
+              ],
+              [
+                3.8,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftArm4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.3,
+                0.0
+              ],
+              [
+                3.3,
+                6.0
+              ],
+              [
+                4.4,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftArm5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.9,
+                0.0
+              ],
+              [
+                3.9,
+                6.0
+              ],
+              [
+                5.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightSprocket": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "RightIdler": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "RightRoller1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "RightRoller2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "RightWheel1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "RightWheel2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "RightWheel3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "RightWheel4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "RightWheel5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                151.2
+              ]
+            ],
+            "RightArm1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.5,
+                0.0
+              ],
+              [
+                1.5,
+                6.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightArm2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.1,
+                0.0
+              ],
+              [
+                2.1,
+                6.0
+              ],
+              [
+                3.2,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightArm3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.7,
+                0.0
+              ],
+              [
+                2.7,
+                6.0
+              ],
+              [
+                3.8,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightArm4": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.3,
+                0.0
+              ],
+              [
+                3.3,
+                6.0
+              ],
+              [
+                4.4,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightArm5": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.9,
+                0.0
+              ],
+              [
+                3.9,
+                6.0
+              ],
+              [
+                5.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Engage a Target",
+          "Duration": 11.0,
+          "Loop": true,
+          "Note": "traverse left, lay the gun and come back",
+          "Tracks": {
+            "Turret": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.5,
+                -78.0
+              ],
+              [
+                6.0,
+                -78.0
+              ],
+              [
+                9.5,
+                0.0
+              ],
+              [
+                11.0,
+                0.0
+              ]
+            ],
+            "Gun": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                4.0,
+                16.0
+              ],
+              [
+                7.0,
+                16.0
+              ],
+              [
+                9.5,
+                -5.0
+              ],
+              [
+                11.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Crew Up",
+          "Duration": 6.0,
+          "Loop": false,
+          "Note": "both hatches opening",
+          "Tracks": {
+            "Commander": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                3.4,
+                76.0
+              ],
+              [
+                6.0,
+                76.0
+              ]
+            ],
+            "Driver": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                3.4,
+                64.0
+              ],
+              [
+                6.0,
+                64.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        6679.3,
+        5464.3,
+        2535.2
+      ],
+      "Rest": [
+        6679.3,
+        2800.0,
+        2535.2
+      ],
+      "Minimum": [
+        0.1,
+        -4.0643,
+        0.0
+      ],
+      "Maximum": [
+        6.7793,
+        1.4,
+        2.5352
       ]
     }
   ]

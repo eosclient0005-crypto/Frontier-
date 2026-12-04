@@ -1,0 +1,64 @@
+# Frontier Studio Kit material library — TrackUnit
+
+newmtl DesertSand
+Kd 0.6040 0.5320 0.3820
+Ka 0.0302 0.0266 0.0191
+Ks 0.5000 0.5000 0.5000
+Ns 51.84
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl DesertShadow
+Kd 0.4320 0.3760 0.2680
+Ka 0.0216 0.0188 0.0134
+Ks 0.5000 0.5000 0.5000
+Ns 43.56
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl MachinedAlloy
+Kd 0.4700 0.4820 0.5120
+Ka 0.0235 0.0241 0.0256
+Ks 1.0000 1.0000 1.0000
+Ns 345.96
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl RobotGraphite
+Kd 0.1120 0.1160 0.1240
+Ka 0.0056 0.0058 0.0062
+Ks 0.9000 0.9000 0.9000
+Ns 282.24
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl TrackSteel
+Kd 0.0850 0.0820 0.0790
+Ka 0.0043 0.0041 0.0040
+Ks 0.5000 0.5000 0.5000
+Ns 12.96
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl TyreRubber
+Kd 0.0500 0.0500 0.0540
+Ka 0.0025 0.0025 0.0027
+Ks 0.5000 0.5000 0.5000
+Ns 9.00
+Ni 1.45
+d 1.000
+illum 2
+
+newmtl WeatheredSteel
+Kd 0.2280 0.2160 0.2020
+Ka 0.0114 0.0108 0.0101
+Ks 0.9500 0.9500 0.9500
+Ns 60.84
+Ni 1.45
+d 1.000
+illum 2

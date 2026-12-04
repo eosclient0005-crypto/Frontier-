@@ -30,6 +30,7 @@ from Parts.Airlocks import (BuildBiPartingBlastDoor, BuildCantileverGate,       
                             BuildDogRingAirlock, BuildFoldingConcertina, BuildGuillotineGate,
                             BuildIrisHatch, BuildPersonnelHatch, BuildSlatLiftShutter,
                             BuildSlidingPlugDoor, BuildVaultDoor)
+from Parts.Armour import BuildMainBattleTank, BuildReconTank, BuildTrackedIfv, BuildTrackUnit  # noqa: E402,E501
 from Parts.Automation import (BuildDeckCarrierAgv, BuildForkStackerAgv,                       # noqa: E402
                               BuildHeavyTransporterAgv, BuildTuggerAgv)
 from Parts.Cones import (                                                                    # noqa: E402
@@ -123,6 +124,10 @@ KitCatalogue = [
     ('Cranes', BuildCargoDeckGrabCrane),
     ('Cranes', BuildPillarJibCrane),
     ('Cranes', BuildTelescopicBoomCrane),
+    ('Armour', BuildTrackUnit),
+    ('Armour', BuildMainBattleTank),
+    ('Armour', BuildTrackedIfv),
+    ('Armour', BuildReconTank),
 ]
 
 
