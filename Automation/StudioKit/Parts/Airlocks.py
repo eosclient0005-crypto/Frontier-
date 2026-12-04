@@ -29,7 +29,7 @@ import math
 from Assembly import Part, RoundedRectangle, TorusProfile
 from Geometry import (Add, CircleLoop, Cross, Distance, FloorFrame, FrameAt, Normalize, PolygonLoop,
                       Scale, Subtract)
-from Parts.Common import Gusset, Knee, Lathe, Outline
+from Parts.Common import Gusset, Knee, Knurl, Lathe, Outline
 from Parts.Cranes import Chevrons, Plate
 from Parts.Robots import Barrel, BoltRing, Conduit, Shaft, Slab, Spindle
 
@@ -748,4 +748,553 @@ def BuildSlidingPlugDoor():
 
     Kit.Note('The screw turns three full revolutions for the run and the plug rams hold still while '
              'it does: the clip keyframes the unseat clear of the slide at both ends.')
+    return Kit
+
+
+#=======================================================================================================================
+#                                           DOOR 5 — GUILLOTINE GATE
+#=======================================================================================================================
+
+
+def BuildGuillotineGate():
+    """📝 A gate that goes straight up: a 1.26 m leaf in two channels, lifted 1.18 m by a pair of
+       cylinders standing on the floor either side of it.
+
+       The columns are nearly three metres tall for a one-metre opening, and that is the ram rule
+       again, upside down. The leaf has to travel its own height to clear the hole, the cylinder has
+       to be longer than its stroke, and the lifted leaf has to go somewhere — so the structure is
+       the travel plus the leaf plus the gear, every time. Sluice gates, furnace doors and stage
+       guillotines all look like this for the same arithmetic.
+
+       The lifting arms reach forward past the guide channels rather than through them. A leaf that
+       runs in a channel is a leaf whose edges are inside the frame, so anything bolted to the top of
+       it that wants to reach the cylinders has to come out in front first — 40 mm of clearance in y,
+       held all the way up the stroke."""
+    Kit = Part(
+        'GuillotineGate',
+        'Guillotine Gate',
+        'Vertical lift blast gate · 1.0 m x 1.1 m opening · a 1.26 m leaf in two full-height channels '
+        'lifted 1.18 m by two floor-mounted rams · hazard striping and a lit head beam',
+        'A vertical steel guillotine gate in a tall twin-column frame, orange leaf with hazard stripes '
+        'raised clear of the opening, two long chrome hydraulic rams standing either side.')
+
+    Lift = Kit.Parameter('Leaf.Lift', 1.180, 0.400, 1.260, 'how far the leaf rises off its sill')
+
+    Mouth, Deck, Crown = 0.500, 0.150, 1.250    # half the opening, its sill and its soffit
+    Edge, Top = 0.560, 1.390                    # half the leaf, and the top of it when closed
+    Mid = 0.850                                 # the back wall's own centre, which its loops come off
+
+    #-- the frame: a sill on the floor, two full-height channels, a back wall and a head tie ------------
+    Slab(Kit, 'Frame.Sill', Dark, (0.0, -0.075, 0.065), 2.000, 0.450, 0.130, 0.012)
+    Kit.Profile('Frame.Wall', Dark, FrameAt((0.0, -0.270, Mid), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+                RoundedRectangle(1.700, 1.400, 0.030), 0.180,
+                Inner=PolygonLoop([(Deck - Mid, -Mouth), (Crown - Mid, -Mouth), (Crown - Mid, Mouth),
+                                   (Deck - Mid, Mouth)]), ArcSegments=4)
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Slab(Kit, 'Frame.Column%d' % (Index + 1), Dark, (Side * 0.610, 0.000, 1.515), 0.100, 0.200,
+             2.770, 0.010)
+        Slab(Kit, 'Frame.Plate%d' % (Index + 1), Steel, (Side * 0.860, 0.230, 0.020), 0.280, 0.280,
+             0.040, 0.010)
+    Slab(Kit, 'Frame.Tie', Dark, (0.0, 0.000, 2.990), 2.100, 0.200, 0.180, 0.014)
+    Slab(Kit, 'Frame.Soffit', Gasket, (0.0, -0.080, 1.222), 1.060, 0.020, 0.056, 0.004)
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Slab(Kit, 'Frame.Reveal%d' % (Index + 1), Gasket, (Side * 0.530, -0.080, 0.690), 0.060,
+             0.020, 1.080, 0.004)
+        BoltRing(Kit, 'Frame.Stud%d' % (Index + 1), 'BrushedSteel', (Side * 0.860, 0.230, 0.040),
+                 (0.0, 0.0, 1.0), 0.106, 8, Head=0.018, Thick=0.016)
+    #-- 📝 The pack has to overlap the sill by 10 mm. Stood beside it on its own pads it is a
+    #   second island the inspector counts every pose, however obviously it belongs to the door.
+    Slab(Kit, 'Power.Tank', 'PowderCoatGrey', (1.240, -0.060, 0.260), 0.500, 0.420, 0.520, 0.014)
+    Barrel(Kit, 'Power.Motor', 'AnodizedBlue', (1.230, -0.060, 0.610), (1.0, 0.0, 0.0), 0.110,
+           0.300, Segments=24)
+    Barrel(Kit, 'Power.Pump', Steel, (1.455, -0.060, 0.610), (1.0, 0.0, 0.0), 0.080, 0.160,
+           Segments=20)
+    Slab(Kit, 'Power.Valve', 'AnodizedBlack', (1.240, 0.165, 0.580), 0.200, 0.140, 0.120, 0.008)
+    Conduit(Kit, 'Power.Line1', [(1.270, 0.200, 0.600), (1.270, 0.330, 0.420),
+                                 (0.900, 0.330, 0.330), (0.860, 0.290, 0.150)])
+    Conduit(Kit, 'Power.Line2', [(1.210, 0.200, 0.600), (1.150, 0.330, 0.430),
+                                 (-0.860, 0.330, 0.430), (-0.860, 0.290, 0.150)])
+    LampStrip(Kit, 'Frame.Lamp', (0.0, -0.096, 1.330), 0.900, 0.040, 0.070)
+    Placard(Kit, 'Frame.Sign', (-0.610, 0.094, 0.500), 0.200, 0.120)
+    #-- 📝 A band laid on the face a Chevrons call sweeps AWAY from is a band inside the slab:
+    #   100% buried, every time, and welding does not excuse burial the way it excuses overlap.
+    Chevrons(Kit, 'Frame.Hazard', (0.0, 0.144, 0.074), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 1.900,
+             0.110, 0.300)
+
+    Static = ['Frame.*', 'Power.*']
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Static.extend(['Hoist%d.Case' % (Index + 1), 'Hoist%d.Gland' % (Index + 1),
+                       'Hoist%d.Cap' % (Index + 1), 'Feed%d.*' % (Index + 1)])
+
+    #-- the leaf, and the two arms that reach out to the rods --------------------------------------------
+    Kit.Joint('Leaf', (0.0, 0.0, Top), (0.0, 0.0, 1.0), None, 'Prismatic', (0.0, Lift.Current),
+              'the leaf rising out of the opening')
+    with Kit.On('Leaf'):
+        Kit.Weld('Leaf', 'Leaf.*', 'Hoist*.Rod')
+        Slab(Kit, 'Leaf', 'TrafficOrange', (0.0, 0.0, 0.760), 2.0 * Edge, 0.120, 1.260, 0.012)
+        for Step, Lane in enumerate((-0.330, 0.330)):
+            Slab(Kit, 'Leaf.Rib%d' % (Step + 1), 'CraneOrange', (Lane, 0.078, 0.760), 0.070, 0.036,
+                 1.140, 0.008)
+        Chevrons(Kit, 'Leaf.Hazard', (0.0, 0.052, 0.280), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 0.560,
+                 0.220, 0.190)
+        LampStrip(Kit, 'Leaf.Lamp', (0.0, 0.058, 1.240), 0.500, 0.030, 0.056)
+        Placard(Kit, 'Leaf.Sign', (0.0, 0.056, 0.880), 0.300, 0.150)
+        for Step, Side in enumerate((-1.0, 1.0)):
+            Kit.Revolve('Leaf.Eye%d' % (Step + 1), 'ForgedSteel',
+                        Spindle((Side * 0.240, 0.000, 1.372), (0.0, 1.0, 0.0)),
+                        TorusProfile(0.052, 0.018), 20)
+        for Step, Side in enumerate((-1.0, 1.0)):
+            #-- 📝 The arm meets the rod 190 mm clear of the gland. Only 70 mm of rod shows at
+            #   rest on the first draft of this ram, and 54 of those are the gland itself —
+            #   an arm that grips the tip grips the cylinder with it.
+            Slab(Kit, 'Leaf.Riser%d' % (Step + 1), Steel, (Side * 0.490, 0.060, 1.495), 0.140,
+                 0.240, 0.390, 0.010)
+            Slab(Kit, 'Leaf.Arm%d' % (Step + 1), Steel, (Side * 0.700, 0.230, 1.630), 0.560,
+                 0.120, 0.120, 0.010)
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Thruster(Kit, 'Hoist%d' % (Index + 1), (Side * 0.860, 0.230, 0.070), (0.0, 0.0, 1.0),
+                 1.560, 0.0, Lift.Current, 'Leaf', Case=0.062, Bore=0.036)
+        Hose(Kit, 'Feed%d' % (Index + 1), (Side * 0.860, 0.292, 0.220), (0.0, 1.0, 0.0), 0.200)
+
+    Kit.Weld(*Static)
+
+    Open_ = Kit.Motion('Raise Gate', 9.0, True, 'the leaf all the way up and back down onto the sill')
+    Crack = Kit.Motion('Crack Open', 6.0, True, 'a quarter lift, which is how a furnace door is vented')
+    Open_.Track('Leaf', [(0.0, 0.0), (0.8, 0.0), (3.8, Lift.Current), (5.2, Lift.Current), (8.2, 0.0),
+                         (9.0, 0.0)])
+    Crack.Track('Leaf', [(0.0, 0.0), (0.6, 0.0), (2.2, 0.300), (3.6, 0.300), (5.4, 0.0), (6.0, 0.0)])
+
+    Kit.Note('The leaf seats on its own sill when it is down and keeps both channel faces all the way '
+             'up: the only thing that leaves the frame is the top of the arms.')
+    return Kit
+
+
+#=======================================================================================================================
+#                                          DOOR 6 — SLAT LIFT SHUTTER
+#=======================================================================================================================
+
+
+def BuildSlatLiftShutter():
+    """📝 A shutter whose curtain is five overlapping slats on five joints, stacking into the head as
+       it opens.
+
+       A rolling shutter is the one door in this set that cannot be modelled honestly, because the
+       curtain bends and nothing in this kit does. A slat on a prismatic joint travels in a line and a
+       slat on a revolute travels on a circle; a curtain coiling onto a drum does both at once, so the
+       usual answer is to slide a rigid panel into a hood and hope nobody asks where 1.7 m of steel
+       went. This is the straight-lift shutter instead, which is a real door type and an honest one:
+       every slat has its own stroke, the bottom one travels furthest, and they pack under the head.
+
+       The overlap is what makes it a curtain rather than a ladder. Slats alternate between two layers
+       48 mm apart, so each one laps 10 mm over its neighbour with no two bodies ever touching — shut,
+       stacked, and at every pose in between."""
+    Kit = Part(
+        'SlatLiftShutter',
+        'Slat Lift Shutter',
+        'Straight-lift slat shutter · 1.6 m x 0.96 m opening · five overlapping slats on two layers, '
+        'each with its own stroke · two 1.2 m rams in the head · stacks into the frame as it lifts',
+        'An industrial slat shutter part raised over a loading hatch, five yellow steel slats stacked '
+        'under the head of a dark frame, with two chrome hydraulic rams down the sides.')
+
+    Draw = Kit.Parameter('Slat.Draw', 1.010, 0.400, 1.060, 'how far the bottom slat lifts')
+
+    Mouth, Deck = 0.800, 0.140                  # half the opening, and the bottom of the curtain
+    Pitch, Pack = 0.200, 0.110                  # the slats' spacing shut, and stacked
+    Tall, Lane = 0.210, 0.048                   # one slat, and the gap between the two layers
+    Stand, Reach = 2.560, 2.315                 # where the rams hang from, and how far they reach
+
+    #-- the frame: a sill, two guide channels the slats run in, and the head the rams hang off ----------
+    Slab(Kit, 'Frame.Sill', Dark, (0.0, -0.060, 0.050), 2.300, 0.460, 0.100, 0.012)
+    Kit.Profile('Frame.Wall', Dark, FrameAt((0.0, -0.240, 1.000), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+                RoundedRectangle(2.000, 2.200, 0.030), 0.160,
+                Inner=PolygonLoop([(Deck - 1.000, -Mouth), (0.100, -Mouth), (0.100, Mouth),
+                                   (Deck - 1.000, Mouth)]), ArcSegments=4)
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Slab(Kit, 'Frame.Channel%d' % (Index + 1), Dark, (Side * 0.850, 0.020, 1.250), 0.100, 0.160,
+             2.300, 0.010)
+    Slab(Kit, 'Frame.Head', Dark, (0.0, 0.090, 2.490), 2.300, 0.300, 0.180, 0.014)
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Slab(Kit, 'Frame.Reveal%d' % (Index + 1), Gasket, (Side * 0.830, -0.070, 1.190), 0.060,
+             0.020, 2.080, 0.004)
+        Barrel(Kit, 'Gear.Block%d' % (Index + 1), Steel, (Side * 0.980, 0.300, 2.420),
+               (1.0, 0.0, 0.0), 0.070, 0.090, Segments=20)
+        Barrel(Kit, 'Gear.Drum%d' % (Index + 1), 'AnodizedBlack', (Side * 0.780, 0.300, 2.420),
+               (1.0, 0.0, 0.0), 0.110, 0.140, Bore=0.036 + Slip, Segments=24)
+    Shaft(Kit, 'Gear.Shaft', 'BrushedSteel', (-1.040, 0.300, 2.420), (1.0, 0.0, 0.0), 0.034, 2.080)
+    Slab(Kit, 'Gear.Bracket', Dark, (0.0, 0.270, 2.360), 2.060, 0.080, 0.060, 0.008)
+    LampStrip(Kit, 'Frame.Lamp', (0.0, -0.096, 1.900), 1.200, 0.040, 0.070)
+    Placard(Kit, 'Frame.Sign', (-0.620, 0.234, 2.490), 0.240, 0.130)
+    Chevrons(Kit, 'Frame.Hazard', (0.0, 0.164, 0.050), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 2.100,
+             0.100, 0.300)
+
+    Static = ['Frame.*', 'Gear.*']
+    for Index in range(2):
+        Static.extend(['Hoist%d.Case' % (Index + 1), 'Hoist%d.Gland' % (Index + 1),
+                       'Hoist%d.Cap' % (Index + 1), 'Feed%d.*' % (Index + 1)])
+
+    #-- five slats, two layers, each with its own stroke --------------------------------------------------
+    for Index in range(5):
+        Name = 'Slat%d' % (Index + 1)
+        Low = Deck + Index * Pitch              # the bottom edge of this slat, shut
+        Rest = Deck + 4 * Pitch + Tall - 0.060 + Index * Pack
+        Lay = 0.000 if Index % 2 == 0 else Lane
+        Kit.Joint(Name, (0.0, Lay, Low), (0.0, 0.0, 1.0), None, 'Prismatic', (0.0, Rest - Low),
+                  'slat %d lifting into the stack' % (Index + 1))
+        with Kit.On(Name):
+            Kit.Weld(Name, '%s.*' % Name, 'Hoist*.Rod' if Index == 0 else '%s.Nothing' % Name)
+            Slab(Kit, Name, 'CraneYellow' if Index % 2 == 0 else 'RobotYellow',
+                 (0.0, Lay, Low + 0.5 * Tall), 2.0 * Mouth, 0.044, Tall, 0.008)
+            #-- 📝 The weather lip goes on the BACK of a near slat and the FRONT of a far one.
+            #   There are only 4 mm between the two layers, so a lip that always stands forward
+            #   is a lip that always stands in its neighbour.
+            Slab(Kit, '%s.Lip' % Name, Steel,
+                 (0.0, Lay - 0.030 if Index % 2 == 0 else Lay + 0.030, Low + 0.5 * Tall), 1.500,
+                 0.016, 0.060, 0.006)
+            Barrel(Kit, '%s.Knuckle' % Name, Steel, (0.0, Lay, Low + 0.022), (1.0, 0.0, 0.0),
+                   0.020, 1.560, Segments=16)
+            for Step, Side in enumerate((-1.0, 1.0)):
+                #-- 📝 Packed, the caps on neighbouring slats share 100 mm of height, so the
+                #   only thing keeping them apart is the 48 mm between layers. A 50 mm cap
+                #   spans that gap; a 38 mm one leaves 10 mm of daylight on either side.
+                Slab(Kit, '%s.Cap%d' % (Name, Step + 1), Steel, (Side * 0.770,
+                     Lay - 0.016 if Index % 2 == 0 else Lay + 0.016,
+                     Low + 0.5 * Tall), 0.060, 0.038, Tall - 0.020, 0.006)
+            if Index == 0:
+                #-- 📝 Only the bottom slat is driven, and its arms have to get out past the guide
+                #   channels before they can reach the rods — the same 40 mm of daylight in y that
+                #   every lifted leaf in this department needs.
+                for Step, Side in enumerate((-1.0, 1.0)):
+                    #-- 📝 Stacked, only the bottom 110 mm of slat 1 is still clear of slat 2,
+                    #   so that is the whole budget for a riser standing in front of the
+                    #   curtain: 90 mm of plate at the very bottom edge of the leaf.
+                    Slab(Kit, '%s.Riser%d' % (Name, Step + 1), Steel, (Side * 0.740, 0.070, 0.190),
+                         0.120, 0.220, 0.090, 0.008)
+                    Slab(Kit, '%s.Arm%d' % (Name, Step + 1), Steel, (Side * 0.890, 0.160, 0.220),
+                         0.380, 0.080, 0.110, 0.008)
+
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Thruster(Kit, 'Hoist%d' % (Index + 1), (Side * 1.020, 0.160, Stand), (0.0, 0.0, -1.0), Reach,
+                 Draw.Current, 0.0, 'Slat1', Case=0.058, Bore=0.034)
+        Hose(Kit, 'Feed%d' % (Index + 1), (Side * 1.078, 0.160, 2.400), (Side, 0.0, 0.0), 0.200)
+
+    Kit.Weld(*Static)
+
+    Lift = Kit.Motion('Lift Shutter', 11.0, True, 'the whole curtain up into the head and back down')
+    Vent = Kit.Motion('Vent', 6.0, True, 'a quarter of the stroke, which is all a cooling vent needs')
+    for Index in range(5):
+        Name = 'Slat%d' % (Index + 1)
+        Throw = Deck + 4 * Pitch + Tall - 0.060 + Index * Pack - (Deck + Index * Pitch)
+        Lift.Track(Name, [(0.0, 0.0), (0.9, 0.0), (4.4, Throw), (6.0, Throw), (10.1, 0.0),
+                          (11.0, 0.0)])
+        Vent.Track(Name, [(0.0, 0.0), (0.6, 0.0), (2.2, 0.25 * Throw), (3.8, 0.25 * Throw),
+                          (5.4, 0.0), (6.0, 0.0)])
+
+    Kit.Note('Five strokes, all different: the bottom slat travels 1010 mm and the top one 650, which '
+             'is what makes the curtain pack instead of just sliding up as one piece.')
+    return Kit
+
+
+#=======================================================================================================================
+#                                              DOOR 7 — VAULT DOOR
+#=======================================================================================================================
+
+
+def BuildVaultDoor():
+    """📝 A strongroom door: a 1.36 m leaf on a three-knuckle pier, with eight hydraulic bolts
+       throwing out of both edges into pockets in the frame lining.
+
+       The boltwork is the reason the leaf is 340 mm thick. A bolt has to live somewhere when it is
+       withdrawn, and it cannot live inside a solid slab — a solid that spends half the clip wholly
+       inside another solid is exactly what the inspector calls BURIED. So the leaf is built the way
+       a real vault door is built: a face slab, a back plate 300 mm behind it, and a cavity between
+       them with the crossheads and the rams in it. The mechanism is visible from the side because
+       there is nowhere else for it to be.
+
+       The hinge geometry is the other half of the problem. A plug that fills its opening cannot
+       swing out of it, so the plug is 120 mm narrower than the hole and the pivot stands outboard
+       of the jamb. The rule that falls out of the arithmetic is simple: measured from the hinge
+       axis, the plug's own face has to be FURTHER out than the lining's face, or the two sweep
+       through each other somewhere in the first ten degrees."""
+    Kit = Part(
+        'VaultDoor',
+        'Vault Door',
+        'Hydraulic strongroom door · 1.42 m x 1.90 m hole · a 340 mm leaf with a 300 mm plug, eight '
+        'bolts on two crossheads thrown by two rams in the leaf cavity · three-knuckle hinge pier',
+        'A heavy blue vault door standing open on a massive steel hinge pier, eight chrome locking '
+        'bolts thrown out of the edges of its stepped plug, a red handwheel on the face.')
+
+    Throw = Kit.Parameter('Bolt.Throw', 0.195, 0.060, 0.210, 'how far each bolt stands out of the edge')
+    Swing = Kit.Parameter('Leaf.Swing', 85.0, 15.0, 92.0, 'how far the leaf comes off the frame')
+
+    Sill, Head, Mouth = 0.100, 2.000, 0.710     # the hole through the arch
+    Clear_, Deep = 0.560, 0.420                 # the lined opening, and how deep the arch is
+    Plug, Skin = 0.500, 0.300                   # half the plug, and how far it stands behind the leaf
+    Axis_ = (-0.840, 0.340)                     # the hinge, outboard of the jamb and up at the face
+    Lanes = (0.440, 0.880, 1.320, 1.760)        # the four bolt heights
+    Pocket = 0.062                              # half the gap left in the lining for a bolt
+
+    #-- the arch, and a lining broken into blocks so the gaps between them are the bolt pockets -------
+    Kit.Profile('Frame.Arch', Dark, FrameAt((0.0, -Deep, 1.150), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+                RoundedRectangle(2.300, 2.180, 0.040), Deep,
+                Inner=PolygonLoop([(Sill - 1.150, -Mouth), (Head - 1.150, -Mouth),
+                                   (Head - 1.150, Mouth), (Sill - 1.150, Mouth)]), ArcSegments=4)
+    Edges = [Sill]
+    for Height in Lanes:
+        Edges.extend([Height - Pocket, Height + Pocket])
+    Edges.append(Head)
+    Courses = [(Edges[Index], Edges[Index + 1]) for Index in range(0, len(Edges), 2)]
+    for Side in (-1.0, 1.0):
+        Hand = 1 if Side > 0.0 else 2
+        for Step, (Low, High) in enumerate(Courses):
+            Slab(Kit, 'Frame.Lining%d%d' % (Hand, Step + 1), Dark,
+                 (Side * 0.5 * (Clear_ + Mouth), -0.5 * Deep, 0.5 * (Low + High)),
+                 Mouth - Clear_, Deep, High - Low, 0.008)
+    Slab(Kit, 'Frame.Pier', Dark, (-1.020, 0.020, 1.150), 0.120, 0.880, 2.300, 0.014)
+    Shaft(Kit, 'Frame.Pin', 'BrushedSteel', (Axis_[0], Axis_[1], 0.0), (0.0, 0.0, 1.0), 0.045, 2.300)
+    for Step, Height in enumerate((0.300, 1.050, 1.800)):
+        Barrel(Kit, 'Frame.Knuckle%d' % (Step + 1), Steel, (Axis_[0], Axis_[1], Height),
+               (0.0, 0.0, 1.0), 0.130, 0.220, Bore=0.045 + Slip, Segments=22)
+    LampStrip(Kit, 'Frame.Lamp', (0.0, -0.014, 2.200), 1.400, 0.040, 0.080)
+    Placard(Kit, 'Frame.Sign', (0.880, -0.014, 1.300), 0.260, 0.140)
+    #-- 📝 The striping goes OUTBOARD of the leaf, not across the sill: the one band of arch the
+    #   leaf never covers is the 380 mm of jamb beyond its own edge.
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Chevrons(Kit, 'Frame.Hazard%d' % (Index + 1), (Side * 0.885, 0.000, 0.050),
+                 (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 0.360, 0.100, 0.180)
+
+    #-- the leaf: a face slab, a plug back plate, and the cavity between them that holds the gear -----
+    Kit.Joint('Leaf', (Axis_[0], Axis_[1], 0.0), (0.0, 0.0, 1.0), None, 'Revolute',
+              (0.0, Swing.Current), 'the leaf coming off the frame')
+    with Kit.On('Leaf'):
+        #-- 📝 The leaf's weld group is declared before the rams, not after: each Thruster brings its
+        #   own group, and whichever is declared last wins the captions they both claim.
+        Kit.Weld('Leaf', 'Leaf.*', 'Throw1.Case', 'Throw1.Gland', 'Throw1.Cap', 'Throw1.Feed.*',
+                 'Throw2.Case', 'Throw2.Gland', 'Throw2.Cap', 'Throw2.Feed.*')
+        Slab(Kit, 'Leaf', 'AnodizedBlue', (0.0, 0.170, 1.080), 1.360, 0.340, 2.080, 0.018)
+        Slab(Kit, 'Leaf.Plug', 'ContainerBlue', (0.0, -0.250, 1.050), 2.0 * Plug, 0.100, 1.820, 0.012)
+        for Step, Height in enumerate((0.170, 1.930)):
+            Slab(Kit, 'Leaf.Shut%d' % (Step + 1), Steel, (0.0, -0.100, Height), 2.0 * Plug, 0.200,
+                 0.060, 0.008)
+        for Side in (-1.0, 1.0):
+            Hand = 1 if Side > 0.0 else 2
+            for Step, (Low, High) in enumerate(Courses):
+                if High < 0.140 or Low > 1.960:
+                    continue
+                Base, Top = max(Low, 0.140), min(High, 1.960)
+                Slab(Kit, 'Leaf.Rail%d%d' % (Hand, Step + 1), Steel,
+                     (Side * (Plug - 0.020), -0.100, 0.5 * (Base + Top)), 0.040, 0.200, Top - Base,
+                     0.006)
+            for Step, Height in enumerate(Lanes):
+                Barrel(Kit, 'Leaf.Guide%d%d' % (Hand, Step + 1), Steel,
+                       (Side * 0.430, -0.045 if Side > 0.0 else -0.155, Height), (1.0, 0.0, 0.0),
+                       0.072, 0.080, Bore=0.045 + Slip, Segments=18)
+        for Step, Side in enumerate((-1.0, 1.0)):
+            Slab(Kit, 'Leaf.Rib%d' % (Step + 1), 'ContainerBlue', (Side * 0.520, 0.360, 1.080), 0.100,
+                 0.040, 1.840, 0.008)
+            Barrel(Kit, 'Leaf.Knuckle%d' % (Step + 1), Steel, (Axis_[0], Axis_[1], 0.675 + Step * 0.750),
+                   (0.0, 0.0, 1.0), 0.110, 0.280, Bore=0.045 + Slip, Segments=22)
+            #-- 📝 The strap starts ON the hinge axis and reaches inboard. A strap that overhangs the
+            #   axis puts steel behind the pivot, and everything behind the pivot swings into the pier.
+            Slab(Kit, 'Leaf.Strap%d' % (Step + 1), Steel, (-0.670, Axis_[1], 0.675 + Step * 0.750),
+                 0.220, 0.080, 0.130, 0.010)
+        #-- 📝 A spigot sunk into a big flat face is INVISIBLE to the pair test: the shared box
+        #   stops exactly at the face, so the slab has no sampled skin inside it and the wheel
+        #   reads as a detached island. The cure is a boss seated ON the face — two coincident
+        #   planes are the one contact the inspector reads without any help at all.
+        Barrel(Kit, 'Leaf.Boss', Steel, (0.0, 0.380, 1.050), (0.0, 1.0, 0.0), 0.150, 0.080,
+               Bore=0.085 + Slip, Segments=26)
+        HandWheel(Kit, 'Leaf.Wheel', (0.0, 0.400, 1.050), (0.0, 1.0, 0.0), 0.260, 5, 0.140)
+        Barrel(Kit, 'Leaf.Dial', 'TurnedBrass', (0.0, 0.350, 1.620), (0.0, 1.0, 0.0), 0.130, 0.060,
+               Segments=28)
+        #-- A knurl band drawn at its barrel's own radius is a band inside the barrel: the grip
+        #   has to stand proud of the dial it turns, and be a ring rather than a disc.
+        Knurl(Kit, 'Leaf.Dial.Grip', (0.0, 0.332, 1.620), (0.0, 1.0, 0.0), 0.142, 0.040, 36,
+              0.005, 'TurnedBrass', Bore=0.126)
+        Placard(Kit, 'Leaf.Sign', (0.0, 0.334, 0.500), 0.340, 0.160)
+        Chevrons(Kit, 'Leaf.Hazard', (0.0, 0.342, 0.180), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), 1.200,
+                 0.170, 0.300)
+        LampStrip(Kit, 'Leaf.Lamp', (0.0, 0.348, 1.960), 0.900, 0.030, 0.060)
+
+        #-- the boltwork: one crosshead a side, four bolts on it, one ram pushing it from across -------
+        for Step, Side in enumerate((-1.0, 1.0)):
+            Name = 'Bolt%d' % (Step + 1)
+            Lane = -0.155 if Side < 0.0 else -0.045
+            Kit.Joint(Name, (Side * 0.285, Lane, 1.050), (Side, 0.0, 0.0), 'Leaf', 'Prismatic',
+                      (-Throw.Current, 0.0), 'the %s boltwork withdrawing'
+                      % ('left' if Side < 0.0 else 'right'))
+            with Kit.On(Name):
+                Kit.Weld('%s.*' % Name, 'Throw%d.Rod' % (Step + 1))
+                Slab(Kit, '%s.Cross' % Name, Steel, (Side * 0.285, Lane, 1.100), 0.090, 0.060, 1.440,
+                     0.008)
+                for Count, Height in enumerate(Lanes):
+                    Kit.Cylinder('%s.Pin%d' % (Name, Count + 1), Rod,
+                                 Spindle((Side * (Plug - 0.195), Lane, Height), (Side, 0.0, 0.0)),
+                                 0.045, Throw.Current + 0.195, Segments=16)
+            #-- 📝 The ram reaches across the leaf from the far side, because a cylinder mounted
+            #   behind its own crosshead is a cylinder the crosshead retracts into.
+            Thruster(Kit, 'Throw%d' % (Step + 1), (-Side * 0.400, Lane, 1.400 - Step * 0.700),
+                     (Side, 0.0, 0.0), 0.685, Throw.Current, 0.0, Name, Case=0.058, Bore=0.032)
+            Hose(Kit, 'Throw%d.Feed' % (Step + 1), (-Side * 0.400, Lane, 1.460 - Step * 0.700),
+                 (0.0, 0.0, 1.0), 0.180)
+
+    Kit.Weld('Frame.*')
+
+    Unlock = Kit.Motion('Withdraw Bolts', 8.0, True, 'all eight bolts in and back out again')
+    Open_ = Kit.Motion('Open Vault', 18.0, True, 'bolts, then the leaf, then both back')
+    for Step in range(2):
+        Name = 'Bolt%d' % (Step + 1)
+        Unlock.Track(Name, [(0.0, 0.0), (0.7, 0.0), (3.0, -Throw.Current), (4.6, -Throw.Current),
+                            (7.3, 0.0), (8.0, 0.0)])
+        Open_.Track(Name, [(0.0, 0.0), (0.9, 0.0), (3.9, -Throw.Current), (15.4, -Throw.Current),
+                           (17.6, 0.0), (18.0, 0.0)])
+    Open_.Track('Leaf', [(0.0, 0.0), (4.3, 0.0), (9.0, Swing.Current), (10.6, Swing.Current),
+                         (15.2, 0.0), (18.0, 0.0)])
+
+    Kit.Note('Measured from the hinge, the plug face stands 340 mm out and the lining face 280 mm: '
+             'that 60 mm is the whole reason the door can open, and it is why the plug is narrower '
+             'than the hole it fills.')
+    return Kit
+
+
+#=======================================================================================================================
+#                                           DOOR 8 — PERSONNEL HATCH
+#=======================================================================================================================
+
+
+def BuildPersonnelHatch():
+    """📝 The door a person actually walks through: a quick-acting hatch where one rotary rod throws
+       three wedge dogs at once, turned by a rack and a small ram on the face of the leaf.
+
+       This is the mechanism every ship's door and every airlock man-door uses, and it is worth
+       building once properly. The ram is linear, the dogs are rotary, and the thing between them is
+       a rack on a prismatic joint meshing with a pinion on a revolute one. Three links, driven in
+       step by the clip: 110 mm of rack is 90 degrees of rod, because the pinion is 70 mm in radius
+       and that is what the circumference says.
+
+       The dogs swing in a horizontal plane, so the keeps they lock under have to be ABOVE them, not
+       in front. A keep placed in front of a dog that rotates about a vertical axis is a keep the dog
+       swings straight through — which is the sort of thing a drawing hides and a pose audit does
+       not."""
+    Kit = Part(
+        'PersonnelHatch',
+        'Personnel Hatch',
+        'Quick-acting personnel hatch · 0.70 m x 1.70 m opening over a 140 mm coaming · three wedge '
+        'dogs on one rotary rod, driven by a rack and a 110 mm ram · hinge pier and bolted footings',
+        'An orange quick-acting ship hatch on a steel coaming frame, three wedge dogs on a vertical '
+        'rod down the leading edge, a small chrome ram and rack across the face of the leaf.')
+
+    Turn = Kit.Parameter('Dog.Turn', -90.0, -120.0, -30.0, 'how far the rod winds the dogs clear')
+    Swing = Kit.Parameter('Leaf.Swing', -88.0, -110.0, -20.0, 'how far the hatch stands open')
+
+    Mouth, Step_, Head = 0.350, 0.140, 1.840    # half the opening, the coaming, and the soffit
+    Rod_, Lane = -0.300, 0.100                  # where the latch rod stands on the face of the leaf
+    Pinion, Shift = 0.070, 0.110                # the pinion, and the rack travel that turns it 90
+    Axis_ = (0.560, 0.100)                      # the hinge, outboard of the leaf and clear of its face
+    Dogs = (0.420, 0.980, 1.540)                # the three dog heights
+
+    #-- the coaming frame, on footings, with a keep hanging over each dog ------------------------------
+    Slab(Kit, 'Frame.Coaming', Dark, (0.0, -0.080, 0.070), 1.240, 0.160, Step_, 0.014)
+    Slab(Kit, 'Frame.Lintel', Dark, (0.0, -0.080, 1.910), 1.240, 0.160, 0.140, 0.014)
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Slab(Kit, 'Frame.Jamb%d' % (Index + 1), Dark, (Side * 0.485, -0.080, 0.990), 0.270, 0.160,
+             1.980, 0.012)
+        Footing(Kit, 'Foot%d' % (Index + 1), (Side * 0.485, -0.080), 0.280, 0.400, 0.050, 0.240, 0.080)
+    #-- 📝 A dog that swings in plan locks UNDER its keep. The leg stands clear of the dog's tip and
+    #   the plate overhangs it from above, so the dog has 12 mm of daylight through the whole sweep.
+    for Index, Height in enumerate(Dogs):
+        Slab(Kit, 'Frame.Keep%d' % (Index + 1), Steel, (-0.490, 0.120, Height + 0.055), 0.120, 0.160,
+             0.040, 0.006)
+        Slab(Kit, 'Frame.Keep%d.Leg' % (Index + 1), Dark, (-0.520, 0.100, Height - 0.015), 0.060,
+             0.200, 0.180, 0.008)
+    LampStrip(Kit, 'Frame.Lamp', (0.0, -0.008, 1.950), 0.700, 0.034, 0.060)
+    Placard(Kit, 'Frame.Sign', (-0.500, -0.008, 0.700), 0.200, 0.120)
+    Chevrons(Kit, 'Frame.Hazard', (0.0, -0.080, Step_), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 1.100,
+             0.130, 0.260)
+    #-- 📝 The pier is set back 80 mm behind the knuckles it carries. Brought flush to the axis it
+    #   stands in the arc the leaf's own straps sweep, and a strap sweeps 88 degrees of it.
+    Slab(Kit, 'Frame.Pier', Dark, (0.720, 0.030, 0.990), 0.160, 0.380, 1.980, 0.012)
+    Shaft(Kit, 'Frame.Pin', 'BrushedSteel', (Axis_[0], Axis_[1], 0.060), (0.0, 0.0, 1.0), 0.028,
+          1.800)
+    for Index, Height in enumerate((0.300, 0.960, 1.620)):
+        Barrel(Kit, 'Frame.Knuckle%d' % (Index + 1), Steel, (Axis_[0], Axis_[1], Height),
+               (0.0, 0.0, 1.0), 0.110, 0.200, Bore=0.028 + Slip, Segments=22)
+
+    #-- the leaf -----------------------------------------------------------------------------------
+    Kit.Joint('Leaf', (Axis_[0], Axis_[1], 0.0), (0.0, 0.0, 1.0), None, 'Revolute',
+              (Swing.Current, 0.0), 'the hatch swinging out of its coaming')
+    with Kit.On('Leaf'):
+        Kit.Weld('Leaf', 'Leaf.*', 'Latch.Case', 'Latch.Gland', 'Latch.Cap', 'Latch.Feed.*')
+        Slab(Kit, 'Leaf', 'CraneOrange', (0.0, 0.030, 0.990), 0.800, 0.060, 1.820, 0.030)
+        Slab(Kit, 'Leaf.Kick', 'TrafficOrange', (0.0, 0.070, 0.240), 0.700, 0.020, 0.240, 0.010)
+        for Index, Height in enumerate((1.300, 1.700)):
+            Slab(Kit, 'Leaf.Rib%d' % (Index + 1), Steel, (0.040, 0.072, Height), 0.620, 0.024, 0.070,
+                 0.008)
+        #-- The leaf's knuckles are smaller than the frame's and interleave with them in z: two
+        #   halves of a hinge drawn at the same height are two halves in the same air.
+        for Index, Height in enumerate((0.630, 1.290)):
+            Barrel(Kit, 'Leaf.Knuckle%d' % (Index + 1), Steel, (Axis_[0], Axis_[1], Height),
+                   (0.0, 0.0, 1.0), 0.070, 0.240, Bore=0.028 + Slip, Segments=20)
+            Slab(Kit, 'Leaf.Strap%d' % (Index + 1), Steel, (0.430, 0.090, Height), 0.140, 0.100,
+                 0.140, 0.010)
+        for Index, Height in enumerate((0.240, 0.700, 1.260, 1.680)):
+            Barrel(Kit, 'Leaf.Bearing%d' % (Index + 1), Steel, (Rod_, Lane, Height), (0.0, 0.0, 1.0),
+                   0.048, 0.070, Bore=0.022 + Slip, Segments=18)
+        Slab(Kit, 'Leaf.Mount', Steel, (-0.368, 0.120, 1.340), 0.064, 0.160, 0.130, 0.008)
+        LampStrip(Kit, 'Leaf.Lamp', (0.040, 0.070, 1.520), 0.400, 0.026, 0.050)
+        Placard(Kit, 'Leaf.Sign', (0.040, 0.054, 0.880), 0.260, 0.130)
+
+        #-- the rod: three dogs, a pinion and a handle, all on one revolute -------------------------
+        Kit.Joint('Rod', (Rod_, Lane, 0.0), (0.0, 0.0, 1.0), 'Leaf', 'Revolute', (Turn.Current, 0.0),
+                  'the rod winding all three dogs off their keeps at once')
+        with Kit.On('Rod'):
+            Kit.Weld('Rod.*')
+            Kit.Cylinder('Rod', Steel, Spindle((Rod_, Lane, 0.200), (0.0, 0.0, 1.0)), 0.022, 1.660,
+                         Segments=16)
+            for Index, Height in enumerate(Dogs):
+                Slab(Kit, 'Rod.Dog%d' % (Index + 1), 'SignalRed', (Rod_ - 0.085, Lane, Height), 0.170,
+                     0.044, 0.046, 0.008)
+            Barrel(Kit, 'Rod.Pinion', Steel, (Rod_, Lane, 1.200), (0.0, 0.0, 1.0), Pinion, 0.050,
+                   Segments=26)
+            Knurl(Kit, 'Rod.Pinion.Teeth', (Rod_, Lane, 1.176), (0.0, 0.0, 1.0), Pinion + 0.004,
+                  0.048, 18, 0.004, Steel, Bore=Pinion - 0.006)
+            Slab(Kit, 'Rod.Handle', 'SignalRed', (Rod_ - 0.065, Lane, 1.800), 0.130, 0.040, 0.044,
+                 0.008)
+            Barrel(Kit, 'Rod.Grip', 'GripRubber', (Rod_ - 0.110, Lane, 1.800), (0.0, 1.0, 0.0), 0.032,
+                   0.100, Segments=18)
+
+        #-- the rack, and the ram that drives it ----------------------------------------------------
+        Kit.Joint('Rack', (0.0, Lane + Pinion, 1.200), (1.0, 0.0, 0.0), 'Leaf', 'Prismatic',
+                  (0.0, Shift), 'the rack winding the pinion round')
+        with Kit.On('Rack'):
+            Kit.Weld('Rack.*', 'Latch.Rod')
+            Slab(Kit, 'Rack.Bar', Steel, (-0.190, Lane + Pinion + 0.050, 1.200), 0.480, 0.040,
+                 0.060, 0.006)
+            #-- 📝 Teeth that MESH are teeth that interpenetrate. Six millimetres of backlash is
+            #   what the eye reads as a gear train and what the pair test reads as two bodies.
+            Tooth = Kit.Prism('Rack.Tooth', Steel,
+                              FrameAt((-0.400, Lane + Pinion + 0.036, 1.200), (0.0, -1.0, 0.0),
+                                      (0.0, 0.0, 1.0)), 0.014, 3, 0.020)
+            Kit.Linear(Tooth, 16, (1.0, 0.0, 0.0), 0.028)
+            Slab(Kit, 'Rack.Arm', Steel, (0.030, Lane + 0.105, 1.285), 0.080, 0.070, 0.230, 0.006)
+        Thruster(Kit, 'Latch', (-0.320, 0.192, 1.340), (1.0, 0.0, 0.0), 0.360, 0.0, Shift, 'Rack',
+                 Case=0.046, Bore=0.026)
+        Hose(Kit, 'Latch.Feed', (-0.150, 0.238, 1.340), (0.0, 1.0, 0.0), 0.160)
+
+    Kit.Weld('Frame.*', 'Foot1.*', 'Foot2.*')
+
+    Free = Kit.Motion('Unlatch', 7.0, True, 'the three dogs off their keeps and back on')
+    Open_ = Kit.Motion('Open Hatch', 15.0, True, 'unlatch, swing, and shut it again')
+    Free.Track('Rod', [(0.0, 0.0), (0.6, 0.0), (2.6, Turn.Current), (4.0, Turn.Current), (6.4, 0.0),
+                       (7.0, 0.0)])
+    Free.Track('Rack', [(0.0, 0.0), (0.6, 0.0), (2.6, Shift), (4.0, Shift), (6.4, 0.0), (7.0, 0.0)])
+    Open_.Track('Rod', [(0.0, 0.0), (0.8, 0.0), (3.2, Turn.Current), (12.0, Turn.Current),
+                        (14.4, 0.0), (15.0, 0.0)])
+    Open_.Track('Rack', [(0.0, 0.0), (0.8, 0.0), (3.2, Shift), (12.0, Shift), (14.4, 0.0),
+                         (15.0, 0.0)])
+    Open_.Track('Leaf', [(0.0, 0.0), (3.6, 0.0), (7.2, Swing.Current), (8.6, Swing.Current),
+                         (11.6, 0.0), (15.0, 0.0)])
+
+    Kit.Note('Rack and pinion are driven by two tracks in step rather than by contact: 110 mm of '
+             'rack against 90 degrees of rod is the pinion radius doing its job, and the clip is '
+             'where that relationship is written down.')
     return Kit
