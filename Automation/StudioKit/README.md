@@ -1,9 +1,9 @@
 # Studio Kit
 
-Camera, lighting, architectural-fixture, grip, traffic, cargo and robotics assets for the lobby and
-advertisement-shoot scenes, modelled parametrically in
-SolidArc's own feature-tree format and tessellated to game-ready meshes. The five robots are rigged: they
-declare their joints in the document and carry named motion clips the viewer plays.
+Camera, lighting, architectural-fixture, grip, traffic, cargo, robotics, aircraft and crane assets for the
+lobby, advertisement-shoot and factory scenes, modelled parametrically in
+SolidArc's own feature-tree format and tessellated to game-ready meshes. The robots, the aircraft and the
+cranes are rigged: they declare their joints in the document and carry named motion clips the viewer plays.
 
 ```
 python3 Automation/StudioKit/BuildStudioKit.py          # author documents + meshes, then validate
@@ -25,7 +25,7 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 | Rig | the same `.glb`, plus `Links` and `Clips` in the manifest | One node per joint, one keyframe track per link. |
 
-## The 41 parts
+## The 45 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -109,6 +109,32 @@ flat 700 mm roundel sits on a wing with dihedral, taper and camber without one e
 the wing. The three undercarriages are solved, not placed: `Tuck` finds the retraction angle that lays the
 wheel inside the bay, and the tailwheel aeroplanes solve their own ground angle by fixed point, because a
 stance moves the hinge the gear hangs from.
+
+**Cranes** — four lifting machines for the heavy bay of a mega factory, each **rigged**: two that hang off
+the 12 m roof steel and two that stand on the slab. `ContainerGantryCrane` (24 m span double-girder gantry
+on runway beams — end trucks on the runway flanges, a trolley with twin rope drums, a four-fall hook block
+and a telescoping spreader that twistlocks a 40 ft container), `CargoDeckGrabCrane` (monorail hoist with a
+three-stage telescoping mast and a three-tine hydraulic grab on a tilt-and-roll wrist),
+`PillarJibCrane` (floor-bolted pillar, 7.3 m slewing jib, a trolley on the bottom flange and a hook that
+picks a foundry skip by its bail), `TelescopicBoomCrane` (road trailer with four outriggers, a slewing
+turret, a three-section boom, a luffing ram and a winch on the boom).
+
+A crane only reads as forty tonnes of steel if every load path is visible, so each one is drawn as a chain
+that carries weight: runway, end truck, bridge, trolley, rope, block, load. The rest pose is always the
+machine's **lowest** pose — hook down, grab closed on the floor, container on the deck — because the kit's
+floor contract makes a part's lowest point its declared plane, so a clip that started with the hook raised
+would drive the load through the slab on frame one.
+
+Two rules here cost the most to learn. The first is that **two bodies on the same link are not one piece**:
+the auditor's "one body" test is a caption-prefix rule, so a bracket and the beam it is bolted to read as
+interpenetrating *and* as their own island unless the weld is declared, and `Kit.Weld` must be declared
+before any helper that welds its own group if it is to win. The second is that **welding a pair does not
+join it to the machine — geometry does**. An axle seat whose top face stops in the hollow of a 16 mm box
+rail pierces no steel at all: every vertex misses the walls by 24 mm, the auditor sees nothing to touch, and
+the render shows an axle floating under an untouched trailer. The seat has to lap into the flange, which is
+where its weld would go. Arithmetic is no help for a swept hook either — the only way to park a hook in a
+bail without the two passing through each other is to measure the closest approach between the tessellated
+surfaces and tune the drop until it lands inside `ContactTolerance` but outside the steel.
 
 Units are metres and Z is up. Anything that stands on something stands on `z = 0`, so it drops into a scene
 without a fix-up transform. **A pendant does not stand on anything**: the eight fixtures are drawn from their
@@ -272,7 +298,8 @@ chamfered housing is four sections: a small one, the full one, the full one agai
 
 ## Rigs and clips
 
-A robot that cannot move is a sculpture of a robot. The five machines in **Robotics** therefore declare a
+A robot that cannot move is a sculpture of a robot, and the same is true of an aeroplane and a crane. The
+five machines in **Robotics**, the three in **Aircraft** and the four in **Cranes** therefore declare a
 kinematic chain alongside their geometry, in the same file, built from the same points the castings are built
 from:
 
@@ -346,6 +373,14 @@ DETACHED GROUP    the touch graph has more than one connected component
 ```
 python3 Automation/StudioKit/InspectKit.py [--only Name] [--contact 0.0015]
 ```
+
+Two bodies that ride the same link are **not** one body to this tool: "one piece" means one caption is the
+prefix of the other, or both name the same `Kit.Weld` group. Everything else that shares space is a fault,
+which is the right default — it is how a ram ended up drawn through the lug carrying it — and it makes
+`Kit.Weld` the honest fix for an overlap between two things that never move relative to each other. The
+reverse also holds, and costs more: a weld does not put a body on the touch graph, geometry does. A bracket
+has to physically lap onto the member it is bolted to, and lap into **material** — a bar run through the
+hollow of a box section touches nothing, which is exactly what the pair test is written to catch.
 
 Containment is measured from inward-offset face centroids, not vertices. Vertices are the obvious choice and
 the wrong one: a part mounted flush has its whole mating face exactly on its neighbour's surface, where a ray

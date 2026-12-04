@@ -66,6 +66,16 @@ StudioFinishes = {
                         'DoubleSided': True},
     'HazardStripe':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.082, 0.084, 0.090), 'Metallic': 0.00, 'Roughness': 0.58},
     'SensorGlass':     {'Matcap': 'ClassAChrome',     'BaseColour': (0.028, 0.046, 0.072), 'Metallic': 0.30, 'Roughness': 0.06},
+
+    #-- Heavy handling plant. Safety yellow and machine orange are the two coats a crane is allowed, and
+    #   both are chalky: a gantry lives in dust and nobody polishes one. Rope is the odd one out — a
+    #   stranded wire reads dark and matt however new it is, because every strand shades the next.
+    'CraneYellow':     {'Matcap': 'SatinPlastic',     'BaseColour': (0.936, 0.688, 0.062), 'Metallic': 0.05, 'Roughness': 0.52},
+    'CraneOrange':     {'Matcap': 'SatinPlastic',     'BaseColour': (0.856, 0.386, 0.074), 'Metallic': 0.05, 'Roughness': 0.52},
+    'WireRope':        {'Matcap': 'Gunmetal',         'BaseColour': (0.252, 0.258, 0.272), 'Metallic': 0.85, 'Roughness': 0.58},
+    'ForgedSteel':     {'Matcap': 'BrushedSteel',     'BaseColour': (0.486, 0.494, 0.508), 'Metallic': 0.95, 'Roughness': 0.38},
+    'WarningAmber':    {'Matcap': 'Ceramic',          'BaseColour': (0.952, 0.616, 0.118), 'Metallic': 0.00, 'Roughness': 0.28,
+                        'Emissive': (0.880, 0.460, 0.055)},
     'StatusLamp':      {'Matcap': 'Ceramic',          'BaseColour': (0.180, 0.880, 0.420), 'Metallic': 0.00, 'Roughness': 0.30,
                         'Emissive': (0.120, 0.760, 0.320)},
 

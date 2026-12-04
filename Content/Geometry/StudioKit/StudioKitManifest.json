@@ -525,6 +525,61 @@
       "Metallic": 0.3,
       "Roughness": 0.06
     },
+    "CraneYellow": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.936,
+        0.688,
+        0.062
+      ],
+      "Metallic": 0.05,
+      "Roughness": 0.52
+    },
+    "CraneOrange": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.856,
+        0.386,
+        0.074
+      ],
+      "Metallic": 0.05,
+      "Roughness": 0.52
+    },
+    "WireRope": {
+      "Matcap": "Gunmetal",
+      "BaseColour": [
+        0.252,
+        0.258,
+        0.272
+      ],
+      "Metallic": 0.85,
+      "Roughness": 0.58
+    },
+    "ForgedSteel": {
+      "Matcap": "BrushedSteel",
+      "BaseColour": [
+        0.486,
+        0.494,
+        0.508
+      ],
+      "Metallic": 0.95,
+      "Roughness": 0.38
+    },
+    "WarningAmber": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.952,
+        0.616,
+        0.118
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.28,
+      "Emissive": [
+        0.88,
+        0.46,
+        0.055
+      ]
+    },
     "StatusLamp": {
       "Matcap": "Ceramic",
       "BaseColour": [
@@ -8462,6 +8517,1730 @@
         3.75,
         7.9,
         3.74
+      ]
+    },
+    {
+      "Name": "ContainerGantryCrane",
+      "Title": "Ceiling Container Gantry Crane",
+      "Department": "Cranes",
+      "Description": "Underslung twin-girder bridge crane \u00b7 24 m span \u00b7 60 t spreader \u00b7 roof-mounted runways at 12 m \u00b7 four-fall reeving onto a 40 ft telescopic spreader with twistlocks and flippers",
+      "Summary": "A ceiling-mounted container gantry: the bridge runs the bay, the trolley runs the bridge, and the spreader picks a forty-foot box off the deck.",
+      "Notes": [
+        "Everything is drawn with the box on the deck, because that is the lowest pose the crane has and the kit measures a part from its lowest point.",
+        "The hoist stops at 1.44 m: past that the rope falls would climb out through the roof of the machinery house, and a rope that leaves its drum is worse than a short lift."
+      ],
+      "Document": "Content/SolidArc/StudioKit/ContainerGantryCrane.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/ContainerGantryCrane.glb",
+      "Wavefront": "Content/Geometry/StudioKit/ContainerGantryCrane.obj",
+      "Bodies": 154,
+      "Steps": 308,
+      "Modifiers": 20,
+      "Parameters": [
+        {
+          "Name": "Bridge.Travel",
+          "Value": 4.0,
+          "Low": 1.0,
+          "High": 6.0,
+          "Description": "bridge travel along the runway"
+        },
+        {
+          "Name": "Trolley.Traverse",
+          "Value": 8.0,
+          "Low": 2.0,
+          "High": 10.0,
+          "Description": "trolley traverse along the bridge"
+        },
+        {
+          "Name": "Hoist.Lift",
+          "Value": 1.4,
+          "Low": 0.4,
+          "High": 1.44,
+          "Description": "rope lift before the falls reach the drum"
+        }
+      ],
+      "Triangles": 26668,
+      "Vertices": 29432,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Travel",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            10.4
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -4.0,
+            4.0
+          ],
+          "Note": "the bridge running the length of the bay"
+        },
+        {
+          "Name": "Traverse",
+          "Parent": "Travel",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            8.42
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -8.0,
+            8.0
+          ],
+          "Note": "the trolley running the bridge"
+        },
+        {
+          "Name": "Hoist",
+          "Parent": "Traverse",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            5.016
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            0.0,
+            1.4
+          ],
+          "Note": "the rope lift: the load starts on the deck"
+        },
+        {
+          "Name": "Slew",
+          "Parent": "Hoist",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            4.3
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -6.0,
+            6.0
+          ],
+          "Note": "the spreader skewing under the block"
+        },
+        {
+          "Name": "Flipper1",
+          "Parent": "Slew",
+          "Kind": "Revolute",
+          "Origin": [
+            -6.467,
+            0.0,
+            3.12
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            0.0,
+            95.0
+          ],
+          "Note": "corner guide flipper"
+        },
+        {
+          "Name": "Flipper2",
+          "Parent": "Slew",
+          "Kind": "Revolute",
+          "Origin": [
+            6.467,
+            0.0,
+            3.12
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -95.0,
+            0.0
+          ],
+          "Note": "corner guide flipper"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Lock On",
+          "Duration": 9.0,
+          "Loop": true,
+          "Note": "flippers up off the box, then break the load off the deck",
+          "Tracks": {
+            "Flipper1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                82.0
+              ],
+              [
+                9.0,
+                82.0
+              ]
+            ],
+            "Flipper2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                -82.0
+              ],
+              [
+                9.0,
+                -82.0
+              ]
+            ],
+            "Hoist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.8,
+                0.0
+              ],
+              [
+                6.4,
+                1.4
+              ],
+              [
+                9.0,
+                1.4
+              ]
+            ],
+            "Slew": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.4,
+                0.0
+              ],
+              [
+                9.0,
+                2.4
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Bay Move",
+          "Duration": 20.0,
+          "Loop": true,
+          "Note": "lift, run the bay, traverse across and set the box down",
+          "Tracks": {
+            "Flipper1": [
+              [
+                0.0,
+                82.0
+              ],
+              [
+                20.0,
+                82.0
+              ]
+            ],
+            "Flipper2": [
+              [
+                0.0,
+                -82.0
+              ],
+              [
+                20.0,
+                -82.0
+              ]
+            ],
+            "Hoist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                1.4
+              ],
+              [
+                15.5,
+                1.4
+              ],
+              [
+                19.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "Traverse": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.4,
+                0.0
+              ],
+              [
+                9.0,
+                -7.2
+              ],
+              [
+                12.0,
+                -7.2
+              ],
+              [
+                16.5,
+                6.4
+              ],
+              [
+                20.0,
+                6.4
+              ]
+            ],
+            "Travel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                10.0,
+                3.6
+              ],
+              [
+                15.0,
+                -2.8
+              ],
+              [
+                20.0,
+                -2.8
+              ]
+            ],
+            "Slew": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                -4.2
+              ],
+              [
+                11.0,
+                -4.2
+              ],
+              [
+                15.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        20934.5,
+        25400.0,
+        12000.0
+      ],
+      "Rest": [
+        18000.0,
+        25400.0,
+        12000.0
+      ],
+      "Minimum": [
+        -10.4981,
+        -12.7,
+        0.0
+      ],
+      "Maximum": [
+        10.4364,
+        12.7,
+        12.0
+      ]
+    },
+    {
+      "Name": "CargoDeckGrabCrane",
+      "Title": "Cargo Deck Grab Crane",
+      "Department": "Cranes",
+      "Description": "Roof-mounted slewing grab crane \u00b7 14 m monorail at 12 m \u00b7 360\u00b0 slew \u00b7 three-stage telescoping mast on paired hydraulic rams \u00b7 three-tine grab on rotary actuators \u00b7 40 t duty",
+      "Summary": "A yellow hydraulic grab crane hung from a cargo deck ceiling: it runs the rail, slews, telescopes down and closes three tines on the load.",
+      "Notes": [
+        "The tines are drawn with their points on the deck, so every angle the claw can reach lifts them: a tine whose tip is not at the bottom of its own arc digs into the floor mid-clip.",
+        "Tilt only moves while the mast is drawn up. Pitching the wrist at full extension would put the downhill tine through the slab, and a still would never show it.",
+        "The two inner stages carry nothing on the outside, because at full draw they are entirely inside the stage above: a ram bracket on either of them would be a bracket inside a tube. Only the first stage gets visible rams; the others run on internal chains."
+      ],
+      "Document": "Content/SolidArc/StudioKit/CargoDeckGrabCrane.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/CargoDeckGrabCrane.glb",
+      "Wavefront": "Content/Geometry/StudioKit/CargoDeckGrabCrane.obj",
+      "Bodies": 89,
+      "Steps": 178,
+      "Modifiers": 6,
+      "Parameters": [
+        {
+          "Name": "Carriage.Travel",
+          "Value": 4.4,
+          "Low": 1.5,
+          "High": 6.0,
+          "Description": "carriage travel along the monorail"
+        },
+        {
+          "Name": "Mast.Draw",
+          "Value": 1.4,
+          "Low": 0.5,
+          "High": 1.4,
+          "Description": "how far the second stage draws up"
+        },
+        {
+          "Name": "Mast.Reach",
+          "Value": 1.7,
+          "Low": 0.6,
+          "High": 1.7,
+          "Description": "how far the third stage draws up"
+        },
+        {
+          "Name": "Grab.Close",
+          "Value": 40.0,
+          "Low": 10.0,
+          "High": 44.0,
+          "Description": "how far in the tines come"
+        }
+      ],
+      "Triangles": 11104,
+      "Vertices": 12204,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Travel",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            11.16
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -4.4,
+            4.4
+          ],
+          "Note": "the carriage running the cargo deck"
+        },
+        {
+          "Name": "Slew",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            9.9
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -180.0,
+            180.0
+          ],
+          "Note": "the turret slewing under the carriage"
+        },
+        {
+          "Name": "Draw",
+          "Parent": "Slew",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            5.3
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            0.0,
+            1.4
+          ],
+          "Note": "second mast stage drawing up into the first"
+        },
+        {
+          "Name": "Reach",
+          "Parent": "Draw",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            3.6
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            0.0,
+            1.7
+          ],
+          "Note": "third mast stage drawing up into the second"
+        },
+        {
+          "Name": "Tilt",
+          "Parent": "Reach",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            2.04
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -22.0,
+            22.0
+          ],
+          "Note": "the wrist pitching the grab"
+        },
+        {
+          "Name": "Roll",
+          "Parent": "Tilt",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            1.46
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -180.0,
+            180.0
+          ],
+          "Note": "the grab rotating under the wrist"
+        },
+        {
+          "Name": "Claw1",
+          "Parent": "Roll",
+          "Kind": "Revolute",
+          "Origin": [
+            0.52,
+            0.0,
+            1.04
+          ],
+          "Axis": [
+            -0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -18.0,
+            44.0
+          ],
+          "Note": "grab tine 1"
+        },
+        {
+          "Name": "Claw2",
+          "Parent": "Roll",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.26,
+            0.450333,
+            1.04
+          ],
+          "Axis": [
+            -0.866025,
+            -0.5,
+            0.0
+          ],
+          "Limits": [
+            -18.0,
+            44.0
+          ],
+          "Note": "grab tine 2"
+        },
+        {
+          "Name": "Claw3",
+          "Parent": "Roll",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.26,
+            -0.450333,
+            1.04
+          ],
+          "Axis": [
+            0.866025,
+            -0.5,
+            0.0
+          ],
+          "Limits": [
+            -18.0,
+            44.0
+          ],
+          "Note": "grab tine 3"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Grab Lift",
+          "Duration": 10.0,
+          "Loop": true,
+          "Note": "close the tines, draw the mast up, spin the grab round",
+          "Tracks": {
+            "Claw1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.6,
+                40.0
+              ],
+              [
+                10.0,
+                40.0
+              ]
+            ],
+            "Claw2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.6,
+                40.0
+              ],
+              [
+                10.0,
+                40.0
+              ]
+            ],
+            "Claw3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.6,
+                40.0
+              ],
+              [
+                10.0,
+                40.0
+              ]
+            ],
+            "Draw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.8,
+                0.0
+              ],
+              [
+                6.4,
+                1.4
+              ],
+              [
+                10.0,
+                1.4
+              ]
+            ],
+            "Reach": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.2,
+                0.0
+              ],
+              [
+                6.8,
+                1.7
+              ],
+              [
+                10.0,
+                1.7
+              ]
+            ],
+            "Roll": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                7.0,
+                0.0
+              ],
+              [
+                10.0,
+                120.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Deck Run",
+          "Duration": 18.0,
+          "Loop": true,
+          "Note": "pick, draw up, run the rail, slew and set down again",
+          "Tracks": {
+            "Claw1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                40.0
+              ],
+              [
+                14.0,
+                40.0
+              ],
+              [
+                17.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Claw2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                40.0
+              ],
+              [
+                14.0,
+                40.0
+              ],
+              [
+                17.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Claw3": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                40.0
+              ],
+              [
+                14.0,
+                40.0
+              ],
+              [
+                17.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Draw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                5.6,
+                1.4
+              ],
+              [
+                13.0,
+                1.4
+              ],
+              [
+                16.4,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Reach": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.6,
+                0.0
+              ],
+              [
+                6.0,
+                1.7
+              ],
+              [
+                13.0,
+                1.7
+              ],
+              [
+                16.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Travel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ],
+              [
+                11.0,
+                4.4
+              ],
+              [
+                18.0,
+                4.4
+              ]
+            ],
+            "Slew": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.4,
+                0.0
+              ],
+              [
+                11.5,
+                -115.0
+              ],
+              [
+                18.0,
+                -115.0
+              ]
+            ],
+            "Tilt": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.6,
+                0.0
+              ],
+              [
+                8.4,
+                16.0
+              ],
+              [
+                11.0,
+                -14.0
+              ],
+              [
+                12.8,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        14000.0,
+        2202.9,
+        12000.0
+      ],
+      "Rest": [
+        14000.0,
+        1585.8,
+        12000.0
+      ],
+      "Minimum": [
+        -7.0,
+        -1.1725,
+        0.0
+      ],
+      "Maximum": [
+        7.0,
+        1.0305,
+        12.0
+      ]
+    },
+    {
+      "Name": "PillarJibCrane",
+      "Title": "Pillar Jib Crane",
+      "Department": "Cranes",
+      "Description": "Floor-mounted slewing pillar jib crane \u00b7 7 m radius \u00b7 360\u00b0 slew \u00b7 underhung rope hoist on a running trolley \u00b7 5 t duty, slung with a tipping skip",
+      "Summary": "A yellow pillar jib crane bolted to a factory slab, swinging a rope hoist and a steel tipping skip round its column.",
+      "Notes": [
+        "The trolley cannot run the whole beam. The hoist case is wider than the flange, so the head gussets stop it 240 mm short at the root and the tip plate stops it short at the end \u2014 which is what the travel limits say, rather than leaving the clip to find out.",
+        "The rope rides up with the block, because a rigid fall cannot pay out. That is the only reason the hoist case is 1.2 m deep: the 900 mm lift has to go somewhere, and a rope growing out of the top of its own housing is how this is usually got wrong.",
+        "The skip hangs on the hook and rides the lifting link with it, so the clip has to pick it up before the trolley or the slew moves. Its skids and the column base plate are both on the slab, which is the plane the floor contract measures."
+      ],
+      "Document": "Content/SolidArc/StudioKit/PillarJibCrane.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/PillarJibCrane.glb",
+      "Wavefront": "Content/Geometry/StudioKit/PillarJibCrane.obj",
+      "Bodies": 59,
+      "Steps": 118,
+      "Modifiers": 3,
+      "Parameters": [
+        {
+          "Name": "Trolley.Travel",
+          "Value": 1.9,
+          "Low": 0.6,
+          "High": 2.4,
+          "Description": "how far the trolley runs back in"
+        },
+        {
+          "Name": "Hoist.Lift",
+          "Value": 0.9,
+          "Low": 0.3,
+          "High": 0.94,
+          "Description": "how far the hook block comes up"
+        },
+        {
+          "Name": "Jib.Swing",
+          "Value": 140.0,
+          "Low": 30.0,
+          "High": 180.0,
+          "Description": "how far round the jib slews in the clip"
+        }
+      ],
+      "Triangles": 8912,
+      "Vertices": 8576,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Slew",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            5.82
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -180.0,
+            180.0
+          ],
+          "Note": "the jib slewing on its column"
+        },
+        {
+          "Name": "Travel",
+          "Parent": "Slew",
+          "Kind": "Prismatic",
+          "Origin": [
+            5.4,
+            0.0,
+            6.15
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -1.9,
+            0.5
+          ],
+          "Note": "the trolley running the jib"
+        },
+        {
+          "Name": "Hoist",
+          "Parent": "Travel",
+          "Kind": "Prismatic",
+          "Origin": [
+            5.4,
+            0.0,
+            4.0
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            0.0,
+            0.9
+          ],
+          "Note": "the rope lift: the skip starts on the slab"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Hook Lift",
+          "Duration": 8.0,
+          "Loop": true,
+          "Note": "break the skip off the slab and bring it up under the jib",
+          "Tracks": {
+            "Hoist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                0.0
+              ],
+              [
+                5.2,
+                0.9
+              ],
+              [
+                8.0,
+                0.9
+              ]
+            ],
+            "Slew": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                5.2,
+                0.0
+              ],
+              [
+                8.0,
+                18.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Bay Swing",
+          "Duration": 16.0,
+          "Loop": true,
+          "Note": "lift, run the trolley in, slew the skip round to the bench and set it down",
+          "Tracks": {
+            "Hoist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                4.6,
+                0.9
+              ],
+              [
+                11.6,
+                0.9
+              ],
+              [
+                15.0,
+                0.0
+              ],
+              [
+                16.0,
+                0.0
+              ]
+            ],
+            "Travel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.8,
+                0.0
+              ],
+              [
+                8.4,
+                -1.9
+              ],
+              [
+                16.0,
+                -1.9
+              ]
+            ],
+            "Slew": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                5.0,
+                0.0
+              ],
+              [
+                11.0,
+                -140.0
+              ],
+              [
+                16.0,
+                -140.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        12874.2,
+        7685.6,
+        7200.0
+      ],
+      "Rest": [
+        8040.0,
+        1700.0,
+        7200.0
+      ],
+      "Minimum": [
+        -5.6842,
+        -6.3211,
+        0.0
+      ],
+      "Maximum": [
+        7.19,
+        1.3645,
+        7.2
+      ]
+    },
+    {
+      "Name": "TelescopicBoomCrane",
+      "Title": "Telescopic Boom Crane",
+      "Department": "Cranes",
+      "Description": "Trailer-mounted telescopic boom crane \u00b7 7 m three-section boom \u00b7 360\u00b0 slew \u00b7 62\u00b0 luff on a single ram \u00b7 four screw outriggers \u00b7 5 t duty",
+      "Summary": "A yellow trailer crane set up on its outriggers in a factory yard, its telescopic boom raised and the hook block hanging plumb below the head.",
+      "Notes": [
+        "The hook hangs on a plumb link driven as the exact negative of the luff. Parent a load to a boom without one and it leans over with the steel, which is the single clearest way to tell a rigged crane from a drawn one.",
+        "The winch is on the boom and not on the turret, and the lead runs forward inside a 2.6 m guide bolted to the base section. Luffing therefore cannot pull the rope off its drum, and the 2.4 m of telescope only slides the lead along inside the guide.",
+        "The drop from the head sheave belongs to the boom, not to the block, so hoisting takes the block UP the rope instead of dragging the rope into the sheave. The rope end finishes up between the block cheeks, where it is meant to be.",
+        "The tyres clear the slab by 35 mm: the outrigger pads carry the machine. A trailer crane resting on both at once is one that has not actually been set up."
+      ],
+      "Document": "Content/SolidArc/StudioKit/TelescopicBoomCrane.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/TelescopicBoomCrane.glb",
+      "Wavefront": "Content/Geometry/StudioKit/TelescopicBoomCrane.obj",
+      "Bodies": 112,
+      "Steps": 224,
+      "Modifiers": 1,
+      "Parameters": [
+        {
+          "Name": "Boom.Luff",
+          "Value": 56.0,
+          "Low": 15.0,
+          "High": 62.0,
+          "Description": "how far the boom comes up"
+        },
+        {
+          "Name": "Boom.Extend",
+          "Value": 1.2,
+          "Low": 0.3,
+          "High": 1.2,
+          "Description": "how far each boom section draws out"
+        },
+        {
+          "Name": "Hoist.Lift",
+          "Value": 0.5,
+          "Low": 0.2,
+          "High": 0.6,
+          "Description": "how far the hook block comes up"
+        },
+        {
+          "Name": "Turret.Slew",
+          "Value": 110.0,
+          "Low": 30.0,
+          "High": 180.0,
+          "Description": "how far round the turret slews in the clip"
+        }
+      ],
+      "Triangles": 13632,
+      "Vertices": 13594,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Slew",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            1.17
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -180.0,
+            180.0
+          ],
+          "Note": "the turret slewing on the trailer"
+        },
+        {
+          "Name": "Luff",
+          "Parent": "Slew",
+          "Kind": "Revolute",
+          "Origin": [
+            0.42,
+            0.0,
+            2.24
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -6.0,
+            62.0
+          ],
+          "Note": "the boom luffing on its foot pin"
+        },
+        {
+          "Name": "Lift.Pivot",
+          "Parent": "Slew",
+          "Kind": "Revolute",
+          "Origin": [
+            0.9,
+            0.0,
+            1.52
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -70.0,
+            70.0
+          ],
+          "Note": "ram barrel trunnion"
+        },
+        {
+          "Name": "Lift.Push",
+          "Parent": "Lift.Pivot",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.9,
+            0.0,
+            1.52
+          ],
+          "Axis": [
+            0.944643,
+            0.0,
+            0.3281
+          ],
+          "Limits": [
+            -0.9,
+            0.9
+          ],
+          "Note": "rod out of the barrel"
+        },
+        {
+          "Name": "Reach1",
+          "Parent": "Luff",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.42,
+            0.0,
+            2.24
+          ],
+          "Axis": [
+            0.990268,
+            0.0,
+            0.139173
+          ],
+          "Limits": [
+            0.0,
+            1.2
+          ],
+          "Note": "the second boom section drawing out"
+        },
+        {
+          "Name": "Reach2",
+          "Parent": "Reach1",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.42,
+            0.0,
+            2.24
+          ],
+          "Axis": [
+            0.990268,
+            0.0,
+            0.139173
+          ],
+          "Limits": [
+            0.0,
+            1.2
+          ],
+          "Note": "the third boom section drawing out"
+        },
+        {
+          "Name": "Plumb",
+          "Parent": "Reach2",
+          "Kind": "Revolute",
+          "Origin": [
+            5.35283,
+            0.0,
+            3.067571
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -70.0,
+            70.0
+          ],
+          "Note": "the fall hanging plumb while the boom luffs"
+        },
+        {
+          "Name": "Hoist",
+          "Parent": "Plumb",
+          "Kind": "Prismatic",
+          "Origin": [
+            5.35283,
+            0.0,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            0.0,
+            0.5
+          ],
+          "Note": "the hook lift: the hook starts down on the slab"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Boom Up",
+          "Duration": 12.0,
+          "Loop": true,
+          "Note": "luff the boom up off its rest and telescope it out",
+          "Tracks": {
+            "Luff": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                0.0
+              ],
+              [
+                6.0,
+                56.0
+              ],
+              [
+                12.0,
+                56.0
+              ]
+            ],
+            "Plumb": [
+              [
+                0.0,
+                -0.0
+              ],
+              [
+                1.0,
+                -0.0
+              ],
+              [
+                6.0,
+                -56.0
+              ],
+              [
+                12.0,
+                -56.0
+              ]
+            ],
+            "Reach1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.4,
+                0.0
+              ],
+              [
+                9.6,
+                1.2
+              ],
+              [
+                12.0,
+                1.2
+              ]
+            ],
+            "Reach2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.8,
+                0.0
+              ],
+              [
+                10.0,
+                1.2
+              ],
+              [
+                12.0,
+                1.2
+              ]
+            ],
+            "Lift.Pivot": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.25,
+                0.0
+              ],
+              [
+                0.5,
+                0.0
+              ],
+              [
+                0.75,
+                0.0
+              ],
+              [
+                12.0,
+                51.9172
+              ]
+            ],
+            "Lift.Push": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.25,
+                0.0
+              ],
+              [
+                0.5,
+                0.0
+              ],
+              [
+                0.75,
+                0.0
+              ],
+              [
+                12.0,
+                0.7969
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Yard Pick",
+          "Duration": 20.0,
+          "Loop": true,
+          "Note": "raise, telescope out, slew the load across the yard and bring the boom back",
+          "Tracks": {
+            "Luff": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.4,
+                0.0
+              ],
+              [
+                6.4,
+                44.0
+              ],
+              [
+                15.0,
+                44.0
+              ],
+              [
+                18.6,
+                6.0
+              ],
+              [
+                20.0,
+                6.0
+              ]
+            ],
+            "Plumb": [
+              [
+                0.0,
+                -0.0
+              ],
+              [
+                1.4,
+                -0.0
+              ],
+              [
+                6.4,
+                -44.0
+              ],
+              [
+                15.0,
+                -44.0
+              ],
+              [
+                18.6,
+                -6.0
+              ],
+              [
+                20.0,
+                -6.0
+              ]
+            ],
+            "Reach1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.6,
+                0.0
+              ],
+              [
+                9.4,
+                1.2
+              ],
+              [
+                14.6,
+                1.2
+              ],
+              [
+                17.4,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "Reach2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                7.0,
+                0.0
+              ],
+              [
+                9.8,
+                1.2
+              ],
+              [
+                14.2,
+                1.2
+              ],
+              [
+                17.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "Slew": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                7.2,
+                0.0
+              ],
+              [
+                12.6,
+                -110.0
+              ],
+              [
+                16.0,
+                -110.0
+              ],
+              [
+                19.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "Hoist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                5.0,
+                0.5
+              ],
+              [
+                16.2,
+                0.5
+              ],
+              [
+                18.8,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "Lift.Pivot": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.35,
+                0.0
+              ],
+              [
+                0.7,
+                0.0
+              ],
+              [
+                1.05,
+                0.0
+              ],
+              [
+                20.0,
+                6.5326
+              ]
+            ],
+            "Lift.Push": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.35,
+                0.0
+              ],
+              [
+                0.7,
+                0.0
+              ],
+              [
+                1.05,
+                0.0
+              ],
+              [
+                20.0,
+                0.0888
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        10602.8,
+        7381.7,
+        9113.8
+      ],
+      "Rest": [
+        10602.8,
+        3800.0,
+        3303.7
+      ],
+      "Minimum": [
+        -4.8,
+        -5.4817,
+        0.0
+      ],
+      "Maximum": [
+        5.8028,
+        1.9,
+        9.1138
       ]
     }
   ]
