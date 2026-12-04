@@ -1298,3 +1298,326 @@ def BuildPersonnelHatch():
              'rack against 90 degrees of rod is the pinion radius doing its job, and the clip is '
              'where that relationship is written down.')
     return Kit
+
+
+#=======================================================================================================================
+#                                          DOOR 9 — CANTILEVER VEHICLE GATE
+#=======================================================================================================================
+
+
+def BuildCantileverGate():
+    """📝 A 4.6 m vehicle gate that crosses a 2.2 m opening without touching the ground in it: the
+       beam runs on two bogies at one side and everything in front of them is cantilevered.
+
+       The counterweight tail is the whole idea. A gate carried at two points near one end can only
+       span an opening if there is enough gate behind those points to balance what hangs in front,
+       which is why a cantilever gate is always about twice the width of the hole it fills. Drawn
+       without the tail it looks like it is about to topple, and it would be.
+
+       The track is the bottom member of the gate and the infill sits on top of it. That is not a
+       drawing convention, it is the only arrangement that works: the bogies stand still while the
+       whole length of the gate passes over them, so anything hanging below the beam is something
+       the gate tears off its own pier on the first opening.
+
+       Everything that holds the ram up has to live beyond the end of the gate's travel for the same
+       reason, which is why the two gantry legs stand at the far end, behind the point the gate's lug
+       ever reaches, and why they carry the ram from underneath rather than wrapping its axis.
+
+       The drive is two stages because 2.3 m of travel will not come out of one cylinder: a single
+       stage needs about two and a half times its stroke in overall length. Stage two is a child of
+       stage one in the rig, so their travels add exactly the way the steel does."""
+    Kit = Part(
+        'CantileverGate',
+        'Cantilever Vehicle Gate',
+        'Cantilever sliding vehicle gate · 2.2 m clear opening · a 4.6 m beam on two bogies with a '
+        'counterweight tail · two-stage telescopic ram for 2.3 m of travel · nothing on the ground',
+        'A yellow industrial cantilever gate half open across a vehicle entrance, its long steel beam '
+        'running on bogie trucks on a low pier, with a telescopic hydraulic ram on a gantry above.')
+
+    Run = Kit.Parameter('Gate.Run', 2.300, 0.400, 2.400, 'how far the gate draws back')
+
+    Mouth, Beam = 2.200, 4.600                  # the clear opening, and the whole gate
+    Middle, Axle = 0.900, 0.760                 # the beam centre when shut, and the bogie axle
+    Soffit = Axle + 0.072                       # the underside of the gate's own track
+    Lift = 2.450                                # the ram's axis, clear over the top of the gate
+
+    #-- the pier: a low plinth, one tall column for the gantry, and nothing in the opening ----------
+    Slab(Kit, 'Frame.Base', Dark, (1.950, -0.320, 0.130), 2.500, 0.900, 0.260, 0.016)
+    for Index, Spot in enumerate((0.900, 2.340)):
+        Tall = 1.980 if Index else 0.258
+        Slab(Kit, 'Frame.Post%d' % (Index + 1), Dark, (Spot, -0.320, 0.260 + 0.5 * Tall), 0.180,
+             0.300, Tall, 0.014)
+        Slab(Kit, 'Frame.Cap%d' % (Index + 1), Steel, (Spot, -0.160, 0.553), 0.300, 0.620, 0.070,
+             0.010)
+        for Step, Side in enumerate((-1.0, 1.0)):
+            Slab(Kit, 'Frame.Truck%d%d' % (Index + 1, Step + 1), Steel, (Spot, Side * 0.068, 0.668),
+                 0.300, 0.020, 0.160, 0.008)
+        #-- 📝 The wheels stand still and the gate's own channel runs over them. A cantilever gate
+        #   carries its track on the moving beam, which is the only way to have none on the floor.
+        Rollers(Kit, 'Wheel%d' % (Index + 1),
+                [(Spot - 0.110, 0.000, Axle), (Spot + 0.110, 0.000, Axle)], (0.0, 1.0, 0.0), 0.072,
+                0.056)
+    Slab(Kit, 'Frame.Leg', Dark, (3.050, -0.320, 1.250), 0.180, 0.300, 1.980, 0.014)
+    #-- The arms hold the ram up by its belly. An arm drawn around the axis is an arm the rod and the
+    #   telescopic tube slide straight through the moment the gate moves.
+    for Index, Spot in enumerate((2.340, 3.050)):
+        Slab(Kit, 'Frame.Arm%d' % (Index + 1), Steel, (Spot, -0.150, 2.275), 0.180, 0.560, 0.150,
+             0.012)
+    LampStrip(Kit, 'Frame.Lamp', (2.340, -0.464, 1.900), 0.160, 0.034, 0.300)
+    Placard(Kit, 'Frame.Sign', (2.340, -0.464, 1.000), 0.300, 0.160, (0.0, -1.0, 0.0))
+
+    #-- the gate: channel at the bottom, everything else standing on it -----------------------------
+    Kit.Joint('Gate', (0.0, 0.0, 0.0), (1.0, 0.0, 0.0), None, 'Prismatic', (0.0, Run.Current),
+              'the gate drawing back over its own bogies')
+    with Kit.On('Gate'):
+        Kit.Weld('Gate.*', 'Ram.Rod')
+        Slab(Kit, 'Gate.Channel', Steel, (Middle, 0.000, Soffit + 0.030), Beam, 0.300, 0.060, 0.008)
+        for Index, Side in enumerate((-1.0, 1.0)):
+            Slab(Kit, 'Gate.Cheek%d' % (Index + 1), Steel, (Middle, Side * 0.132, Soffit - 0.102),
+                 Beam, 0.036, 0.204, 0.008)
+        Slab(Kit, 'Gate.Kerb', 'CraneYellow', (Middle, 0.000, 0.952), Beam, 0.200, 0.120, 0.012)
+        Slab(Kit, 'Gate.Brace', Steel, (Middle, 0.000, 1.522), Beam - 0.120, 0.070, 0.070, 0.008)
+        Slab(Kit, 'Gate.Rail', 'CraneYellow', (Middle, 0.000, 2.092), Beam, 0.200, 0.120, 0.012)
+        #-- Both ends land flat on a face: a picket run up into the rail hides its own cap inside it
+        #   and the two skins never meet.
+        Picket = Kit.Prism('Gate.Picket', 'CraneYellow',
+                           FloorFrame((Middle - 0.5 * Beam + 0.200, 0.000, 1.012)), 0.040, 4, 1.020)
+        Kit.Linear(Picket, 25, (1.0, 0.0, 0.0), 0.175)
+        for Index, Spot in enumerate((Middle - 0.5 * Beam + 0.070, Middle + 0.5 * Beam - 0.070)):
+            Barrel(Kit, 'Gate.Stile%d' % (Index + 1), Steel, (Spot, 0.000, 1.462), (0.0, 0.0, 1.0),
+                   0.060, 1.140, Segments=20)
+        Slab(Kit, 'Gate.Lug', Steel, (-0.950, 0.000, 2.336), 0.140, 0.140, 0.368, 0.010)
+        Chevrons(Kit, 'Gate.Hazard', (Middle, 0.094, 2.092), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0),
+                 Beam - 0.200, 0.110, 0.300)
+        Placard(Kit, 'Gate.Sign', (-0.400, 0.094, 0.952), 0.300, 0.110)
+        LampStrip(Kit, 'Gate.Lamp', (Middle - 0.5 * Beam + 0.070, 0.062, 1.400), 0.090, 0.028, 0.260)
+
+    #-- the ram: case on the gantry, stage one out of it, stage two out of stage one -----------------
+    Kit.Cylinder('Ram.Case', Steel, Spindle((3.200, 0.000, Lift), (-1.0, 0.0, 0.0)), 0.100, 1.600,
+                 Inner=0.074 + Slip, Segments=20)
+    Barrel(Kit, 'Ram.Gland', 'BrushedSteel', (1.582, 0.000, Lift), (1.0, 0.0, 0.0), 0.110, 0.040,
+           Bore=0.074 + Slip, Segments=20)
+    Barrel(Kit, 'Ram.Cap', 'BrushedSteel', (3.226, 0.000, Lift), (1.0, 0.0, 0.0), 0.110, 0.052,
+           Segments=20)
+    Hose(Kit, 'Feed', (3.200, 0.100, Lift), (0.0, 1.0, 0.0), 0.220)
+    Kit.Joint('Stage1', (1.800, 0.000, Lift), (1.0, 0.0, 0.0), None, 'Prismatic',
+              (0.0, 0.5 * Run.Current), 'the outer stage drawing back into the case')
+    with Kit.On('Stage1'):
+        Kit.Weld('Ram.Tube', 'Ram.Collar')
+        Kit.Cylinder('Ram.Tube', Rod, Spindle((1.800, 0.000, Lift), (-1.0, 0.0, 0.0)), 0.074, 1.520,
+                     Inner=0.048 + Slip, Segments=18)
+        #-- 📝 Each stage carries the gland for the stage inside it at its own nose, and the nose has
+        #   to stop short of the next gland out at full retraction or the two collars meet inside the
+        #   case. 1430 against 1562 is that clearance, and it is the number that sets the stroke.
+        Barrel(Kit, 'Ram.Collar', 'BrushedSteel', (0.298, 0.000, Lift), (1.0, 0.0, 0.0), 0.084, 0.036,
+               Bore=0.048 + Slip, Segments=18)
+    Kit.Joint('Stage2', (0.600, 0.000, Lift), (1.0, 0.0, 0.0), 'Stage1', 'Prismatic',
+              (0.0, 0.5 * Run.Current), 'the inner stage drawing back into the outer one')
+    with Kit.On('Stage2'):
+        Kit.Cylinder('Ram.Rod', Rod, Spindle((0.600, 0.000, Lift), (-1.0, 0.0, 0.0)), 0.048, 1.600,
+                     Segments=16)
+
+    Kit.Weld('Frame.*', 'Wheel1*', 'Wheel2*', 'Ram.Case', 'Ram.Gland', 'Ram.Cap', 'Feed.*')
+
+    Open_ = Kit.Motion('Open Gate', 14.0, True, 'the gate all the way back and across again')
+    Crack = Kit.Motion('Let One Through', 9.0, True, 'a 1.2 m gap, which is all a person needs')
+    for Name, Share in (('Gate', 1.0), ('Stage1', 0.5), ('Stage2', 0.5)):
+        Open_.Track(Name, [(0.0, 0.0), (1.0, 0.0), (5.6, Share * Run.Current),
+                           (7.4, Share * Run.Current), (13.0, 0.0), (14.0, 0.0)])
+        Crack.Track(Name, [(0.0, 0.0), (0.7, 0.0), (3.0, Share * 1.200), (5.0, Share * 1.200),
+                           (8.3, 0.0), (9.0, 0.0)])
+
+    Kit.Note('Both ram stages run 1150 mm and the gate runs 2300: that is a telescopic cylinder '
+             'written as two tracks, and it is why the retracted ram is barely longer than the '
+             'gantry it hangs from.')
+    return Kit
+
+
+#=======================================================================================================================
+#                                          DOOR 10 — FOLDING CONCERTINA
+#=======================================================================================================================
+
+
+def BuildFoldingConcertina():
+    """📝 Four panels on four hinges: a bi-fold each side, each pair pulled by a carriage running in
+       the head track rather than by anything pushing on a swinging panel.
+
+       The arithmetic of a bi-fold is the nicest in this department. Panel one turns by alpha about
+       the jamb, panel two turns by minus twice alpha about the knuckle between them, and the free
+       edge comes out at the jamb plus twice the hinge pitch times cos alpha — a dead straight line
+       at a constant offset. That is why a folding door can run in one straight head track while
+       everything attached to it is swinging, and why the carriage, the jamb hinge and the knuckle
+       are all written here from a single angle.
+
+       The two halves fold to opposite sides and run in their own tracks 300 mm apart. Mirror them
+       into one plane instead and every closed-door body — meeting stile, pintle, carriage — lands in
+       the same air as its twin, which is a drawing that cannot be built.
+
+       Hinge knuckles interleave in z. Three bands on the frame, two on the leaf, 20 mm apart, one
+       pin through the lot: two halves drawn at the same height are two halves in the same air."""
+    Kit = Part(
+        'FoldingConcertina',
+        'Folding Concertina Door',
+        'Four-panel folding door · 3.2 m x 2.3 m opening · two bi-folds on 800 mm hinge pitch with '
+        'interleaved knuckles · carriages in twin head tracks drawn by two 1.1 m hydraulic rams',
+        'A wide industrial concertina door, four orange folding panels part stacked against the '
+        'jambs of a dark steel frame, hydraulic rams and trolleys in the head beam above.')
+
+    Fold = Kit.Parameter('Panel.Fold', 72.0, 8.0, 74.0, 'how far the leading panel folds back')
+
+    Pitch, Gap, Thick = 0.800, 0.150, 0.040     # hinge to hinge, the knuckle gap, and the panel
+    Jamb = 2.0 * Pitch                          # the jamb pin, so the free edge shuts on the centre
+    Deck, Tall = 0.120, 2.280                   # the panels clear the sill and stop at 2400
+    Track, Wide = 2.620, Pitch - Gap            # the lip the trolley wheels run on, and the panel
+    Angle = math.radians(Fold.Current)
+    Draw = 2.0 * Pitch * (1.0 - math.cos(Angle))
+
+    #-- the frame -----------------------------------------------------------------------------------
+    Slab(Kit, 'Frame.Sill', Dark, (0.0, 0.000, 0.050), 3.800, 0.640, 0.100, 0.012)
+    Slab(Kit, 'Frame.Head', Dark, (0.0, 0.000, 2.980), 3.800, 0.640, 0.400, 0.016)
+    LampStrip(Kit, 'Frame.Lamp', (0.0, -0.334, 2.980), 2.800, 0.040, 0.120)
+    Placard(Kit, 'Frame.Sign', (1.800, -0.234, 1.800), 0.240, 0.140, (0.0, -1.0, 0.0))
+
+    Static = ['Frame.*', 'Foot1.*', 'Foot2.*']
+    for Index in range(2):
+        Static.extend(['Haul%d.Case' % (Index + 1), 'Haul%d.Gland' % (Index + 1),
+                       'Haul%d.Cap' % (Index + 1), 'Haul%d.Feed.*' % (Index + 1)])
+
+    for Index, Side in enumerate((-1.0, 1.0)):
+        Hand = Index + 1
+        Lane = Side * 0.150                               # each leaf hangs in its own plane
+        Rig = Side * 0.270                                # and its ram runs outboard of that
+        Slab(Kit, 'Frame.Jamb%d' % Hand, Dark, (Side * 1.800, 0.000, 1.450), 0.200, 0.480, 2.700,
+             0.014)
+        Footing(Kit, 'Foot%d' % Hand, (Side * 1.800, 0.000), 0.380, 0.740, 0.160, 0.300, 0.240)
+        Chevrons(Kit, 'Frame.Hazard%d' % Hand, (Side * 1.800, -0.234, 0.900), (0.0, 0.0, 1.0),
+                 (0.0, -1.0, 0.0), 1.200, 0.160, 0.300)
+        #-- 📝 Three frame bands at 660, 1440 and 2220 leave two 420 mm windows for the leaf's own
+        #   knuckles. Drawn at matching heights the two halves are simply inside each other.
+        for Step, Height in enumerate((0.660, 1.440, 2.220)):
+            Slab(Kit, 'Frame.Hinge%d%d' % (Hand, Step + 1), Steel, (Side * 1.650, Lane, Height),
+                 0.100, 0.026, 0.320, 0.008)
+            Barrel(Kit, 'Frame.Knuckle%d%d' % (Hand, Step + 1), Steel, (Side * Jamb, Lane, Height),
+                   (0.0, 0.0, 1.0), 0.072, 0.320, Bore=0.022 + Slip, Segments=20)
+        Shaft(Kit, 'Frame.Pin%d' % Hand, 'BrushedSteel', (Side * Jamb, Lane, 0.420),
+              (0.0, 0.0, 1.0), 0.022, 2.040)
+
+        #-- the head track: a C hung under the beam, mouth down, one per leaf ------------------------
+        Slab(Kit, 'Frame.Rail%d' % Hand, Steel, (0.0, Lane, 2.760), 3.400, 0.260, 0.040, 0.008)
+        for Step, Edge in enumerate((-1.0, 1.0)):
+            Slab(Kit, 'Frame.Cheek%d%d' % (Hand, Step + 1), Steel, (0.0, Lane + Edge * 0.120, 2.670),
+                 3.400, 0.020, 0.140, 0.006)
+            Slab(Kit, 'Frame.Lip%d%d' % (Hand, Step + 1), Steel, (0.0, Lane + Edge * 0.085, 2.610),
+                 3.400, 0.090, 0.020, 0.006)
+        Slab(Kit, 'Frame.Saddle%d' % Hand, Steel, (-Side * 1.600, Rig, 2.460), 0.400, 0.180, 0.080,
+             0.008)
+
+        #-- the leaf ---------------------------------------------------------------------------------
+        First, Second = 2 * Hand - 1, 2 * Hand
+        Knee_ = Side * (Jamb - Pitch)                     # the knuckle between the two panels
+        Spin = (0.0, 0.0, -1.0)                           # both leaves fold away from each other
+
+        Kit.Joint('Fold%d' % Hand, (Side * Jamb, Lane, 0.0), Spin, None, 'Revolute',
+                  (0.0, Fold.Current), 'panel %d swinging off the jamb' % First)
+        with Kit.On('Fold%d' % Hand):
+            Kit.Weld('Panel%d' % First, 'Panel%d.*' % First)
+            Slab(Kit, 'Panel%d' % First, 'TrafficOrange', (Side * (Jamb - 0.5 * Pitch), Lane,
+                 Deck + 0.5 * Tall), Wide, Thick, Tall, 0.010)
+            for Step, Height in enumerate((0.800, 2.000)):
+                Slab(Kit, 'Panel%d.Rail%d' % (First, Step + 1), Steel,
+                     (Side * (Jamb - 0.5 * Pitch), Lane, Height), Wide - 0.270, Thick + 0.030, 0.090,
+                     0.008)
+            for Step, Height in enumerate((1.050, 1.830)):
+                Slab(Kit, 'Panel%d.Hinge%d' % (First, Step + 1), Steel, (Side * 1.530, Lane, Height),
+                     0.090, 0.026, 0.420, 0.008)
+                Barrel(Kit, 'Panel%d.Eye%d' % (First, Step + 1), Steel, (Side * Jamb, Lane, Height),
+                       (0.0, 0.0, 1.0), 0.072, 0.420, Bore=0.022 + Slip, Segments=20)
+            for Step, (Height, Deep) in enumerate(((1.040, 0.400), (2.190, 0.300))):
+                Slab(Kit, 'Panel%d.Strap%d' % (First, Step + 1), Steel, (Side * 0.855, Lane, Height),
+                     0.120, 0.026, Deep, 0.008)
+                Barrel(Kit, 'Panel%d.Knuckle%d' % (First, Step + 1), Steel, (Knee_, Lane, Height),
+                       (0.0, 0.0, 1.0), 0.072, Deep, Bore=0.020 + Slip, Segments=20)
+            Shaft(Kit, 'Panel%d.Pin' % First, 'BrushedSteel', (Knee_, Lane, 0.350), (0.0, 0.0, 1.0),
+                  0.020, 2.040)
+
+            Kit.Joint('Snap%d' % Hand, (Knee_, Lane, 0.0), Spin, 'Fold%d' % Hand, 'Revolute',
+                      (-2.0 * Fold.Current, 0.0),
+                      'panel %d folding back onto panel %d' % (Second, First))
+            with Kit.On('Snap%d' % Hand):
+                Kit.Weld('Panel%d' % Second, 'Panel%d.*' % Second)
+                Slab(Kit, 'Panel%d' % Second, 'CraneOrange', (Side * (Jamb - 1.5 * Pitch), Lane,
+                     Deck + 0.5 * Tall), Wide, Thick, Tall, 0.010)
+                for Step, Height in enumerate((0.800, 2.000)):
+                    Slab(Kit, 'Panel%d.Rail%d' % (Second, Step + 1), Steel,
+                         (Side * (Jamb - 1.5 * Pitch), Lane, Height), Wide - 0.270, Thick + 0.030,
+                         0.090, 0.008)
+                for Step, Height in enumerate((0.600, 1.800)):
+                    Slab(Kit, 'Panel%d.Strap%d' % (Second, Step + 1), Steel,
+                         (Side * 0.740, Lane, Height), 0.070, 0.026, 0.400, 0.008)
+                    Barrel(Kit, 'Panel%d.Knuckle%d' % (Second, Step + 1), Steel, (Knee_, Lane,
+                           Height), (0.0, 0.0, 1.0), 0.072, 0.400, Bore=0.020 + Slip, Segments=20)
+                #-- The meeting stile runs 10 mm past the centre. The two leaves are 300 mm apart in
+                #   y, so they shut against each other's faces the way a rebated pair really does.
+                Slab(Kit, 'Panel%d.Meet' % Second, Steel, (Side * 0.045, Lane, Deck + 0.5 * Tall),
+                     0.110, 0.070, Tall - 0.200, 0.010)
+                Slab(Kit, 'Panel%d.Lift' % Second, Steel, (Side * 0.120, Lane, 2.370), 0.160, 0.026,
+                     0.180, 0.008)
+                Barrel(Kit, 'Panel%d.Pintle' % Second, Steel, (0.0, Lane, 2.430), (0.0, 0.0, 1.0),
+                       0.072, 0.260, Bore=0.030, Segments=20)
+                Placard(Kit, 'Panel%d.Sign' % Second, (Side * (Jamb - 1.5 * Pitch), Lane - 0.014,
+                        1.400), 0.280, 0.150, (0.0, -1.0, 0.0))
+
+        #-- the carriage ------------------------------------------------------------------------------
+        Kit.Joint('Shoe%d' % Hand, (0.0, Lane, Track), (Side, 0.0, 0.0), None, 'Prismatic',
+                  (0.0, Draw), 'the trolley drawing the fold open and shut')
+        with Kit.On('Shoe%d' % Hand):
+            Kit.Weld('Shoe%d.*' % Hand, 'Haul%d.Rod' % Hand)
+            Slab(Kit, 'Shoe%d.Plate' % Hand, Steel, (0.0, Lane, 2.630), 0.240, 0.060, 0.140, 0.008)
+            Rollers(Kit, 'Shoe%d.Wheel' % Hand,
+                    [(-0.080, Lane - 0.050, 2.658), (-0.080, Lane + 0.050, 2.658),
+                     (0.080, Lane - 0.050, 2.658), (0.080, Lane + 0.050, 2.658)], (0.0, 1.0, 0.0),
+                    0.038, 0.040)
+            Slab(Kit, 'Shoe%d.Arm' % Hand, Steel, (Side * 0.200, Side * 0.250, 2.540), 0.200, 0.220,
+                 0.080, 0.008)
+            Shaft(Kit, 'Shoe%d.Pin' % Hand, 'BrushedSteel', (0.0, Lane, 2.620), (0.0, 0.0, -1.0),
+                  0.026, 0.300)
+        #-- 📝 The ram sits 100 mm outboard of the lane and reaches from the far jamb. On the lane it
+        #   would run straight through the pintle at the one pose the door is drawn in.
+        Thruster(Kit, 'Haul%d' % Hand, (-Side * 1.500, Rig, 2.540), (Side, 0.0, 0.0), 1.750, 0.0,
+                 Draw, 'Shoe%d' % Hand, Case=0.060, Bore=0.034)
+        Hose(Kit, 'Haul%d.Feed' % Hand, (-Side * 1.350, Rig + Side * 0.055, 2.540), (0.0, Side, 0.0),
+             0.180)
+
+    Kit.Weld(*Static)
+
+    #-- 📝 The carriage is NOT a second opinion about where the leaf is, it is the same number. A
+    #   track keyed straight from 0 to 1106 is a straight line, and the free edge travels a cosine:
+    #   at half the fold the two disagree by 247 mm, which is a trolley dragged off its own pintle.
+    #   So one angle is sampled along the sweep and all three tracks are cut from it.
+    def Arc(Begin, End, From, To, Steps=16):
+        Walk = []
+        for Index in range(Steps + 1):
+            Along = Index / float(Steps)
+            Ease = Along * Along * (3.0 - 2.0 * Along)
+            Walk.append((Begin + (End - Begin) * Along, From + (To - From) * Ease))
+        return Walk
+
+    Open_ = Kit.Motion('Fold Back', 13.0, True, 'both leaves folded against their jambs and back out')
+    Half = Kit.Motion('One Leaf', 8.0, True, 'one side only, which is how a concertina is usually run')
+    Sweeps = (
+        (Open_, (1, 2), [(0.0, 0.0)] + Arc(0.9, 5.0, 0.0, Fold.Current)
+         + Arc(6.6, 12.1, Fold.Current, 0.0) + [(13.0, 0.0)]),
+        (Half, (1,), [(0.0, 0.0)] + Arc(0.6, 3.2, 0.0, Fold.Current)
+         + Arc(4.6, 7.4, Fold.Current, 0.0) + [(8.0, 0.0)]),
+    )
+    for Clip, Hands, Walk in Sweeps:
+        for Hand in Hands:
+            Clip.Track('Fold%d' % Hand, [(Time, Turn) for Time, Turn in Walk])
+            Clip.Track('Snap%d' % Hand, [(Time, -2.0 * Turn) for Time, Turn in Walk])
+            Clip.Track('Shoe%d' % Hand,
+                       [(Time, 2.0 * Pitch * (1.0 - math.cos(math.radians(Turn))))
+                        for Time, Turn in Walk])
+
+    Kit.Note('Three tracks per leaf, all cut from one angle: alpha at the jamb, minus two alpha at '
+             'the knuckle, and 1106 mm of trolley. Move the fold parameter and all three follow.')
+    return Kit
