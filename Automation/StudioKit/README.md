@@ -111,13 +111,16 @@ wheel inside the bay, and the tailwheel aeroplanes solve their own ground angle 
 stance moves the hinge the gear hangs from.
 
 **Cranes** — four lifting machines for the heavy bay of a mega factory, each **rigged**: two that hang off
-the 12 m roof steel and two that stand on the slab. `ContainerGantryCrane` (24 m span double-girder gantry
-on runway beams — end trucks on the runway flanges, a trolley with twin rope drums, a four-fall hook block
-and a telescoping spreader that twistlocks a 40 ft container), `CargoDeckGrabCrane` (monorail hoist with a
-three-stage telescoping mast and a three-tine hydraulic grab on a tilt-and-roll wrist),
-`PillarJibCrane` (floor-bolted pillar, 7.3 m slewing jib, a trolley on the bottom flange and a hook that
-picks a foundry skip by its bail), `TelescopicBoomCrane` (road trailer with four outriggers, a slewing
-turret, a three-section boom, a luffing ram and a winch on the boom).
+the roof steel and two that stand on the slab. `ContainerGantryCrane` (24 m span double-girder gantry on
+runway beams — end trucks under the runway flanges, a trolley with twin rope drums, a four-fall hook block,
+a telescoping spreader that twistlocks a 40 ft container, and a 23 m maintenance walkway with stanchions
+down the outboard girder), `CargoDeckGrabCrane` (a cargo deck grab: a boxed carriage running two underhung
+rails in the ceiling, a four-post telescoping drop under it, two 8.6 m toothed rack arms and a two-finger
+grab head at each end, with the bay number cut into both ends of the carriage), `PillarJibCrane`
+(hexagonal pillar on a bolted slab, a slewing cross-arm with two counterweight pods, a telescoping jib held
+by tie cables off a crown fin, a two-sheave block and a spreader beam), `TelescopicBoomCrane` (road trailer
+on four screw outriggers, a slewing turret carrying a machinery house, a tubular bumper cage and a red
+hazard-striped counter ballast, a three-section boom on twin luffing rams and a winch on the boom).
 
 A crane only reads as forty tonnes of steel if every load path is visible, so each one is drawn as a chain
 that carries weight: runway, end truck, bridge, trolley, rope, block, load. The rest pose is always the
@@ -371,8 +374,40 @@ DETACHED GROUP    the touch graph has more than one connected component
 ```
 
 ```
-python3 Automation/StudioKit/InspectKit.py [--only Name] [--contact 0.0015]
+python3 Automation/StudioKit/InspectKit.py [--only Name] [--contact 0.0015] [--poses 6]
 ```
+
+**A rest-pose audit proves nothing about a machine that moves.** All four cranes scored zero at rest and
+then tore themselves apart halfway through a clip: a telescoping jib sailed clean out of the section that
+holds it, a rope sleeve swallowed the socket hanging under it, a corner flipper swung its heel back through
+the beam it is bolted to, and a bogie wheel ran straight through the stiffener it was about to pass.
+`--poses N` re-runs the whole pair test at N samples of every clip, applying the rig exactly as the
+exporter does, and reports each sample separately. A fault can exist at one interior sample only, so sample
+the inside of the clip, not just its ends. What came out of using it:
+
+- **Size a telescope for FULL draw, not for what shows at rest.** A stage that leaves the mouth of the
+  section around it is a detached group, and two stages that never touch are two islands — put real wear
+  pads at the mouth, sized to the gap.
+- **Nothing that moves may be drawn between two links.** Ropes and hydraulic cylinders are built as
+  telescopes: the fat half on the parent, the thin half on the child, sliding on skins that touch. A
+  cylinder is longer than its stroke — `case ≈ 2 × stroke + gland` has to fit between its own pins — and
+  the clearance at the end of a rope is measured to the top of the **socket**, not to the end of the rope.
+- **A turning fit has to stay a fit at every angle.** At 18 facets the radial gap between a shaft and its
+  bore swings by more than a millimetre as the part rotates; `Turning()` cuts both halves at 32 and holds
+  the fit. Bore every cheek plate to its own pin, or the plate swallows the pin and the contact is lost.
+- **A sliding joint needs somewhere to go.** A leg that rises into a solid soleplate, a foot pad that rises
+  into the bottom of its own case, a bolting flange drawn solid instead of as a ring — each reads perfectly
+  at rest and shears through something at the top of the lift.
+- **A wheel path is a no-build zone.** Diaphragm stiffeners spaced down a runway are exactly the things an
+  end truck's wheels and axles drive through; stop them short of the running flange. The same goes for
+  paint: a hazard band laid along a web is a decal drawn through every stiffener in the bay unless it is
+  put in the gap between two of them.
+- **Applied detail has to bite and be welded.** Chevrons, numerals, gussets and flashes float and island
+  unless they lap their parent — about a millimetre — *and* share its weld group. Too much bite is as bad:
+  sink a painted numeral half its own thickness and the centroid of every side wall ends up inside the
+  plate, which reads as 98 % buried.
+- **A passing audit is not a correct machine.** Zero faults says the steel is connected, not that it is the
+  right steel. Render it and look.
 
 Two bodies that ride the same link are **not** one body to this tool: "one piece" means one caption is the
 prefix of the other, or both name the same `Kit.Weld` group. Everything else that shares space is a fault,

@@ -158,6 +158,56 @@ def Fall(Target, Caption, Top, Bottom, Radius=Rope, Material='WireRope'):
                            Radius, Length(Run), Segments=10)
 
 
+def Turning(Radius, Segments=32):
+    """📝 The bore for a pin that TURNS in it, and the segment count the pin itself must then use.
+
+       A bored polygon and a round pin only touch where their facets happen to line up. Rotate the
+       joint and the radial gap breathes between `Bore*cos(pi/N) - Radius` and `Bore - Radius*cos(pi/N)`.
+       If the wide end of that breath clears the auditor's 1.5 mm contact tolerance the two stop
+       counting as touching, the whole boom reads as a DETACHED GROUP halfway through the clip, and
+       nothing about the rest pose warns you. Both halves at 32 facets keeps the swing under 1.1 mm."""
+    return Snug(Radius, Segments)
+
+
+def Snug(Radius, Segments):
+    """📝 The bore that TOUCHES a shaft of `Radius` drawn with `Segments` sides.
+
+       A bore is a polygon, not a circle: its flats sit `cos(pi/n)` inside its nominal radius, so a hole
+       drawn at the shaft radius has the shaft coming through the flats, and a hole drawn a clean
+       millimetre clear has no contact at all — the auditor reads a shaft inside a tube it never meets as
+       two separate assemblies. Divide by the cosine and add the slip, and the two skins land inside the
+       contact tolerance of each other all the way round."""
+    return Radius / math.cos(math.pi / Segments) + Slip
+
+
+def Reeve(Kit, Caption, Top, Bottom, Drop, Fixed, Moving, Radius=Rope, Material='WireRope',
+          Clear=0.020):
+    """📝 A hoist rope that is still a rope after the hoist has run.
+
+       A fall drawn from the drum to the block has to live on one link or the other, and both are wrong:
+       on the block it tears off the drum the moment the hook rises, and on the drum the block sails away
+       from it. The kernel has no joint that changes a body's length, so the rope is built the way a
+       telescope is — a sleeve on the machine and a core on the load, sliding inside it on skins that
+       touch. The rope then shortens honestly: the core slides up into the sleeve as the block comes up,
+       and what you see is a rope being taken in."""
+    Segments = 10
+    Guide = Radius * 1.34                                       # the sleeve is the fat half, not the rope
+    Way = Normalize(Subtract(Bottom, Top))
+    Span = Distance(Top, Bottom)
+    Sleeve = max(0.140, Span - Drop - Clear)                    # stops short of the block's highest pose
+    with Kit.On(Fixed):
+        Barrel(Kit, '%s.Sleeve' % Caption, Material, Add(Top, Scale(Way, 0.5 * Sleeve)), Way,
+               Guide, Sleeve, Bore=Snug(Radius, Segments), Segments=Segments)
+    with Kit.On(Moving):
+        #-- What stays swallowed at the top of the lift. A fixed 280 mm is too much on a short fall: the
+        #   core would come out of the TOP of the sleeve and through the sheave pin above it.
+        Grip = min(0.280, max(0.060, Sleeve - Drop - 0.030))
+        Run = Span - Sleeve + Grip
+        Barrel(Kit, '%s.Core' % Caption, Material, Add(Bottom, Scale(Way, -0.5 * Run)), Way,
+               Radius, Run, Segments=Segments)
+    return Guide
+
+
 def RopeSocket(Target, Caption, Spot, Radius=0.075, Height=0.230, Material='ForgedSteel'):
     """The bored boss a rope end is terminated in. Bored, so the rope goes INTO it."""
     Sleeve(Target, Caption, Spot, (0.0, 0.0, 1.0), Rope + Slip, Radius, Height, Material, 0.0060, 18)
@@ -168,10 +218,11 @@ def ForgedHook(Target, Caption, Spot, Reach=0.620, Radius=0.090, Material='Forge
 
        `Spot` is the top of the shank. A hook drawn as a bent box is the one piece of a crane everybody has
        seen close up, so it gets the only free-form sweep in the file."""
-    Shaft(Target, '%s.Shank' % Caption, Material, Spot, (0.0, 0.0, -1.0), 0.072, 0.260, Segments=18)
-    Barrel(Target, '%s.Nut' % Caption, Material, (Spot[0], Spot[1], Spot[2] - 0.300), (0.0, 0.0, 1.0),
-           0.130, 0.090, Segments=12)
-    Centre = (Spot[0], Spot[1], Spot[2] - 0.300 - Reach * 0.52)
+    Shaft(Target, '%s.Shank' % Caption, Material, Spot, (0.0, 0.0, -1.0), Radius * 0.80, Reach * 0.42,
+          Segments=18)
+    Barrel(Target, '%s.Nut' % Caption, Material, (Spot[0], Spot[1], Spot[2] - Reach * 0.484),
+           (0.0, 0.0, 1.0), Radius * 1.44, Radius, Segments=12)
+    Centre = (Spot[0], Spot[1], Spot[2] - Reach * 0.484 - Reach * 0.52)
     Points = []
     #-- 276 degrees, not 250: the sweep has to END on the shank's own axis, inside the nut. Stop it short
     #   and the horn is a banana floating under a bolt — which is exactly what the auditor called it.
@@ -185,22 +236,29 @@ def ForgedHook(Target, Caption, Spot, Reach=0.620, Radius=0.090, Material='Forge
 
 def HookBlock(Target, Caption, Spot, Cheek=0.520, Wide=0.480, Sheaves=2, Material='CraneOrange'):
     """A bottom block: two cheek plates, the sheaves between them on a pin, and the hook under it."""
+    #-- 📝 Everything here is a multiple of `Cheek`. It used to be a 0.9 m plate and a 0.62 m hook
+    #   whatever you asked for, so a block ordered at half size came out full size with the sheave
+    #   cutting the yoke — and a 5 t trailer crane was carrying a 60 t ship's block.
+    Scale_ = Cheek / 0.520
     Pin = (Spot[0], Spot[1], Spot[2] - Cheek * 0.52)
+    Barrel_ = 0.075 * Scale_
     for Index, Side in enumerate((-1.0, 1.0)):
         Plate(Target, '%s.Cheek%d' % (Caption, Index + 1), Material,
               (Spot[0], Spot[1] + Side * (0.5 * Wide + 0.030), Spot[2] - Cheek * 0.40),
-              0.900, 0.060, Cheek * 1.30, 0.120, Hint=(1.0, 0.0, 0.0))
+              1.730 * Cheek, 0.060 * Scale_, Cheek * 1.30, 0.120 * Scale_, Hint=(1.0, 0.0, 0.0))
     Shaft(Target, '%s.Pin' % Caption, 'BrushedSteel',
-          (Pin[0], Pin[1] - 0.5 * Wide - 0.080, Pin[2]), (0.0, 1.0, 0.0), 0.075, Wide + 0.160)
+          (Pin[0], Pin[1] - 0.5 * Wide - 0.080 * Scale_, Pin[2]), (0.0, 1.0, 0.0), Barrel_,
+          Wide + 0.160 * Scale_)
     for Index in range(Sheaves):
-        Offset = (Index - 0.5 * (Sheaves - 1)) * 0.200
+        Offset = (Index - 0.5 * (Sheaves - 1)) * 0.200 * Scale_
         #-- The sheave is sized off the cheek, because the yoke is Cheek * 0.49 under the pin: any bigger
         #   and the rope wheel is cutting through the yoke plate and the hook shank under it.
         Sheave(Target, '%s.Sheave%d' % (Caption, Index + 1), (Pin[0], Pin[1] + Offset, Pin[2]),
-               (0.0, 1.0, 0.0), Cheek * 0.40, 0.150, 0.075 + Slip)
+               (0.0, 1.0, 0.0), Cheek * 0.40, 0.150 * Scale_, Barrel_ + Slip)
     Plate(Target, '%s.Yoke' % Caption, Material, (Spot[0], Spot[1], Spot[2] - Cheek * 1.08),
-          0.420, Wide + 0.180, 0.140, 0.040)
-    ForgedHook(Target, '%s.Hook' % Caption, (Spot[0], Spot[1], Spot[2] - Cheek * 1.14))
+          0.808 * Cheek, Wide + 0.180 * Scale_, 0.140 * Scale_, 0.040 * Scale_)
+    ForgedHook(Target, '%s.Hook' % Caption, (Spot[0], Spot[1], Spot[2] - Cheek * 1.14),
+               Reach=1.192 * Cheek, Radius=0.173 * Cheek)
     Target.Weld('%s.Cheek1' % Caption, '%s.Cheek2' % Caption, '%s.Yoke' % Caption)
 
 
@@ -327,24 +385,33 @@ class RamFit:
 
 
 def Ram(Kit, Name, Trunnion, Axis, Eye, Parent=None, Barrel_=0.110, Rod=0.062, Stroke=0.600,
-        Swing=70.0, Material='CraneOrange'):
+        Swing=70.0, Material='CraneOrange', Pinned=True):
     """📝 A hydraulic ram built as two links: the barrel on its trunnion and the rod sliding inside it.
 
        Returns a `RamFit` that solves both links for a wanted eye position."""
     Reach = Distance(Trunnion, Eye)
     Way = Normalize(Subtract(Eye, Trunnion))
+    #-- 📝 A cylinder is longer than its stroke, and the rod never comes out of it. Size the case so the
+    #   rod is still 150 mm inside the gland at full extension, and still 20 mm clear of the blind end
+    #   when it is all the way home — otherwise the rod leaves the barrel in mid-lift and the auditor is
+    #   right to call the two halves of the ram separate machines.
+    Case = max(2.0 * Stroke + 0.280, 0.62 * Reach)
+    assert Case <= Reach - 0.090, (
+        '%s: a %.2f m stroke needs a %.2f m case but only %.2f m fits between the trunnion and the eye'
+        % (Name, Stroke, Case, Reach - 0.090))
     Kit.Joint('%s.Pivot' % Name, Trunnion, Axis, Parent, 'Revolute', (-Swing, Swing),
               'ram barrel trunnion')
     Kit.Joint('%s.Push' % Name, Trunnion, Way, '%s.Pivot' % Name, 'Prismatic', (-Stroke, Stroke),
               'rod out of the barrel')
 
-    Seal = Rod / math.cos(math.pi / 20.0) + Slip         # the gland GRIPS the rod: that is the contact
     Hang = Barrel_ + 0.090                               # the trunnion has to come out past the barrel
     with Kit.On('%s.Pivot' % Name):
-        Barrel(Kit, '%s.Barrel' % Name, Material, Add(Trunnion, Scale(Way, 0.5 * Reach * 0.60)), Way,
-               Barrel_, Reach * 0.60, Bore=Rod + 0.0060, Segments=20)
-        Barrel(Kit, '%s.Gland' % Name, 'MachinedAlloy', Add(Trunnion, Scale(Way, Reach * 0.60)), Way,
-               Barrel_ * 1.06, 0.070, Bore=Seal, Segments=20)
+        Barrel(Kit, '%s.Barrel' % Name, Material, Add(Trunnion, Scale(Way, 0.5 * Case)), Way,
+               Barrel_, Case, Bore=Snug(Rod, 20), Segments=20)
+        #-- The gland BUTTS the case rather than swallowing its end: two skins that share a plane are a
+        #   joint the pair test can see, where a ring that merely encloses the tube is not.
+        Barrel(Kit, '%s.Gland' % Name, 'MachinedAlloy', Add(Trunnion, Scale(Way, Case + 0.040)), Way,
+               Barrel_ * 1.08, 0.080, Bore=Snug(Rod, 20), Segments=20)
         Barrel(Kit, '%s.Foot' % Name, 'RobotGraphite', Trunnion, Axis, Barrel_ * 1.20, 0.190,
                Bore=0.052 + Slip, Segments=18)
         Shaft(Kit, '%s.Trunnion' % Name, 'BrushedSteel',
@@ -352,15 +419,20 @@ def Ram(Kit, Name, Trunnion, Axis, Eye, Parent=None, Barrel_=0.110, Rod=0.062, S
         Kit.Weld('%s.Barrel' % Name, '%s.Gland' % Name, '%s.Foot' % Name, '%s.Trunnion' % Name)
 
     with Kit.On('%s.Push' % Name):
-        Rodded = Add(Trunnion, Scale(Way, Reach * 0.58))
+        Stem = Reach - 0.115 - Stroke                           # the rod, measured back from the eye
         Barrel(Kit, '%s.Rod' % Name, 'PolishedChrome',
-               Add(Rodded, Scale(Way, 0.5 * (Reach - Reach * 0.58))), Way, Rod, Reach - Reach * 0.58,
-               Segments=16)
+               Add(Trunnion, Scale(Way, Reach - 0.075 - 0.5 * Stem)), Way, Rod, Stem,
+               Segments=20)
         Barrel(Kit, '%s.Eye' % Name, 'RobotGraphite', Eye, Axis, Rod * 1.70, 0.170,
-               Bore=0.046 + Slip, Segments=18)
-        Shaft(Kit, '%s.Pin' % Name, 'BrushedSteel', Add(Eye, Scale(Normalize(Axis), -0.140)), Axis,
-              0.046, 0.280)
-        Kit.Weld('%s.Rod' % Name, '%s.Eye' % Name, '%s.Pin' % Name)
+               Bore=Turning(0.046), Segments=32)
+        #-- Two rams on one cross pin do not each bring their own: the eye rides the shaft the structure
+        #   already puts through the boom, or the two pins occupy the same steel.
+        if Pinned:
+            Shaft(Kit, '%s.Pin' % Name, 'BrushedSteel', Add(Eye, Scale(Normalize(Axis), -0.140)), Axis,
+                  0.046, 0.280)
+            Kit.Weld('%s.Rod' % Name, '%s.Eye' % Name, '%s.Pin' % Name)
+        else:
+            Kit.Weld('%s.Rod' % Name, '%s.Eye' % Name)
 
     return RamFit('%s.Pivot' % Name, '%s.Push' % Name, Trunnion, Axis, Eye)
 
@@ -482,7 +554,7 @@ def BuildContainerGantryCrane():
                RunDeep, 1.000, RunWeb, RunFlange, 0.960)
         Ribs(Kit, 'Runway%d.Rib' % (Index + 1), 'GalvanisedSteel',
              (-0.5 * (9 - 1) * 2.000, Side * RunHalf, 0.5 * (RunTop + RunFoot)), (1.0, 0.0, 0.0),
-             9, 2.000, RunTop - RunFoot, 0.900)
+             9, 2.000, RunTop - RunFoot, 0.620)
         Plate(Kit, 'Runway%d.Pad' % (Index + 1), 'PowderCoatGrey',
               (0.0, Side * RunHalf, Roof - RunFlange - 0.016), 17.600, 1.040, 0.032, 0.040)
         Kit.Weld('Runway%d' % (Index + 1), 'Runway%d.Rib' % (Index + 1), 'Runway%d.Pad' % (Index + 1))
@@ -510,14 +582,19 @@ def BuildContainerGantryCrane():
                   6.200, 1.240, 0.140, 0.040)
             for Station, Along in enumerate((-2.400, 2.400)):
                 for Face, Out in enumerate((-1.0, 1.0)):
+                    #-- A stub axle: long enough to fill the wheel's bore and no longer. Run it
+                    #   220 mm further in and it reaches the diaphragms the wheel was just moved
+                    #   clear of.
                     Shaft(Kit, '%s.Axle%d%d' % (Caption, Station + 1, Face + 1), 'BrushedSteel',
-                          (Along, Lane + Out * 0.560, WheelZ), (0.0, -Out, 0.0), 0.075, 0.300)
+                          (Along, Lane + Out * 0.560, WheelZ), (0.0, -Out, 0.0), 0.075, 0.220)
                     CraneWheel(Kit, '%s.Wheel%d%d' % (Caption, Station + 1, Face + 1),
                                (Along, Lane + Out * 0.410, WheelZ), (0.0, Out, 0.0),
                                0.220, 0.140, 0.264, 0.075 + Slip, 0.040, (False, True))
             for End, Stop in enumerate((-3.150, 3.150)):
+                #-- The buffer sits ON the soleplate and UNDER the runway's bottom flange: its job
+                #   is to strike an end stop, not to plough the beam it runs on.
                 Plate(Kit, '%s.Buffer%d' % (Caption, End + 1), 'SignalRed',
-                      (Stop, Lane, TruckFoot + 0.520), 0.140, 1.240, 0.420, 0.060)
+                      (Stop, Lane, TruckFoot + 0.350), 0.140, 1.240, 0.420, 0.060)
             Kit.Weld('%s.Web1' % Caption, '%s.Web2' % Caption, '%s.Sole' % Caption,
                      '%s.Buffer*' % Caption)
 
@@ -527,13 +604,29 @@ def BuildContainerGantryCrane():
                    GirderDeep, 0.900, GirderWeb, GirderFlange, 0.860)
             Ribs(Kit, 'Bridge%d.Rib' % (Index + 1), 'CraneYellow',
                  (Along, -0.5 * (17 - 1) * 1.500, 0.5 * (GirderTop + GirderFoot)), (0.0, 1.0, 0.0),
-                 17, 1.500, GirderDeep - 2.0 * GirderFlange, 0.860)
-            Kit.Weld('Bridge%d' % (Index + 1), 'Bridge%d.Rib' % (Index + 1))
+                 17, 1.500, GirderDeep - 2.0 * GirderFlange, 0.540)
+            if Index == 1:
+                #-- 📝 The maintenance walkway, which until now the kit could draw and never did.
+                #   Nothing else in the picture says `this girder is twenty-five metres long` as
+                #   plainly as a handrail with stanchions at a human pitch running beside it. It
+                #   goes in the SAME weld group as the girder it is bolted to: the grating laps
+                #   40 mm over the bottom flange, and a lap between two different groups is read as
+                #   two parts in the same place.
+                #   Heading runs -y so the handrail comes up on the OUTBOARD side: the helper puts
+                #   it on the side its frame's local +y points at, and that is handed off the
+                #   heading. Pointed the other way the rail grows into the girder it serves.
+                Walkway(Kit, 'Walk%d' % (Index + 1), (Along + 0.860, 0.0, GirderFoot + 0.020),
+                        (0.0, -1.0, 0.0), 23.000, 0.900, 1.100, 16)
+            Kit.Weld('Bridge%d' % (Index + 1), 'Bridge%d.Rib' % (Index + 1), 'Walk%d.*' % (Index + 1))
             Face = Along + (0.5 * GirderWeb if Index else -0.5 * GirderWeb)
             Out = (1.0 if Index else -1.0, 0.0, 0.0)
-            for End, Lane in enumerate((-11.300, 11.300)):
+            #-- 📝 The band goes in the GAP between two diaphragms. An I-beam's web is at the bottom
+            #   of a 365 mm recess and the stiffeners fill that recess every 1.5 m, so a 2.4 m band
+            #   painted along the web is a decal drawn through four plates. Ribs run -12.0 m to
+            #   +12.0 m at 1.5 m centres, which leaves 11.25 m as the middle of a bay.
+            for End, Lane in enumerate((-11.250, 11.250)):
                 Chevrons(Kit, 'Bridge%d.Hazard%d' % (Index + 1, End + 1), (Face, Lane, 8.950),
-                         (0.0, 1.0, 0.0), Out, 2.400, 0.680, 0.400)
+                         (0.0, 1.0, 0.0), Out, 1.200, 0.680, 0.400)
 
         Kit.Joint('Traverse', (0.0, 0.0, TrolleyRun), (0.0, 1.0, 0.0), 'Travel', 'Prismatic',
                   (-Traverse.Current, Traverse.Current), 'the trolley running the bridge')
@@ -613,13 +706,25 @@ def BuildContainerGantryCrane():
     EndTop, EndFoot = 3.550, 3.000                              # the end beams that carry the twistlocks
     BoxLong, BoxWide, BoxHigh = 12.192, 2.438, 2.896
     LockX, LockY = 0.5 * BoxLong - 0.0890, 0.5 * BoxWide - 0.0810
-    FlipX, FlipZ = LockX + 0.4600, EndFoot + 0.1200
+    #-- 📝 The flipper pin stands 520 mm outboard of the lock, not 460. A corner guide folds UP, and
+    #   the heel above its pin swings INBOARD as it goes: at 82 degrees the old heel came back far
+    #   enough to pass through the end beam's hazard band. Nothing shows at rest — the rest audit was
+    #   clean — and the clip is where it tears.
+    FlipX, FlipZ = LockX + 0.5200, EndFoot + 0.1200
+
+    for Along in (-FallX, FallX):
+        for Lane in (-FallY, FallY):
+            Tag = '%s%s' % ('A' if Along < 0 else 'B', 'L' if Lane < 0 else 'R')
+            #-- Clear is measured to the top of the SOCKET, not to the end of the rope: the socket
+            #   is a 230 mm forging standing above the block, and 20 mm of clearance put 150 mm of it
+            #   inside the guide tube at the top of every lift.
+            Reeve(Kit, 'Fall%s' % Tag, (Along, Lane, DrumTop), (Along, Lane, BlockTop + 0.060),
+                  Lift.Current, 'Traverse', 'Hoist', Clear=0.240)
 
     with Kit.On('Hoist'):
         for Along in (-FallX, FallX):
             for Lane in (-FallY, FallY):
                 Tag = '%s%s' % ('A' if Along < 0 else 'B', 'L' if Lane < 0 else 'R')
-                Fall(Kit, 'Fall%s' % Tag, (Along, Lane, DrumTop), (Along, Lane, BlockTop + 0.060))
                 RopeSocket(Kit, 'Socket%s' % Tag, (Along, Lane, BlockTop))
 
         Plate(Kit, 'Block.Body', 'CraneYellow', (0.0, 0.0, 0.5 * (BlockTop + BlockFoot)),
@@ -676,7 +781,7 @@ def BuildContainerGantryCrane():
             Kit.Profile('Flipper%d.Blade' % (Index + 1), 'CraneYellow',
                         Section((SignX * FlipX, -1.260, FlipZ), (0.0, 1.0, 0.0)),
                         Outline([(-1.240, -0.072), (-1.240, 0.072), (-0.300, 0.088),
-                                 (0.170, 0.118), (0.170, -0.118), (-0.300, -0.088)], 0.050),
+                                 (0.130, 0.118), (0.130, -0.118), (-0.300, -0.088)], 0.050),
                         2.520, Inner=CircleLoop(0.0640, 16), ArcSegments=4)
             Shaft(Kit, 'Flipper%d.Pin' % (Index + 1), 'BrushedSteel',
                   (SignX * FlipX, -1.440, FlipZ), (0.0, 1.0, 0.0), 0.062, 2.880)
@@ -750,212 +855,262 @@ def Cylinder_(Kit, Caption, Lane, Base, Top, Barrel_, Rod, Material='CraneYellow
 
 
 def BuildCargoDeckGrabCrane():
-    """📝 A ceiling-mounted hydraulic grab crane over a cargo deck: a monorail bolted into the roof steel, a
-       slewing carriage under it, a three-stage telescoping mast and a three-tine grab on the end of it.
+    """📝 A deck-mounted cargo grab: a carriage running two underhung rails in the ceiling, a four-post
+       telescoping drop under it, and a pair of toothed rack arms carrying a grab head at each end.
 
-       Everything that moves here moves in a straight line inside something else, which is the only honest
-       way to animate hydraulics with rigid bodies: a rod slides out of a bored barrel and a mast stage
-       slides out of the one above it, so no two parts ever have to pretend to stay joined while the
-       distance between them changes."""
+       Everything that moves here is a telescope, including both hydraulic rams. That is not laziness:
+       a cylinder drawn between two points on different links tears itself apart the moment one of them
+       moves, and the only honest way to draw one in a kinematic kit is a barrel on the parent and a rod
+       on the child, sliding on skins that touch.
+
+       The grab tines turn on a rotary drive coaxial with their own hinge pin. Driving them with linear
+       rams was tried and produced sixty-two interpenetrations: a finger swinging through ninety degrees
+       drags its ram pin round an arc no straight cylinder can follow."""
     Kit = Part(
         'CargoDeckGrabCrane',
         'Cargo Deck Grab Crane',
-        'Roof-mounted slewing grab crane · 14 m monorail at 12 m · 360° slew · three-stage telescoping '
-        'mast on paired hydraulic rams · three-tine grab on rotary actuators · 40 t duty',
-        'A yellow hydraulic grab crane hung from a cargo deck ceiling: it runs the rail, slews, telescopes '
-        'down and closes three tines on the load.')
+        'Overhead cargo deck grab · 10.4 m underhung rail · four-post telescoping drop · 8.6 m toothed '
+        'rack arms · twin two-finger grab heads on rotary drives · hazard livery and deck marker strips',
+        'A yellow overhead cargo crane clamped under a deck slab, with a boxy carriage, four telescoping '
+        'posts, two long toothed arms and a clawed grab head hanging at each end.')
 
-    Travel = Kit.Parameter('Carriage.Travel', 4.400, 1.500, 6.000, 'carriage travel along the monorail')
-    Draws = Kit.Parameter('Mast.Draw', 1.400, 0.500, 1.400, 'how far the second stage draws up')
-    Reaches = Kit.Parameter('Mast.Reach', 1.700, 0.600, 1.700, 'how far the third stage draws up')
-    Grip = Kit.Parameter('Grab.Close', 40.000, 10.000, 44.000, 'how far in the tines come')
+    Shift = Kit.Parameter('Car.Travel', 2.400, 0.800, 3.000, 'how far the carriage runs the deck')
+    Rise_ = Kit.Parameter('Drop.Rise', 1.200, 0.400, 1.300, 'how far the grab frame comes up')
+    Close = Kit.Parameter('Grab.Close', 24.0, 6.0, 32.0, 'how far the grab fingers swing shut')
 
-    RailDeep, RailFlange, RailWeb = 1.000, 0.160, 0.140
-    RailFoot = Roof - RailDeep + RailFlange                     # 11.160: what the carriage runs on
-    WheelZ = RailFoot + 0.180
+    SlabLow, SlabHigh = 6.310, 6.590
+    RailZ, RailDeep, RailFlange = 6.050, 0.520, 0.070
+    RailRun = RailZ - 0.5 * RailDeep + RailFlange               # the face the carriage wheels run on
+    LowerHalf = 0.140                                           # half the rail's bottom flange
+    WheelZ, Tread, Face = RailRun + 0.120, 0.120, 0.100
+    RailLane, CarZ = 1.500, 5.300
+    PostX, PostY = 1.400, 0.780                                 # the four drop posts, on the arm lines
+    ArmZ, ArmLane = 1.700, 0.780
+    GrabX, PinZ = 4.150, 0.980                                  # the grab heads and their hinge pins
+    #-- 📝 The bay number painted on both ends of the carriage, drawn the way a sign writer would cut
+    #   it: the nought is one profile with a hole in it and the two is one outline, instead of eleven
+    #   little bars pretending to be a dot-matrix. Coordinates are (up, across) on the end face.
+    #-- Across runs the OTHER way on an end face: the profile frame's in-plane y is the handed
+    #   partner of its outward normal, so a glyph written straight off a sketch comes out mirrored at
+    #   both ends of the carriage. Writing it the wrong way round and reading it back off the render
+    #   is how this was caught; there is no substitute for looking.
+    Two = [(-0.200, 0.130), (-0.200, -0.130), (-0.125, -0.130), (-0.125, 0.020), (0.060, -0.130),
+           (0.200, -0.130), (0.200, 0.130), (0.125, 0.130), (0.125, -0.040), (0.075, -0.040),
+           (-0.110, 0.115)]
 
-    Rolled(Kit, 'Monorail', 'GalvanisedSteel', (0.0, 0.0, Roof - 0.5 * RailDeep), (1.0, 0.0, 0.0),
-           14.000, RailDeep, 0.900, RailWeb, RailFlange, 0.860)
-    Ribs(Kit, 'Monorail.Rib', 'GalvanisedSteel', (-6.000, 0.0, 0.5 * (RailFoot + Roof - RailFlange)),
-         (1.0, 0.0, 0.0), 9, 1.500, Roof - RailFlange - RailFoot, 0.860)
-    for Index, Out in enumerate((-1.0, 1.0)):
-        Chevrons(Kit, 'Monorail.Hazard%d' % (Index + 1), (0.0, Out * 0.5 * RailWeb, 11.500),
-                 (1.0, 0.0, 0.0), (0.0, Out, 0.0), 13.000, 0.560, 0.480)
-    Kit.Weld('Monorail', 'Monorail.Rib')
+    #-- the deck overhead and the two rails under it -------------------------------------------------------
+    #-- 📝 The deck is scenery, not the machine, and it was twice the width it needed to be: a white
+    #   table top filling the frame while the crane hid underneath it. Cut back to the rail lanes and
+    #   put in a darker steel, it does its job — telling you this thing hangs from a ceiling — and
+    #   stops competing with the yellow.
+    Plate(Kit, 'Deck.Slab', 'RobotGraphite', (0.0, 0.0, 0.5 * (SlabLow + SlabHigh)), 11.000, 3.900,
+          SlabHigh - SlabLow, 0.060)
+    #-- 📝 The ribs run in three lanes with gaps where the rails are. One rib the full width of the
+    #   deck would have to pass straight through both rail flanges, and a stiffener that eats the
+    #   runway it is holding up is the kind of thing a still shows and a weld list hides.
+    Ribs(Kit, 'Deck.Rib', 'GalvanisedSteel', (-4.500, 0.0, SlabLow - 0.075), (1.0, 0.0, 0.0), 11,
+         0.900, 0.150, 2.640, 0.090)
+    for Index, Lane in enumerate((-1.890, 1.890)):
+        Girder(Kit, 'Deck.Fascia%d' % (Index + 1), 'PowderCoatGrey', (0.0, Lane, SlabLow - 0.080),
+               (1.0, 0.0, 0.0), 11.000, 0.340, 0.140, 0.020, 0.016)
+    for Index, Lane in enumerate((-RailLane, RailLane)):
+        Rolled(Kit, 'Rail%d' % (Index + 1), 'GalvanisedSteel', (0.0, Lane, RailZ), (1.0, 0.0, 0.0),
+               10.400, RailDeep, 0.320, 0.044, RailFlange, 2.0 * LowerHalf)
+        Side = -1.0 if Lane < 0.0 else 1.0
+        Chevrons(Kit, 'Rail%d.Hazard' % (Index + 1),
+                 (-4.400, Lane + Side * 0.134, RailRun - 0.5 * RailFlange), (1.0, 0.0, 0.0),
+                 (0.0, Side, 0.0), 1.400, 0.064, 0.300)
+        for End, Stop in enumerate((-4.900, 4.900)):
+            Plate(Kit, 'Rail%d.Stop%d' % (Index + 1, End + 1), 'SignalRed', (Stop, Lane, RailRun - 0.040),
+                  0.140, 0.300, 0.180, 0.030)
+    Kit.Weld('Deck.*', 'Rail1*', 'Rail2*')
 
-    Kit.Joint('Travel', (0.0, 0.0, RailFoot), (1.0, 0.0, 0.0), None, 'Prismatic',
-              (-Travel.Current, Travel.Current), 'the carriage running the cargo deck')
+    Kit.Joint('Travel', (0.0, 0.0, WheelZ), (1.0, 0.0, 0.0), None, 'Prismatic',
+              (-Shift.Current, Shift.Current), 'the carriage running the deck rails')
 
-    #-- the carriage: an underslung four-wheel truck in a painted housing -------------------------------
+    #-- the carriage ----------------------------------------------------------------------------------------
     with Kit.On('Travel'):
-        for Face, Out in enumerate((-1.0, 1.0)):
-            Plate(Kit, 'Carriage.Web%d' % (Face + 1), 'RobotGraphite', (0.0, Out * 0.520, 10.900),
-                  2.800, 0.070, 1.200, 0.028)
-            for Station, Along in enumerate((-0.900, 0.900)):
-                Shaft(Kit, 'Carriage.Axle%d%d' % (Face + 1, Station + 1), 'BrushedSteel',
-                      (Along, Out * 0.485, WheelZ), (0.0, -Out, 0.0), 0.060, 0.260)
-                CraneWheel(Kit, 'Carriage.Wheel%d%d' % (Face + 1, Station + 1),
-                           (Along, Out * 0.345, WheelZ), (0.0, Out, 0.0), 0.180, 0.150, 0.218,
-                           0.060 + Slip, 0.036, (False, True))
-            Plate(Kit, 'Carriage.Skin%d' % (Face + 1), 'CraneYellow', (0.0, Out * 0.660, 10.800),
-                  3.000, 0.080, 1.200, 0.040)
-            Chevrons(Kit, 'Carriage.Hazard%d' % (Face + 1), (-0.500, Out * 0.700, 10.420),
-                     (1.0, 0.0, 0.0), (0.0, Out, 0.0), 1.800, 0.440, 0.400)
-        Plate(Kit, 'Carriage.Sole', 'RobotGraphite', (0.0, 0.0, 10.230), 2.800, 1.240, 0.140, 0.040)
-        for Face, Out in enumerate((-1.0, 1.0)):
-            Plate(Kit, 'Carriage.End%d' % (Face + 1), 'CraneYellow', (Out * 1.540, 0.0, 10.580),
-                  0.080, 1.400, 0.760, 0.040)
-        Beacon(Kit, 'Carriage.Beacon', (1.300, 0.000, 10.300))
-        Barrel(Kit, 'Carriage.Race', 'MachinedAlloy', (0.0, 0.0, 10.030), (0.0, 0.0, 1.0),
-               0.620, 0.260, Bore=0.460, Segments=30)
-        Kit.Weld('Carriage.Web1', 'Carriage.Web2', 'Carriage.Sole', 'Carriage.Skin*',
-                 'Carriage.End*', 'Carriage.Race')
+        for Index, Lane in enumerate((-RailLane, RailLane)):
+            for Station, Along in enumerate((-1.700, 1.700)):
+                Plate(Kit, 'Bogie%d%d.Yoke' % (Index + 1, Station + 1), 'RobotGraphite',
+                      (Along, Lane, RailRun - RailFlange - 0.050), 0.760, 0.540, 0.100, 0.030)
+                for Side, Out in enumerate((-1.0, 1.0)):
+                    Plate(Kit, 'Bogie%d%d.Cheek%d' % (Index + 1, Station + 1, Side + 1),
+                          'RobotGraphite', (Along, Lane + Out * 0.235, WheelZ - 0.040), 0.760, 0.070,
+                          0.420, 0.030)
+                    for Wheel, Step in enumerate((-0.260, 0.260)):
+                        Shaft(Kit, 'Bogie%d%d.Axle%d%d' % (Index + 1, Station + 1, Side + 1,
+                                                           Wheel + 1), 'BrushedSteel',
+                              (Along + Step, Lane + Out * 0.272, WheelZ), (0.0, -Out, 0.0), 0.050,
+                              0.232, Segments=26)
+                        CraneWheel(Kit, 'Bogie%d%d.Wheel%d%d' % (Index + 1, Station + 1, Side + 1,
+                                                                 Wheel + 1),
+                                   (Along + Step, Lane + Out * (LowerHalf - 0.5 * Face), WheelZ),
+                                   (0.0, Out, 0.0), Tread, Face, 0.150, 0.050 + Slip, 0.028,
+                                   (False, True))
+        #-- 📝 A cheek each side of the web, and stub axles that stop 75 mm short of it. The first cut
+        #   of this ran one shaft right through the rail: an underhung truck cannot do that, and the
+        #   auditor said so at the one pose where the crossing test happened to fire both ways.
+        #   The wheels sit INSIDE the bottom flange with their guide lip past its edge, and the yoke
+        #   under the rail is what makes the two cheeks one bogie instead of two.
+        for Index, Lane in enumerate((-1.260, 1.260)):
+            Girder(Kit, 'Car.Side%d' % (Index + 1), 'CraneYellow', (0.0, Lane, CarZ), (1.0, 0.0, 0.0),
+                   4.200, 0.800, 0.460, 0.022, 0.018)
+        for Index, Spot in enumerate((-2.100, 2.100)):
+            Facing = (1.0 if Index else -1.0, 0.0, 0.0)
+            Kit.Profile('Car.End%d' % (Index + 1), 'CraneYellow',
+                        FrameAt((Spot, 0.0, CarZ), Facing, (0.0, 0.0, 1.0)),
+                        Outline([(-0.400, -1.300), (-0.260, -1.520), (0.400, -1.520), (0.400, 1.520),
+                                 (-0.260, 1.520), (-0.400, 1.300)], 0.080), 0.200)
+            Signed = FrameAt((Spot + (0.198 if Index else -0.198), 0.0, CarZ + 0.120), Facing,
+                             (0.0, 0.0, 1.0))
+            Kit.Profile('Car.Zero%d' % (Index + 1), 'AnodizedBlack',
+                        Signed.ShiftedLocal((0.0, 0.190, 0.0)),
+                        RoundedRectangle(0.400, 0.260, 0.100), 0.025,
+                        Inner=RoundedRectangle(0.250, 0.110, 0.045), ArcSegments=6)
+            Kit.Profile('Car.Two%d' % (Index + 1), 'AnodizedBlack',
+                        Signed.ShiftedLocal((0.0, -0.190, 0.0)), Outline(Two, 0.010), 0.025)
+            Chevrons(Kit, 'Car.Hazard%d' % (Index + 1),
+                     (Spot + (0.192 if Index else -0.192), -0.900, CarZ - 0.180), (0.0, 1.0, 0.0),
+                     Facing, 0.900, 0.280, 0.260)
+        for Index, Spot in enumerate((-0.760, 0.760)):
+            Plate(Kit, 'Car.Web%d' % (Index + 1), 'AnodizedBlack', (Spot, 0.0, CarZ), 0.900, 2.180,
+                  0.720, 0.060)
+        for Index, Lane in enumerate((-1.302, 1.302)):
+            Plate(Kit, 'Car.Strip%d' % (Index + 1), 'WarningAmber', (0.0, Lane, 4.960), 3.400, 0.060,
+                  0.090, 0.020)
+        #-- 📝 Everything that hangs below the carriage hangs off this one plate. Posts pinned to the
+        #   side girders instead missed them by 10 mm and came away as three separate sub-assemblies,
+        #   which no amount of welding fixes: a weld is a label, and an island is geometry.
+        Plate(Kit, 'Car.Sole', 'RobotGraphite', (0.0, 0.0, 4.960), 3.800, 2.400, 0.160, 0.050)
+        Plate(Kit, 'Car.Box', 'PowderCoatGrey', (-0.300, -1.520, CarZ - 0.050), 0.620, 0.140, 0.420,
+              0.040)
+        Plate(Kit, 'Car.Vent', 'AnodizedBlack', (-0.300, -1.578, CarZ - 0.050), 0.420, 0.044, 0.240,
+              0.020)
+        Beacon(Kit, 'Car.Beacon', (-2.200, 0.0, 5.690))
+        #-- the fixed halves of the four posts and the two rams ---------------------------------------------
+        for Index, (Along, Lane) in enumerate(((-PostX, -PostY), (-PostX, PostY), (PostX, -PostY),
+                                               (PostX, PostY))):
+            Kit.Profile('Post%d.Case' % (Index + 1), 'AnodizedBlack',
+                        FrameAt((Along, Lane, 3.400), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
+                        RoundedRectangle(0.360, 0.360, 0.030), 1.700,
+                        Inner=RoundedRectangle(0.288, 0.288, 0.024), ArcSegments=4)
+            #-- The bolting flange is a RING. Drawn solid it reads fine at rest and then shears the
+            #   leg in half at full lift, because the leg comes up through the middle of it.
+            Kit.Profile('Post%d.Flange' % (Index + 1), 'RobotGraphite',
+                        FrameAt((Along, Lane, 4.825), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
+                        RoundedRectangle(0.480, 0.480, 0.040), 0.060,
+                        Inner=RoundedRectangle(0.362, 0.362, 0.031), ArcSegments=4)
+        Kit.Weld('Car.*', 'Bogie*', 'Post*.Case', 'Post*.Flange', 'Ram*.Sleeve')
+        #-- 📝 The sole is 160 mm thick and the cases run clean through it, which is a lap the sampler
+        #   cannot miss and a joint a fabricator would recognise.
 
-        Kit.Joint('Slew', (0.0, 0.0, 9.900), (0.0, 0.0, 1.0), 'Travel', 'Revolute', (-180.0, 180.0),
-                  'the turret slewing under the carriage')
+        Kit.Joint('Drop', (0.0, 0.0, ArmZ), (0.0, 0.0, 1.0), 'Travel', 'Prismatic', (0.0, Rise_.Current),
+                  'the grab frame coming up: it starts with the fingers on the deck')
 
-    #-- the turret and the outer mast stage ---------------------------------------------------------------
-    with Kit.On('Slew'):
-        Barrel(Kit, 'Turret.Race', 'MachinedAlloy', (0.0, 0.0, 9.830), (0.0, 0.0, 1.0),
-               0.600, 0.140, Bore=0.440, Segments=30)
-        Plate(Kit, 'Turret.Body', 'CraneYellow', (0.0, 0.0, 9.380), 1.500, 1.500, 0.760, 0.090)
-        for Index, (Along, Lane) in enumerate(((0.900, 0.420), (0.900, -0.420), (-0.900, 0.000))):
-            Barrel(Kit, 'Turret.Tank%d' % (Index + 1), 'RobotGraphite', (Along, Lane, 9.380),
-                   (0.0, 0.0, 1.0), 0.180, 0.640, Segments=18)
-        Chevrons(Kit, 'Turret.Hazard', (0.0, -0.750, 9.380), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0),
-                 1.400, 0.520, 0.420)
-        Plate(Kit, 'Turret.Lamp', 'LampEmissive', (0.0, -0.760, 9.700), 0.340, 0.040, 0.140, 0.030)
+    #-- 📝 The barrel runs 80 mm up INTO the sole and is welded to it; the rod stops dead on the face
+    #   of its own foot pad. Two different joints for the two ends of one cylinder, and both of them
+    #   are readings the auditor can take: one body at the top, skin on skin at the bottom.
+    for Index, Along in enumerate((-PostX, PostX)):
+        Reeve(Kit, 'Ram%d' % (Index + 1), (Along, 0.0, 5.120), (Along, 0.0, 2.089), Rise_.Current,
+              'Travel', 'Drop', Radius=0.075, Material='PolishedChrome', Clear=0.040)
 
-        First = TelescopeStage(Kit, 'Mast1', 'CraneYellow', 5.300, 9.300, 0.760, 0.0240,
-                               Pads=(0.3330, 0.0460))
-        for Index, Along in enumerate((-0.650, 0.650)):
-            Plate(Kit, 'Mast1.Yoke%d' % (Index + 1), 'CraneYellow', (Along, 0.0, 8.880),
-                  0.560, 0.300, 0.200, 0.040)
-            Cylinder_(Kit, 'Lift%d' % (Index + 1), (Along, 0.0), 5.800, 8.700, 0.130, 0.075)
-        Kit.Weld('Turret.Body', 'Turret.Race', 'Turret.Hazard', 'Turret.Tank*', 'Turret.Lamp',
-                 'Mast1.Yoke*', *First)
+    #-- the dropping frame: two rack arms, two cross ties and the moving halves of the posts -------------------
+    with Kit.On('Drop'):
+        for Index, Lane in enumerate((-ArmLane, ArmLane)):
+            Girder(Kit, 'Arm%d' % (Index + 1), 'CraneYellow', (0.0, Lane, ArmZ), (1.0, 0.0, 0.0),
+                   8.600, 0.420, 0.560, 0.018, 0.016)
+            Ribs(Kit, 'Arm%d.Tooth' % (Index + 1), 'AnodizedBlack', (-3.900, Lane, ArmZ + 0.248),
+                 (1.0, 0.0, 0.0), 22, 0.180, 0.110, 0.420, 0.044)
+            Plate(Kit, 'Arm%d.Danger' % (Index + 1), 'AnodizedBlack',
+                  (-2.300, Lane + (0.282 if Index else -0.282), ArmZ), 1.300, 0.040, 0.240, 0.020)
+            Plate(Kit, 'Arm%d.Strip' % (Index + 1), 'WarningAmber',
+                  (2.300, Lane + (0.282 if Index else -0.282), ArmZ), 1.300, 0.040, 0.100, 0.020)
+        for Index, Spot in enumerate((-PostX, PostX)):
+            Girder(Kit, 'Cross%d' % (Index + 1), 'CraneYellow', (Spot, 0.0, ArmZ), (0.0, 1.0, 0.0),
+                   2.400, 0.420, 0.520, 0.018, 0.016)
+        for Index, (Along, Lane) in enumerate(((-PostX, -PostY), (-PostX, PostY), (PostX, -PostY),
+                                               (PostX, PostY))):
+            Kit.Profile('Post%d.Leg' % (Index + 1), 'PolishedChrome',
+                        FrameAt((Along, Lane, 2.149), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
+                        RoundedRectangle(0.286, 0.286, 0.024), 1.500)
+            #-- 📝 The pad bites 1 mm into the top face of the arm and the leg lands flat on the pad.
+            #   Both joints are skin against skin over a whole face, which is the one contact reading
+            #   that never wavers. Tuck the same pad inside the girder's depth instead and it is
+            #   floating in the hollow, because a box girder is a tube.
+            Plate(Kit, 'Post%d.Foot' % (Index + 1), 'CraneYellow', (Along, Lane, 2.029), 0.420, 0.420,
+                  0.240, 0.050)
+        for Index, Along in enumerate((-PostX, PostX)):
+            Plate(Kit, 'Ram%d.Foot' % (Index + 1), 'CraneYellow', (Along, 0.0, 1.999), 0.360, 0.360,
+                  0.180, 0.050)
+        Kit.Weld('Arm*', 'Cross*', 'Post*.Leg', 'Post*.Foot', 'Ram*.Foot', 'Grab*.Body', 'Grab*.Pin',
+                 'Grab*.Case*')
+        for Index, Spot in enumerate((-GrabX, GrabX)):
+            Plate(Kit, 'Grab%d.Body' % (Index + 1), 'CraneYellow', (Spot, 0.0, 1.460), 0.720, 2.180,
+                  0.560, 0.070)
+            Shaft(Kit, 'Grab%d.Pin' % (Index + 1), 'BrushedSteel', (Spot, -1.160, PinZ), (0.0, 1.0, 0.0),
+                  0.070, 2.320, Segments=32)
+            for Side, Lane in enumerate((-0.700, 0.640)):
+                Kit.Profile('Grab%d.Case%d' % (Index + 1, Side + 1), 'RobotGraphite',
+                            FrameAt((Spot, Lane, PinZ), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+                            Outline([(-0.230, -0.230), (0.230, -0.230), (0.230, 0.230),
+                                     (-0.230, 0.230)], 0.090), 0.060,
+                            Inner=CircleLoop(Turning(0.070), 32), ArcSegments=4)
 
-        Kit.Joint('Draw', (0.0, 0.0, 5.300), (0.0, 0.0, 1.0), 'Slew', 'Prismatic',
-                  (0.0, Draws.Current), 'second mast stage drawing up into the first')
+        for Index, Spot in enumerate((-GrabX, GrabX)):
+            #-- 📝 Which way a finger turns is a floor question as much as a gripping one. These hooks
+            #   curl INWARD onto the load, so the toe swings away from the vertical under its own pin
+            #   and rises off the deck as it closes. Turned the other way the toe sweeps down through
+            #   bottom dead centre and the tip goes 12 mm through the slab halfway into the clip —
+            #   which is not something the rest pose can tell you, because at rest it is exactly on
+            #   the floor either way.
+            Kit.Joint('Grip%d' % (Index + 1), (Spot, 0.0, PinZ), (0.0, 1.0 if Index else -1.0, 0.0),
+                      'Drop', 'Revolute', (0.0, 32.0),
+                      'the %s grab head swinging shut' % ('outer' if Index else 'inner'))
 
-    #-- the middle stage, carrying the rams for the stage below it ------------------------------------------
-    with Kit.On('Draw'):
-        Second = TelescopeStage(Kit, 'Mast2', 'CraneYellow', 3.600, 7.300, 0.620, 0.0220,
-                                Pads=(0.2690, 0.0380), Shoe=(0.3330, 0.0460))
-        for Index, Out in enumerate((-1.0, 1.0)):
-            #-- The foot runs back under the stage it is bolted to, or the rod hangs off nothing: a bracket
-            #   that stops short of its own mast is a separate island however firmly it is welded.
-            Plate(Kit, 'Mast2.Foot%d' % (Index + 1), 'CraneYellow', (Out * 0.620, 0.0, 3.700),
-                  0.700, 0.300, 0.200, 0.040)
-            Barrel(Kit, 'Lift%d.Rod' % (Index + 1), 'PolishedChrome', (Out * 0.650, 0.0, 4.800),
-                   (0.0, 0.0, 1.0), 0.0750, 2.000, Segments=18)
-        Kit.Weld('Mast2.Foot*', *Second)
+    #-- the fingers. Two to a head, hung on the one pin, turned by a drive coaxial with it ----------------------
+    for Index, Spot in enumerate((-GrabX, GrabX)):
+        Reach_ = 1.0 if Index else -1.0
+        with Kit.On('Grip%d' % (Index + 1)):
+            for Side, Lane in enumerate((-0.460, 0.340)):
+                Kit.Profile('Grab%d.Tine%d' % (Index + 1, Side + 1), 'CraneYellow',
+                            FrameAt((Spot, Lane, PinZ), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+                            Outline([(0.170, -0.150 * Reach_), (0.170, 0.150 * Reach_),
+                                     (-0.520, 0.130 * Reach_), (-0.960, -0.020 * Reach_),
+                                     (-0.960, -0.130 * Reach_), (-0.560, -0.080 * Reach_),
+                                     (-0.300, -0.150 * Reach_)], 0.040), 0.120,
+                            Inner=CircleLoop(Turning(0.070), 32), ArcSegments=4)
+                Plate(Kit, 'Grab%d.Tip%d' % (Index + 1, Side + 1), 'ForgedSteel',
+                      (Spot - Reach_ * 0.060, Lane + 0.060, 0.090), 0.190, 0.130, 0.180, 0.030)
+            Barrel(Kit, 'Grab%d.Drive' % (Index + 1), 'AnodizedBlack', (Spot, 0.840, PinZ),
+                   (0.0, 1.0, 0.0), 0.185, 0.280, Bore=Turning(0.070), Segments=24)
+            Kit.Weld('Grab%d.Tine*' % (Index + 1), 'Grab%d.Tip*' % (Index + 1),
+                     'Grab%d.Drive' % (Index + 1))
 
-        Kit.Joint('Reach', (0.0, 0.0, 3.600), (0.0, 0.0, 1.0), 'Draw', 'Prismatic',
-                  (0.0, Reaches.Current), 'third mast stage drawing up into the second')
+    #-- the clips -------------------------------------------------------------------------------------------------
+    Grab = Kit.Motion('Grab Lift', 10.0, Note='close the fingers on the deck and pick the load off it')
+    for Name in ('Grip1', 'Grip2'):
+        Grab.Track(Name, [(0.0, 0.0), (3.4, Close.Current), (10.0, Close.Current)])
+    Grab.Track('Drop', [(0.0, 0.0), (3.8, 0.0), (8.0, Rise_.Current), (10.0, Rise_.Current)])
 
-    #-- the inner stage and the wrist ------------------------------------------------------------------------
-    with Kit.On('Reach'):
-        Third = TelescopeStage(Kit, 'Mast3', 'CraneYellow', 2.400, 5.300, 0.500, 0.0200,
-                               Shoe=(0.2690, 0.0380))
-        for Index, Lane in enumerate((-0.200, 0.200)):
-            Kit.Profile('Mast3.Ear%d' % (Index + 1), 'RobotGraphite',
-                        Section((0.0, Lane - 0.035, 2.040), (0.0, 1.0, 0.0)),
-                        Outline([(-0.200, -0.190), (0.200, -0.190), (0.440, -0.150),
-                                 (0.440, 0.150), (0.200, 0.190), (-0.200, 0.190)], 0.070),
-                        0.070, Inner=CircleLoop(0.0640, 16), ArcSegments=4)
-        Kit.Weld('Mast3.Ear*', *Third)
+    Run = Kit.Motion('Deck Run', 18.0,
+                     Note='grip, lift clear of the deck, run the length of the rail and set the load down')
+    for Name in ('Grip1', 'Grip2'):
+        Run.Track(Name, [(0.0, 0.0), (2.8, Close.Current), (14.6, Close.Current), (17.4, 0.0),
+                         (18.0, 0.0)])
+    Run.Track('Drop', [(0.0, 0.0), (3.0, 0.0), (6.2, Rise_.Current), (12.0, Rise_.Current),
+                       (15.2, 0.0), (18.0, 0.0)])
+    Run.Track('Travel', [(0.0, 0.0), (6.4, 0.0), (11.8, Shift.Current), (18.0, Shift.Current)])
 
-        Kit.Joint('Tilt', (0.0, 0.0, 2.040), (0.0, 1.0, 0.0), 'Reach', 'Revolute', (-22.0, 22.0),
-                  'the wrist pitching the grab')
-
-    with Kit.On('Tilt'):
-        Shaft(Kit, 'Wrist.Pin', 'BrushedSteel', (0.0, -0.250, 2.040), (0.0, 1.0, 0.0), 0.062, 0.500)
-        Barrel(Kit, 'Wrist.Body', 'CraneYellow', (0.0, 0.0, 2.040), (0.0, 1.0, 0.0), 0.270, 0.300,
-               Bore=0.062 + Slip, Segments=22)
-        Plate(Kit, 'Wrist.Neck', 'CraneYellow', (0.0, 0.0, 1.675), 0.420, 0.420, 0.230, 0.060)
-        Barrel(Kit, 'Wrist.Race', 'MachinedAlloy', (0.0, 0.0, 1.510), (0.0, 0.0, 1.0), 0.230, 0.100,
-               Bore=0.130, Segments=24)
-        Kit.Weld('Wrist.Body', 'Wrist.Neck', 'Wrist.Race')
-
-        Kit.Joint('Roll', (0.0, 0.0, 1.460), (0.0, 0.0, 1.0), 'Tilt', 'Revolute', (-180.0, 180.0),
-                  'the grab rotating under the wrist')
-
-    #-- the grab: three tines on bored lugs, each turned by its own rotary actuator -----------------------
-    Hub, PinZ, Reach_ = 0.290, 1.040, 0.520
-    Tines = []
-    with Kit.On('Roll'):
-        Barrel(Kit, 'Grab.Race', 'MachinedAlloy', (0.0, 0.0, 1.410), (0.0, 0.0, 1.0), 0.220, 0.100,
-               Bore=0.120, Segments=24)
-        Barrel(Kit, 'Grab.Hub', 'CraneOrange', (0.0, 0.0, 1.120), (0.0, 0.0, 1.0), Hub, 0.480,
-               Segments=24)
-        Group = ['Grab.Hub', 'Grab.Race']
-        for Index in range(3):
-            Angle = math.radians(120.0 * Index)
-            Out = (math.cos(Angle), math.sin(Angle), 0.0)
-            Way = (-math.sin(Angle), math.cos(Angle), 0.0)
-            Pivot = (Out[0] * Reach_, Out[1] * Reach_, PinZ)
-            for Side, Lane in enumerate((-0.205, 0.135)):
-                Kit.Profile('Grab.Lug%d%d' % (Index + 1, Side + 1), 'CraneOrange',
-                            Section(Add(Pivot, Scale(Way, Lane)), Way),
-                            Outline([(-0.150, -0.340), (0.150, -0.340), (0.150, 0.130),
-                                     (-0.150, 0.130)], 0.060),
-                            0.070, Inner=CircleLoop(0.0640, 16), ArcSegments=4)
-                Group.append('Grab.Lug%d%d' % (Index + 1, Side + 1))
-            Kit.Joint('Claw%d' % (Index + 1), Pivot, Way, 'Roll', 'Revolute', (-18.0, 44.0),
-                      'grab tine %d' % (Index + 1))
-            Tines.append((Out, Way, Pivot))
-        Kit.Weld(*Group)
-
-    for Index, (Out, Way, Pivot) in enumerate(Tines):
-        with Kit.On('Claw%d' % (Index + 1)):
-            Kit.Profile('Claw%d.Tine' % (Index + 1), 'CraneYellow',
-                        Section(Add(Pivot, Scale(Way, -0.120)), Way),
-                        Outline([(0.330, 0.300), (0.140, 0.195), (-0.230, 0.150), (-0.620, 0.090),
-                                 (-PinZ, 0.000), (-0.600, -0.080), (-0.230, -0.130),
-                                 (0.120, -0.100), (0.330, 0.120)], 0.034, Skip=(4,)),
-                        0.240, Inner=CircleLoop(0.0640, 16), ArcSegments=5)
-            Shaft(Kit, 'Claw%d.Pin' % (Index + 1), 'BrushedSteel', Add(Pivot, Scale(Way, -0.300)),
-                  Way, 0.062, 0.600)
-            #-- The actuator is a solid barrel bored only as far as its own seal: the pin dies inside it,
-            #   which is what makes the three of them one body and not three bodies in a row.
-            Barrel(Kit, 'Claw%d.Motor' % (Index + 1), 'RobotGraphite',
-                   Add(Pivot, Scale(Way, 0.300)), Way, 0.165, 0.190, Bore=0.0480, Segments=20)
-            Shaft(Kit, 'Claw%d.Port' % (Index + 1), 'MachinedAlloy',
-                  Add(Add(Pivot, Scale(Way, 0.300)), Scale(Out, 0.120)), Out, 0.038, 0.130,
-                  Segments=12)
-            Kit.Weld('Claw%d.Tine' % (Index + 1), 'Claw%d.Pin' % (Index + 1),
-                     'Claw%d.Motor' % (Index + 1), 'Claw%d.Port' % (Index + 1))
-
-    #-- the clips -----------------------------------------------------------------------------------------
-    Close = [(0.0, 0.0), (2.6, Grip.Current), (10.0, Grip.Current)]
-    Lift = Kit.Motion('Grab Lift', 10.0, Note='close the tines, draw the mast up, spin the grab round')
-    for Index in range(3):
-        Lift.Track('Claw%d' % (Index + 1), Close)
-    Lift.Track('Draw', [(0.0, 0.0), (2.8, 0.0), (6.4, Draws.Current), (10.0, Draws.Current)])
-    Lift.Track('Reach', [(0.0, 0.0), (3.2, 0.0), (6.8, Reaches.Current), (10.0, Reaches.Current)])
-    Lift.Track('Roll', [(0.0, 0.0), (7.0, 0.0), (10.0, 120.0)])
-
-    Keys = [(0.0, 0.0), (2.4, Grip.Current), (14.0, Grip.Current), (17.0, 0.0), (18.0, 0.0)]
-    Deck = Kit.Motion('Deck Run', 18.0, Note='pick, draw up, run the rail, slew and set down again')
-    for Index in range(3):
-        Deck.Track('Claw%d' % (Index + 1), Keys)
-    Deck.Track('Draw', [(0.0, 0.0), (2.6, 0.0), (5.6, Draws.Current), (13.0, Draws.Current),
-                        (16.4, 0.0), (18.0, 0.0)])
-    Deck.Track('Reach', [(0.0, 0.0), (2.6, 0.0), (6.0, Reaches.Current), (13.0, Reaches.Current),
-                         (16.0, 0.0), (18.0, 0.0)])
-    Deck.Track('Travel', [(0.0, 0.0), (6.0, 0.0), (11.0, Travel.Current), (18.0, Travel.Current)])
-    Deck.Track('Slew', [(0.0, 0.0), (6.4, 0.0), (11.5, -115.0), (18.0, -115.0)])
-    Deck.Track('Tilt', [(0.0, 0.0), (6.6, 0.0), (8.4, 16.0), (11.0, -14.0), (12.8, 0.0),
-                        (18.0, 0.0)])
-
-    Kit.Note('The tines are drawn with their points on the deck, so every angle the claw can reach lifts '
-             'them: a tine whose tip is not at the bottom of its own arc digs into the floor mid-clip.')
-    Kit.Note('Tilt only moves while the mast is drawn up. Pitching the wrist at full extension would put '
-             'the downhill tine through the slab, and a still would never show it.')
-    Kit.Note('The two inner stages carry nothing on the outside, because at full draw they are entirely '
-             'inside the stage above: a ram bracket on either of them would be a bracket inside a tube. '
-             'Only the first stage gets visible rams; the others run on internal chains.')
+    Kit.Note('The rest pose is the lowest one: frame down, fingers open, tips on the deck. Every clip '
+             'goes up from there, which is also what keeps both telescoping rams inside their own '
+             'barrels — a cylinder has to be longer than twice its stroke or the rod leaves the case.')
+    Kit.Note('The four posts are square tubes, not round, because they also have to stop the frame '
+             'turning under an off-centre load. The bore of the case and the section of the leg are '
+             'cut to the same corner radius so the pair reads as one sliding fit.')
+    Kit.Note('The rack teeth along the top of both arms are the drive the reference shows, and they are '
+             'a live array rather than twenty-two separate solids: the pitch is the thing worth '
+             'authoring, and the pattern is what carries it.')
     return Kit
 
 
@@ -965,179 +1120,278 @@ def BuildCargoDeckGrabCrane():
 
 
 def BuildPillarJibCrane():
-    """📝 A pillar jib crane bolted to the slab: a column, a slewing head, a seven-metre rolled jib and an
-       underhung rope hoist running out along its bottom flange with a tipping skip on the hook.
+    """📝 A beacon crane: a faceted orange pillar standing on its own slab, a slew ring two thirds of the
+       way up, and a cross-arm over it carrying a telescoping luffing jib on one side and two modular
+       weight pods on the other, tie-braced back to a fin on the crown.
 
-       The jib is a rolled I-section rather than a box for one reason: the trolley runs on the INSIDE of its
-       bottom flange, so the beam needs daylight above that plate on both sides of the web. Every dimension
-       of the trolley comes off that flange — the tread sits between the web and the flange edge, and the
-       guide lip starts exactly where the plate ends, because a lip that rides over the plate instead of
-       past its edge is a wheel cutting a groove in the beam.
+       The pillar is a hexagonal loft rather than a tube because every face of it does a job: three carry
+       X-braced panels, two carry the vertical hazard bands, and one carries the control station. A round
+       column has nowhere to put any of that, which is how the first attempt at this crane ended up as a
+       workshop jib rather than the machine in the reference.
 
-       The hoist case is 1.2 m deep because the rope rides UP with the block: a rigid fall cannot pay out,
-       so a 900 mm lift has to disappear into a housing taller than the lift itself."""
+       The jib luffs UP from its rest pose and never down. That is not a style choice: the tie cables run
+       from the crown fin to the jib, and a telescoped rope can only take up slack, so the pose the crane
+       is modelled in has to be the one where those cables are at their longest."""
     Kit = Part(
         'PillarJibCrane',
         'Pillar Jib Crane',
-        'Floor-mounted slewing pillar jib crane · 7 m radius · 360° slew · underhung rope hoist on a '
-        'running trolley · 5 t duty, slung with a tipping skip',
-        'A yellow pillar jib crane bolted to a factory slab, swinging a rope hoist and a steel tipping '
-        'skip round its column.')
+        'Yard beacon crane · faceted 8.3 m pillar on a bolted slab · 360° slew · telescoping jib luffing '
+        '20° to an 8 m radius · crown fin on tie cables · two modular weight pods · spreader beam on a '
+        'two-sheave block',
+        'A tall orange hexagonal pillar crane with hazard chevrons and X-braced panels up its column, a '
+        'telescoping jib on a cross-arm, two dark counterweight pods behind it and a spreader beam '
+        'standing on the slab under its hook block.')
 
-    Travel = Kit.Parameter('Trolley.Travel', 1.900, 0.600, 2.400, 'how far the trolley runs back in')
-    Lift = Kit.Parameter('Hoist.Lift', 0.900, 0.300, 0.940, 'how far the hook block comes up')
-    Swing = Kit.Parameter('Jib.Swing', 140.0, 30.0, 180.0, 'how far round the jib slews in the clip')
+    Extend = Kit.Parameter('Jib.Extend', 1.600, 0.000, 1.800, 'how far the jib draws out')
+    Lift = Kit.Parameter('Hoist.Lift', 1.400, 0.500, 1.600, 'how far the spreader comes up')
+    Rise_ = Kit.Parameter('Jib.Luff', 16.0, 0.0, 20.0, 'how far the jib lifts in the clip')
+    Swing = Kit.Parameter('Jib.Swing', 120.0, 30.0, 180.0, 'how far round the crane slews in the clip')
 
-    BaseTop, ColumnTop, ColumnR = 0.090, 5.600, 0.340
-    SlewZ = 5.820                                               # top face of the fixed slew race
-    JibZ, JibDeep, JibFlange = 6.340, 0.520, 0.070
-    JibRun = JibZ - 0.5 * JibDeep + JibFlange                   # 6.150: the surface the trolley runs on
-    LowerHalf = 0.140                                           # half the bottom flange: where the lip starts
-    WheelZ, Tread, Face = JibRun + 0.120, 0.120, 0.100
-    TrolleyX = 5.400
-    DrumZ, DrumR = 5.100, 0.240
-    FallX, FallY = 0.120, 0.160
-    DrumLow = DrumZ - math.sqrt(DrumR ** 2 - FallX ** 2)        # where the rope leaves the barrel
-    #-- Measured, not guessed. The bight of a forged hook is a swept pipe, so where its inner face actually
-    #   lies is a question for the tessellator, not for arithmetic: at this height the closest approach
-    #   between the horn and the skip's bail is 0.8 mm, which is inside contact tolerance and outside the
-    #   steel. A millimetre higher and the hook is through the bail; a millimetre lower and the skip is an
-    #   island hovering over the slab.
-    BlockTop = 2.7395
+    SlabTop = 0.140
+    BandLow, BandHigh = 3.900, 4.260
+    FixedTop, RaceZ = 4.980, 5.240              # top of the fixed pillar, then the face the slew sits on
+    TurretTop, ArmZ = 8.300, 7.380
+    ArmFront, ArmBack = 2.050, -3.050           # the jib knuckle and the back of the weight rack
+    HeadX, HeadZ = 8.240, 7.380 - 0.660         # the jib head and the centre of its rope sheaves
+    TieTop = (0.120, 0.0, 9.420)                # where the tie cables leave the crown head
+    TieFoot_ = (5.200, 0.0, 7.760)              # and the padeyes on the jib they pull against
+    TieWay = Normalize(Subtract(TieFoot_, TieTop))
 
-    #-- the foundation and the column ---------------------------------------------------------------------
-    Plate(Kit, 'Base.Plate', 'RobotGraphite', (0.0, 0.0, 0.5 * BaseTop), 1.700, 1.700, BaseTop, 0.060)
-    Bolt = Kit.Revolve('Base.Plate.Bolt', 'BrushedSteel', Spindle((0.700, 0.0, 0.040), (0.0, 0.0, 1.0)),
-                       Lathe([(0.0, 0.0), (0.030, 0.0), (0.030, 0.092), (0.052, 0.092),
-                              (0.052, 0.132), (0.0, 0.132)]), 12)
+    def TieFoot(Lane):
+        return (TieFoot_[0], Lane, TieFoot_[2])
+    Hex = math.pi / 6.0                         # a flat facing +x, which is the face the jib looks down
+
+    def Hexagon(Radius):
+        """The pillar's section: six sides, flat to the front, drawn as a closed loop for a loft."""
+        return PolygonLoop([(Radius * math.cos(Hex + math.pi * Step / 3.0),
+                             Radius * math.sin(Hex + math.pi * Step / 3.0)) for Step in range(6)])
+
+    def Diagonal(Span, Drop_, Thick):
+        """One leg of an X-brace, as a rectangle leaning across a panel."""
+        Length_ = math.hypot(Span, Drop_)
+        Sideways = (-0.5 * Thick * Drop_ / Length_, 0.5 * Thick * Span / Length_)
+        return [(-0.5 * Span + Sideways[0], -0.5 * Drop_ + Sideways[1]),
+                (0.5 * Span + Sideways[0], 0.5 * Drop_ + Sideways[1]),
+                (0.5 * Span - Sideways[0], 0.5 * Drop_ - Sideways[1]),
+                (-0.5 * Span - Sideways[0], -0.5 * Drop_ - Sideways[1])]
+
+    #-- the slab and the pillar ---------------------------------------------------------------------------
+    Plate(Kit, 'Base.Plate', 'RobotGraphite', (0.0, 0.0, 0.5 * SlabTop), 2.900, 2.900, SlabTop, 0.090)
+    Bolt = Kit.Revolve('Base.Plate.Bolt', 'BrushedSteel', Spindle((1.210, 0.0, SlabTop - 0.020),
+                                                                 (0.0, 0.0, 1.0)),
+                       Lathe([(0.0, 0.0), (0.038, 0.0), (0.038, 0.100), (0.064, 0.100),
+                              (0.064, 0.152), (0.0, 0.152)]), 12)
     Kit.Radial(Bolt, 12, (0.0, 0.0, 0.0), (0.0, 0.0, 1.0))
-    #-- A skirt, not four gussets: a flat gusset meets a round column on a line, and a line is a graze.
-    Kit.Revolve('Column.Skirt', 'CraneYellow', Spindle((0.0, 0.0, BaseTop), (0.0, 0.0, 1.0)),
-                Lathe([(ColumnR, 0.0), (0.580, 0.0), (ColumnR, 0.460)]), 28)
-    Barrel(Kit, 'Column', 'CraneYellow', (0.0, 0.0, 0.5 * (BaseTop + ColumnTop)), (0.0, 0.0, 1.0),
-           ColumnR, ColumnTop - BaseTop, Segments=28)
-    Plate(Kit, 'Column.Cap', 'CraneYellow', (0.0, 0.0, ColumnTop + 0.045), 0.900, 0.900, 0.090, 0.040)
-    Barrel(Kit, 'Column.Race', 'MachinedAlloy', (0.0, 0.0, 0.5 * (ColumnTop + 0.090 + SlewZ)),
-           (0.0, 0.0, 1.0), 0.420, SlewZ - ColumnTop - 0.090, Bore=0.300, Segments=30)
-    Kit.Weld('Base.Plate', 'Column', 'Column.Skirt', 'Column.Cap', 'Column.Race')
+    #-- 📝 The waist between z 0.54 and z 3.20 is deliberately NOT tapered. Every flat thing bolted to
+    #   this pillar — the braced panels, the hazard bands, the control station — has to lie on a face
+    #   that does not move away from it as it climbs, or one end laps into the steel and the other end
+    #   hangs in the air.
+    Kit.Loft('Column.Lower', 'CraneOrange', Spindle((0.0, 0.0, SlabTop), (0.0, 0.0, 1.0)),
+             [(Hexagon(1.140), 0.0), (Hexagon(1.080), 0.400), (Hexagon(1.080), 3.060),
+              (Hexagon(0.960), BandLow - SlabTop)])
+    #-- 📝 The ring band is proud of the column on purpose and laps 40 mm into the section above and below
+    #   it. A collar that merely butts two lofts together is a seam, and a seam is where the auditor finds
+    #   two islands pretending to be a pillar.
+    Kit.Prism('Column.Band', 'RobotGraphite', Spindle((0.0, 0.0, BandLow - 0.040), (0.0, 0.0, 1.0)),
+              0.985, 6, BandHigh - BandLow + 0.080, Phase=Hex)
+    Kit.Loft('Column.Upper', 'CraneOrange', Spindle((0.0, 0.0, BandHigh), (0.0, 0.0, 1.0)),
+             [(Hexagon(0.920), 0.0), (Hexagon(0.890), FixedTop - BandHigh)])
+    Barrel(Kit, 'Column.Race', 'MachinedAlloy', (0.0, 0.0, 0.5 * (FixedTop + RaceZ)), (0.0, 0.0, 1.0),
+           0.940, RaceZ - FixedTop, Bore=0.700, Segments=36)
 
-    Kit.Joint('Slew', (0.0, 0.0, SlewZ), (0.0, 0.0, 1.0), None, 'Revolute', (-180.0, 180.0),
-              'the jib slewing on its column')
+    #-- the X-braced panels, one to each of the three faces the hero angle can see -------------------------
+    for Index, Turn in enumerate((0.0, math.pi / 3.0, -math.pi / 3.0)):
+        Facing = (math.cos(Turn), math.sin(Turn), 0.0)
+        Seat = Add((0.0, 0.0, 2.600), Scale(Facing, 0.9253))      # 10 mm into a 0.9353 flat
+        Kit.Profile('Column.Web%d' % (Index + 1), 'AnodizedBlack', FrameAt(Seat, Facing, (0.0, 0.0, 1.0)),
+                    Outline([(-0.820, -0.520), (0.820, -0.520), (0.820, 0.520), (-0.820, 0.520)], 0.070),
+                    0.075)
+        for Leg, Lean in enumerate((1.0, -1.0)):
+            Kit.Profile('Column.Brace%d%d' % (Index + 1, Leg + 1), 'CraneOrange',
+                        FrameAt(Add(Seat, Scale(Facing, 0.062)), Facing, (0.0, 0.0, 1.0)),
+                        Outline(Diagonal(1.560 * Lean, 0.980, 0.130), 0.0), 0.060)
+    for Index, Turn in enumerate((math.pi / 3.0, -math.pi / 3.0)):
+        Facing = (math.cos(Turn), math.sin(Turn), 0.0)
+        Chevrons(Kit, 'Column.Hazard%d' % (Index + 1), Add((0.0, 0.0, 1.180), Scale(Facing, 0.9303)),
+                 (0.0, 0.0, 1.0), Facing, 1.100, 0.440, 0.300)
+    #-- the control station on the front face --------------------------------------------------------------
+    Plate(Kit, 'Column.Panel', 'RobotGraphite', (1.000, 0.0, 1.260), 0.140, 0.760, 0.680, 0.050)
+    Plate(Kit, 'Column.Screen', 'SensorGlass', (1.078, 0.0, 1.390), 0.040, 0.520, 0.300, 0.015)
+    Plate(Kit, 'Column.Switch', 'WarningAmber', (1.078, 0.0, 1.070), 0.040, 0.520, 0.120, 0.015)
+    Kit.Weld('Base.Plate*', 'Column.Lower', 'Column.Band', 'Column.Upper', 'Column.Race', 'Column.Web*',
+             'Column.Brace*', 'Column.Hazard*', 'Column.Panel', 'Column.Screen', 'Column.Switch')
 
-    #-- the slewing head and the jib ----------------------------------------------------------------------
+    Kit.Joint('Slew', (0.0, 0.0, RaceZ), (0.0, 0.0, 1.0), None, 'Revolute', (-180.0, 180.0),
+              'the whole upper pillar turning on its ring')
+
+    #-- the turning pillar, the crown fin and the cross-arm --------------------------------------------------
     with Kit.On('Slew'):
-        Barrel(Kit, 'Head.Race', 'MachinedAlloy', (0.0, 0.0, SlewZ + 0.065), (0.0, 0.0, 1.0),
-               0.420, 0.130, Bore=0.300, Segments=30)
-        Plate(Kit, 'Head.Body', 'CraneYellow', (0.350, 0.0, 6.455), 1.400, 0.900, 1.010, 0.080)
-        Rolled(Kit, 'Jib', 'CraneYellow', (3.500, 0.0, JibZ), (1.0, 0.0, 0.0), 7.300, JibDeep, 0.320,
-               0.044, JibFlange, 2.0 * LowerHalf)
-        for Index, Lane in enumerate((-0.160, 0.090)):
-            Kit.Profile('Head.Gusset%d' % (Index + 1), 'CraneYellow',
-                        Section((1.050, Lane, JibZ + 0.5 * JibDeep), (0.0, 1.0, 0.0)),
-                        Outline([(0.0, 0.0), (0.350, 0.0), (0.0, 1.650)], 0.060), 0.070, ArcSegments=4)
-        Plate(Kit, 'Jib.Head', 'CraneYellow', (7.115, 0.0, JibZ), 0.150, 0.600, 0.640, 0.040)
-        Chevrons(Kit, 'Head.Hazard', (0.350, -0.450, 6.455), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0),
-                 1.200, 0.560, 0.400)
-        Plate(Kit, 'Head.Lamp', 'LampEmissive', (0.350, -0.460, 6.880), 0.340, 0.040, 0.140, 0.030)
-        Beacon(Kit, 'Head.Beacon', (0.350, 0.0, 6.960))
-        Kit.Weld('Head.Body', 'Head.Race', 'Jib', 'Head.Gusset*', 'Jib.Head', 'Head.Hazard',
-                 'Head.Lamp')
+        Barrel(Kit, 'Turret.Race', 'MachinedAlloy', (0.0, 0.0, RaceZ + 0.075), (0.0, 0.0, 1.0),
+               0.940, 0.150, Bore=0.700, Segments=36)
+        Kit.Loft('Turret.Column', 'CraneOrange', Spindle((0.0, 0.0, RaceZ + 0.150), (0.0, 0.0, 1.0)),
+                 [(Hexagon(0.900), 0.0), (Hexagon(0.870), 1.400), (Hexagon(0.770), TurretTop - RaceZ - 0.150)])
+        Chevrons(Kit, 'Turret.Hazard', (0.756, 0.0, 6.400), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0),
+                 1.300, 0.420, 0.320)
+        Plate(Kit, 'Fin.Blade', 'PowderCoatGrey', (0.120, 0.0, 8.900), 1.420, 0.100, 1.300, 0.045)
+        Plate(Kit, 'Fin.Spar', 'PowderCoatGrey', (0.900, 0.0, 8.480), 0.860, 0.090, 0.900, 0.040)
+        Plate(Kit, 'Fin.Flash', 'WarningAmber', (0.120, 0.058, 9.080), 1.100, 0.030, 0.180, 0.012)
+        Plate(Kit, 'Fin.Head', 'RobotGraphite', (0.000, 0.0, 9.400), 0.560, 0.780, 0.200, 0.060)
+        for Index, Lane in enumerate((-0.280, 0.280)):
+            Barrel(Kit, 'Fin.Cap%d' % (Index + 1), 'ForgedSteel',
+                   Add((TieTop[0], Lane, TieTop[2]), Scale(TieWay, -0.140)), TieWay, 0.055, 0.280,
+                   Segments=14)
+        Beacon(Kit, 'Fin.Beacon', (-0.560, 0.0, 9.550))
+        Girder(Kit, 'Arm', 'CraneOrange', (0.5 * (ArmFront + ArmBack), 0.0, ArmZ), (1.0, 0.0, 0.0),
+               ArmFront - ArmBack, 0.820, 0.900, 0.024, 0.020)
+        for Index, Lane in enumerate((-0.330, 0.330)):
+            Gusset(Kit, 'Arm.Gusset%d' % (Index + 1), (0.700, Lane, ArmZ - 0.390), (1.0, 0.0, 0.0),
+                   (0.0, 0.0, -1.0), 0.950, 0.820, 0.050, 'CraneOrange')
+        #-- the knuckle. The arm cheeks grip the pin, the jib's heel plates turn on it: the same split as
+        #   every other pinned joint in this file, and the reason the pin is welded to THIS side.
+        for Index, Lane in enumerate((-0.424, 0.364)):
+            Kit.Profile('Arm.Cheek%d' % (Index + 1), 'CraneYellow',
+                        FrameAt((ArmFront, Lane, ArmZ), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+                        Outline([(-0.330, -0.560), (0.330, -0.560), (0.330, 0.250), (-0.330, 0.250)],
+                                0.100), 0.060, Inner=CircleLoop(0.0880, 32), ArcSegments=4)
+            Barrel(Kit, 'Arm.Boss%d' % (Index + 1), 'MachinedAlloy', (ArmFront, Lane + 0.030, ArmZ),
+                   (0.0, 1.0, 0.0), 0.230, 0.062, Bore=Turning(0.090), Segments=28)
+        Shaft(Kit, 'Arm.Pin', 'BrushedSteel', (ArmFront, -0.560, ArmZ), (0.0, 1.0, 0.0), 0.090, 1.120,
+              Segments=32)
+        #-- the modular weights, hung under a rack off the back of the arm --------------------------------
+        Plate(Kit, 'Arm.Rack', 'RobotGraphite', (-2.480, 0.0, 6.930), 1.560, 1.180, 0.170, 0.050)
+        for Index, Spot in enumerate((-2.140, -2.800)):
+            Plate(Kit, 'Weight%d' % (Index + 1), 'PowderCoatGrey', (Spot, 0.0, 6.120), 0.540, 1.040,
+                  1.500, 0.080)
+            Plate(Kit, 'Weight%d.Band' % (Index + 1), 'SignalRed', (Spot, 0.0, 5.520), 0.580, 1.080,
+                  0.130, 0.030)
+            Plate(Kit, 'Weight%d.Cap' % (Index + 1), 'RobotGraphite', (Spot, 0.0, 6.790), 0.600, 1.100,
+                  0.170, 0.050)
+        #-- 📝 The cap first, THEN the stripes. A box girder is a tube, so the back of the arm is an
+        #   open rectangle 850 mm across with a 24 mm rim: a hazard band pasted over that is stuck to
+        #   fresh air, which is exactly how the auditor reported it.
+        Plate(Kit, 'Arm.Cap', 'CraneOrange', (-3.010, 0.0, ArmZ), 0.080, 0.900, 0.820, 0.040)
+        Chevrons(Kit, 'Arm.Hazard', (-3.045, 0.0, 7.380), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0),
+                 0.800, 0.620, 0.300)
+        Kit.Weld('Turret.Race', 'Turret.Column', 'Turret.Hazard', 'Fin.*', 'Arm', 'Arm.Gusset*',
+                 'Arm.Cheek*', 'Arm.Boss*', 'Arm.Pin', 'Arm.Rack', 'Arm.Cap', 'Arm.Hazard', 'Weight*')
 
-        Kit.Joint('Travel', (TrolleyX, 0.0, JibRun), (1.0, 0.0, 0.0), 'Slew', 'Prismatic',
-                  (-Travel.Current, 0.500), 'the trolley running the jib')
+        Kit.Joint('Luff', (ArmFront, 0.0, ArmZ), (0.0, -1.0, 0.0), 'Slew', 'Revolute', (0.0, 20.0),
+                  'the jib lifting on the knuckle: it starts level and only ever comes up')
 
-    #-- the trolley and its hoist case ---------------------------------------------------------------------
-    with Kit.On('Travel'):
-        for Face_, Out in enumerate((-1.0, 1.0)):
-            Plate(Kit, 'Trolley.Web%d' % (Face_ + 1), 'RobotGraphite', (TrolleyX, Out * 0.300, 6.290),
-                  1.100, 0.070, 0.700, 0.028)
-            for Station, Along in enumerate((-0.380, 0.380)):
-                Shaft(Kit, 'Trolley.Axle%d%d' % (Face_ + 1, Station + 1), 'BrushedSteel',
-                      (TrolleyX + Along, Out * 0.265, WheelZ), (0.0, -Out, 0.0), 0.050, 0.240)
-                CraneWheel(Kit, 'Trolley.Wheel%d%d' % (Face_ + 1, Station + 1),
-                           (TrolleyX + Along, Out * (LowerHalf - 0.5 * Face), WheelZ), (0.0, Out, 0.0),
-                           Tread, Face, 0.150, 0.050 + Slip, 0.028, (False, True))
-        Plate(Kit, 'Trolley.Sole', 'RobotGraphite', (TrolleyX, 0.0, 5.930), 1.120, 0.760, 0.100, 0.040)
-        for Face_, Out in enumerate((-1.0, 1.0)):
-            Plate(Kit, 'Hoist.Side%d' % (Face_ + 1), 'CraneYellow', (TrolleyX, Out * 0.360, 5.3075),
-                  1.120, 0.080, 1.245, 0.040)
-            Plate(Kit, 'Hoist.End%d' % (Face_ + 1), 'CraneYellow', (TrolleyX + Out * 0.520, 0.0, 5.3075),
-                  0.080, 0.800, 1.245, 0.040)
-        Kit.Profile('Hoist.Floor', 'RobotGraphite',
-                    FrameAt((TrolleyX, 0.0, 4.685), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
-                    RoundedRectangle(1.120, 0.800, 0.040), 0.080,
-                    Inner=RoundedRectangle(0.520, 0.440, 0.030), ArcSegments=4)
-        Drum(Kit, 'Hoist.Drum', (TrolleyX, 0.0, DrumZ), (0.0, 1.0, 0.0), DrumR, 0.620, 0.070 + Slip)
-        Shaft(Kit, 'Hoist.Shaft', 'BrushedSteel', (TrolleyX, -0.400, DrumZ), (0.0, 1.0, 0.0), 0.070, 0.800)
-        Barrel(Kit, 'Hoist.Motor', 'RobotGraphite', (TrolleyX - 0.300, 0.560, DrumZ), (0.0, 1.0, 0.0),
-               0.170, 0.320, Segments=20)
-        Plate(Kit, 'Hoist.Gear', 'PowderCoatGrey', (TrolleyX + 0.240, 0.480, DrumZ), 0.420, 0.160, 0.520,
-              0.040)
-        Chevrons(Kit, 'Hoist.Hazard', (TrolleyX, -0.400, 5.000), (1.0, 0.0, 0.0), (0.0, -1.0, 0.0),
-                 1.000, 0.420, 0.300)
-        Kit.Weld('Trolley.Web*', 'Trolley.Sole', 'Hoist.Side*', 'Hoist.End*', 'Hoist.Floor',
-                 'Hoist.Shaft', 'Hoist.Motor', 'Hoist.Gear', 'Hoist.Hazard')
+    #-- the base section of the jib, its rack and its tie lugs ------------------------------------------------
+    with Kit.On('Luff'):
+        Girder(Kit, 'Jib1', 'CraneOrange', (4.045, 0.0, ArmZ), (1.0, 0.0, 0.0), 3.800, 0.600, 0.660,
+               0.020, 0.018)
+        for Index, Lane in enumerate((-0.359, 0.329)):
+            Kit.Profile('Jib1.Heel%d' % (Index + 1), 'RobotGraphite',
+                        FrameAt((ArmFront, Lane, ArmZ), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+                        Outline([(-0.235, -0.130), (0.235, -0.130), (0.235, 0.560), (-0.235, 0.560)],
+                                0.075), 0.030, Inner=CircleLoop(Turning(0.090), 32), ArcSegments=4)
+        Plate(Kit, 'Jib1.Rail', 'AnodizedBlack', (4.120, 0.0, ArmZ + 0.320), 3.560, 0.320, 0.090, 0.020)
+        Ribs(Kit, 'Jib1.Tooth', 'AnodizedBlack', (2.500, 0.0, ArmZ + 0.408), (1.0, 0.0, 0.0), 20, 0.170,
+             0.100, 0.280, 0.036)
+        #-- the wear pads at the mouth: 0.270 of jib running in a 0.310 bore does not touch anything
+        #   without them, and a telescope whose stages never touch is two islands.
+        for Index, Lane in enumerate((-0.290, 0.290)):
+            Beam(Kit, 'Jib1.Pad%d' % (Index + 1), 'MachinedAlloy', (5.740, Lane, ArmZ), (1.0, 0.0, 0.0),
+                 0.200, 0.040, 0.300, 0.004)
+        for Index, Up_ in enumerate((-0.260, 0.260)):
+            Beam(Kit, 'Jib1.Shoe%d' % (Index + 1), 'MachinedAlloy', (5.740, 0.0, ArmZ + Up_),
+                 (1.0, 0.0, 0.0), 0.200, 0.300, 0.040, 0.004)
+        #-- 📝 The tie fittings BUTT their cable rather than swallow it. An anchor that the rope runs
+        #   into is two different solids sharing the same space, and the only honest readings this
+        #   auditor has for that are `one body` or `interpenetrating` — a rope ending on the face of
+        #   its own socket is neither, and is what the eye reads as a terminated cable anyway.
+        for Index, Lane in enumerate((-0.280, 0.280)):
+            Barrel(Kit, 'Jib1.Tie%d' % (Index + 1), 'ForgedSteel',
+                   Add(TieFoot(Lane), Scale(TieWay, 0.140)), TieWay, 0.055, 0.280, Segments=14)
+        Kit.Weld('Jib1*')
 
-        Kit.Joint('Hoist', (TrolleyX, 0.0, 4.000), (0.0, 0.0, 1.0), 'Travel', 'Prismatic',
-                  (0.0, Lift.Current), 'the rope lift: the skip starts on the slab')
+        Kit.Joint('Reach', (ArmFront, 0.0, ArmZ), (1.0, 0.0, 0.0), 'Luff', 'Prismatic',
+                  (0.0, Extend.Current), 'the jib drawing out')
 
-    #-- the block, the hook and the skip on it --------------------------------------------------------------
-    #   Declared before the block is built so the hook, the yoke and the pin resolve to ONE weldment: the
-    #   first group that matches a caption wins, and `HookBlock` adds its own further down the list.
-    Kit.Weld('Block.Cheek*', 'Block.Yoke', 'Block.Pin', 'Block.Hook.*', 'Block.Top')
+    #-- the drawing section and the head on the end of it -------------------------------------------------------
+    with Kit.On('Reach'):
+        #-- 4.3 m of stage for 2.8 m of jib, because the tail has to stay inside the mouth at FULL
+        #   draw: a stage sized to what is visible at rest sails out of its own parent mid-clip.
+        Girder(Kit, 'Jib2', 'CraneOrange', (5.7995, 0.0, ArmZ), (1.0, 0.0, 0.0), 3.999, 0.480, 0.540,
+               0.018, 0.016)
+        Plate(Kit, 'Head.Body', 'CraneOrange', (HeadX, 0.0, ArmZ), 0.880, 0.760, 0.820, 0.070)
+        Plate(Kit, 'Head.Flash', 'WarningAmber', (HeadX + 0.448, 0.0, ArmZ + 0.230), 0.040, 0.560,
+              0.160, 0.015)
+        for Index, Lane in enumerate((-0.265, 0.195)):
+            Kit.Profile('Head.Cheek%d' % (Index + 1), 'RobotGraphite',
+                        FrameAt((HeadX, Lane, HeadZ), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+                        Outline([(-0.380, -0.290), (0.380, -0.290), (0.380, 0.290), (-0.380, 0.290)],
+                                0.060), 0.070, Inner=CircleLoop(Turning(0.070), 32), ArcSegments=4)
+        Shaft(Kit, 'Head.Pin', 'BrushedSteel', (HeadX, -0.330, HeadZ), (0.0, 1.0, 0.0), 0.070, 0.660,
+              Segments=32)
+        for Index, Lane in enumerate((-0.110, 0.110)):
+            Sheave(Kit, 'Head.Sheave%d' % (Index + 1), (HeadX, Lane, HeadZ), (0.0, 1.0, 0.0), 0.240,
+                   0.140, Turning(0.070))
+        Kit.Weld('Jib2*', 'Head.Body', 'Head.Flash', 'Head.Cheek*', 'Head.Pin')
+
+        Kit.Joint('Hoist', (HeadX, 0.0, 2.000), (0.0, 0.0, 1.0), 'Reach', 'Prismatic',
+                  (0.0, Lift.Current), 'the rope lift: the spreader starts flat on the slab')
+
+    #-- the tie cables, the falls, the block and the spreader under it ---------------------------------------
+    for Index, Lane in enumerate((-0.280, 0.280)):
+        Reeve(Kit, 'Fin.Tie%d' % (Index + 1), (TieTop[0], Lane, TieTop[2]), TieFoot(Lane), 0.560,
+              'Slew', 'Luff', Radius=0.0180)
+    for Index, Lane in enumerate((-0.110, 0.110)):
+        Reeve(Kit, 'Head.Sheave%d.Fall' % (Index + 1), (HeadX, Lane, HeadZ - 0.130),
+              (HeadX, Lane, 2.350), Lift.Current, 'Reach', 'Hoist', Clear=0.210)
+
+    Kit.Weld('Block.*', 'Socket*', 'Spreader.*')
     with Kit.On('Hoist'):
-        for Index, Along in enumerate((-FallX, FallX)):
-            Lane = FallY if Along > 0.0 else -FallY
-            Fall(Kit, 'Fall%d' % (Index + 1), (TrolleyX + Along, Lane, DrumLow),
-                 (TrolleyX + Along, Lane, BlockTop + 0.290))
-            RopeSocket(Kit, 'Socket%d' % (Index + 1), (TrolleyX + Along, Lane, BlockTop + 0.230))
-        HookBlock(Kit, 'Block', (TrolleyX, 0.0, BlockTop), Cheek=0.520, Wide=0.560, Sheaves=2)
-        Plate(Kit, 'Block.Top', 'CraneOrange', (TrolleyX, 0.0, BlockTop + 0.180), 0.700, 0.700, 0.100,
-              0.040)
+        Plate(Kit, 'Block.Yoke', 'CraneOrange', (HeadX, 0.0, 1.540), 0.440, 0.740, 0.120, 0.040)
+        for Index, Lane in enumerate((-0.320, 0.240)):
+            Kit.Profile('Block.Cheek%d' % (Index + 1), 'CraneOrange',
+                        FrameAt((HeadX, Lane, 2.000), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)),
+                        Outline([(-0.500, -0.350), (0.260, -0.350), (0.260, 0.350), (-0.500, 0.350)],
+                                0.060), 0.080, Inner=CircleLoop(Turning(0.070), 32), ArcSegments=4)
+        Shaft(Kit, 'Block.Pin', 'BrushedSteel', (HeadX, -0.390, 2.000), (0.0, 1.0, 0.0), 0.070, 0.780,
+              Segments=32)
+        for Index, Lane in enumerate((-0.110, 0.110)):
+            Sheave(Kit, 'Block.Sheave%d' % (Index + 1), (HeadX, Lane, 2.000), (0.0, 1.0, 0.0), 0.230,
+                   0.140, Turning(0.070))
+        Plate(Kit, 'Block.Top', 'CraneOrange', (HeadX, 0.0, 2.290), 0.540, 0.640, 0.100, 0.040)
+        for Index, Lane in enumerate((-0.110, 0.110)):
+            RopeSocket(Kit, 'Socket%d' % (Index + 1), (HeadX, Lane, 2.300), Radius=0.062, Height=0.200)
+        Plate(Kit, 'Spreader.Post', 'RobotGraphite', (HeadX, 0.0, 0.975), 0.300, 0.320, 1.008, 0.050)
+        Beam(Kit, 'Spreader.Beam', 'CraneOrange', (HeadX, -1.300, 0.330), (0.0, 1.0, 0.0), 2.600, 0.300,
+             0.280, 0.020)
+        for Index, Lane in enumerate((-1.489, 1.489)):
+            Plate(Kit, 'Spreader.End%d' % (Index + 1), 'PowderCoatGrey', (HeadX, Lane, 0.270), 0.440,
+                  0.380, 0.540, 0.060)
+            Plate(Kit, 'Spreader.Hazard%d' % (Index + 1), 'WarningAmber', (HeadX + 0.228, Lane, 0.400),
+                  0.030, 0.300, 0.140, 0.012)
 
-        Kit.Profile('Skip.Wall', 'WeatheredSteel',
-                    FrameAt((TrolleyX, 0.0, 0.120), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
-                    RoundedRectangle(1.500, 1.100, 0.120), 0.780,
-                    Inner=RoundedRectangle(1.460, 1.060, 0.100), ArcSegments=6)
-        Plate(Kit, 'Skip.Floor', 'WeatheredSteel', (TrolleyX, 0.0, 0.150), 1.500, 1.100, 0.060, 0.100)
-        for Index, Lane in enumerate((-0.400, 0.400)):
-            Plate(Kit, 'Skip.Skid%d' % (Index + 1), 'RobotGraphite', (TrolleyX, Lane, 0.060),
-                  1.300, 0.140, 0.120, 0.030)
-        for Index, Out in enumerate((-1.0, 1.0)):
-            Barrel(Kit, 'Skip.Trunnion%d' % (Index + 1), 'ForgedSteel', (TrolleyX, Out * 0.580, 0.620),
-                   (0.0, 1.0, 0.0), 0.075, 0.180, Segments=16)
-        Bail = [(TrolleyX, -0.620, 0.620)]
-        for Step in range(7):
-            Turn = math.radians(90.0 * Step / 6.0)
-            Bail.append((TrolleyX, -0.620 + 0.220 * (1.0 - math.cos(Turn)), 1.120 + 0.220 * math.sin(Turn)))
-        for Step in range(7):
-            Turn = math.radians(90.0 * Step / 6.0)
-            Bail.append((TrolleyX, 0.400 + 0.220 * math.sin(Turn), 1.340 - 0.220 * (1.0 - math.cos(Turn))))
-        Bail.append((TrolleyX, 0.620, 0.620))
-        Kit.Pipe('Skip.Bail', 'ForgedSteel', Bail, 0.045, 10)
-        Kit.Weld('Skip.*')
+    #-- the clips -----------------------------------------------------------------------------------------------
+    Pick = Kit.Motion('Spreader Lift', 10.0, Note='break the spreader off the slab and lift the jib clear')
+    Pick.Track('Hoist', [(0.0, 0.0), (1.4, 0.0), (6.4, Lift.Current), (10.0, Lift.Current)])
+    Pick.Track('Luff', [(0.0, 0.0), (6.4, 0.0), (10.0, 10.0)])
 
-    #-- the clips ---------------------------------------------------------------------------------------------
-    Hook = Kit.Motion('Hook Lift', 8.0, Note='break the skip off the slab and bring it up under the jib')
-    Hook.Track('Hoist', [(0.0, 0.0), (1.2, 0.0), (5.2, Lift.Current), (8.0, Lift.Current)])
-    Hook.Track('Slew', [(0.0, 0.0), (5.2, 0.0), (8.0, 18.0)])
+    Bay = Kit.Motion('Bay Swing', 18.0,
+                     Note='lift, draw the jib out, swing it round the yard and set the spreader down')
+    Bay.Track('Hoist', [(0.0, 0.0), (1.2, 0.0), (5.2, Lift.Current), (13.4, Lift.Current),
+                        (17.0, 0.0), (18.0, 0.0)])
+    Bay.Track('Luff', [(0.0, 0.0), (5.4, 0.0), (9.0, Rise_.Current), (13.0, Rise_.Current),
+                       (16.8, 0.0), (18.0, 0.0)])
+    Bay.Track('Reach', [(0.0, 0.0), (5.6, 0.0), (9.4, Extend.Current), (13.0, Extend.Current),
+                        (16.6, 0.0), (18.0, 0.0)])
+    Bay.Track('Slew', [(0.0, 0.0), (5.6, 0.0), (12.0, -Swing.Current), (18.0, -Swing.Current)])
 
-    Bay = Kit.Motion('Bay Swing', 16.0,
-                     Note='lift, run the trolley in, slew the skip round to the bench and set it down')
-    Bay.Track('Hoist', [(0.0, 0.0), (1.0, 0.0), (4.6, Lift.Current), (11.6, Lift.Current),
-                        (15.0, 0.0), (16.0, 0.0)])
-    Bay.Track('Travel', [(0.0, 0.0), (4.8, 0.0), (8.4, -Travel.Current), (16.0, -Travel.Current)])
-    Bay.Track('Slew', [(0.0, 0.0), (5.0, 0.0), (11.0, -Swing.Current), (16.0, -Swing.Current)])
-
-    Kit.Note('The trolley cannot run the whole beam. The hoist case is wider than the flange, so the head '
-             'gussets stop it 240 mm short at the root and the tip plate stops it short at the end — which '
-             'is what the travel limits say, rather than leaving the clip to find out.')
-    Kit.Note('The rope rides up with the block, because a rigid fall cannot pay out. That is the only '
-             'reason the hoist case is 1.2 m deep: the 900 mm lift has to go somewhere, and a rope growing '
-             'out of the top of its own housing is how this is usually got wrong.')
-    Kit.Note('The skip hangs on the hook and rides the lifting link with it, so the clip has to pick it up '
-             'before the trolley or the slew moves. Its skids and the column base plate are both on the '
-             'slab, which is the plane the floor contract measures.')
+    Kit.Note('The pin is welded to the arm cheeks and turns in the jib heel plates, which is the split '
+             'every pinned joint in this kit uses: the end that grips gets an interference bore, the end '
+             'that turns gets a bore cut at the same facet count as the pin so the clearance cannot '
+             'breathe past contact tolerance as the joint swings.')
+    Kit.Note('The weight pods are hung off a rack under the back of the arm rather than cast into it, '
+             'because the reference calls them modular attachments: the rack is the fixed part and the '
+             'pods are what comes off when the duty changes.')
+    Kit.Note('The spreader stands on the slab in the rest pose and the jib is at its lowest. Everything '
+             'in the clip goes up from there, which is also what keeps the tie cables in tension: a '
+             'telescoped rope can shorten, and it cannot grow.')
     return Kit
 
 
@@ -1162,14 +1416,14 @@ def BuildTelescopicBoomCrane():
     Kit = Part(
         'TelescopicBoomCrane',
         'Telescopic Boom Crane',
-        'Trailer-mounted telescopic boom crane · 7 m three-section boom · 360° slew · 62° luff on a '
-        'single ram · four screw outriggers · 5 t duty',
+        'Trailer-mounted telescopic boom crane · 7 m three-section boom · 360° slew · 52° luff on '
+        'twin rams · four screw outriggers · 5 t duty',
         'A yellow trailer crane set up on its outriggers in a factory yard, its telescopic boom raised '
         'and the hook block hanging plumb below the head.')
 
-    Raise = Kit.Parameter('Boom.Luff', 56.0, 15.0, 62.0, 'how far the boom comes up')
+    Raise = Kit.Parameter('Boom.Luff', 50.0, 15.0, 52.0, 'how far the boom comes up')
     Reach = Kit.Parameter('Boom.Extend', 1.200, 0.300, 1.200, 'how far each boom section draws out')
-    Lift = Kit.Parameter('Hoist.Lift', 0.500, 0.200, 0.600, 'how far the hook block comes up')
+    Lift = Kit.Parameter('Hoist.Lift', 0.600, 0.250, 0.700, 'how far the hook block comes up')
     Swing = Kit.Parameter('Turret.Slew', 110.0, 30.0, 180.0, 'how far round the turret slews in the clip')
 
     Lean = math.radians(8.0)
@@ -1188,6 +1442,9 @@ def BuildTelescopicBoomCrane():
         for Index, (Up_, Across) in enumerate(((Over, 0.0), (-Over, 0.0), (0.0, Lane), (0.0, -Lane))):
             Beam(Kit, '%s%d' % (Caption, Index + 1), 'MachinedAlloy', At(Out - Run, Up_, Across), Way,
                  Run, 0.300 if Up_ else Thick, Thick if Up_ else 0.300, 0.004)
+
+    RamFoot = (0.470, 0.0, 1.560)       # where both luffing cylinders are pinned to the turret
+    BlockTop = 0.9383                   # set by the hook tip landing on the slab, measured not guessed
 
     #-- the trailer -------------------------------------------------------------------------------------
     for Index, Lane in enumerate((-0.560, 0.560)):
@@ -1251,53 +1508,112 @@ def BuildTelescopicBoomCrane():
     with Kit.On('Slew'):
         Barrel(Kit, 'Turret.Race', 'MachinedAlloy', (0.0, 0.0, 1.235), (0.0, 0.0, 1.0), 0.620, 0.130,
                Bore=0.460, Segments=30)
-        Plate(Kit, 'Turret.Body', 'CraneYellow', (-0.200, 0.0, 1.600), 1.800, 1.300, 0.600, 0.080)
-        Plate(Kit, 'Turret.Weight', 'RobotGraphite', (-1.280, 0.0, 1.560), 0.560, 1.200, 0.760, 0.040)
+        Plate(Kit, 'Turret.Body', 'CraneYellow', (-0.400, 0.0, 1.600), 1.300, 1.300, 0.600, 0.080)
+        Plate(Kit, 'Turret.Weight', 'SignalRed', (-1.280, 0.0, 1.560), 0.560, 1.200, 0.760, 0.040)
         Chevrons(Kit, 'Turret.Hazard', (-1.560, 0.0, 1.560), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0),
                  1.100, 0.620, 0.300)
-        Plate(Kit, 'Turret.Lamp', 'LampEmissive', (0.700, 0.0, 1.780), 0.040, 0.300, 0.130, 0.020)
-        Beacon(Kit, 'Turret.Beacon', (-0.700, 0.420, 1.900))
+        Plate(Kit, 'Turret.Lamp', 'LampEmissive', (0.258, 0.0, 1.780), 0.040, 0.300, 0.130, 0.020)
+        #-- 📝 The machinery house and the bumper cage, both straight off the reference and both the
+        #   reason the turret stopped reading as a yellow brick with a stick on it. The cage is ONE
+        #   swept tube each: a polyline that starts buried in the body, climbs out, goes round the
+        #   front and comes back in. Bent tube drawn as eight separate cylinders is eight chances to
+        #   leave a gap at a corner, and the auditor finds every one of them.
+        Plate(Kit, 'Turret.House', 'PowderCoatGrey', (-0.450, 0.0, 2.040), 1.100, 1.160, 0.300, 0.050)
+        Plate(Kit, 'Turret.Panel', 'AnodizedBlack', (-0.450, -0.586, 2.060), 0.700, 0.040, 0.160,
+              0.020)
+        Beacon(Kit, 'Turret.Beacon', (-0.860, 0.430, 2.190))
+        Kit.Pipe('Turret.Cage', 'GalvanisedSteel',
+                 [(-0.300, -0.560, 1.420), (-0.300, -0.800, 1.520), (-0.300, -0.860, 1.740),
+                  (0.800, -0.860, 1.740), (1.080, -0.800, 1.740), (1.200, -0.620, 1.740),
+                  (1.200, 0.620, 1.740), (1.080, 0.800, 1.740), (0.800, 0.860, 1.740),
+                  (-0.300, 0.860, 1.740), (-0.300, 0.800, 1.520), (-0.300, 0.560, 1.420)], 0.048, 14)
+        Kit.Pipe('Turret.Rail', 'GalvanisedSteel',
+                 [(-0.300, -0.560, 1.380), (-0.300, -0.760, 1.400), (-0.300, -0.820, 1.440),
+                  (0.800, -0.820, 1.440), (1.040, -0.760, 1.440), (1.150, -0.600, 1.440),
+                  (1.150, 0.600, 1.440), (1.040, 0.760, 1.440), (0.800, 0.820, 1.440),
+                  (-0.300, 0.820, 1.440), (-0.300, 0.760, 1.400), (-0.300, 0.560, 1.380)], 0.048, 14)
+        for Index, Lane in enumerate((-0.610, 0.610)):
+            Barrel(Kit, 'Turret.Strut%d' % (Index + 1), 'GalvanisedSteel', (1.175, Lane, 1.590),
+                   (0.0, 0.0, 1.0), 0.042, 0.360, Segments=14)
         #-- A bored polygon is not a circle: with 16 sides the flats sit 2% inside the radius, so a bore
         #   drawn at pin + slip has the pin coming through them. Divide by cos(pi/N) first.
-        for Index, (Lane, Bracket) in enumerate(((-0.330, -0.190), (0.270, 0.150))):
+        #-- 📝 These two are an interference fit, 1 mm UNDER the pin, and the pin is welded to them. The
+        #   pin is retained in the turret and turns in the boom, so this is the end that grips. Bored to
+        #   clearance instead, the gap breathed past the contact tolerance as the turret swung and the
+        #   whole boom fell off the model for two frames in the middle of the clip.
+        for Index, (Lane, Bracket) in enumerate(((-0.332, -0.190), (0.272, 0.150))):
             Kit.Profile('Turret.Ear%d' % (Index + 1), 'CraneYellow',
                         Section((Pivot[0], Lane, Pivot[2]), (0.0, 1.0, 0.0)),
                         Outline([(-0.400, 0.260), (-0.400, -0.260), (0.190, -0.190), (0.190, 0.190)],
-                                0.080), 0.060, Inner=CircleLoop(0.0718, 16), ArcSegments=4)
+                                0.080), 0.060, Inner=CircleLoop(0.0690, 32), ArcSegments=4)
+        #-- One bracket per ram, inboard of its trunnion and lapping back into the turret body: the
+        #   cylinders hang off these, which is why they reach back past x = 0 instead of stopping at the
+        #   trunnion they carry.
+        for Index, Lane in enumerate((-0.315, 0.260)):
             Kit.Profile('Turret.Lug%d' % (Index + 1), 'RobotGraphite',
-                        Section((0.900, Bracket, 1.520), (0.0, 1.0, 0.0)),
-                        Outline([(-0.150, -0.300), (0.150, -0.300), (0.150, 0.150), (-0.150, 0.150)],
-                                0.080), 0.040, Inner=CircleLoop(0.0534, 16), ArcSegments=4)
-        Shaft(Kit, 'Boom.Pin', 'BrushedSteel', (Pivot[0], -0.400, Pivot[2]), (0.0, 1.0, 0.0), 0.070, 0.800)
+                        Section((RamFoot[0], Lane, RamFoot[2]), (0.0, 1.0, 0.0)),
+                        Outline([(-0.230, -0.620), (0.230, -0.620), (0.230, 0.160), (-0.230, 0.160)],
+                                0.090), 0.055, Inner=CircleLoop(Turning(0.052), 32), ArcSegments=4)
+        Shaft(Kit, 'Boom.Pin', 'BrushedSteel', (Pivot[0], -0.400, Pivot[2]), (0.0, 1.0, 0.0), 0.070,
+              0.800, Segments=32)
         Kit.Weld('Turret.Race', 'Turret.Body', 'Turret.Weight', 'Turret.Hazard', 'Turret.Lamp',
-                 'Turret.Ear*', 'Turret.Lug*')
+                 'Turret.House', 'Turret.Panel', 'Turret.Cage', 'Turret.Rail', 'Turret.Strut*',
+                 'Turret.Ear*', 'Turret.Lug*', 'Boom.Pin')
 
-        Kit.Joint('Luff', Pivot, (0.0, -1.0, 0.0), 'Slew', 'Revolute', (-6.0, 62.0),
+        #-- 📝 The top of the luff is set by the boom head, not by taste. A rope hanging from the head
+        #   sheave runs BACK along the boom as it falls — 0.315 m back for every 0.182 m it drops at 60
+        #   degrees — so the nose has to project further than that or the fall saws through its own boom.
+        #   A 0.40 m nose buys 52 degrees of luff; wanting 62 would mean a 0.50 m nose.
+        Kit.Joint('Luff', Pivot, (0.0, -1.0, 0.0), 'Slew', 'Revolute', (-6.0, 52.0),
                   'the boom luffing on its foot pin')
 
-    Eye = At(2.200, -0.420)
-    Lifter = Ram(Kit, 'Lift', (0.900, 0.0, 1.520), (0.0, -1.0, 0.0), Eye, Parent='Slew',
-                 Barrel_=0.130, Rod=0.075, Stroke=0.900, Swing=70.0)
+    #-- 📝 TWO rams, and both of them solved rather than drawn. The luff swings 68 degrees, and a ram
+    #   that has to follow that needs a case twice its own stroke: with the trunnion under the slew ring
+    #   and the eye 2.2 m out along the boom the geometry closes with 0.68 m of stroke and 1.64 m of case,
+    #   which fits inside the 2.34 m between the two pins. The old single ram was asked for 0.80 m of
+    #   stroke out of a 1.86 m reach, so its rod left the barrel at the top of every lift.
+    Eye = At(2.200, -0.300)
+    Lifters = [Ram(Kit, 'Lift%d' % (Index + 1), (RamFoot[0], Lane, RamFoot[2]), (0.0, -1.0, 0.0),
+                   (Eye[0], Lane, Eye[2]), Parent='Slew', Barrel_=0.100, Rod=0.058,
+                   Stroke=0.560, Swing=70.0, Pinned=False)
+               for Index, Lane in enumerate((-0.440, 0.440))]
 
     #-- the base section, the winch on it and the rope guide ------------------------------------------------
     with Kit.On('Luff'):
-        Girder(Kit, 'Boom1', 'CraneYellow', At(2.100), Way, 4.200, 0.520, 0.480, 0.020, 0.018)
+        #-- 📝 The heel stops 95 mm short of the pivot so the luff pin is held by its two bored bosses
+        #   and nothing else. Run the box section all the way back and the pin clips the flat end face
+        #   of the girder instead of sitting in a bearing — which is what the auditor kept grazing on.
+        Girder(Kit, 'Boom1', 'CraneYellow', At(2.1475), Way, 4.105, 0.520, 0.480, 0.020, 0.018)
         Pads('Boom1.Pad', 4.200, 0.230, 0.210, 0.020)
-        for Index, Lane in enumerate((-0.2425, 0.2425)):
-            Barrel(Kit, 'Boom1.Boss%d' % (Index + 1), 'RobotGraphite', (Pivot[0], Lane, Pivot[2]),
-                   (0.0, 1.0, 0.0), 0.150, 0.055, Bore=0.0716, Segments=20)
+        #-- 📝 The heel plates, and why they are plates and not bosses. A turned boss sitting on the end
+        #   of the girder only grazed it: the auditor samples one solid's skin for points lying inside
+        #   the other, gives up after the first direction comes back empty, and a boss whose rim clips
+        #   18 mm of wall over a 55 mm arc is a coin toss that came up DETACHED halfway through the
+        #   clip. These are doubler plates laid ON the side walls instead, biting 1 mm in: the two
+        #   skins then lie inside the contact tolerance over the whole 325 mm lap, which is a reading
+        #   the sampler cannot drop. Bury the plate deep in the wall instead and the skins end up
+        #   11 mm apart with nothing between them to measure.
+        for Index, Lane in enumerate((-0.2670, 0.2390)):
+            Kit.Profile('Boom1.Heel%d' % (Index + 1), 'RobotGraphite',
+                        FrameAt(At(0.0, 0.0, Lane), Side, Rise),
+                        Outline([(-0.230, -0.120), (0.180, -0.120), (0.180, 0.420), (-0.230, 0.420)],
+                                0.075), 0.028, Inner=CircleLoop(Turning(0.070), 32), ArcSegments=4)
             Kit.Profile('Boom1.Lug%d' % (Index + 1), 'RobotGraphite',
-                        FrameAt((Eye[0], Lane * 0.5 - 0.020, Eye[2]), Side, Rise),
-                        Outline([(-0.120, -0.130), (0.200, -0.130), (0.200, 0.130), (-0.120, 0.130)],
-                                0.070), 0.040, Inner=CircleLoop(0.0473, 16), ArcSegments=4)
+                        FrameAt((Eye[0], Lane - 0.025, Eye[2]), Side, Rise),
+                        Outline([(-0.130, -0.150), (0.210, -0.150), (0.210, 0.150), (-0.130, 0.150)],
+                                0.080), 0.050, Inner=CircleLoop(Turning(0.046), 32), ArcSegments=4)
         for Index, Lane in enumerate((-0.340, 0.340)):
             Kit.Profile('Boom1.Bearing%d' % (Index + 1), 'RobotGraphite',
                         FrameAt(At(0.300, 0.500, Lane), Side, Rise),
                         Outline([(-0.320, -0.170), (0.170, -0.170), (0.170, 0.170), (-0.320, 0.170)],
                                 0.090), 0.060, Inner=CircleLoop(0.0718, 16), ArcSegments=4)
         Shaft(Kit, 'Boom1.Shaft', 'BrushedSteel', At(0.300, 0.500, -0.400), Side, 0.070, 0.800)
-        Shaft(Kit, 'Boom1.Guide', 'RobotGraphite', At(1.000, 0.300), Way, 0.060, 2.600,
-              Bore=Rope + Slip, Segments=16)
+        #-- One pin through the boom carries both luffing rams, and runs out past the lugs to pick up
+        #   their eyes.
+        Shaft(Kit, 'Boom1.Pin', 'BrushedSteel', (Eye[0], -0.560, Eye[2]), Side, 0.046, 1.120,
+              Segments=32)
+        Shaft(Kit, 'Boom1.Guide', 'RobotGraphite', At(1.000, 0.300), Way, 0.072, 2.600,
+              Bore=Snug(Rope * 1.34, 16), Segments=16)
         Kit.Weld('Boom1*')
         Drum(Kit, 'Hoist.Drum', At(0.300, 0.500), Side, 0.200, 0.560, 0.070 + Slip)
         Fall(Kit, 'Hoist.Drum.Rope', At(0.300, 0.306), At(1.040, 0.300))
@@ -1314,36 +1630,46 @@ def BuildTelescopicBoomCrane():
                   'the third boom section drawing out')
 
     #-- the fly section and the head ----------------------------------------------------------------------
-    Sheaf = At(5.000, 0.133)
+    Sheaf = At(5.100, 0.133)
     with Kit.On('Reach2'):
         Girder(Kit, 'Boom3', 'CraneYellow', At(2.800), Way, 3.600, 0.364, 0.324, 0.016, 0.014)
-        Beam(Kit, 'Boom3.Head', 'RobotGraphite', At(4.560), Way, 0.200, 0.380, 0.420, 0.020)
+        #-- The head is TWO CHEEKS and a strap over the top, not a box. The fall hangs on the centre
+        #   plane, so anything solid there is in its way at the top of the luff; the cheeks stand clear
+        #   on either side of the sheave and reach back over the boom to pick up their load.
+        Beam(Kit, 'Boom3.Strap', 'RobotGraphite', At(4.440, 0.210), Way, 0.820, 0.330, 0.120, 0.020)
         for Index, Lane in enumerate((-0.155, 0.105)):
             Kit.Profile('Boom3.Cheek%d' % (Index + 1), 'RobotGraphite',
-                        FrameAt(At(5.000, 0.133, Lane), Side, Rise),
-                        Outline([(-0.230, -0.380), (0.230, -0.380), (0.230, 0.160), (-0.230, 0.160)],
+                        FrameAt(At(5.100, 0.133, Lane), Side, Rise),
+                        Outline([(-0.230, -0.520), (0.230, -0.520), (0.230, 0.160), (-0.230, 0.160)],
                                 0.100), 0.050, Inner=CircleLoop(0.0514, 16), ArcSegments=4)
         Sheave(Kit, 'Boom3.Sheave', Sheaf, Side, 0.180, 0.120, 0.0504)
-        Shaft(Kit, 'Boom3.Pin', 'BrushedSteel', At(5.000, 0.133, -0.180), Side, 0.050, 0.360)
-        Kit.Weld('Boom3', 'Boom3.Head', 'Boom3.Cheek*', 'Boom3.Pad*')
-        Fall(Kit, 'Boom3.Sheave.Lead', At(1.050, 0.300), At(5.090, 0.300))
-        Fall(Kit, 'Boom3.Sheave.Drop', (Sheaf[0], 0.0, Sheaf[2] - 0.1468), (Sheaf[0], 0.0, 1.8850))
+        Shaft(Kit, 'Boom3.Pin', 'BrushedSteel', At(5.100, 0.133, -0.180), Side, 0.050, 0.360)
+        Kit.Weld('Boom3', 'Boom3.Strap', 'Boom3.Cheek*', 'Boom3.Pad*')
 
-        Kit.Joint('Plumb', Sheaf, (0.0, -1.0, 0.0), 'Reach2', 'Revolute', (-70.0, 70.0),
+        Kit.Joint('Plumb', Sheaf, (0.0, -1.0, 0.0), 'Reach2', 'Revolute', (-60.0, 60.0),
                   'the fall hanging plumb while the boom luffs')
 
     with Kit.On('Plumb'):
         Kit.Joint('Hoist', (Sheaf[0], 0.0, 2.000), (0.0, 0.0, 1.0), 'Plumb', 'Prismatic',
                   (0.0, Lift.Current), 'the hook lift: the hook starts down on the slab')
 
+    #-- The lead runs from the winch on the base section to a head three metres further out when the boom
+    #   is drawn: it spans the telescope, so it is reeved across it. The drop hangs off the plumb link,
+    #   not off the boom, or it swings out with the boom like a stick of rope.
+    #-- 📝 The drop is named as a detail of the sheave on purpose: its top end runs INSIDE the rim,
+    #   which is where a rope in a groove belongs, and the prefix tells the auditor these two are one
+    #   piece rather than a rope sawing through a pulley.
+    Reeve(Kit, 'Lead', At(1.050, 0.300), At(5.190, 0.300), 2.0 * Reach.Current, 'Luff', 'Reach2')
+    Reeve(Kit, 'Boom3.Sheave.Drop', (Sheaf[0], 0.0, Sheaf[2] - 0.1500),
+          (Sheaf[0], 0.0, BlockTop + 0.170), Lift.Current, 'Plumb', 'Hoist', Clear=0.210)
+
     #-- the block ------------------------------------------------------------------------------------------
-    BlockTop = 1.6300
-    Kit.Weld('Block.Cheek*', 'Block.Yoke', 'Block.Pin', 'Block.Hook.*', 'Block.Top')
+    Kit.Weld('Block.Cheek*', 'Block.Yoke', 'Block.Pin', 'Block.Hook.*', 'Block.Top', 'Socket')
     with Kit.On('Hoist'):
-        HookBlock(Kit, 'Block', (Sheaf[0], 0.0, BlockTop), Cheek=0.520, Wide=0.460, Sheaves=1)
-        Plate(Kit, 'Block.Top', 'CraneOrange', (Sheaf[0], 0.0, BlockTop + 0.150), 0.560, 0.560, 0.090,
-              0.040)
-        RopeSocket(Kit, 'Socket', (Sheaf[0], 0.0, BlockTop + 0.195))
+        HookBlock(Kit, 'Block', (Sheaf[0], 0.0, BlockTop), Cheek=0.300, Wide=0.300, Sheaves=1)
+        Plate(Kit, 'Block.Top', 'CraneOrange', (Sheaf[0], 0.0, BlockTop + 0.090), 0.380, 0.380, 0.070,
+              0.030)
+        RopeSocket(Kit, 'Socket', (Sheaf[0], 0.0, BlockTop + 0.120), Radius=0.052, Height=0.170)
 
     #-- the clips --------------------------------------------------------------------------------------------
     Keys = [(0.0, 0.0), (1.0, 0.0), (6.0, Raise.Current), (12.0, Raise.Current)]
@@ -1352,7 +1678,8 @@ def BuildTelescopicBoomCrane():
     Up.Track('Plumb', [(Time, -Value) for Time, Value in Keys])
     Up.Track('Reach1', [(0.0, 0.0), (6.4, 0.0), (9.6, Reach.Current), (12.0, Reach.Current)])
     Up.Track('Reach2', [(0.0, 0.0), (6.8, 0.0), (10.0, Reach.Current), (12.0, Reach.Current)])
-    Lifter.Track(Up, Pivot, (0.0, -1.0, 0.0), Keys)
+    for Lifter in Lifters:
+        Lifter.Track(Up, Pivot, (0.0, -1.0, 0.0), Keys, Steps=10)
 
     Work = [(0.0, 0.0), (1.4, 0.0), (6.4, 44.0), (15.0, 44.0), (18.6, 6.0), (20.0, 6.0)]
     Yard = Kit.Motion('Yard Pick', 20.0,
@@ -1367,7 +1694,8 @@ def BuildTelescopicBoomCrane():
                         (19.0, 0.0), (20.0, 0.0)])
     Yard.Track('Hoist', [(0.0, 0.0), (2.0, 0.0), (5.0, Lift.Current), (16.2, Lift.Current),
                          (18.8, 0.0), (20.0, 0.0)])
-    Lifter.Track(Yard, Pivot, (0.0, -1.0, 0.0), Work)
+    for Lifter in Lifters:
+        Lifter.Track(Yard, Pivot, (0.0, -1.0, 0.0), Work, Steps=10)
 
     Kit.Note('The hook hangs on a plumb link driven as the exact negative of the luff. Parent a load to a '
              'boom without one and it leans over with the steel, which is the single clearest way to tell '

@@ -7,7 +7,11 @@
 #      · BURIED        — a solid almost entirely swallowed by another (wasted geometry, z-fighting shells)
 #      · INTERPENETRATING — two solids of different materials that pass through each other's skin
 #
-#    python3 Automation/StudioKit/InspectKit.py [--only Name] [--contact 0.0015]
+#    A rest pose that passes proves nothing about a machine that moves, so `--poses N` replays every clip
+#    and runs the same audit on the posed solids. That is how you catch a rope authored on the hook it is
+#    supposed to hold up, or a ram whose rod leaves its barrel 40 degrees into the lift.
+#
+#    python3 Automation/StudioKit/InspectKit.py [--only Name] [--contact 0.0015] [--poses 5]
 
 import argparse
 import math
@@ -476,6 +480,49 @@ def InspectPart(Kit, Tolerance=ContactTolerance):
             'Interpenetrating': Interpenetrating, 'Islands': Islands}
 
 
+class PosedRecord:
+    """One authored solid, carried to where its link puts it at this instant of a clip."""
+
+    def __init__(self, Record, Transform):
+        self.Record, self.Transform = Record, Transform
+        self.Caption = getattr(Record, 'Caption', '?')
+        self.Material = getattr(Record, 'Material', '?')
+
+    def Tessellate(self, Target):
+        from Assembly import RigApply
+        Scratch = Mesh()
+        self.Record.Tessellate(Scratch)
+        Scratch.Positions = [RigApply(self.Transform, Point) for Point in Scratch.Positions]
+        Target.Merge(Scratch)
+
+
+class PosedKit:
+    """📝 A part frozen at one instant of one clip, shaped like a `Part` so `InspectPart` cannot tell.
+
+       The rest pose is the only pose the kit used to audit, and it is the one pose where everything is
+       guaranteed to be right, because it is the pose the geometry was written in. Everything that comes
+       apart — a fall drawn from the drum to a block that then hoists away from it, a telescope whose pads
+       slide out of the stage they bridge — comes apart somewhere in between."""
+
+    def __init__(self, Kit, Motion, Time):
+        World = Kit.Pose(Motion, Time)
+        self.Name = Kit.Name
+        self.Solids = [PosedRecord(Record, World[Name])
+                       for Name, Records in Kit.Groups() for Record in Records]
+        self.Hover = getattr(Kit, 'Hover', 0.0)
+        self.WeldOf = Kit.WeldOf
+
+
+def InspectPose(Kit, Motion, Time, Tolerance=ContactTolerance):
+    """The same audit, run on the machine as it is at `Time` seconds into `Motion`."""
+    return InspectPart(PosedKit(Kit, Motion, Time), Tolerance)
+
+
+def FaultCount(Report):
+    return (len(Report['Floating']) + len(Report['Buried']) + len(Report['Interpenetrating'])
+            + len(Report['Grazing']) + max(0, len(Report['Islands']) - 1))
+
+
 def Main():
     #-- 📝 One catalogue, imported, not three lists kept in step by hand. A part that is in the build
     #   but not in this list is worse than a part that is in neither: it ships, and nothing ever looks
@@ -487,6 +534,8 @@ def Main():
     Parser = argparse.ArgumentParser(description='Audit the studio kit assemblies.')
     Parser.add_argument('--only', default='')
     Parser.add_argument('--contact', type=float, default=ContactTolerance)
+    Parser.add_argument('--poses', type=int, default=0,
+                        help='also audit each clip at N sampled instants')
     Options = Parser.parse_args()
 
     Total = 0
@@ -517,6 +566,31 @@ def Main():
             for Group in Islands[1:]:
                 Names = ', '.join(Report['Probes'][Index].Caption for Index in Group[:4])
                 print('    DETACHED GROUP  %d solid(s): %s' % (len(Group), Names))
+
+        #-- The same questions, asked of the machine while it is moving ------------------------------------
+        for Clip in (getattr(Kit, 'Clips', []) if Options.poses else []):
+            for Step in range(Options.poses):
+                Time = Clip.Duration * Step / max(1, Options.poses - 1)
+                if Step == 0 and Clip is Kit.Clips[0]:
+                    continue                                    # that is the rest pose, already audited
+                Posed = InspectPose(Kit, Clip, Time, Options.contact)
+                Count = FaultCount(Posed)
+                if not Count:
+                    continue
+                Total += Count
+                print('    %-12s t = %5.2f s  ← %d fault(s)' % (Clip.Name, Time, Count))
+                for Probe in Posed['Floating']:
+                    print('        FLOATING        %s' % Probe.Caption)
+                for A, B, Fraction in Posed['Interpenetrating']:
+                    print('        INTERPENETRATES %-26s ↔ %-24s %.0f%%' % (A.Caption, B.Caption,
+                                                                            Fraction * 100))
+                for A, B, Fraction in Posed['Buried']:
+                    print('        BURIED          %-26s in %s' % (A.Caption, B.Caption))
+                for A, B in Posed['Grazing']:
+                    print('        GRAZING JOINT   %-26s ↔ %s' % (A.Caption, B.Caption))
+                for Group in Posed['Islands'][1:]:
+                    Names = ', '.join(Posed['Probes'][Index].Caption for Index in Group[:4])
+                    print('        DETACHED GROUP  %d solid(s): %s' % (len(Group), Names))
     print('\n%d assembly fault(s)' % Total)
     return 1 if Total else 0
 
