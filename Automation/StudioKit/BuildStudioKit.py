@@ -26,6 +26,8 @@ from Parts.CineCameras import (                                                 
     BuildCompactBoxCamera, BuildFlagshipCineCamera, BuildLargeFormatCineCamera,
     BuildStudioShoulderCamera,
 )
+from Parts.Automation import (BuildDeckCarrierAgv, BuildForkStackerAgv,                       # noqa: E402
+                              BuildHeavyTransporterAgv, BuildTuggerAgv)
 from Parts.Cones import (                                                                    # noqa: E402
     BuildConstructionCone, BuildDrivingCone, BuildRacingPylon, BuildWarningCone,
 )
@@ -99,6 +101,10 @@ KitCatalogue = [
     ('Aircraft', BuildCarrierFighter),
     ('Aircraft', BuildInlineFighter),
     ('Aircraft', BuildTwinBoomFighter),
+    ('Automation', BuildDeckCarrierAgv),
+    ('Automation', BuildTuggerAgv),
+    ('Automation', BuildForkStackerAgv),
+    ('Automation', BuildHeavyTransporterAgv),
     ('Cranes', BuildContainerGantryCrane),
     ('Cranes', BuildCargoDeckGrabCrane),
     ('Cranes', BuildPillarJibCrane),

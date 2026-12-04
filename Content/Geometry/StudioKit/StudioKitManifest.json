@@ -8520,6 +8520,1576 @@
       ]
     },
     {
+      "Name": "DeckCarrierAgv",
+      "Title": "Unit-Load Deck Carrier AGV",
+      "Department": "Automation",
+      "Description": "Driverless unit-load cart \u00b7 1200 x 880 mm \u00b7 300 mm deck \u00b7 differential drive on two outboard wheels and four castors \u00b7 four-jack lift deck raising a 1200 x 800 pallet 80 mm \u00b7 two safety scanners, status band and dock shoes",
+      "Summary": "A low orange driverless factory cart carrying a wooden pallet on its deck, with black drive wheels under fenders, a glowing status band round the body and a beacon on a stalk.",
+      "Notes": [
+        "Deck.Lift is the travel of the four jacks; the deck is the lid of the chassis shell.",
+        "Both drive wheels turn together: this cart steers by driving them at different speeds."
+      ],
+      "Document": "Content/SolidArc/StudioKit/DeckCarrierAgv.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/DeckCarrierAgv.glb",
+      "Wavefront": "Content/Geometry/StudioKit/DeckCarrierAgv.obj",
+      "Bodies": 84,
+      "Steps": 168,
+      "Modifiers": 8,
+      "Parameters": [
+        {
+          "Name": "Deck.Lift",
+          "Value": 0.08,
+          "Low": 0.0,
+          "High": 0.1,
+          "Description": "how far the load deck rises"
+        },
+        {
+          "Name": "Cart.Travel",
+          "Value": 1.4,
+          "Low": 0.4,
+          "High": 2.0,
+          "Description": "how far the cart drives in the clip"
+        },
+        {
+          "Name": "Load.Pallet",
+          "Value": 1.0,
+          "Low": 0.0,
+          "High": 1.0,
+          "Description": "whether the pallet rides on the deck"
+        }
+      ],
+      "Triangles": 17924,
+      "Vertices": 15638,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Travel",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -1.4,
+            1.4
+          ],
+          "Note": "the cart driving along the aisle"
+        },
+        {
+          "Name": "DriveLeft",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            0.09
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "road wheel rotation"
+        },
+        {
+          "Name": "DriveRight",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            0.09
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "road wheel rotation"
+        },
+        {
+          "Name": "Lift",
+          "Parent": "Travel",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            0.3
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            0.0,
+            0.08
+          ],
+          "Note": "the deck rising off the chassis on its four jacks"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Pallet Lift",
+          "Duration": 10.0,
+          "Loop": true,
+          "Note": "stop under the stand, take the pallet up, set it down",
+          "Tracks": {
+            "Lift": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.4,
+                0.0
+              ],
+              [
+                4.0,
+                0.08
+              ],
+              [
+                6.4,
+                0.08
+              ],
+              [
+                8.0,
+                0.0
+              ],
+              [
+                10.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Floor Run",
+          "Duration": 18.0,
+          "Loop": true,
+          "Note": "drive the aisle with the deck up, then run back empty",
+          "Tracks": {
+            "Travel": [
+              [
+                0.0,
+                -1.4
+              ],
+              [
+                7.2,
+                1.4
+              ],
+              [
+                9.0,
+                1.4
+              ],
+              [
+                16.2,
+                -1.4
+              ],
+              [
+                18.0,
+                -1.4
+              ]
+            ],
+            "DriveLeft": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                7.2,
+                1782.5354
+              ],
+              [
+                9.0,
+                1782.5354
+              ],
+              [
+                16.2,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "DriveRight": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                7.2,
+                1782.5354
+              ],
+              [
+                9.0,
+                1782.5354
+              ],
+              [
+                16.2,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Lift": [
+              [
+                0.0,
+                0.08
+              ],
+              [
+                8.2,
+                0.08
+              ],
+              [
+                9.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        4086.0,
+        1140.0,
+        634.0
+      ],
+      "Rest": [
+        1286.0,
+        1140.0,
+        634.0
+      ],
+      "Minimum": [
+        -2.043,
+        -0.57,
+        0.0
+      ],
+      "Maximum": [
+        2.043,
+        0.57,
+        0.634
+      ]
+    },
+    {
+      "Name": "TuggerAgv",
+      "Title": "Tugger AGV and Dolly Train",
+      "Department": "Automation",
+      "Description": "Driverless tow tractor \u00b7 900 x 700 mm \u00b7 two outboard drive wheels \u00b7 towing two 900 x 700 shelf dollies on pinned hitches that steer with the train \u00b7 scanners, status bands and dock shoes",
+      "Summary": "A small orange driverless tow tractor pulling two orange shelf trolleys in a line, each on four castors with a drawbar hooked to the one in front.",
+      "Notes": [
+        "Hitch1 and Hitch2 are the drawbar pins; the dollies are towed, not driven.",
+        "The tractor drives from the bonnet end: scanners and charge shoes are both on that face."
+      ],
+      "Document": "Content/SolidArc/StudioKit/TuggerAgv.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/TuggerAgv.glb",
+      "Wavefront": "Content/Geometry/StudioKit/TuggerAgv.obj",
+      "Bodies": 148,
+      "Steps": 296,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Hitch.Swing",
+          "Value": 26.0,
+          "Low": 0.0,
+          "High": 40.0,
+          "Description": "how far the train jack-knifes in the clip"
+        },
+        {
+          "Name": "Train.Travel",
+          "Value": 1.6,
+          "Low": 0.4,
+          "High": 2.2,
+          "Description": "how far the train runs in the clip"
+        }
+      ],
+      "Triangles": 32688,
+      "Vertices": 25878,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Travel",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -1.6,
+            1.6
+          ],
+          "Note": "the train running down the aisle"
+        },
+        {
+          "Name": "DriveLeft",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            0.09
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "road wheel rotation"
+        },
+        {
+          "Name": "DriveRight",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            0.09
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "road wheel rotation"
+        },
+        {
+          "Name": "Hitch1",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.58,
+            0.0,
+            0.22
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -26.0,
+            26.0
+          ],
+          "Note": "the first dolly turning on the tractor hitch"
+        },
+        {
+          "Name": "Hitch2",
+          "Parent": "Hitch1",
+          "Kind": "Revolute",
+          "Origin": [
+            -1.73,
+            0.0,
+            0.22
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -26.0,
+            26.0
+          ],
+          "Note": "the second dolly turning on the first"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Train Turn",
+          "Duration": 14.0,
+          "Loop": true,
+          "Note": "the train jack-knifing round a corner and straightening",
+          "Tracks": {
+            "Hitch1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                26.0
+              ],
+              [
+                6.0,
+                0.0
+              ],
+              [
+                9.0,
+                -26.0
+              ],
+              [
+                12.0,
+                0.0
+              ],
+              [
+                14.0,
+                0.0
+              ]
+            ],
+            "Hitch2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                0.0
+              ],
+              [
+                4.2,
+                26.0
+              ],
+              [
+                7.2,
+                0.0
+              ],
+              [
+                10.2,
+                -26.0
+              ],
+              [
+                13.2,
+                0.0
+              ],
+              [
+                14.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Depot Run",
+          "Duration": 20.0,
+          "Loop": true,
+          "Note": "the milk run: down the aisle, round the end, back again",
+          "Tracks": {
+            "Travel": [
+              [
+                0.0,
+                -1.6
+              ],
+              [
+                8.0,
+                1.6
+              ],
+              [
+                10.0,
+                1.6
+              ],
+              [
+                18.0,
+                -1.6
+              ],
+              [
+                20.0,
+                -1.6
+              ]
+            ],
+            "DriveLeft": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                2037.1833
+              ],
+              [
+                10.0,
+                2037.1833
+              ],
+              [
+                18.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "DriveRight": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                2037.1833
+              ],
+              [
+                10.0,
+                2037.1833
+              ],
+              [
+                18.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "Hitch1": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                7.0,
+                0.0
+              ],
+              [
+                9.0,
+                15.6
+              ],
+              [
+                11.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "Hitch2": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                7.8,
+                0.0
+              ],
+              [
+                9.8,
+                15.6
+              ],
+              [
+                11.8,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        6409.0,
+        2644.1,
+        984.0
+      ],
+      "Rest": [
+        3209.0,
+        940.0,
+        984.0
+      ],
+      "Minimum": [
+        -4.316,
+        -1.3812,
+        0.0
+      ],
+      "Maximum": [
+        2.093,
+        1.2629,
+        0.984
+      ]
+    },
+    {
+      "Name": "ForkStackerAgv",
+      "Title": "Fork Stacker AGV",
+      "Department": "Automation",
+      "Description": "Driverless straddle stacker \u00b7 2630 x 800 mm \u00b7 outrigger legs on forked load wheels \u00b7 steered drive wheel under the power unit \u00b7 two-stage mast lifting a 1200 x 800 pallet one metre \u00b7 scanners at the leg tips, status band, beacon and rear charge shoes",
+      "Summary": "An orange driverless fork truck with two long legs along the floor, a tall twin-rail mast at the front and a wooden pallet carried on its forks.",
+      "Notes": [
+        "Fork.Lift is the free lift on the carriage; Mast.Stage is the inner mast behind it.",
+        "The legs straddle the load, so the forks never come lower than 260 mm: this truck takes pallets off a stand, not off bare floor."
+      ],
+      "Document": "Content/SolidArc/StudioKit/ForkStackerAgv.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/ForkStackerAgv.glb",
+      "Wavefront": "Content/Geometry/StudioKit/ForkStackerAgv.obj",
+      "Bodies": 79,
+      "Steps": 158,
+      "Modifiers": 8,
+      "Parameters": [
+        {
+          "Name": "Fork.Lift",
+          "Value": 0.5,
+          "Low": 0.0,
+          "High": 0.5,
+          "Description": "free lift of the carriage up the inner mast"
+        },
+        {
+          "Name": "Mast.Stage",
+          "Value": 0.5,
+          "Low": 0.0,
+          "High": 0.5,
+          "Description": "how far the inner mast draws out of the outer"
+        },
+        {
+          "Name": "Steer.Angle",
+          "Value": 55.0,
+          "Low": 0.0,
+          "High": 95.0,
+          "Description": "how far the drive wheel steers in the clip"
+        },
+        {
+          "Name": "Truck.Travel",
+          "Value": 1.2,
+          "Low": 0.4,
+          "High": 1.8,
+          "Description": "how far down the aisle the truck drives"
+        }
+      ],
+      "Triangles": 13368,
+      "Vertices": 12783,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Travel",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -1.2,
+            1.2
+          ],
+          "Note": "the truck running down the aisle"
+        },
+        {
+          "Name": "Steer",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.88,
+            0.0,
+            0.24
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -55.0,
+            55.0
+          ],
+          "Note": "the drive wheel steering under the power unit"
+        },
+        {
+          "Name": "Drive",
+          "Parent": "Steer",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.88,
+            0.0,
+            0.075
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "drive wheel rotation"
+        },
+        {
+          "Name": "LoadLeft",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            1.26,
+            -0.3,
+            0.055
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "load wheel rotation"
+        },
+        {
+          "Name": "LoadRight",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            1.26,
+            0.3,
+            0.055
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "load wheel rotation"
+        },
+        {
+          "Name": "Stage",
+          "Parent": "Travel",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.185,
+            0.0,
+            0.26
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            0.0,
+            0.5
+          ],
+          "Note": "the inner mast drawing out of the outer"
+        },
+        {
+          "Name": "Lift",
+          "Parent": "Stage",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.265,
+            0.0,
+            0.29
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            0.0,
+            0.5
+          ],
+          "Note": "the carriage running up the inner mast"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Pallet Lift",
+          "Duration": 16.0,
+          "Loop": true,
+          "Note": "the free lift first, then the whole inner mast behind it",
+          "Tracks": {
+            "Lift": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.2,
+                0.5
+              ],
+              [
+                10.4,
+                0.5
+              ],
+              [
+                13.6,
+                0.0
+              ],
+              [
+                16.0,
+                0.0
+              ]
+            ],
+            "Stage": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.6,
+                0.0
+              ],
+              [
+                6.4,
+                0.5
+              ],
+              [
+                9.6,
+                0.5
+              ],
+              [
+                12.4,
+                0.0
+              ],
+              [
+                16.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Aisle Run",
+          "Duration": 20.0,
+          "Loop": true,
+          "Note": "carry the pallet down the aisle, steer round and come back",
+          "Tracks": {
+            "Travel": [
+              [
+                0.0,
+                -1.2
+              ],
+              [
+                8.0,
+                1.2
+              ],
+              [
+                10.0,
+                1.2
+              ],
+              [
+                18.0,
+                -1.2
+              ],
+              [
+                20.0,
+                -1.2
+              ]
+            ],
+            "Drive": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                1833.4649
+              ],
+              [
+                10.0,
+                1833.4649
+              ],
+              [
+                18.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "LoadLeft": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                1833.4649
+              ],
+              [
+                10.0,
+                1833.4649
+              ],
+              [
+                18.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "LoadRight": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                8.0,
+                1833.4649
+              ],
+              [
+                10.0,
+                1833.4649
+              ],
+              [
+                18.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "Steer": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                7.0,
+                0.0
+              ],
+              [
+                9.0,
+                55.0
+              ],
+              [
+                11.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ],
+            "Lift": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.3
+              ],
+              [
+                16.0,
+                0.3
+              ],
+              [
+                19.0,
+                0.0
+              ],
+              [
+                20.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        5093.0,
+        800.0,
+        1940.0
+      ],
+      "Rest": [
+        2693.0,
+        800.0,
+        1390.0
+      ],
+      "Minimum": [
+        -2.343,
+        -0.4,
+        0.0
+      ],
+      "Maximum": [
+        2.75,
+        0.4,
+        1.94
+      ]
+    },
+    {
+      "Name": "HeavyTransporterAgv",
+      "Title": "Heavy Platform Transporter AGV",
+      "Department": "Automation",
+      "Description": "Omnidirectional heavy transporter \u00b7 2400 x 1600 mm deck \u00b7 four independently steered drive pods on slewing races \u00b7 deck jacks 100 mm on four posts \u00b7 lashing eyes, diagonal scanners, status band, beacon and charge shoes \u00b7 carries a six-tonne machine base",
+      "Summary": "A low orange four-wheeled factory transporter with a large flat deck carrying a heavy steel machine base, each corner wheel turned sideways on its own steering pod.",
+      "Notes": [
+        "Four steered pods: this machine has no front, and the clips are read in deck coordinates.",
+        "The frame sits on the races rather than round the pods, so every pod keeps a clear circle."
+      ],
+      "Document": "Content/SolidArc/StudioKit/HeavyTransporterAgv.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/HeavyTransporterAgv.glb",
+      "Wavefront": "Content/Geometry/StudioKit/HeavyTransporterAgv.obj",
+      "Bodies": 84,
+      "Steps": 168,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Pod.Steer",
+          "Value": 90.0,
+          "Low": 0.0,
+          "High": 95.0,
+          "Description": "how far the pods swing round in the crab clip"
+        },
+        {
+          "Name": "Deck.Jack",
+          "Value": 0.1,
+          "Low": 0.0,
+          "High": 0.1,
+          "Description": "how far the deck lifts off the frame"
+        },
+        {
+          "Name": "Deck.Travel",
+          "Value": 0.9,
+          "Low": 0.3,
+          "High": 1.4,
+          "Description": "how far the transporter crabs sideways"
+        }
+      ],
+      "Triangles": 10868,
+      "Vertices": 11130,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Travel",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -0.9,
+            0.9
+          ],
+          "Note": "the transporter crabbing across the bay"
+        },
+        {
+          "Name": "Deck",
+          "Parent": "Travel",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            0.692
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            0.0,
+            0.1
+          ],
+          "Note": "the deck jacking up off the frame to take the load"
+        },
+        {
+          "Name": "Pod1Steer",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.84,
+            -0.56,
+            0.43
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -90.0,
+            90.0
+          ],
+          "Note": "pod 1 steering on its race"
+        },
+        {
+          "Name": "Pod1Wheel",
+          "Parent": "Pod1Steer",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.84,
+            -0.56,
+            0.15
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "pod 1 wheel rotation"
+        },
+        {
+          "Name": "Pod2Steer",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.84,
+            0.56,
+            0.43
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -90.0,
+            90.0
+          ],
+          "Note": "pod 2 steering on its race"
+        },
+        {
+          "Name": "Pod2Wheel",
+          "Parent": "Pod2Steer",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.84,
+            0.56,
+            0.15
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "pod 2 wheel rotation"
+        },
+        {
+          "Name": "Pod3Steer",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            0.84,
+            -0.56,
+            0.43
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -90.0,
+            90.0
+          ],
+          "Note": "pod 3 steering on its race"
+        },
+        {
+          "Name": "Pod3Wheel",
+          "Parent": "Pod3Steer",
+          "Kind": "Revolute",
+          "Origin": [
+            0.84,
+            -0.56,
+            0.15
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "pod 3 wheel rotation"
+        },
+        {
+          "Name": "Pod4Steer",
+          "Parent": "Travel",
+          "Kind": "Revolute",
+          "Origin": [
+            0.84,
+            0.56,
+            0.43
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -90.0,
+            90.0
+          ],
+          "Note": "pod 4 steering on its race"
+        },
+        {
+          "Name": "Pod4Wheel",
+          "Parent": "Pod4Steer",
+          "Kind": "Revolute",
+          "Origin": [
+            0.84,
+            0.56,
+            0.15
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "pod 4 wheel rotation"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Deck Jack",
+          "Duration": 12.0,
+          "Loop": true,
+          "Note": "the deck jacking the load off its stands and back down",
+          "Tracks": {
+            "Deck": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                0.1
+              ],
+              [
+                8.0,
+                0.1
+              ],
+              [
+                11.0,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Crab Walk",
+          "Duration": 18.0,
+          "Loop": true,
+          "Note": "all four pods round to 90 degrees, then straight sideways",
+          "Tracks": {
+            "Deck": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.1
+              ],
+              [
+                16.0,
+                0.1
+              ],
+              [
+                17.5,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Pod1Steer": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                90.0
+              ],
+              [
+                14.0,
+                90.0
+              ],
+              [
+                17.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Pod1Wheel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                687.5494
+              ],
+              [
+                10.0,
+                687.5494
+              ],
+              [
+                14.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Pod2Steer": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                90.0
+              ],
+              [
+                14.0,
+                90.0
+              ],
+              [
+                17.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Pod2Wheel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                687.5494
+              ],
+              [
+                10.0,
+                687.5494
+              ],
+              [
+                14.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Pod3Steer": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                90.0
+              ],
+              [
+                14.0,
+                90.0
+              ],
+              [
+                17.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Pod3Wheel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                687.5494
+              ],
+              [
+                10.0,
+                687.5494
+              ],
+              [
+                14.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Pod4Steer": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                90.0
+              ],
+              [
+                14.0,
+                90.0
+              ],
+              [
+                17.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Pod4Wheel": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                687.5494
+              ],
+              [
+                10.0,
+                687.5494
+              ],
+              [
+                14.0,
+                0.0
+              ],
+              [
+                18.0,
+                0.0
+              ]
+            ],
+            "Travel": [
+              [
+                0.0,
+                -0.9
+              ],
+              [
+                4.0,
+                -0.9
+              ],
+              [
+                8.0,
+                0.9
+              ],
+              [
+                10.0,
+                0.9
+              ],
+              [
+                14.0,
+                -0.9
+              ],
+              [
+                18.0,
+                -0.9
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        2533.6,
+        3212.8,
+        1611.0
+      ],
+      "Rest": [
+        2533.6,
+        1600.0,
+        1511.0
+      ],
+      "Minimum": [
+        -1.2668,
+        -1.7,
+        0.0
+      ],
+      "Maximum": [
+        1.2668,
+        1.5128,
+        1.611
+      ]
+    },
+    {
       "Name": "ContainerGantryCrane",
       "Title": "Ceiling Container Gantry Crane",
       "Department": "Cranes",

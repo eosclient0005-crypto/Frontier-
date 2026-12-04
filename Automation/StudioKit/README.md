@@ -1,9 +1,10 @@
 # Studio Kit
 
-Camera, lighting, architectural-fixture, grip, traffic, cargo, robotics, aircraft and crane assets for the
-lobby, advertisement-shoot and factory scenes, modelled parametrically in
-SolidArc's own feature-tree format and tessellated to game-ready meshes. The robots, the aircraft and the
-cranes are rigged: they declare their joints in the document and carry named motion clips the viewer plays.
+Camera, lighting, architectural-fixture, grip, traffic, cargo, robotics, aircraft, crane and factory-
+automation assets for the lobby, advertisement-shoot and factory scenes, modelled parametrically in
+SolidArc's own feature-tree format and tessellated to game-ready meshes. The robots, the aircraft, the
+cranes and the driverless carts are rigged: they declare their joints in the document and carry named
+motion clips the viewer plays.
 
 ```
 python3 Automation/StudioKit/BuildStudioKit.py          # author documents + meshes, then validate
@@ -25,7 +26,7 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 | Rig | the same `.glb`, plus `Links` and `Clips` in the manifest | One node per joint, one keyframe track per link. |
 
-## The 45 parts
+## The 49 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -138,6 +139,25 @@ the render shows an axle floating under an untouched trailer. The seat has to la
 where its weld would go. Arithmetic is no help for a swept hook either — the only way to park a hook in a
 bail without the two passing through each other is to measure the closest approach between the tessellated
 surfaces and tune the drop until it lands inside `ContactTolerance` but outside the steel.
+
+**Automation** — four driverless carts for the floor the cranes work over, each **rigged**, all four in the
+same KODEX orange and sized around the same 1200 x 800 pallet. `DeckCarrierAgv` (a 1.2 m unit-load carrier
+whose deck is the LID of its chassis: four screw jacks and a drive screw inside 150 mm of shell, outboard
+drive wheels under fenders, castors off the belly, and a pallet lifted 80 mm off its stand),
+`TuggerAgv` (a tractor and two towed dollies — a 3.2 m train on two steered hitches, with the drawbars
+drawn as converging A-frames into the eye ahead), `ForkStackerAgv` (a straddle stacker: outrigger legs on
+forked load wheels, a steered drive wheel under the power unit, and a two-stage telescoping mast with a
+free lift that takes a loaded pallet a metre up), `HeavyTransporterAgv` (a six-tonne platform transporter
+with no front: four independently steered pods on slewing races, a deck that jacks 100 mm off the frame on
+four posts, and lashing eyes round a chequer-plate edge).
+
+Three things here are worth more than the geometry. **A machine that lifts is a telescope**: the case goes
+on the fixed link and the rod on the moving one, long enough to still be engaged at the top of the stroke,
+or the deck sails off the cart on frame one. **A drawbar runs at the height of the dolly frame it belongs
+to** — run it low and it touches only the pin in front, and a three-vehicle train splits into three
+islands. And **a straddle truck's lowest pose is not forks on the floor**: the legs have to pass under the
+pallet and the forks have to clear the legs, so the rest pose is forks at 260 mm, which is the honest
+shape of the machine rather than a fork truck drawn flat.
 
 Units are metres and Z is up. Anything that stands on something stands on `z = 0`, so it drops into a scene
 without a fix-up transform. **A pendant does not stand on anything**: the eight fixtures are drawn from their
@@ -302,7 +322,8 @@ chamfered housing is four sections: a small one, the full one, the full one agai
 ## Rigs and clips
 
 A robot that cannot move is a sculpture of a robot, and the same is true of an aeroplane and a crane. The
-five machines in **Robotics**, the three in **Aircraft** and the four in **Cranes** therefore declare a
+five machines in **Robotics**, the three in **Aircraft**, the four in **Cranes** and the four in
+**Automation** therefore declare a
 kinematic chain alongside their geometry, in the same file, built from the same points the castings are built
 from:
 
@@ -406,6 +427,12 @@ the inside of the clip, not just its ends. What came out of using it:
   unless they lap their parent — about a millimetre — *and* share its weld group. Too much bite is as bad:
   sink a painted numeral half its own thickness and the centroid of every side wall ends up inside the
   plate, which reads as 98 % buried.
+- **A contact that depends on where the facets land is not a contact.** A 16 mm axle passing through a
+  30 mm cheek plate registered as a joint at rest and vanished at one steer angle out of five, because
+  the test samples the posed triangles and a rotated cylinder lands its samples somewhere else — the
+  wheel, its hub and its axle came away as a three-solid island. The fix is not a bigger tolerance: it
+  is a bigger contact. Widen the hub until it fills the fork and the joint becomes two flat faces that
+  are still flat at every angle.
 - **A passing audit is not a correct machine.** Zero faults says the steel is connected, not that it is the
   right steel. Render it and look.
 
@@ -437,7 +464,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 3300 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 3695 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the
