@@ -32,7 +32,7 @@ import math
 
 import MeshKit
 from Assembly import Part, SpinAbout
-from Geometry import (Add, Cross, EnsureCounterClockwise, FloorFrame, FrameAt, Length, Normalize,
+from Geometry import (Add, Cross, Dot, EnsureCounterClockwise, FloorFrame, FrameAt, Length, Normalize,
                       PolygonLoop, Scale, Subtract)
 from Parts.Common import Lathe
 
@@ -368,40 +368,52 @@ def HingeRule(Stations, Fraction):
     return Cut
 
 
-def Hinged(Stations, Side, Cut, Spans=(), Camber=0.018, Steps=13, Gap=HingeGap):
-    """The fixed surface's sections, cut back wherever a control surface covers that part of the span."""
-    Marks = sorted({Out for Span in Spans for Out in Span})
-    Reach = sorted({Entry[0] for Entry in Stations} | set(Marks))
+def Trimmed(Stations, Side, Rules, Camber=0.018, Steps=13, Gap=HingeGap, Rib=0.0040):
+    """📝 A panel cut back wherever a control surface covers it — the fixed half of every flying surface.
+
+       Each rule brings its own span, every station is cut by whichever rule covers it, and the
+       full-chord panel between two of them is simply the stations no rule claims. That much is
+       bookkeeping. The `Rib` is the part that matters.
+
+       A loft interpolates between the sections it is given, so a cut station next to a full-chord
+       station does not end the cut-out — it RAMPS out of it, over however much span happens to lie
+       between the two. On an elliptical wing whose stations fall every 850 mm, a flap ending at 2040
+       and an untouched station at 2550 give a half-metre triangular spike of wing sticking out into
+       the slot, and the same thing at every end of every flap, aileron, elevator and rudder in the
+       kit. It reads as damage, which is exactly what it looks like.
+
+       So each span end gets a second station four millimetres outside it, still at full chord. The
+       loft then climbs from cut to full across those four millimetres instead of across half a metre,
+       and the cut-out ends in a square rib — which is also how the real thing is built, because
+       something has to close the end of the slot and carry the hinge."""
+    def Covering(Out):
+        for Cut, (Low, High) in Rules:
+            if Low - 1.0e-9 <= Out <= High + 1.0e-9:
+                return Cut
+        return None
+
+    Root, Tip = Stations[0][0], Stations[-1][0]
+    Marks = {Out for _Cut, Span in Rules for Out in Span}
+    for _Cut, (Low, High) in Rules:
+        for Edge, Way in ((Low, -1.0), (High, 1.0)):
+            Beyond = Edge + Way * Rib
+            if Root < Beyond < Tip and Covering(Beyond) is None:
+                Marks.add(Beyond)                             # the rib that squares off the slot
+
     Sections = []
-    for Out in Reach:
+    for Out in sorted({Entry[0] for Entry in Stations} | Marks):
         Chord, Thick, Sweep, Rise, Twist = SpanStation(Stations, Out)
         Shape = Aerofoil(Chord, Thick, Camber, Steps, Twist)
-        if any(Low - 1.0e-9 <= Out <= High + 1.0e-9 for Low, High in Spans):
+        Cut = Covering(Out)
+        if Cut is not None:
             Shape = Cleave(Shape, Cut(Out, Sweep), Gap)[0]
         Sections.append((EnsureCounterClockwise(PolygonLoop(Station(Shape, Side, Sweep, Rise))), Out))
     return Sections
 
 
-def Trimmed(Stations, Side, Rules, Camber=0.018, Steps=13, Gap=HingeGap):
-    """📝 `Hinged` for a panel carrying more than one control surface.
-
-       An elliptical wing has the flap and the aileron on the same loft, hinged at different fractions of
-       a chord that is changing the whole way out. One rule cannot describe both, and lofting the panel
-       with only the flap rule leaves the aileron standing in a slot of solid wing. Each rule brings its
-       own span, every station is cut by whichever rule covers it, and the full-chord panel between them
-       is simply the stations no rule claims."""
-    Marks = sorted({Out for _Cut, Span in Rules for Out in Span})
-    Reach = sorted({Entry[0] for Entry in Stations} | set(Marks))
-    Sections = []
-    for Out in Reach:
-        Chord, Thick, Sweep, Rise, Twist = SpanStation(Stations, Out)
-        Shape = Aerofoil(Chord, Thick, Camber, Steps, Twist)
-        for Cut, (Low, High) in Rules:
-            if Low - 1.0e-9 <= Out <= High + 1.0e-9:
-                Shape = Cleave(Shape, Cut(Out, Sweep), Gap)[0]
-                break
-        Sections.append((EnsureCounterClockwise(PolygonLoop(Station(Shape, Side, Sweep, Rise))), Out))
-    return Sections
+def Hinged(Stations, Side, Cut, Spans=(), Camber=0.018, Steps=13, Gap=HingeGap):
+    """A panel whose control surfaces all hinge on the same rule — `Trimmed` with the rule spelled once."""
+    return Trimmed(Stations, Side, tuple((Cut, Span) for Span in Spans), Camber, Steps, Gap)
 
 
 def Moving(Stations, Side, Cut, Inner, Outer, Camber=0.018, Steps=13, Gap=HingeGap):
@@ -704,19 +716,21 @@ def Skinline(Stations, Power=2.25, Under=False):
     return Height
 
 
-def Dropline(Scratch, Over=False):
-    """A vertical line dropped through a scratch mesh: the lowest surface over any (x, y), or the
-       highest when `Over`. The barycentric test is in plan view, so the line is the world vertical
-       whatever frame the loft was built in."""
+def Dropline(Scratch, Over=False, Axis=2):
+    """A straight line cast through a scratch mesh along `Axis`: the nearest surface it meets, or the
+       furthest when `Over`. The barycentric test runs in the other two axes, so the line is a world
+       axis whatever frame the loft was built in — down through a wing at Axis 2, out through the side
+       of a fuselage at Axis 1."""
+    Plan = [Index for Index in range(3) if Index != Axis]
     Faces = [(Scratch.Positions[A], Scratch.Positions[B], Scratch.Positions[C])
              for A, B, C in Scratch.Triangles]
 
-    def Height(Reach, Lateral):
+    def Height(Along, Across):
         Hits = []
         for A, B, C in Faces:
-            Ax, Ay = A[0] - Reach, A[1] - Lateral
-            Bx, By = B[0] - Reach, B[1] - Lateral
-            Cx, Cy = C[0] - Reach, C[1] - Lateral
+            Ax, Ay = A[Plan[0]] - Along, A[Plan[1]] - Across
+            Bx, By = B[Plan[0]] - Along, B[Plan[1]] - Across
+            Cx, Cy = C[Plan[0]] - Along, C[Plan[1]] - Across
             Area = Bx * Cy - By * Cx + Cx * Ay - Cy * Ax + Ax * By - Ay * Bx
             if abs(Area) < 1.0e-14:
                 continue
@@ -725,7 +739,7 @@ def Dropline(Scratch, Over=False):
             Three = 1.0 - One - Two
             if One < -1.0e-9 or Two < -1.0e-9 or Three < -1.0e-9:
                 continue
-            Hits.append(One * A[2] + Two * B[2] + Three * C[2])
+            Hits.append(One * A[Axis] + Two * B[Axis] + Three * C[Axis])
         if not Hits:
             return 0.0
         return max(Hits) if Over else min(Hits)
@@ -741,6 +755,17 @@ def Lowerside(Root, Side, Sections, Over=False):
     return Dropline(Scratch, Over)
 
 
+def Flankline(Stations, Lane=0.0, Steps=18, Power=2.25, Side=1.0):
+    """The side of a hull as the mesh actually has it: how far off centre the skin lies at any (x, z).
+       `Beamline` answers the same question from the formula, and is wrong by the same few millimetres
+       as every other analytic reader — which does not matter for an exhaust stub and matters a great
+       deal for a 540 mm roundel."""
+    Origin, Sections = HullSections(Stations, Lane, Steps, Power)
+    Scratch = MeshKit.Mesh()
+    MeshKit.BuildLoft(Scratch, FrameAt(Origin, (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)), Sections, 'Skin', 10)
+    return Dropline(Scratch, Side > 0.0, 1)
+
+
 def Perch(Skin, Spot, Radius, Clear=0.0012, Samples=16):
     """📝 Seat the flat end of a round fitting under a measured surface, by its rim and not its middle.
 
@@ -754,6 +779,58 @@ def Perch(Skin, Spot, Radius, Clear=0.0012, Samples=16):
         Deepest = min(Deepest, Skin(Spot[0] + Radius * math.cos(Turn),
                                     Spot[1] + Radius * math.sin(Turn)))
     return (Spot[0], Spot[1], Deepest - Clear)
+
+
+def Decal(Skin, Spot, Radius, Face=1.0, Clear=0.0008, Rings=2, Samples=12, Axis=2):
+    """📝 Lay a flat marking on a doubly curved surface: the plane it wants, and how far out to stand.
+
+       A roundel is a flat disc and a wing is curved in two directions, so there is no seat that works
+       — only a least-bad one, and the two obvious choices are both wrong. Lay the disc flat on the
+       aircraft's own horizontal and the wing's dihedral walks out from under it: six degrees across a
+       720 mm marking is 75 mm of error, which is the whole marking buried at one edge and floating at
+       the other. Sink it into the skin and make it thick enough to show, and what you see is not a
+       roundel — it is the intersection of a cylinder with a curved surface, which comes out as a
+       crescent, and the star version of that trick reads as a comma.
+
+       So: sample the skin across the footprint, fit the plane those samples want by least squares —
+       that gets the dihedral and the taper for free — and then slide the marking out along that
+       plane's normal until it clears the highest sample by `Clear`. The marking stays flat, sits
+       square to the surface it is painted on, and touches it at one point by less than the tolerance
+       the auditor reads as contact, so it is painted on rather than floating near."""
+    Plan = [Index for Index in range(3) if Index != Axis]
+
+    def Sample(Along, Across):
+        Point = [0.0, 0.0, 0.0]
+        Point[Plan[0]], Point[Plan[1]] = Along, Across
+        Point[Axis] = Skin(Along, Across)
+        return tuple(Point)
+
+    Middle = (Spot[Plan[0]], Spot[Plan[1]])
+    Points = [Sample(*Middle)]
+    for Ring in range(1, Rings + 1):
+        Reach = Radius * Ring / Rings
+        for Index in range(Samples):
+            Turn = 2.0 * math.pi * (Index + 0.5 * Ring) / Samples
+            Points.append(Sample(Middle[0] + Reach * math.cos(Turn),
+                                 Middle[1] + Reach * math.sin(Turn)))
+
+    Mean = [sum(Point[Index] for Point in Points) / len(Points) for Index in range(3)]
+    Xx = sum((P[Plan[0]] - Mean[Plan[0]]) ** 2 for P in Points)
+    Yy = sum((P[Plan[1]] - Mean[Plan[1]]) ** 2 for P in Points)
+    Xy = sum((P[Plan[0]] - Mean[Plan[0]]) * (P[Plan[1]] - Mean[Plan[1]]) for P in Points)
+    Xh = sum((P[Plan[0]] - Mean[Plan[0]]) * (P[Axis] - Mean[Axis]) for P in Points)
+    Yh = sum((P[Plan[1]] - Mean[Plan[1]]) * (P[Axis] - Mean[Axis]) for P in Points)
+    Spread = Xx * Yy - Xy * Xy
+    Slope = ((Xh * Yy - Yh * Xy) / Spread, (Yh * Xx - Xh * Xy) / Spread) if abs(Spread) > 1.0e-12 \
+        else (0.0, 0.0)
+
+    Lean = [0.0, 0.0, 0.0]
+    Lean[Axis] = 1.0
+    Lean[Plan[0]], Lean[Plan[1]] = -Slope[0], -Slope[1]
+    Normal = Scale(Normalize(tuple(Lean)), Face)
+    Stand = max(Dot(Point, Normal) for Point in Points) + Clear
+    Seat = Sample(*Middle)
+    return Add(Seat, Scale(Normal, Stand - Dot(Seat, Normal))), Normal
 
 
 def Underside(Stations, Lane=0.0, Steps=18, Power=2.25, Over=False):
@@ -1192,8 +1269,10 @@ def BuildCarrierFighter():
     #-- Markings. Each one is sunk into the skin so its rim stays flush on a curved panel and welded
     #   into the body it sits on, which is what paint is.
     for Name, Side in Hands:
-        Star(Kit, Pose, 'Hull.Mark.' + Name, (-1.9000, Side * Beam(-1.9000, 0.0300), 0.0300),
-             (0.0, Side, 0.0), (-1.0, 0.0, 0.0), 0.2500, 'InsigniaWhite', 0.40, -0.0520, 0.0640)
+        Flank = Flankline(Body, 0.0, Facets, Fullness, Side)
+        Seat, Out = Decal(Flank, (-1.9000, 0.0, 0.0300), 0.2500, Side, Axis=1)
+        Star(Kit, Pose, 'Hull.Mark.' + Name, Seat, Out, (-1.0, 0.0, 0.0), 0.2500, 'InsigniaWhite',
+             0.40, 0.0004, 0.0016)
         for Index, Reach in enumerate((-1.5200, -2.2800)):
             Kit.Block('Hull.Bar.%s%d' % (Name, Index + 1), 'InsigniaWhite',
                       Pose.Frame((Reach, Side * (Beam(Reach, 0.0300) - 0.0300), 0.0300),
@@ -1235,9 +1314,11 @@ def BuildCarrierFighter():
                 GunPort(Kit, Pose, 'Panel.%s.Gun%d' % (Name, Index + 1),
                         Add(Root, (0.1700, 0.0, 0.0)), (1.0, 0.0, 0.0), 0.0180, 0.1700)
             for Face, Tag in ((1.0, 'Upper'), (-1.0, 'Lower')):
-                Mark = Upon(Hinge, Side, Outboard, 2.0500, 0.4200, Face, -0.0300 * Face)
-                Star(Kit, Pose, 'Panel.%s.Mark%s' % (Name, Tag), Mark, (0.0, 0.0, Face),
-                     (-1.0, 0.0, 0.0), 0.3000, 'InsigniaWhite', 0.40, 0.0000, 0.0330)
+                Skin = Lowerside(Hinge, Side, Hinged(Outboard, Side, AileronCut, (AileronSpan,)),
+                                 Face > 0.0)
+                Seat, Up = Decal(Skin, Upon(Hinge, Side, Outboard, 2.0500, 0.4200, Face), 0.3000, Face)
+                Star(Kit, Pose, 'Panel.%s.Mark%s' % (Name, Tag), Seat, Up, (-1.0, 0.0, 0.0), 0.3000,
+                     'InsigniaWhite', 0.40, 0.0004, 0.0016)
             if Side > 0.0:
                 Probe = Upon(Hinge, Side, Outboard, 3.4000, 0.0700, -1.0, -0.0100)
                 Mast(Kit, Pose, 'Panel.%s.Pitot' % Name, Probe, Add(Probe, (0.5400, 0.0, -0.0500)),
@@ -1578,13 +1659,15 @@ def BuildInlineFighter():
 
     #-- Markings: roundels on the fuselage and both wing faces, and a flash on the fin.
     for Name, Side in Hands:
-        Roundel(Kit, Pose, 'Hull.Roundel.' + Name, (-1.9000, Side * Beam(-1.9000, 0.0200), 0.0200),
-                (0.0, Side, 0.0), 0.2700,
-                [('RoundelBlue', 1.00), ('InsigniaWhite', 0.64), ('RoundelRed', 0.30)])
+        Flank = Flankline(Body, 0.0, Facets, Fullness, Side)
+        Seat, Out = Decal(Flank, (-1.9000, 0.0, 0.0200), 0.2700, Side, Axis=1)
+        Roundel(Kit, Pose, 'Hull.Roundel.' + Name, Seat, Out, 0.2700,
+                [('RoundelBlue', 1.00), ('InsigniaWhite', 0.64), ('RoundelRed', 0.30)], 0.0003)
         for Face, Tag in ((1.0, 'Upper'), (-1.0, 'Lower')):
-            Mark = Upon(WingRoot, Side, Wing, 3.2000, 0.4600, Face)
-            Roundel(Kit, Pose, 'Hull.Wing%s.%s' % (Tag, Name), Mark, (0.0, 0.0, Face), 0.3600,
-                    [('RoundelBlue', 1.00), ('InsigniaWhite', 0.64), ('RoundelRed', 0.30)])
+            Skin = Lowerside(WingRoot, Side, Trimmed(Wing, Side, WingRules), Face > 0.0)
+            Seat, Up = Decal(Skin, Upon(WingRoot, Side, Wing, 3.0000, 0.4000, Face), 0.3400, Face)
+            Roundel(Kit, Pose, 'Hull.Wing%s.%s' % (Tag, Name), Seat, Up, 0.3400,
+                    [('RoundelBlue', 1.00), ('InsigniaWhite', 0.64), ('RoundelRed', 0.30)], 0.0003)
     FlashUp = 0.7600
     FlashChord, FlashThick, FlashSweep = SpanStation(FinStations, FlashUp)[:3]
     for Index, Finish in enumerate(('RoundelBlue', 'InsigniaWhite', 'RoundelRed')):
@@ -1613,7 +1696,7 @@ def BuildInlineFighter():
 
     for Name, Side in Hands:
         with Kit.On('Flap.' + Name):
-            Kit.Loft('Flap.' + Name, 'RafOceanGrey',
+            Kit.Loft('Flap.' + Name, 'RafDarkGreen',
                      Pose.Frame(WingRoot, (0.0, Side, 0.0), (-Side, 0.0, 0.0)), Cuts['Flap.' + Name][0])
         with Kit.On('Aileron.' + Name):
             Kit.Loft('Aileron.' + Name, 'RafDarkGreen',
@@ -1995,17 +2078,18 @@ def BuildTwinBoomFighter():
     #   first and the star stands a third of a millimetre proud of it, which is also why `Roundel`
     #   laminates rather than laying coplanar faces.
     for Name, Side in Hands:
-        Spot = (-0.9000, Side * NoseBeam(-0.9000, 0.0400), 0.0400)
-        Roundel(Kit, Pose, 'Hull.Disc.' + Name, Spot, (0.0, Side, 0.0), 0.2050,
-                (('RoundelBlue', 1.00),), 0.0010)
-        Star(Kit, Pose, 'Hull.Mark.' + Name, Spot, (0.0, Side, 0.0), (-1.0, 0.0, 0.0), 0.1900,
-             'InsigniaWhite', 0.40, 0.0022, 0.0006)
+        Flank = Flankline(Nacelle, 0.0, Facets, Fullness, Side)
+        Seat, Out = Decal(Flank, (-0.9000, 0.0, 0.0400), 0.2050, Side, Axis=1)
+        Roundel(Kit, Pose, 'Hull.Disc.' + Name, Seat, Out, 0.2050, (('RoundelBlue', 1.00),), 0.0003)
+        Star(Kit, Pose, 'Hull.Mark.' + Name, Seat, Out, (-1.0, 0.0, 0.0), 0.1900, 'InsigniaWhite',
+             0.40, 0.0013, 0.0008)
         for Face, Tag in ((1.0, 'Upper'), (-1.0, 'Lower')):
-            Mark = Upon(WingRoot, Side, Wing, 5.6000, 0.4200, Face)
-            Roundel(Kit, Pose, 'Hull.Wing%sDisc.%s' % (Tag, Name), Mark, (0.0, 0.0, Face), 0.3300,
-                    (('RoundelBlue', 1.00),), 0.0010)
-            Star(Kit, Pose, 'Hull.Wing%s.%s' % (Tag, Name), Mark, (0.0, 0.0, Face), (-1.0, 0.0, 0.0),
-                 0.3050, 'InsigniaWhite', 0.40, 0.0022, 0.0006)
+            Skin = Lowerside(WingRoot, Side, Trimmed(Wing, Side, WingRules), Face > 0.0)
+            Seat, Up = Decal(Skin, Upon(WingRoot, Side, Wing, 5.6000, 0.4200, Face), 0.3300, Face)
+            Roundel(Kit, Pose, 'Hull.Wing%sDisc.%s' % (Tag, Name), Seat, Up, 0.3300,
+                    (('RoundelBlue', 1.00),), 0.0003)
+            Star(Kit, Pose, 'Hull.Wing%s.%s' % (Tag, Name), Seat, Up, (-1.0, 0.0, 0.0), 0.3050,
+                 'InsigniaWhite', 0.40, 0.0013, 0.0008)
 
     #------------------------------------------------------------------------------------------------
     #                                       THE PARTS THAT MOVE

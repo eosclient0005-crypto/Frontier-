@@ -94,13 +94,19 @@ fighter — two turbo-supercharged booms, handed propellers, four nose cannon, n
 
 A surface is a list of stations and a reader: wing stations are `(out, chord, thickness, sweep, rise,
 twist)`, hull stations are `(x, half-width, half-depth, centre, crown, keel)`, and everything else is
-derived. `Hinged` cuts a fixed surface back wherever a control surface covers it, `Trimmed` does the same for
-a panel carrying several, and `Moving` returns the control surface itself plus the two ends of the axis it
-turns about — so a flap and the slot it came out of are the same arithmetic and cannot drift apart. Hard
-fittings do not seat on that arithmetic: `Underside` and `Lowerside` build the loft's own mesh and drop a
-vertical line through its triangles, because `BuildLoft` merge-walks adjacent rings by arc length and the
-skin it produces is a surface no closed form describes. `Perch` then beds a leg by its rim rather than its
-centre. The three undercarriages are solved, not placed — `Tuck` finds the retraction angle that lays the
+derived. `Trimmed` cuts a panel back wherever a control surface covers it and `Moving` returns that control
+surface plus the two ends of the axis it turns about — so a flap and the slot it came out of are the same
+arithmetic and cannot drift apart. Each slot gets a **rib**: a second station four millimetres outside the
+flap's end, still at full chord, because a loft does not end a cut-out, it ramps out of it over whatever
+span lies before the next station, and half a metre of that reads as damage.
+
+Nothing seats on the station arithmetic. `BuildLoft` merge-walks adjacent rings by arc length, so the skin
+it produces is a surface no closed form describes, and the analytic readers are out by millimetres in
+exactly the places things bolt on: `Underside`, `Lowerside` and `Flankline` build the loft's own mesh and
+cast a line through its triangles instead. `Perch` beds a leg under that surface by its rim rather than its
+centre, and `Decal` lays a marking on it by fitting the plane its footprint wants — which is the only way a
+flat 700 mm roundel sits on a wing with dihedral, taper and camber without one edge of it ending up inside
+the wing. The three undercarriages are solved, not placed: `Tuck` finds the retraction angle that lays the
 wheel inside the bay, and the tailwheel aeroplanes solve their own ground angle by fixed point, because a
 stance moves the hinge the gear hangs from.
 

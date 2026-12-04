@@ -5951,7 +5951,7 @@
       "Mesh": "Content/Geometry/StudioKit/CarrierFighter.glb",
       "Wavefront": "Content/Geometry/StudioKit/CarrierFighter.obj",
       "Bodies": 78,
-      "Steps": 242,
+      "Steps": 255,
       "Modifiers": 3,
       "Parameters": [
         {
@@ -5983,8 +5983,8 @@
           "Description": "how far the hood runs aft when it opens"
         }
       ],
-      "Triangles": 12410,
-      "Vertices": 11114,
+      "Triangles": 13020,
+      "Vertices": 11882,
       "Hover": 0.0,
       "Links": [
         {
@@ -6762,7 +6762,7 @@
       "Mesh": "Content/Geometry/StudioKit/InlineFighter.glb",
       "Wavefront": "Content/Geometry/StudioKit/InlineFighter.obj",
       "Bodies": 75,
-      "Steps": 245,
+      "Steps": 258,
       "Modifiers": 2,
       "Parameters": [
         {
@@ -6794,8 +6794,8 @@
           "Description": "radiator exit flap, fully open"
         }
       ],
-      "Triangles": 12494,
-      "Vertices": 10982,
+      "Triangles": 13104,
+      "Vertices": 11825,
       "Hover": 0.0,
       "Links": [
         {
@@ -7509,7 +7509,7 @@
       "Mesh": "Content/Geometry/StudioKit/TwinBoomFighter.glb",
       "Wavefront": "Content/Geometry/StudioKit/TwinBoomFighter.obj",
       "Bodies": 96,
-      "Steps": 323,
+      "Steps": 339,
       "Modifiers": 4,
       "Parameters": [
         {
@@ -7534,8 +7534,8 @@
           "Description": "boom radiator exit flaps, fully open"
         }
       ],
-      "Triangles": 16864,
-      "Vertices": 14423,
+      "Triangles": 17632,
+      "Vertices": 15431,
       "Hover": 0.0,
       "Links": [
         {
