@@ -31,6 +31,7 @@ from Parts.Airlocks import (BuildBiPartingBlastDoor, BuildCantileverGate,       
                             BuildIrisHatch, BuildPersonnelHatch, BuildSlatLiftShutter,
                             BuildSlidingPlugDoor, BuildVaultDoor)
 from Parts.Armour import BuildMainBattleTank, BuildReconTank, BuildTrackedIfv, BuildTrackUnit  # noqa: E402,E501
+from Parts.Ships import BuildGreekTrireme, BuildRomanMerchantman, BuildVikingLongship  # noqa: E402,E501
 from Parts.Automation import (BuildDeckCarrierAgv, BuildForkStackerAgv,                       # noqa: E402
                               BuildHeavyTransporterAgv, BuildTuggerAgv)
 from Parts.Cones import (                                                                    # noqa: E402
@@ -128,6 +129,9 @@ KitCatalogue = [
     ('Armour', BuildMainBattleTank),
     ('Armour', BuildTrackedIfv),
     ('Armour', BuildReconTank),
+    ('Ships', BuildVikingLongship),
+    ('Ships', BuildGreekTrireme),
+    ('Ships', BuildRomanMerchantman),
 ]
 
 

@@ -26,7 +26,7 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 | Rig | the same `.glb`, plus `Links` and `Clips` in the manifest | One node per joint, one keyframe track per link. |
 
-## The 63 parts
+## The 66 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -245,6 +245,30 @@ itself was redrawn smaller. Elevating guns cost one more: a mantlet is a fractio
 everywhere, so the same `GunMount` serves a 125 mm gun and a 30 mm cannon, and its arms stop a quarter of a
 shield short of the trunnion — an arm that reaches the axis is an arm with the pin inside it.
 
+**Ships** — three oared vessels of the ancient world, all **rigged**, all standing in timber cradles:
+`VikingLongship` (16.0 m karvi — twelve oars a side on tholepins, a hoisting yard with a bellied square
+sail, a starboard side rudder on its own bearing, carved stem and stern posts and shields along the rail),
+`GreekTrireme` (32.0 m three-banker — a bronze ram at the waterline, thalamian and zygian oars through the
+wales and thranite oars out on the outrigger, nine a side to a bank and the banks staggered so no two
+share a station, twin quarter rudders), `RomanMerchantman` (22.0 m grain corbita — a deep round hull with
+a swan-neck sternpost, mainsail and a smaller sail forward on their own hoisting braced yards, twin
+quarter rudders, a deckhouse, a hatch and twelve amphorae stowed in beds of dunnage).
+
+The cradle is part of the part, not scenery. A round-bottomed hull has no flat to put on the kit's floor
+plane, so each ship is propped on stacks of keel blocks with raking shores against the bilge — and the
+shore heads are measured off the underbody with `Hulls.BilgeAt`, never guessed: the first four were set by
+eye at a plausible 1.36 m and stood 330 mm clear of the planking, propping nothing at all. Everything from
+the keel up comes out of `Parts/Hulls.py`, which lofts a hull through four waterlines (tarred below the
+load line, oak above it), and the rule that shapes the rest is that **an oar is held by a pin that belongs
+to the ship**. The oar carries a bored collar over a tholepin standing in a cleat; the loom leaves it going
+outboard and downward so it crosses the rail from above rather than through planking a solid hull has no
+hole in. That is also why the trireme's three banks each ride their own wale, each further out and further
+up than the one below, with the outrigger posts threaded into the gaps between oar stations: a post on an
+oar's station is a post the bank below sweeps into. The rig costs one more rule — **every shroud leads aft
+of its mast, and nothing lands on the mast inside the yard's travel**. A square sail bellies forward and
+sweeps a disc as it is braced round, and a rope running from the masthead to the rail passes within 100 mm
+of the spar at the height a hoisted yard rides at, so there is no brace angle that misses it.
+
 ## How it is put together
 
 ```
@@ -403,7 +427,7 @@ chamfered housing is four sections: a small one, the full one, the full one agai
 
 A robot that cannot move is a sculpture of a robot, and the same is true of an aeroplane and a crane. The
 five machines in **Robotics**, the three in **Aircraft**, the four in **Cranes**, the four in
-**Automation** and the four in **Armour** therefore declare a
+**Automation**, the four in **Armour** and the three in **Ships** therefore declare a
 kinematic chain alongside their geometry, in the same file, built from the same points the castings are built
 from:
 
@@ -544,7 +568,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 5177 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 5934 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the
