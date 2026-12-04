@@ -437,7 +437,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 2483 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 3300 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the
@@ -446,6 +446,29 @@ its own circle. The tessellated loop then crosses itself, the ear clipper runs o
 emits fewer than `n - 2` triangles, and the extrusion ships with a hole in each cap — walls intact, silhouette
 perfect, nothing else in the pipeline complaining. `Parts/Common.Outline` winds a point list counter-clockwise
 before it rounds anything, which is why the fixtures close.
+
+## Looking at it without a browser
+
+`RenderPreview.py` is a software rasteriser — painter's algorithm, two-times supersampled, no GPU and no
+image library — and it is the only way to see the kit from inside CI or a sandbox.
+
+```
+python3 Automation/StudioKit/RenderPreview.py [--only Name] [--width 1400] [--azimuth 52] [--elevation 14]
+                                              [--focus 'Glob*'] [--pad 0.06] [--suffix .Hero]
+                                              [--pose 'Boom Up'] [--time 12] [--sheet --columns 5]
+```
+
+`--focus` frames a close-up on the solids whose captions match the pattern, which is how you check a pin or a
+port boss without re-rendering the whole machine, and `--suffix` keeps that scratch render out of the
+committed preview it would otherwise overwrite.
+
+**`--pose` and `--time` are not optional on anything rigged.** This tool used to render the rest pose and
+nothing else, so a linkage could be audited clean through five poses, rendered, eyeballed, and shipped with
+its rams visibly detached in every frame of the clip — the render showed the one pose where the error was
+hidden. `--pose` takes a clip name or index and `--time` the seconds into it, both resolved the same way the
+exporter resolves them, so what you are looking at is the rig and not an approximation of it. **A passing
+audit does not mean the model looks right**: proportion, occlusion and whether a fitting reads as attached
+are not topology, and the only instrument for them is a render of the pose you doubt.
 
 ## Browser viewer
 

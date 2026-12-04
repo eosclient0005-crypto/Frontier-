@@ -384,13 +384,42 @@ class RamFit:
         return self
 
 
+def Straddle(Kit, Caption, Spot, Axis, Half, Shape, Bore, Thick=0.045, Gap=0.0012,
+             Material='RobotGraphite', Round=0.080, Facets=32, Hint=None):
+    """📝 The two cheeks of a clevis: one each side of whatever is pinned between them.
+
+       A bearing on ONE side of a pinned member is the single commonest way to draw a machine that an
+       auditor passes and an eye rejects. The pin still threads its bore, the contact test still reads a
+       fit, and the render still shows a cylinder hanging in mid air beside a bracket it never touches,
+       because every millimetre of visible steel is on the far side of the gap.
+
+       `Half` is the half width of the member being straddled; the cheeks sit `Gap` clear of it, which is
+       inside the contact tolerance, so the auditor sees both faces bear as well. `Shape` is the cheek
+       outline in the pin's own frame — first coordinate up, second along. Pass `Hint` when the cheek
+       belongs to a member that is not world level: a clevis on a boom tilted 8 degrees drawn in the
+       default world-up frame is a plate that hangs out of its own cross head at the corners."""
+    Along = Normalize(Axis)
+    for Index, Offset in enumerate((-(Half + Gap + Thick), Half + Gap)):
+        Base = Add(Spot, Scale(Along, Offset))
+        Frame_ = Section(Base, Axis) if Hint is None else FrameAt(Base, Axis, Hint)
+        Kit.Profile('%s%d' % (Caption, Index + 1), Material, Frame_, Outline(Shape, Round), Thick,
+                    Inner=CircleLoop(Bore, Facets), ArcSegments=4)
+
+
 def Ram(Kit, Name, Trunnion, Axis, Eye, Parent=None, Barrel_=0.110, Rod=0.062, Stroke=0.600,
-        Swing=70.0, Material='CraneOrange', Pinned=True):
+        Swing=70.0, Material='CraneOrange', Pinned=True, Hose=True):
     """📝 A hydraulic ram built as two links: the barrel on its trunnion and the rod sliding inside it.
 
-       Returns a `RamFit` that solves both links for a wanted eye position."""
+       Returns a `RamFit` that solves both links for a wanted eye position, and `.Half` — the half width
+       of the trunnion boss and of the rod eye, which is what the clevis each end has to straddle.
+
+       What makes a ram read as a ram rather than as an orange stick is the hardware: a blind-end cap
+       that closes the case, a gland that butts it at the other end, two feed bosses and the hard line
+       that runs the rod-end feed back down the barrel to the base. All of it rides the barrel link, so
+       the plumbing swings with the cylinder instead of tearing off it on frame two."""
     Reach = Distance(Trunnion, Eye)
     Way = Normalize(Subtract(Eye, Trunnion))
+    Up = Normalize(Cross(Normalize(Axis), Way))                  # the ram's own up, for the plumbing
     #-- 📝 A cylinder is longer than its stroke, and the rod never comes out of it. Size the case so the
     #   rod is still 150 mm inside the gland at full extension, and still 20 mm clear of the blind end
     #   when it is all the way home — otherwise the rod leaves the barrel in mid-lift and the auditor is
@@ -404,37 +433,69 @@ def Ram(Kit, Name, Trunnion, Axis, Eye, Parent=None, Barrel_=0.110, Rod=0.062, S
     Kit.Joint('%s.Push' % Name, Trunnion, Way, '%s.Pivot' % Name, 'Prismatic', (-Stroke, Stroke),
               'rod out of the barrel')
 
-    Hang = Barrel_ + 0.090                               # the trunnion has to come out past the barrel
+    #-- 📝 The trunnion boss is deliberately WIDER than the barrel is fat. The clevis that carries it has
+    #   to clear the swinging cylinder, so if the boss were the narrower of the two the cheeks would
+    #   stand off the boss by the barrel's radius and the ram would hang on its pin with daylight all
+    #   round it — which is the complaint this whole helper exists to answer.
+    Half = Barrel_ + 0.012
+    Hang = Half + 0.081                                  # the pin stands proud of both cheeks
     with Kit.On('%s.Pivot' % Name):
         Barrel(Kit, '%s.Barrel' % Name, Material, Add(Trunnion, Scale(Way, 0.5 * Case)), Way,
                Barrel_, Case, Bore=Snug(Rod, 20), Segments=20)
+        #-- The blind end is CLOSED: a case bored all the way through is a tube, and a tube with a rod
+        #   loose in it is not a hydraulic cylinder. The cap is solid and butts the bore shut.
+        Barrel(Kit, '%s.Cap' % Name, 'MachinedAlloy', Add(Trunnion, Scale(Way, 0.070)), Way,
+               Barrel_ * 1.10, 0.140, Segments=20)
         #-- The gland BUTTS the case rather than swallowing its end: two skins that share a plane are a
         #   joint the pair test can see, where a ring that merely encloses the tube is not.
         Barrel(Kit, '%s.Gland' % Name, 'MachinedAlloy', Add(Trunnion, Scale(Way, Case + 0.040)), Way,
                Barrel_ * 1.08, 0.080, Bore=Snug(Rod, 20), Segments=20)
-        Barrel(Kit, '%s.Foot' % Name, 'RobotGraphite', Trunnion, Axis, Barrel_ * 1.20, 0.190,
-               Bore=0.052 + Slip, Segments=18)
+        Barrel(Kit, '%s.Foot' % Name, 'RobotGraphite', Trunnion, Axis, Barrel_ * 1.25, 2.0 * Half,
+               Bore=Snug(0.052, 18), Segments=18)
         Shaft(Kit, '%s.Trunnion' % Name, 'BrushedSteel',
-              Add(Trunnion, Scale(Normalize(Axis), -Hang)), Axis, 0.052, 2.0 * Hang)
-        Kit.Weld('%s.Barrel' % Name, '%s.Gland' % Name, '%s.Foot' % Name, '%s.Trunnion' % Name)
+              Add(Trunnion, Scale(Normalize(Axis), -Hang)), Axis, 0.052, 2.0 * Hang, Segments=32)
+        Members = ['%s.Barrel' % Name, '%s.Cap' % Name, '%s.Gland' % Name, '%s.Foot' % Name,
+                   '%s.Trunnion' % Name]
+        if Hose:
+            #-- Both feeds land at the base of a cylinder, so the rod-end port is piped BACK along the
+            #   barrel to meet the blind-end one. Drawn as a single polyline buried in a boss at each
+            #   end: a hard line in eight cylinders is seven chances to leave a gap at a bend.
+            #-- A boss seated at 84% of the barrel radius has its inboard end down inside the BORE,
+            #   where the rod lives: it reads as a fitting at rest and shears through the rod the
+            #   moment the ram strokes. Seat it in the wall instead, outboard of the rod.
+            Ports = (0.165, Case - 0.050)
+            for Index, Along in enumerate(Ports):
+                Barrel(Kit, '%s.Port%d' % (Name, Index + 1), 'MachinedAlloy',
+                       Add(Trunnion, Add(Scale(Way, Along), Scale(Up, Barrel_ + 0.040))), Up,
+                       0.030, 0.130, Segments=12)
+            Kit.Pipe('%s.Line' % Name, 'MachinedAlloy',
+                     [Add(Trunnion, Add(Scale(Way, Ports[0]), Scale(Up, Barrel_ + 0.010))),
+                      Add(Trunnion, Add(Scale(Way, Ports[0]), Scale(Up, Barrel_ + 0.086))),
+                      Add(Trunnion, Add(Scale(Way, Ports[1]), Scale(Up, Barrel_ + 0.086))),
+                      Add(Trunnion, Add(Scale(Way, Ports[1]), Scale(Up, Barrel_ + 0.010)))],
+                     0.017, 10)
+            Members += ['%s.Port1' % Name, '%s.Port2' % Name, '%s.Line' % Name]
+        Kit.Weld(*Members)
 
     with Kit.On('%s.Push' % Name):
         Stem = Reach - 0.115 - Stroke                           # the rod, measured back from the eye
         Barrel(Kit, '%s.Rod' % Name, 'PolishedChrome',
                Add(Trunnion, Scale(Way, Reach - 0.075 - 0.5 * Stem)), Way, Rod, Stem,
                Segments=20)
-        Barrel(Kit, '%s.Eye' % Name, 'RobotGraphite', Eye, Axis, Rod * 1.70, 0.170,
+        Barrel(Kit, '%s.Eye' % Name, 'RobotGraphite', Eye, Axis, Rod * 1.70, 2.0 * Half,
                Bore=Turning(0.046), Segments=32)
         #-- Two rams on one cross pin do not each bring their own: the eye rides the shaft the structure
         #   already puts through the boom, or the two pins occupy the same steel.
         if Pinned:
-            Shaft(Kit, '%s.Pin' % Name, 'BrushedSteel', Add(Eye, Scale(Normalize(Axis), -0.140)), Axis,
-                  0.046, 0.280)
+            Shaft(Kit, '%s.Pin' % Name, 'BrushedSteel', Add(Eye, Scale(Normalize(Axis), -Hang)), Axis,
+                  0.046, 2.0 * Hang, Segments=32)
             Kit.Weld('%s.Rod' % Name, '%s.Eye' % Name, '%s.Pin' % Name)
         else:
             Kit.Weld('%s.Rod' % Name, '%s.Eye' % Name)
 
-    return RamFit('%s.Pivot' % Name, '%s.Push' % Name, Trunnion, Axis, Eye)
+    Fit = RamFit('%s.Pivot' % Name, '%s.Push' % Name, Trunnion, Axis, Eye)
+    Fit.Half = Half
+    return Fit
 
 
 #-----------------------------------------------------------------------------------------------------------------------
@@ -1147,7 +1208,13 @@ def BuildPillarJibCrane():
     Rise_ = Kit.Parameter('Jib.Luff', 16.0, 0.0, 20.0, 'how far the jib lifts in the clip')
     Swing = Kit.Parameter('Jib.Swing', 120.0, 30.0, 180.0, 'how far round the crane slews in the clip')
 
-    SlabTop = 0.140
+    #-- 📝 The foundation, bottom up: a grouted concrete plinth, the steel base plate bolted down to it
+    #   on a ring of twelve anchors, and a hexagonal shear skirt round the foot of the column. A pillar
+    #   crane standing on a 140 mm sheet of plate is the one thing a render of this machine cannot sell,
+    #   because the whole machine is a cantilever and every newton of it turns into a prising moment on
+    #   whatever is under the column.
+    PadTop, PlateTop = 0.240, 0.380
+    SlabTop = 0.680                             # top of the shear skirt: where the pillar itself starts
     BandLow, BandHigh = 3.900, 4.260
     FixedTop, RaceZ = 4.980, 5.240              # top of the fixed pillar, then the face the slew sits on
     TurretTop, ArmZ = 8.300, 7.380
@@ -1159,7 +1226,8 @@ def BuildPillarJibCrane():
 
     def TieFoot(Lane):
         return (TieFoot_[0], Lane, TieFoot_[2])
-    Hex = math.pi / 6.0                         # a flat facing +x, which is the face the jib looks down
+    Hex = math.pi / 6.0
+    Flat = -0.93531                 # the -x face of the column's 1.080 m hexagon, where access gear lands                         # a flat facing +x, which is the face the jib looks down
 
     def Hexagon(Radius):
         """The pillar's section: six sides, flat to the front, drawn as a closed loop for a loft."""
@@ -1175,13 +1243,41 @@ def BuildPillarJibCrane():
                 (0.5 * Span - Sideways[0], 0.5 * Drop_ - Sideways[1]),
                 (-0.5 * Span - Sideways[0], -0.5 * Drop_ - Sideways[1])]
 
-    #-- the slab and the pillar ---------------------------------------------------------------------------
-    Plate(Kit, 'Base.Plate', 'RobotGraphite', (0.0, 0.0, 0.5 * SlabTop), 2.900, 2.900, SlabTop, 0.090)
-    Bolt = Kit.Revolve('Base.Plate.Bolt', 'BrushedSteel', Spindle((1.210, 0.0, SlabTop - 0.020),
+    #-- the foundation ------------------------------------------------------------------------------------
+    Plate(Kit, 'Base.Pad', 'NeutralGrey', (0.0, 0.0, 0.5 * PadTop), 3.700, 3.700, PadTop, 0.070)
+    for Index, (Along, Facing) in enumerate((((0.0, 1.0, 0.0), (1.0, 0.0, 0.0)),
+                                             ((0.0, 1.0, 0.0), (-1.0, 0.0, 0.0)),
+                                             ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)),
+                                             ((1.0, 0.0, 0.0), (0.0, -1.0, 0.0)))):
+        Chevrons(Kit, 'Base.Hazard%d' % (Index + 1),
+                 Add(Scale(Facing, 1.845), (0.0, 0.0, 0.5 * PadTop)), Along, Facing,
+                 3.300, 0.150, 0.360)
+    Plate(Kit, 'Base.Plate', 'AnodizedBlack', (0.0, 0.0, 0.5 * (PadTop + PlateTop)), 3.200, 3.200,
+          PlateTop - PadTop, 0.110)
+    #-- 📝 The anchors stand OUTSIDE the skirt, on the bolt circle, where a holding-down bolt lives.
+    #   Tucked under the column they are twelve studs nobody can see doing a job nobody can read.
+    Bolt = Kit.Revolve('Base.Plate.Bolt', 'BrushedSteel', Spindle((1.430, 0.0, PlateTop - 0.040),
                                                                  (0.0, 0.0, 1.0)),
-                       Lathe([(0.0, 0.0), (0.038, 0.0), (0.038, 0.100), (0.064, 0.100),
-                              (0.064, 0.152), (0.0, 0.152)]), 12)
+                       Lathe([(0.0, 0.0), (0.038, 0.0), (0.038, 0.110), (0.064, 0.110),
+                              (0.064, 0.172), (0.0, 0.172)]), 12)
     Kit.Radial(Bolt, 12, (0.0, 0.0, 0.0), (0.0, 0.0, 1.0))
+    Kit.Prism('Base.Skirt', 'CraneOrange', Spindle((0.0, 0.0, PlateTop - 0.030), (0.0, 0.0, 1.0)),
+              1.260, 6, SlabTop - PlateTop + 0.030, Phase=Hex)
+    #-- 📝 Six corner gussets, on the VERTICES of the hexagon and not on its flats. The flats are
+    #   already spoken for — three carry braced panels, two carry the hazard bands and one carries the
+    #   control station — and a 310 mm fin standing proud of a painted stripe is a fin through a decal.
+    for Index in range(6):
+        Turn = Hex + math.pi * Index / 3.0
+        Facing = (math.cos(Turn), math.sin(Turn), 0.0)
+        Across = Normalize(Cross((0.0, 0.0, 1.0), Facing))
+        Seat = Add(Add(Scale(Facing, 1.000), Scale(Across, -0.0275)), (0.0, 0.0, 0.370))
+        Kit.Profile('Base.Fin%d' % (Index + 1), 'CraneOrange', FrameAt(Seat, Across, (0.0, 0.0, 1.0)),
+                    Outline([(0.0, 0.0), (1.330, 0.0), (0.0, 0.360)], 0.080, Skip=(0,)), 0.055)
+    #-- the cable duct at the foot and the conduit that climbs to the control station -------------------
+    Plate(Kit, 'Base.Duct', 'PowderCoatGrey', (1.250, 0.430, 0.490), 0.300, 0.340, 0.220, 0.040)
+    Kit.Pipe('Base.Conduit', 'GalvanisedSteel',
+             [(1.250, 0.430, 0.470), (1.250, 0.430, 0.700), (1.010, 0.430, 0.940),
+              (1.010, 0.360, 1.220)], 0.052, 12)
     #-- 📝 The waist between z 0.54 and z 3.20 is deliberately NOT tapered. Every flat thing bolted to
     #   this pillar — the braced panels, the hazard bands, the control station — has to lie on a face
     #   that does not move away from it as it climbs, or one end laps into the steel and the other end
@@ -1210,16 +1306,61 @@ def BuildPillarJibCrane():
             Kit.Profile('Column.Brace%d%d' % (Index + 1, Leg + 1), 'CraneOrange',
                         FrameAt(Add(Seat, Scale(Facing, 0.062)), Facing, (0.0, 0.0, 1.0)),
                         Outline(Diagonal(1.560 * Lean, 0.980, 0.130), 0.0), 0.060)
-    for Index, Turn in enumerate((math.pi / 3.0, -math.pi / 3.0)):
+    #-- 📝 Both bands and the control station sit ABOVE z = 1.05, because the column now flares out to
+    #   its skirt below that: a decal seated on the waist radius but pasted over the flare is a decal
+    #   buried inside its own column, which renders as nothing at all.
+    #   The two bands run on the faces at +-120 degrees, which are the only ones with nothing else on
+    #   them: the X-braced panels take three faces, the control station takes the front and the ladder
+    #   takes the back. Having a whole face each is what lets them run 2.6 m top to bottom the way the
+    #   reference paints them, instead of the two short strips this crane started with.
+    for Index, Turn in enumerate((2.0 * math.pi / 3.0, -2.0 * math.pi / 3.0)):
         Facing = (math.cos(Turn), math.sin(Turn), 0.0)
-        Chevrons(Kit, 'Column.Hazard%d' % (Index + 1), Add((0.0, 0.0, 1.180), Scale(Facing, 0.9303)),
-                 (0.0, 0.0, 1.0), Facing, 1.100, 0.440, 0.300)
+        Chevrons(Kit, 'Column.Hazard%d' % (Index + 1), Add((0.0, 0.0, 2.420), Scale(Facing, 0.9303)),
+                 (0.0, 0.0, 1.0), Facing, 2.640, 0.620, 0.300)
     #-- the control station on the front face --------------------------------------------------------------
-    Plate(Kit, 'Column.Panel', 'RobotGraphite', (1.000, 0.0, 1.260), 0.140, 0.760, 0.680, 0.050)
-    Plate(Kit, 'Column.Screen', 'SensorGlass', (1.078, 0.0, 1.390), 0.040, 0.520, 0.300, 0.015)
-    Plate(Kit, 'Column.Switch', 'WarningAmber', (1.078, 0.0, 1.070), 0.040, 0.520, 0.120, 0.015)
-    Kit.Weld('Base.Plate*', 'Column.Lower', 'Column.Band', 'Column.Upper', 'Column.Race', 'Column.Web*',
-             'Column.Brace*', 'Column.Hazard*', 'Column.Panel', 'Column.Screen', 'Column.Switch')
+    Plate(Kit, 'Column.Panel', 'RobotGraphite', (1.000, 0.0, 1.440), 0.140, 0.760, 0.680, 0.050)
+    Plate(Kit, 'Column.Screen', 'SensorGlass', (1.078, 0.0, 1.570), 0.040, 0.520, 0.300, 0.015)
+    Plate(Kit, 'Column.Switch', 'WarningAmber', (1.078, 0.0, 1.250), 0.040, 0.520, 0.120, 0.015)
+    Plate(Kit, 'Column.Flood', 'RobotGraphite', (1.020, -0.300, 2.340), 0.120, 0.180, 0.130, 0.030)
+    Barrel(Kit, 'Column.Lamp', 'PowderCoatGrey', (1.180, -0.300, 2.290), (1.0, 0.0, -0.34), 0.130,
+           0.200, Segments=18)
+    Barrel(Kit, 'Column.Lens', 'LampEmissive', (1.268, -0.300, 2.260), (1.0, 0.0, -0.34), 0.112,
+           0.030, Segments=18)
+    #-- the caged access ladder up the back face, and the landing it arrives at -------------------------
+    #-- 📝 All of this is bolted to the fixed column, so it joins the column's weld group rather than
+    #   standing as its own assembly: a stringer passing through the landing it serves is one piece of
+    #   handrail steel, not two solids fighting over the same 40 mm.
+    for Index, Lane in enumerate((-0.260, 0.260)):
+        Shaft(Kit, 'Ladder.Rail%d' % (Index + 1), 'GalvanisedSteel', (-1.180, Lane, PlateTop - 0.030),
+              (0.0, 0.0, 1.0), 0.032, 4.840, Segments=12)
+    Rung = Kit.Cylinder('Ladder.Rung', 'GalvanisedSteel',
+                        Spindle((-1.180, -0.260, 0.700), (0.0, 1.0, 0.0)), 0.019, 0.520, Segments=10)
+    Kit.Linear(Rung, 12, (0.0, 0.0, 1.0), 0.300)
+    #-- 📝 Everything that hangs off the column butts FLUSH against the 0.9353 flat rather than biting
+    #   into it. A face-to-face landing is a wide contact patch the auditor can measure; a 50 mm bite
+    #   into a loft whose triangles are 3 m tall is a patch it can only find by luck.
+    for Index, Height in enumerate((1.180, 2.180, 3.180)):
+        Beam(Kit, 'Ladder.Stand%d' % (Index + 1), 'GalvanisedSteel', (Flat, 0.0, Height),
+             (-1.0, 0.0, 0.0), 0.360, 0.620, 0.070, 0.010)
+    for Index, Lane in enumerate((-0.390, 0.390)):
+        Plate(Kit, 'Ladder.Strap%d' % (Index + 1), 'GalvanisedSteel', (Flat - 0.050, Lane, 2.850),
+              0.100, 0.150, 1.740, 0.020)
+    #-- the safety hoops: one swept polyline each, landing inside the straps at both ends --------------
+    Arc = [(-0.990, 0.390), (-1.080, 0.390), (-1.272, 0.333), (-1.411, 0.192), (-1.462, 0.0),
+           (-1.411, -0.192), (-1.272, -0.333), (-1.080, -0.390), (-0.990, -0.390)]
+    for Index, Height in enumerate((2.100, 2.600, 3.100, 3.600)):
+        Kit.Pipe('Ladder.Hoop%d' % (Index + 1), 'GalvanisedSteel',
+                 [(Spot[0], Spot[1], Height) for Spot in Arc], 0.026, 10)
+    Plate(Kit, 'Ladder.Deck', 'GalvanisedSteel', (-1.150, 0.0, 4.330), 0.900, 1.000, 0.040, 0.020)
+    for Index, Lane in enumerate((-0.420, 0.420)):
+        Gusset(Kit, 'Ladder.Bracket%d' % (Index + 1), (-0.800, Lane, 4.310), (-1.0, 0.0, 0.0),
+               (0.0, 0.0, -1.0), 0.780, 0.440, 0.040, 'GalvanisedSteel')
+    Kit.Pipe('Ladder.Guard', 'GalvanisedSteel',
+             [(-0.730, 0.470, 4.330), (-1.590, 0.470, 4.330), (-1.590, 0.470, 5.200),
+              (-1.590, -0.470, 5.200), (-1.590, -0.470, 4.330), (-0.730, -0.470, 4.330)], 0.028, 10)
+    Kit.Weld('Base.*', 'Ladder.*', 'Column.Lower', 'Column.Band', 'Column.Upper',
+             'Column.Race', 'Column.Web*', 'Column.Brace*', 'Column.Hazard*', 'Column.Panel',
+             'Column.Screen', 'Column.Switch', 'Column.Flood', 'Column.Lamp', 'Column.Lens')
 
     Kit.Joint('Slew', (0.0, 0.0, RaceZ), (0.0, 0.0, 1.0), None, 'Revolute', (-180.0, 180.0),
               'the whole upper pillar turning on its ring')
@@ -1246,6 +1387,22 @@ def BuildPillarJibCrane():
         for Index, Lane in enumerate((-0.330, 0.330)):
             Gusset(Kit, 'Arm.Gusset%d' % (Index + 1), (0.700, Lane, ArmZ - 0.390), (1.0, 0.0, 0.0),
                    (0.0, 0.0, -1.0), 0.950, 0.820, 0.050, 'CraneOrange')
+        #-- the bolted shoes over the slew ring, where the arm is carrying its whole bending moment -------
+        #-- 📝 ArmFace and ArmTop are read off the girder rather than guessed: Girder() hands Beam() its
+        #   Wide as the depth and its Deep as the height, so this member is 900 wide and 820 tall, not
+        #   the other way round -- its top is at 7.790, and the 7.830 the first pass at this detailing
+        #   guessed left the junction box floating 40 mm over its own arm.
+        ArmTop = ArmZ + 0.410
+        for Index, Lane in enumerate((-1.0, 1.0)):
+            Plate(Kit, 'Arm.Shoe%d' % (Index + 1), 'PowderCoatGrey', (0.600, Lane * 0.445, ArmZ),
+                  0.900, 0.030, 0.560, 0.020)
+            Ribs(Kit, 'Arm.Bolt%d' % (Index + 1), 'MachinedAlloy', (0.270, Lane * 0.455, ArmZ),
+                 (1.0, 0.0, 0.0), 5, 0.160, 0.044, 0.030, 0.044)
+        Plate(Kit, 'Arm.Box', 'AnodizedBlue', (-1.350, 0.0, ArmTop + 0.170), 0.420, 0.380, 0.340, 0.040)
+        Plate(Kit, 'Arm.Lamp', 'RobotGraphite', (-0.800, -0.300, ArmTop + 0.080), 0.180, 0.200, 0.160,
+              0.030)
+        Barrel(Kit, 'Arm.Lens', 'LampEmissive', (-0.800, -0.395, ArmTop + 0.080), (0.0, -1.0, 0.0),
+               0.062, 0.040, Segments=16)
         #-- the knuckle. The arm cheeks grip the pin, the jib's heel plates turn on it: the same split as
         #   every other pinned joint in this file, and the reason the pin is welded to THIS side.
         for Index, Lane in enumerate((-0.424, 0.364)):
@@ -1266,14 +1423,22 @@ def BuildPillarJibCrane():
                   0.130, 0.030)
             Plate(Kit, 'Weight%d.Cap' % (Index + 1), 'RobotGraphite', (Spot, 0.0, 6.790), 0.600, 1.100,
                   0.170, 0.050)
+            #-- 📝 Cast ribs all the way round, and the rating plate in the GAP between two of them.
+            #   A 500 kg block of iron is never a smooth box, and a decal pasted over a rib is a decal
+            #   floating 20 mm off the face it is supposed to be stuck to.
+            Ribs(Kit, 'Weight%d.Rib' % (Index + 1), 'NeutralGrey', (Spot, 0.0, 5.700), (0.0, 0.0, 1.0),
+                 5, 0.230, 0.580, 1.080, 0.044)
+            Plate(Kit, 'Weight%d.Sign' % (Index + 1), 'SignFace', (Spot, 0.524, 6.297), 0.340, 0.016,
+                  0.150, 0.010)
+            Plate(Kit, 'Weight%d.Mark' % (Index + 1), 'AnodizedBlack', (Spot + 0.060, 0.534, 6.297),
+                  0.150, 0.010, 0.060, 0.008)
         #-- 📝 The cap first, THEN the stripes. A box girder is a tube, so the back of the arm is an
         #   open rectangle 850 mm across with a 24 mm rim: a hazard band pasted over that is stuck to
         #   fresh air, which is exactly how the auditor reported it.
         Plate(Kit, 'Arm.Cap', 'CraneOrange', (-3.010, 0.0, ArmZ), 0.080, 0.900, 0.820, 0.040)
         Chevrons(Kit, 'Arm.Hazard', (-3.045, 0.0, 7.380), (0.0, 1.0, 0.0), (-1.0, 0.0, 0.0),
                  0.800, 0.620, 0.300)
-        Kit.Weld('Turret.Race', 'Turret.Column', 'Turret.Hazard', 'Fin.*', 'Arm', 'Arm.Gusset*',
-                 'Arm.Cheek*', 'Arm.Boss*', 'Arm.Pin', 'Arm.Rack', 'Arm.Cap', 'Arm.Hazard', 'Weight*')
+        Kit.Weld('Turret.Race', 'Turret.Column', 'Turret.Hazard', 'Fin.*', 'Arm', 'Arm.*', 'Weight*')
 
         Kit.Joint('Luff', (ArmFront, 0.0, ArmZ), (0.0, -1.0, 0.0), 'Slew', 'Revolute', (0.0, 20.0),
                   'the jib lifting on the knuckle: it starts level and only ever comes up')
@@ -1305,6 +1470,15 @@ def BuildPillarJibCrane():
         for Index, Lane in enumerate((-0.280, 0.280)):
             Barrel(Kit, 'Jib1.Tie%d' % (Index + 1), 'ForgedSteel',
                    Add(TieFoot(Lane), Scale(TieWay, 0.140)), TieWay, 0.055, 0.280, Segments=14)
+        #-- 📝 The drive housing goes on JIB 1, not on the stage it pushes. The rack is cut into jib 1's
+        #   top flange, so a carriage riding it would have to be bolted to jib 2 — and every millimetre
+        #   of jib 2 that is still over the rack is inside jib 1's bore, which is where the stage lives.
+        #   The gearbox straddles the rack from the fixed side and drives the stage through it.
+        Plate(Kit, 'Jib1.Drive', 'RobotGraphite', (3.300, 0.0, 7.830), 0.560, 0.420, 0.300, 0.050)
+        Barrel(Kit, 'Jib1.Motor', 'PowderCoatGrey', (3.300, 0.330, 7.830), (0.0, 1.0, 0.0), 0.130,
+               0.300, Segments=20)
+        Barrel(Kit, 'Jib1.Fan', 'MachinedAlloy', (3.300, 0.500, 7.830), (0.0, 1.0, 0.0), 0.090, 0.070,
+               Segments=16)
         Kit.Weld('Jib1*')
 
         Kit.Joint('Reach', (ArmFront, 0.0, ArmZ), (1.0, 0.0, 0.0), 'Luff', 'Prismatic',
@@ -1444,6 +1618,8 @@ def BuildTelescopicBoomCrane():
                  Run, 0.300 if Up_ else Thick, Thick if Up_ else 0.300, 0.004)
 
     RamFoot = (0.470, 0.0, 1.560)       # where both luffing cylinders are pinned to the turret
+    RamBore, RamLane = 0.100, 0.440     # cylinder radius, and how far out each one sits
+    RamHalf = RamBore + 0.012           # half the trunnion boss: what the clevis cheeks straddle
     BlockTop = 0.9383                   # set by the hook tip landing on the slab, measured not guessed
 
     #-- the trailer -------------------------------------------------------------------------------------
@@ -1522,10 +1698,18 @@ def BuildTelescopicBoomCrane():
         Plate(Kit, 'Turret.Panel', 'AnodizedBlack', (-0.450, -0.586, 2.060), 0.700, 0.040, 0.160,
               0.020)
         Beacon(Kit, 'Turret.Beacon', (-0.860, 0.430, 2.190))
+        #-- 📝 The front of the bumper DIVES. Its top bar used to run straight across at 1.740, which is
+        #   the exact height the luffing rams pass through on their way out to the boom — a 96 mm tube
+        #   driven lengthwise through a 200 mm cylinder, invisible to the pair test because a thin
+        #   solid swallowed whole by a fat one only registers in one direction. The ram sweeps the
+        #   entire fan above z = 1.53 forward of its trunnion, so the only way across the front is
+        #   underneath it.
         Kit.Pipe('Turret.Cage', 'GalvanisedSteel',
                  [(-0.300, -0.560, 1.420), (-0.300, -0.800, 1.520), (-0.300, -0.860, 1.740),
-                  (0.800, -0.860, 1.740), (1.080, -0.800, 1.740), (1.200, -0.620, 1.740),
-                  (1.200, 0.620, 1.740), (1.080, 0.800, 1.740), (0.800, 0.860, 1.740),
+                  (0.800, -0.860, 1.740), (1.080, -0.800, 1.740), (1.200, -0.700, 1.706),
+                  (1.284, -0.672, 1.560), (1.284, -0.660, 1.430),
+                  (1.284, 0.660, 1.430), (1.284, 0.672, 1.560), (1.200, 0.700, 1.706),
+                  (1.080, 0.800, 1.740), (0.800, 0.860, 1.740),
                   (-0.300, 0.860, 1.740), (-0.300, 0.800, 1.520), (-0.300, 0.560, 1.420)], 0.048, 14)
         Kit.Pipe('Turret.Rail', 'GalvanisedSteel',
                  [(-0.300, -0.560, 1.380), (-0.300, -0.760, 1.400), (-0.300, -0.820, 1.440),
@@ -1546,19 +1730,22 @@ def BuildTelescopicBoomCrane():
                         Section((Pivot[0], Lane, Pivot[2]), (0.0, 1.0, 0.0)),
                         Outline([(-0.400, 0.260), (-0.400, -0.260), (0.190, -0.190), (0.190, 0.190)],
                                 0.080), 0.060, Inner=CircleLoop(0.0690, 32), ArcSegments=4)
-        #-- One bracket per ram, inboard of its trunnion and lapping back into the turret body: the
-        #   cylinders hang off these, which is why they reach back past x = 0 instead of stopping at the
-        #   trunnion they carry.
-        for Index, Lane in enumerate((-0.315, 0.260)):
-            Kit.Profile('Turret.Lug%d' % (Index + 1), 'RobotGraphite',
-                        Section((RamFoot[0], Lane, RamFoot[2]), (0.0, 1.0, 0.0)),
-                        Outline([(-0.230, -0.620), (0.230, -0.620), (0.230, 0.160), (-0.230, 0.160)],
-                                0.090), 0.055, Inner=CircleLoop(Turning(0.052), 32), ArcSegments=4)
+        #-- 📝 A CLEVIS for each luffing ram, not a bracket beside it. The old pair of lugs sat inboard
+        #   of their cylinders with 30 mm of daylight between plate and trunnion boss: the pin threaded
+        #   both bores, the auditor scored it a fit, and every render showed two orange cylinders
+        #   floating in front of a turret they were not attached to. These straddle instead — two
+        #   cheeks per ram, the boss between them with 1.2 mm a side, and each cheek lapping 400 mm
+        #   back inside the turret body where the load actually goes.
+        for Index, Lane in enumerate((-RamLane, RamLane)):
+            Straddle(Kit, 'Turret.Cheek%d' % (Index + 1), (RamFoot[0], Lane, RamFoot[2]),
+                     (0.0, 1.0, 0.0), RamHalf,
+                     [(-0.230, -0.620), (0.230, -0.620), (0.230, 0.170), (-0.230, 0.170)],
+                     Turning(0.052), Thick=0.045, Round=0.090)
         Shaft(Kit, 'Boom.Pin', 'BrushedSteel', (Pivot[0], -0.400, Pivot[2]), (0.0, 1.0, 0.0), 0.070,
               0.800, Segments=32)
         Kit.Weld('Turret.Race', 'Turret.Body', 'Turret.Weight', 'Turret.Hazard', 'Turret.Lamp',
                  'Turret.House', 'Turret.Panel', 'Turret.Cage', 'Turret.Rail', 'Turret.Strut*',
-                 'Turret.Ear*', 'Turret.Lug*', 'Boom.Pin')
+                 'Turret.Ear*', 'Turret.Cheek*', 'Boom.Pin')
 
         #-- 📝 The top of the luff is set by the boom head, not by taste. A rope hanging from the head
         #   sheave runs BACK along the boom as it falls — 0.315 m back for every 0.182 m it drops at 60
@@ -1572,11 +1759,11 @@ def BuildTelescopicBoomCrane():
     #   and the eye 2.2 m out along the boom the geometry closes with 0.68 m of stroke and 1.64 m of case,
     #   which fits inside the 2.34 m between the two pins. The old single ram was asked for 0.80 m of
     #   stroke out of a 1.86 m reach, so its rod left the barrel at the top of every lift.
-    Eye = At(2.200, -0.300)
+    Eye = At(2.200, -0.560)
     Lifters = [Ram(Kit, 'Lift%d' % (Index + 1), (RamFoot[0], Lane, RamFoot[2]), (0.0, -1.0, 0.0),
-                   (Eye[0], Lane, Eye[2]), Parent='Slew', Barrel_=0.100, Rod=0.058,
+                   (Eye[0], Lane, Eye[2]), Parent='Slew', Barrel_=RamBore, Rod=0.058,
                    Stroke=0.560, Swing=70.0, Pinned=False)
-               for Index, Lane in enumerate((-0.440, 0.440))]
+               for Index, Lane in enumerate((-RamLane, RamLane))]
 
     #-- the base section, the winch on it and the rope guide ------------------------------------------------
     with Kit.On('Luff'):
@@ -1598,19 +1785,27 @@ def BuildTelescopicBoomCrane():
                         FrameAt(At(0.0, 0.0, Lane), Side, Rise),
                         Outline([(-0.230, -0.120), (0.180, -0.120), (0.180, 0.420), (-0.230, 0.420)],
                                 0.075), 0.028, Inner=CircleLoop(Turning(0.070), 32), ArcSegments=4)
-            Kit.Profile('Boom1.Lug%d' % (Index + 1), 'RobotGraphite',
-                        FrameAt((Eye[0], Lane - 0.025, Eye[2]), Side, Rise),
-                        Outline([(-0.130, -0.150), (0.210, -0.150), (0.210, 0.150), (-0.130, 0.150)],
-                                0.080), 0.050, Inner=CircleLoop(Turning(0.046), 32), ArcSegments=4)
         for Index, Lane in enumerate((-0.340, 0.340)):
             Kit.Profile('Boom1.Bearing%d' % (Index + 1), 'RobotGraphite',
                         FrameAt(At(0.300, 0.500, Lane), Side, Rise),
                         Outline([(-0.320, -0.170), (0.170, -0.170), (0.170, 0.170), (-0.320, 0.170)],
                                 0.090), 0.060, Inner=CircleLoop(0.0718, 16), ArcSegments=4)
         Shaft(Kit, 'Boom1.Shaft', 'BrushedSteel', At(0.300, 0.500, -0.400), Side, 0.070, 0.800)
-        #-- One pin through the boom carries both luffing rams, and runs out past the lugs to pick up
-        #   their eyes.
-        Shaft(Kit, 'Boom1.Pin', 'BrushedSteel', (Eye[0], -0.560, Eye[2]), Side, 0.046, 1.120,
+        #-- 📝 The cylinder cross head. Two rams 880 mm apart cannot pin to a boom 480 mm wide without
+        #   something to pin to, and the old answer — a lug beside each eye, hung off nothing but the
+        #   pin running through it — is why the hydraulics read as detached. This is the real part: a
+        #   box laid across the underside of the base section, biting 10 mm into the bottom flange,
+        #   carrying four cheeks that straddle the two rod eyes and the pin that threads the lot.
+        Kit.Profile('Boom1.Yoke', 'RobotGraphite', FrameAt(At(2.200, 0.0, -0.620), Side, Rise),
+                    Outline([(-0.410, -0.230), (-0.250, -0.230), (-0.250, 0.230), (-0.410, 0.230)],
+                            0.045), 1.240, ArcSegments=4)
+        for Index, Lane in enumerate((-RamLane, RamLane)):
+            Straddle(Kit, 'Boom1.Cheek%d' % (Index + 1), (Eye[0], Lane, Eye[2]), Side, RamHalf,
+                     [(-0.120, -0.150), (0.300, -0.150), (0.300, 0.150), (-0.120, 0.150)],
+                     Turning(0.046), Thick=0.045, Round=0.080, Hint=Rise)
+        #-- One pin through the cross head carries both luffing rams, and runs out past the outer
+        #   cheeks so the eye is visibly captured rather than merely coincident with a bore.
+        Shaft(Kit, 'Boom1.Pin', 'BrushedSteel', (Eye[0], -0.640, Eye[2]), Side, 0.046, 1.280,
               Segments=32)
         Shaft(Kit, 'Boom1.Guide', 'RobotGraphite', At(1.000, 0.300), Way, 0.072, 2.600,
               Bore=Snug(Rope * 1.34, 16), Segments=16)

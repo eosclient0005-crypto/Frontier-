@@ -360,8 +360,13 @@ def DrawText(Frame, Width, Height, Column, Row, Text, Tone=(235, 238, 245), Scal
     return Column
 
 
-def FocusBox(Kit, Pattern, Pad):
-    """The bounding box of every solid whose caption matches `Pattern`, grown by `Pad` metres of context."""
+def FocusBox(Kit, Pattern, Pad, Motion=None, Time=0.0):
+    """The bounding box of every solid whose caption matches `Pattern`, grown by `Pad` metres of context.
+
+       📝 The box has to be taken in the SAME pose the frame is rendered in. Focus on a ram at rest and
+       then render the boom up and the close-up looks at where the ram used to be."""
+    from Assembly import RigApply, RigIdentity
+    World = Kit.Pose(Motion, Time) if getattr(Kit, 'Links', None) else {None: RigIdentity()}
     Edges = []
     for Record in Kit.Solids:
         Caption = getattr(Record, 'Caption', '')
@@ -369,7 +374,8 @@ def FocusBox(Kit, Pattern, Pad):
             continue
         Scratch = Mesh()
         Record.Tessellate(Scratch)
-        Edges.extend(Scratch.Positions)
+        Transform = World.get(getattr(Record, 'Link', None), RigIdentity())
+        Edges.extend(RigApply(Transform, Point) for Point in Scratch.Positions)
     if not Edges:
         return None
     Low = tuple(min(Point[Axis] for Point in Edges) - Pad for Axis in range(3))
@@ -394,6 +400,8 @@ def Main():
     Parser.add_argument('--elevation', type=float, default=None)
     Parser.add_argument('--focus', default='', help='frame a close-up on the solids matching this pattern')
     Parser.add_argument('--pad', type=float, default=0.040, help='metres of context around a --focus close-up')
+    Parser.add_argument('--pose', default='', help='render a clip instead of the rest pose: "name" or "index"')
+    Parser.add_argument('--time', type=float, default=0.0, help='seconds into --pose to freeze the rig at')
     Parser.add_argument('--suffix', default='', help='write to Name+suffix.png instead of Name.png')
     Parser.add_argument('--sheet', action='store_true', help='also tile every preview into one sheet')
     Parser.add_argument('--columns', type=int, default=4)
@@ -410,8 +418,20 @@ def Main():
         if Options.only and Options.only.lower() not in Kit.Name.lower():
             continue
         Started = time.time()
-        Mesh_ = Kit.Tessellate()
-        Focus = FocusBox(Kit, Options.focus, Options.pad) if Options.focus else None
+        #-- 📝 A rest-pose render proves as little as a rest-pose audit: a linkage only reads as connected
+        #   or broken once it has moved. `--pose` freezes the rig mid-clip and renders THAT.
+        Clip = None
+        if Options.pose:
+            Choices = getattr(Kit, 'Clips', [])
+            if Options.pose.isdigit() and int(Options.pose) < len(Choices):
+                Clip = Choices[int(Options.pose)]
+            else:
+                Clip = next((Each for Each in Choices if Options.pose.lower() in Each.Name.lower()), None)
+            if Clip is None:
+                print('%-24s no clip matches %r' % (Kit.Name, Options.pose))
+                continue
+        Mesh_ = Kit.Tessellate(Clip, Options.time)
+        Focus = FocusBox(Kit, Options.focus, Options.pad, Clip, Options.time) if Options.focus else None
         if Options.focus and Focus is None:
             print('%-24s no solid matches %r' % (Kit.Name, Options.focus))
             continue

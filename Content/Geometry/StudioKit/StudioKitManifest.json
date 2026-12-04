@@ -9206,9 +9206,9 @@
       "Document": "Content/SolidArc/StudioKit/PillarJibCrane.solidarc",
       "Mesh": "Content/Geometry/StudioKit/PillarJibCrane.glb",
       "Wavefront": "Content/Geometry/StudioKit/PillarJibCrane.obj",
-      "Bodies": 91,
-      "Steps": 188,
-      "Modifiers": 6,
+      "Bodies": 140,
+      "Steps": 286,
+      "Modifiers": 15,
       "Parameters": [
         {
           "Name": "Jib.Extend",
@@ -9239,8 +9239,8 @@
           "Description": "how far round the crane slews in the clip"
         }
       ],
-      "Triangles": 12604,
-      "Vertices": 12876,
+      "Triangles": 19028,
+      "Vertices": 19878,
       "Hover": 0.0,
       "Links": [
         {
@@ -9477,7 +9477,7 @@
       ],
       "Rest": [
         11968.0,
-        3358.0,
+        3714.0,
         9790.0
       ],
       "Minimum": [
@@ -9506,8 +9506,8 @@
       "Document": "Content/SolidArc/StudioKit/TelescopicBoomCrane.solidarc",
       "Mesh": "Content/Geometry/StudioKit/TelescopicBoomCrane.glb",
       "Wavefront": "Content/Geometry/StudioKit/TelescopicBoomCrane.obj",
-      "Bodies": 126,
-      "Steps": 252,
+      "Bodies": 139,
+      "Steps": 278,
       "Modifiers": 1,
       "Parameters": [
         {
@@ -9539,8 +9539,8 @@
           "Description": "how far round the turret slews in the clip"
         }
       ],
-      "Triangles": 16324,
-      "Vertices": 16192,
+      "Triangles": 17928,
+      "Vertices": 17890,
       "Hover": 0.0,
       "Links": [
         {
@@ -9613,9 +9613,9 @@
             1.56
           ],
           "Axis": [
-            0.953111,
+            0.981399,
             0.0,
-            0.30262
+            0.191977
           ],
           "Limits": [
             -0.56,
@@ -9653,9 +9653,9 @@
             1.56
           ],
           "Axis": [
-            0.953111,
+            0.981399,
             0.0,
-            0.30262
+            0.191977
           ],
           "Limits": [
             -0.56,
@@ -9866,7 +9866,7 @@
               ],
               [
                 12.0,
-                42.5245
+                43.6593
               ]
             ],
             "Lift1.Push": [
@@ -9912,7 +9912,7 @@
               ],
               [
                 12.0,
-                0.475
+                0.5063
               ]
             ],
             "Lift2.Pivot": [
@@ -9958,7 +9958,7 @@
               ],
               [
                 12.0,
-                42.5245
+                43.6593
               ]
             ],
             "Lift2.Push": [
@@ -10004,7 +10004,7 @@
               ],
               [
                 12.0,
-                0.475
+                0.5063
               ]
             ]
           }
@@ -10214,7 +10214,7 @@
               ],
               [
                 20.0,
-                5.5075
+                5.6979
               ]
             ],
             "Lift1.Push": [
@@ -10260,7 +10260,7 @@
               ],
               [
                 20.0,
-                0.0685
+                0.0703
               ]
             ],
             "Lift2.Pivot": [
@@ -10306,7 +10306,7 @@
               ],
               [
                 20.0,
-                5.5075
+                5.6979
               ]
             ],
             "Lift2.Push": [
@@ -10352,7 +10352,7 @@
               ],
               [
                 20.0,
-                0.0685
+                0.0703
               ]
             ]
           }
