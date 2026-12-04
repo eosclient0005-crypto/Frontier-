@@ -6,8 +6,8 @@
 import math
 
 from Assembly import CircleLoop, RoundedRectangle, TaperProfile
-from Geometry import (ArcTo, CircleLoop, Cross, FloorFrame, Frame, FrameAt, LineTo, Normalize,
-                      PolygonLoop, RoundCorners, SignedArea)
+from Geometry import (Add, ArcTo, CircleLoop, Cross, FloorFrame, Frame, FrameAt, LineTo, Normalize,
+                      PolygonLoop, RoundCorners, Scale, SignedArea)
 
 
 def Lathe(Points):
@@ -139,6 +139,26 @@ def Gusset(Target, Caption, Origin, Along, Up, Run, Rise, Thickness, Material='A
     Target.Profile(Caption, Material, FrameAt(Origin, Cross(Along, Up), Along),
                    RoundCorners([(0.0, 0.0), (Run, 0.0), (0.0, Rise)], min(Run, Rise) * 0.22, Skip=(0,)),
                    Thickness, Start=-0.5 * Thickness)
+
+
+def Knee(Target, Caption, Corner, Along, Up, Run, Rise, Thickness=0.020, Lanes=(0.0,),
+         Material='AnodizedBlack'):
+    """📝 A ROW of gussets in one corner — the bracket, not the web.
+
+       A single triangle on the centre line of a joint is a drawing convention; what a fabricator
+       actually puts there is two or more, one on each side of the load path, so the plate they
+       stiffen is held square and not just thickened. `Lanes` are those offsets, measured along
+       `Along` crossed with `Up` — which is also the direction each web is extruded in, so a lane
+       of 0.0 straddles the corner's centre plane.
+
+       Seat the corner on real faces. The right angle goes exactly where the two members already
+       touch: `Run` out along the member being braced, `Rise` up the one bracing it. A knee seated
+       on the paint rather than the steel is a floating triangle, and the auditor reads it as the
+       island it is."""
+    Across = Normalize(Cross(Along, Up))
+    for Index, Lane in enumerate(Lanes):
+        Gusset(Target, '%s%d' % (Caption, Index + 1), Add(Corner, Scale(Across, Lane)), Along, Up,
+               Run, Rise, Thickness, Material)
 
 
 #------------------------------------------------------------------------------------------------------------------------

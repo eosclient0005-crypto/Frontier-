@@ -29,7 +29,7 @@ import math
 
 from Assembly import Part, RoundedRectangle
 from Geometry import Add, CircleLoop, Distance, FloorFrame, Normalize, Scale, Subtract
-from Parts.Common import Beam, Castor
+from Parts.Common import Beam, Castor, Knee
 from Parts.Cranes import Chevrons
 from Parts.Robots import Barrel, Beacon, Conduit, LaserScanner, Shaft, Slab, Spindle
 
@@ -234,7 +234,18 @@ def BuildDeckCarrierAgv():
         for Index, Sign in enumerate((-1.0, 1.0)):
             Chevrons(Kit, 'Shell.Hazard%d' % (Index + 1), (0.0, Sign * (0.440 - Bite), 0.150),
                      (1.0, 0.0, 0.0), (0.0, Sign, 0.0), 0.920, 0.080, 0.115, 0.010, 0.42)
-        Kit.Weld('Shell*', 'Jack*.Case', 'Screw*', 'Battery*', 'Scanner*', 'Beacon*', 'Bumper*', 'Shoe*',
+        #-- 📝 Brackets. A 36 mm mast on a 50 mm pad is a flagpole in a saucer until something
+        #   triangulates it, and a jack case landed on a pan with nothing in the corner is the
+        #   same omission one tenth the size. Both are the details that read as fabrication.
+        Knee(Kit, 'Beacon.Knee', (-0.520, -0.470, 0.285), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.052,
+             0.072, 0.008, (-0.014, 0.014), Dark)
+        for Index, (Along, Lane) in enumerate(((0.378, -0.280), (0.378, 0.280), (-0.378, -0.280),
+                                               (-0.378, 0.280))):
+            Knee(Kit, 'Jack%d.Knee' % (Index + 1), (Along, Lane, 0.104),
+                 (-1.0 if Along > 0.0 else 1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.046, 0.058, 0.008,
+                 (0.0,), 'MachinedAlloy')
+        Kit.Weld('Shell*', 'Jack*.Case', 'Jack*.Knee*', 'Screw*', 'Battery*', 'Scanner*', 'Beacon*',
+                 'Bumper*', 'Shoe*',
                  'Panel*', 'Castor*', 'Drive*')
 
     with Kit.On('Lift'):
@@ -301,6 +312,11 @@ def Hitching(Kit, Caption, Pin, Back):
                  0.140, Segments=20)
     Barrel(Kit, '%s.Pin.Head' % Caption, 'BrushedSteel', (Pin, 0.0, Hitch + 0.102), (0.0, 0.0, 1.0),
            0.034, 0.024, Segments=20)
+    #-- 📝 No gusset under this tongue, and the reason is worth writing down: the 130 mm behind
+    #   a hitch plate is the most crowded air on the machine. The eye of the vehicle behind
+    #   turns through the middle of it and that vehicle's drawbar converges through what is
+    #   left, so a fin of any useful depth is drawn straight through one or the other. The
+    #   bracket a tow plate really wants here is the plate itself, lapped over the deck.
 
 
 def Dolly(Kit, Caption, Station, Link, Tow):
@@ -337,6 +353,13 @@ def Dolly(Kit, Caption, Station, Link, Tow):
                   0.010)
     Kit.Profile('%s.Shelf' % Caption, Body, FloorFrame((Station, 0.0, ShelfTop - 0.040)),
                 RoundedRectangle(0.880, 0.680, 0.050), 0.040, ArcSegments=6)
+    #-- a bracket in each of the four corners the shelf lands on, which is what a post actually
+    #   carries a shelf with when the shelf is 40 mm of plate and the post is 44 mm square.
+    for Index, (X, Y) in enumerate(((0.390, -0.295), (0.390, 0.295), (-0.390, -0.295),
+                                    (-0.390, 0.295))):
+        Knee(Kit, '%s.Knee%d' % (Caption, Index + 1), (Station + X - math.copysign(0.022, X), Y,
+             ShelfTop - 0.040), (-1.0 if X > 0.0 else 1.0, 0.0, 0.0), (0.0, 0.0, -1.0), 0.080,
+             0.080, 0.010, (0.0,), Dark)
     StatusBand(Kit, '%s.Band' % Caption, (Station, 0.0, Low + 0.030), 0.912, 0.712, 0.020, 0.020, 0.056)
     Kit.Weld('%s.*' % Caption)
 
@@ -557,6 +580,11 @@ def BuildForkStackerAgv():
         Jack(Kit, 'Lifter', (0.185, 0.0, 0.0), 0.240, Stage, 'Stage', 0.046, 0.032)
         Conduit(Kit, 'Dress', [(-0.320, 0.330, 0.745), (-0.060, 0.330, 0.745), (0.012, 0.330, 0.830),
                                (0.012, 0.330, 1.240)], 0.022, Rings=6)
+        #-- 📝 Two knees from the mast back onto the hood. Everything this truck lifts is a
+        #   cantilever hanging off the front face of the mast, and the corner that works against
+        #   had nothing in it but the weld line between a slab and a rail.
+        Knee(Kit, 'Mast.Knee', (0.020, 0.0, 0.730), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.240,
+             0.300, 0.016, (-0.300, 0.300), Dark)
         Kit.Weld('Body*', 'Mast*', 'Leg*', 'Load*.Cheek*', 'Load*.Axle', 'Scanner*', 'Beacon*', 'Bumper*',
                  'Shoe*', 'Steer.Race', 'Lifter.Case', 'Dress*')
 
@@ -574,8 +602,18 @@ def BuildForkStackerAgv():
                  0.090, 0.110, 1.020, 0.014)
         Slab(Kit, 'Inner.Tie', 'SatinAluminium', (0.185, 0.0, 1.230), 0.090, 0.490, 0.100, 0.016)
         Slab(Kit, 'Inner.Cap', 'SatinAluminium', (0.185, 0.0, 0.848), 0.090, 0.490, 0.060, 0.016)
-        Barrel(Kit, 'Inner.Sheave', 'MachinedAlloy', (0.205, 0.0, 1.330), (0.0, 1.0, 0.0), 0.060, 0.050,
-               Segments=22)
+        #-- 📝 The crown sheave, and the steel that carries it. A pulley drawn as a bare wheel
+        #   floating over the top of a mast is the lift-chain equivalent of a rope with no drum:
+        #   two cheeks lapping the mast rails, a pin through the pair, and the wheel bored to the
+        #   pin. No chain is drawn over it — a telescoping rope needs a span of twice its own
+        #   travel, and the crown stands 390 mm over a carriage with 500 mm of free lift.
+        Barrel(Kit, 'Inner.Sheave', 'MachinedAlloy', (0.205, 0.0, 1.330), (0.0, 1.0, 0.0), 0.060,
+               0.050, Bore=0.0124, Segments=22)
+        for Index, Lane in enumerate((-0.045, 0.045)):
+            Slab(Kit, 'Inner.Cheek%d' % (Index + 1), Dark, (0.185, Lane, 1.300), 0.090, 0.014,
+                 0.180, 0.010)
+        Shaft(Kit, 'Inner.Pin', 'BrushedSteel', (0.205, -0.075, 1.330), (0.0, 1.0, 0.0), 0.012,
+              0.150, Segments=16)
         Kit.Weld('Inner.*')
 
     with Kit.On('Lift'):
@@ -714,6 +752,15 @@ def BuildHeavyTransporterAgv():
                 SteerPod(Kit, 2 * Index + Place + 1, Station, Lane)
                 Jack(Kit, 'Jack%d' % (2 * Index + Place + 1), (Station, Lane, 0.0), FrameTop, Jacked,
                      'Deck', 0.046, 0.032)
+        #-- 📝 Four corner plates laid over the frame, lapping the rail and the cross member alike.
+        #   A ladder frame mitred corner to corner is a drawing; the plate across the corner is
+        #   how one gets built, and on this machine it is visible from any low angle through the
+        #   160 mm gap under the deck.
+        for Index, (Along, Lane) in enumerate(((-1.200, -0.650), (-1.200, 0.650), (1.200, -0.650),
+                                               (1.200, 0.650))):
+            Knee(Kit, 'Frame.Corner%d' % (Index + 1), (Along, Lane, FrameTop),
+                 (1.0 if Along < 0.0 else -1.0, 0.0, 0.0), (0.0, 1.0 if Lane < 0.0 else -1.0, 0.0),
+                 0.340, 0.340, 0.012, (0.0,), Dark)
         Kit.Weld('Frame*', 'Pod*.Race', 'Jack*.Case', 'Scanner*', 'Bumper*', 'Shoe*')
 
     with Kit.On('Deck'):
@@ -731,6 +778,8 @@ def BuildHeavyTransporterAgv():
         #-- 📝 the beacon goes up on a long stalk, not a stub: on a transporter the load is taller
         #   than anything on the chassis, and a lamp below the top of the load warns nobody.
         Mast(Kit, 'Beacon', (-1.160, -0.400, DeckLow + 0.060), 0.620)
+        Knee(Kit, 'Beacon.Knee', (-1.160, -0.445, 0.802), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.052,
+             0.090, 0.008, (-0.014, 0.014), Dark)
         Kit.Weld('Deck*', 'Jack*.Rod', 'Beacon*')
 
         #-- 📝 the bearers stand ON the deck plate, not on the chequer ring: the ring has a hole in the

@@ -140,6 +140,34 @@ where its weld would go. Arithmetic is no help for a swept hook either — the o
 bail without the two passing through each other is to measure the closest approach between the tessellated
 surfaces and tune the drop until it lands inside `ContactTolerance` but outside the steel.
 
+Two more rules came out of re-reeving the ropes. **A rope is a pulley system or it is a line on a
+render**: a fall that leaves the drum and drops straight to the block has no machine in it. Every
+drum here now pays its rope over a bracketed sheave — `SheaveBlock` draws the grooved wheel, the two
+bored cheeks reaching up to the member that carries the load, a bearing boss outside each cheek and
+the pin through the lot, and the fall is named as a detail of the sheave so that rope-in-groove
+reads as one piece rather than a rope sawing through a pulley. Then, because the kernel cannot
+change a body's length, a rope is a telescope: `Reeve` puts a sleeve on the fixed link and a core on
+the moving one. That has an arithmetic limit nobody meets until they move a sheave — **the span has
+to be about twice what the rope takes in**, since the core can never be longer than the shortest the
+span ever gets, and the sleeve never shorter than the rest. The gantry's deflector sheaves hang at
+8.35 m and not a millimetre lower for exactly that reason, which is also why the stacker's crown
+sheave carries no chain: 390 mm of span cannot swallow 500 mm of free lift.
+
+The mirror case is a span that **grows**. A telescoping boom's lead rope is paid out as the boom
+draws, and sized for the rest pose alone it parts in the middle: 2.3 m of daylight between the two
+halves of one rope at full draw, and nothing catches it, because both halves still touch the guide
+tube they run through and the audit sees one assembly. `Reeve(..., Grow=)` sizes the overlap for the
+longest the span ever gets instead of the shortest.
+
+Brackets came last and earn their triangles. Every corner where a plate carries a plate now has
+steel in it — the gantry's end-truck saddles, the seam where the grab crane's sole plate meets its
+side girders, the trailer's drawbar and landing leg, the stacker's mast, the dolly shelves, the lift
+jacks, the beacon masts and the corners of the transporter's ladder frame. One place deliberately
+has none, and the reason generalises: the 130 mm behind a tow hitch is the most crowded air on the
+machine, because the eye of the vehicle behind turns through the middle of it and that vehicle's
+drawbar converges through what is left. A fin of any useful depth there is drawn through one or the
+other, and a bracket that cannot be built is worse than a corner without one.
+
 **Automation** — four driverless carts for the floor the cranes work over, each **rigged**, all four in the
 same KODEX orange and sized around the same 1200 x 800 pallet. `DeckCarrierAgv` (a 1.2 m unit-load carrier
 whose deck is the LID of its chassis: four screw jacks and a drive screw inside 150 mm of shell, outboard
@@ -207,6 +235,9 @@ SocketFoot   swaged ferrule, ball and a rubber socket: a foot that swivels, so t
 GripHead     C-stand knuckle, boss and handle. Pass `Jaw` and it gets the bored boss the rod runs INTO;
              without one the arm ends in mid-air beside the casting, touching along a tangent line
 Gusset       triangular web in the corner between two members
+Knee         a ROW of gussets in one corner, spread along the joint rather than one on its centre
+             line — the bracket, which is what gets welded, instead of the web, which is what gets
+             drawn. `Lanes` are the offsets, measured along the direction each web is extruded in
 Knurl        a grip band whose ridges are one live circular array, not 28 copied bodies
 ```
 
@@ -464,7 +495,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 3695 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 3764 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the

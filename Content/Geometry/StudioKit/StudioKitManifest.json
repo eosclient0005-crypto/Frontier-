@@ -8532,8 +8532,8 @@
       "Document": "Content/SolidArc/StudioKit/DeckCarrierAgv.solidarc",
       "Mesh": "Content/Geometry/StudioKit/DeckCarrierAgv.glb",
       "Wavefront": "Content/Geometry/StudioKit/DeckCarrierAgv.obj",
-      "Bodies": 84,
-      "Steps": 168,
+      "Bodies": 90,
+      "Steps": 180,
       "Modifiers": 8,
       "Parameters": [
         {
@@ -8558,8 +8558,8 @@
           "Description": "whether the pallet rides on the deck"
         }
       ],
-      "Triangles": 17924,
-      "Vertices": 15638,
+      "Triangles": 18716,
+      "Vertices": 16466,
       "Hover": 0.0,
       "Links": [
         {
@@ -8805,8 +8805,8 @@
       "Document": "Content/SolidArc/StudioKit/TuggerAgv.solidarc",
       "Mesh": "Content/Geometry/StudioKit/TuggerAgv.glb",
       "Wavefront": "Content/Geometry/StudioKit/TuggerAgv.obj",
-      "Bodies": 148,
-      "Steps": 296,
+      "Bodies": 156,
+      "Steps": 312,
       "Modifiers": 2,
       "Parameters": [
         {
@@ -8824,8 +8824,8 @@
           "Description": "how far the train runs in the clip"
         }
       ],
-      "Triangles": 32688,
-      "Vertices": 25878,
+      "Triangles": 33712,
+      "Vertices": 26950,
       "Hover": 0.0,
       "Links": [
         {
@@ -9147,8 +9147,8 @@
       "Document": "Content/SolidArc/StudioKit/ForkStackerAgv.solidarc",
       "Mesh": "Content/Geometry/StudioKit/ForkStackerAgv.glb",
       "Wavefront": "Content/Geometry/StudioKit/ForkStackerAgv.obj",
-      "Bodies": 79,
-      "Steps": 158,
+      "Bodies": 84,
+      "Steps": 168,
       "Modifiers": 8,
       "Parameters": [
         {
@@ -9180,8 +9180,8 @@
           "Description": "how far down the aisle the truck drives"
         }
       ],
-      "Triangles": 13368,
-      "Vertices": 12783,
+      "Triangles": 14072,
+      "Vertices": 13507,
       "Hover": 0.0,
       "Links": [
         {
@@ -9557,8 +9557,8 @@
       "Document": "Content/SolidArc/StudioKit/HeavyTransporterAgv.solidarc",
       "Mesh": "Content/Geometry/StudioKit/HeavyTransporterAgv.glb",
       "Wavefront": "Content/Geometry/StudioKit/HeavyTransporterAgv.obj",
-      "Bodies": 84,
-      "Steps": 168,
+      "Bodies": 90,
+      "Steps": 180,
       "Modifiers": 2,
       "Parameters": [
         {
@@ -9583,8 +9583,8 @@
           "Description": "how far the transporter crabs sideways"
         }
       ],
-      "Triangles": 10868,
-      "Vertices": 11130,
+      "Triangles": 11644,
+      "Vertices": 11942,
       "Hover": 0.0,
       "Links": [
         {
@@ -10102,8 +10102,8 @@
       "Document": "Content/SolidArc/StudioKit/ContainerGantryCrane.solidarc",
       "Mesh": "Content/Geometry/StudioKit/ContainerGantryCrane.glb",
       "Wavefront": "Content/Geometry/StudioKit/ContainerGantryCrane.obj",
-      "Bodies": 163,
-      "Steps": 326,
+      "Bodies": 199,
+      "Steps": 398,
       "Modifiers": 21,
       "Parameters": [
         {
@@ -10128,8 +10128,8 @@
           "Description": "rope lift before the falls reach the drum"
         }
       ],
-      "Triangles": 27584,
-      "Vertices": 30280,
+      "Triangles": 33792,
+      "Vertices": 36368,
       "Hover": 0.0,
       "Links": [
         {
@@ -10478,8 +10478,8 @@
       "Document": "Content/SolidArc/StudioKit/CargoDeckGrabCrane.solidarc",
       "Mesh": "Content/Geometry/StudioKit/CargoDeckGrabCrane.glb",
       "Wavefront": "Content/Geometry/StudioKit/CargoDeckGrabCrane.obj",
-      "Bodies": 126,
-      "Steps": 252,
+      "Bodies": 132,
+      "Steps": 264,
       "Modifiers": 7,
       "Parameters": [
         {
@@ -10504,8 +10504,8 @@
           "Description": "how far the grab fingers swing shut"
         }
       ],
-      "Triangles": 21968,
-      "Vertices": 22772,
+      "Triangles": 22760,
+      "Vertices": 23600,
       "Hover": 0.0,
       "Links": [
         {
@@ -11076,8 +11076,8 @@
       "Document": "Content/SolidArc/StudioKit/TelescopicBoomCrane.solidarc",
       "Mesh": "Content/Geometry/StudioKit/TelescopicBoomCrane.glb",
       "Wavefront": "Content/Geometry/StudioKit/TelescopicBoomCrane.obj",
-      "Bodies": 139,
-      "Steps": 278,
+      "Bodies": 141,
+      "Steps": 282,
       "Modifiers": 1,
       "Parameters": [
         {
@@ -11109,8 +11109,8 @@
           "Description": "how far round the turret slews in the clip"
         }
       ],
-      "Triangles": 17928,
-      "Vertices": 17890,
+      "Triangles": 18192,
+      "Vertices": 18166,
       "Hover": 0.0,
       "Links": [
         {

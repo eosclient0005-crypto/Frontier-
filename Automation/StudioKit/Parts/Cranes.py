@@ -21,7 +21,7 @@ import math
 from Assembly import Part, RoundedRectangle, SpinAbout
 from Geometry import (Add, CircleLoop, Cross, Distance, Dot, FrameAt, Length, Normalize,
                       PolygonLoop, Scale, Subtract)
-from Parts.Common import Beam, Gusset, Lathe, Outline, Section, Sleeve
+from Parts.Common import Beam, Gusset, Knee, Lathe, Outline, Section, Sleeve
 from Parts.Containers import CornerCasting, CorrugatedWall, RibbedRoof
 
 #-----------------------------------------------------------------------------------------------------------------------
@@ -141,6 +141,45 @@ def Sheave(Target, Caption, Centre, Axis, Radius, Width, Bore, Material='ForgedS
         (Radius, 0.66 * Width), (Radius, Width), (Bore, Width)]), 28)
 
 
+def SheaveBlock(Target, Caption, Centre, Axis, Radius, Reach, Top, Low=None, Width=0.100, Pin=0.045,
+                Cheek=0.040, Material='RobotGraphite'):
+    """📝 A rope sheave AND the steel that carries it: two bored cheek plates reaching `Reach` sideways
+       and up to `Top` — the member they bolt to — with the grooved wheel between them on a pin and a
+       bearing boss on the outside of each plate.
+
+       A sheave drawn on its own is a wheel floating in the air beside a crane. The bracket is not
+       decoration: it is the thing that says which member takes the rope load, and it is also what keeps
+       the rope in the groove. Name the rope `<this caption>.Fall` and the auditor reads the two as one
+       piece, which is what a rope lying in a groove is.
+
+       `Reach` is signed: positive reaches along the horizontal square to the pin, negative the other
+       way. The caller welds `*.Cheek*`, `*.Boss*` and `*.Pin` into the group of whatever they bolt to —
+       a bracket that laps a beam in its own weld group is two parts sharing the same steel."""
+    Facing = Normalize(Axis)
+    assert abs(Facing[2]) < 0.02, 'a rope sheave hangs on a horizontal pin, not a vertical one'
+    assert Top > Centre[2] + 0.080, 'cheeks that stop below the pin do not hold it'
+    #-- 📝 The cheeks may stop SHORT of the rim, and usually should. Plates drawn out to the full
+    #   diameter hide the one thing worth drawing: from three quarters on, all you can see of a
+    #   covered sheave is a bracket. Real ones leave the wheel proud, and so does this.
+    Half = Radius + 0.060
+    Low = Centre[2] - Radius - 0.060 if Low is None else Low
+    Side = 1.0 if Reach >= 0.0 else -1.0
+    Shape = [(Low - Centre[2], -Side * Half), (Top - Centre[2], -Side * Half),
+             (Top - Centre[2], Side * (abs(Reach) + Half)), (Low - Centre[2], Side * (abs(Reach) + Half))]
+    Lane = 0.5 * Width + 0.014
+    Straddle(Target, '%s.Cheek' % Caption, Centre, Facing, Lane, Shape, Turning(Pin), Thick=Cheek,
+             Material=Material, Round=0.055)
+    Sheave(Target, Caption, Centre, Facing, Radius, Width, Turning(Pin))
+    for Index, Out in enumerate((-1.0, 1.0)):
+        Barrel(Target, '%s.Boss%d' % (Caption, Index + 1), 'MachinedAlloy',
+               Add(Centre, Scale(Facing, Out * (Lane + Cheek + 0.012))), Facing, 2.4 * Pin, 0.024,
+               Bore=Snug(Pin, 20), Segments=20)
+    Shaft(Target, '%s.Pin' % Caption, 'BrushedSteel',
+          Add(Centre, Scale(Facing, -(Lane + Cheek + 0.034))), Facing, Pin,
+          2.0 * (Lane + Cheek + 0.034), Segments=32)
+    return Low
+
+
 def Drum(Target, Caption, Centre, Axis, Radius, Length_, Bore, Material='ForgedSteel', Flange=0.080):
     """A rope drum with a flange at each end."""
     Facing = Normalize(Axis)
@@ -181,7 +220,7 @@ def Snug(Radius, Segments):
 
 
 def Reeve(Kit, Caption, Top, Bottom, Drop, Fixed, Moving, Radius=Rope, Material='WireRope',
-          Clear=0.020):
+          Clear=0.020, Grow=0.0):
     """📝 A hoist rope that is still a rope after the hoist has run.
 
        A fall drawn from the drum to the block has to live on one link or the other, and both are wrong:
@@ -189,12 +228,21 @@ def Reeve(Kit, Caption, Top, Bottom, Drop, Fixed, Moving, Radius=Rope, Material=
        from it. The kernel has no joint that changes a body's length, so the rope is built the way a
        telescope is — a sleeve on the machine and a core on the load, sliding inside it on skins that
        touch. The rope then shortens honestly: the core slides up into the sleeve as the block comes up,
-       and what you see is a rope being taken in."""
+       and what you see is a rope being taken in.
+
+       `Drop` is how much the span SHORTENS over the clip and `Grow` how much it lengthens; a
+       telescope's lead rope does the second and nothing else. Leaving `Grow` at zero on a span
+       that grows is a rope that comes apart in the middle: the core slides out of the far end of
+       its own sleeve and the two ends of a 4 m rope end up 2.3 m from each other, which is what
+       the boom crane's lead did at full draw for as long as the core was sized for the rest pose
+       alone. Nothing catches it — both halves still touch the guide they run through, so the
+       audit sees one assembly — and nothing shows it but a still of the machine working."""
     Segments = 10
     Guide = Radius * 1.34                                       # the sleeve is the fat half, not the rope
     Way = Normalize(Subtract(Bottom, Top))
     Span = Distance(Top, Bottom)
     Sleeve = max(0.140, Span - Drop - Clear)                    # stops short of the block's highest pose
+    assert Span > Drop + 0.020, 'a rope cannot be taken in by more than its own length'
     with Kit.On(Fixed):
         Barrel(Kit, '%s.Sleeve' % Caption, Material, Add(Top, Scale(Way, 0.5 * Sleeve)), Way,
                Guide, Sleeve, Bore=Snug(Radius, Segments), Segments=Segments)
@@ -202,7 +250,11 @@ def Reeve(Kit, Caption, Top, Bottom, Drop, Fixed, Moving, Radius=Rope, Material=
         #-- What stays swallowed at the top of the lift. A fixed 280 mm is too much on a short fall: the
         #   core would come out of the TOP of the sleeve and through the sheave pin above it.
         Grip = min(0.280, max(0.060, Sleeve - Drop - 0.030))
-        Run = Span - Sleeve + Grip
+        Run = Span - Sleeve + Grip + Grow                       # whatever has to stay swallowed
+        assert Run <= Span - Drop + 1.0e-6, (
+            '%s: a core longer than the shortest the span ever gets comes out of the TOP of its '
+            'sleeve. Give the rope more room: the span has to be about twice what it takes in, '
+            'plus what it lets out.' % Caption)
         Barrel(Kit, '%s.Core' % Caption, Material, Add(Bottom, Scale(Way, -0.5 * Run)), Way,
                Radius, Run, Segments=Segments)
     return Guide
@@ -696,9 +748,20 @@ def BuildContainerGantryCrane():
     TrolleyWheel = TrolleyRun + 0.200
     FrameTop, FrameFoot = 7.900, 7.700
     HouseTop, HouseWall = 9.600, 1.750
-    DrumZ, DrumY, DrumR = 8.500, 0.700, 0.420
+    DrumZ, DrumY, DrumR = 9.000, 0.700, 0.420
     FallX, FallY = 1.100, 0.820
-    DrumTop = DrumZ - math.sqrt(DrumR ** 2 - (FallY - DrumY) ** 2)
+    #-- 📝 The drums used to sit 500 mm lower and the four falls hung straight off them, which is a
+    #   hoist with no reeving in it at all. They are up in the house now and each fall comes off a
+    #   600 mm deflector sheave bracketed to the trolley cross beam: the rope leaves the drum, turns
+    #   over a wheel that is visibly carrying the load, and drops to the headblock from there.
+    #   The fall hangs from 8.350 rather than off the drum at 8.098 for a reason that is not
+    #   styling: a telescoping rope's core stands `1.460 - sleeve` proud of its own sleeve at the
+    #   top of the lift, and only this high is the sleeve long enough (lift + grip) to still
+    #   swallow it — while its lower end stays clear of the socket coming up to meet it.
+    SheafZ, SheafR = 8.350, 0.200
+    SheafY = FallY - SheafR + 0.013                         # the groove the fall drops out of
+    LeadY = SheafY - SheafR + 0.013                         # where the same rope comes off the drum
+    LeadTop = DrumZ - math.sqrt(DrumR ** 2 - (LeadY - DrumY) ** 2)
 
     with Kit.On('Traverse'):
         for Index, Along in enumerate((-GirderX, GirderX)):
@@ -723,8 +786,10 @@ def BuildContainerGantryCrane():
             Beam(Kit, 'Trolley.Bearer%d' % (Index + 1), 'RobotGraphite',
                  (Along, -1.400, 0.5 * (FrameTop + FrameFoot)), (0.0, 1.0, 0.0), 2.800, 0.260,
                  FrameTop - FrameFoot, 0.020)
+            #-- The drum shafts land on these: raise the drums into the house and the bearing
+            #   pedestals have to follow, or the rope machinery is an island hanging in the air.
             Plate(Kit, 'Trolley.Pedestal%d' % (Index + 1), 'PowderCoatGrey',
-                  (Along, 0.0, 0.5 * (FrameTop + 8.800)), 0.130, 1.800, 8.800 - FrameTop, 0.060)
+                  (Along, 0.0, 0.5 * (FrameTop + 9.150)), 0.130, 1.800, 9.150 - FrameTop, 0.060)
 
         for Index, Lane in enumerate((-DrumY, DrumY)):
             Drum(Kit, 'Trolley.Drum%d' % (Index + 1), (0.0, Lane, DrumZ), (1.0, 0.0, 0.0), DrumR,
@@ -733,6 +798,14 @@ def BuildContainerGantryCrane():
                   (1.0, 0.0, 0.0), 0.100, 3.270)
             Barrel(Kit, 'Trolley.Pinion%d' % (Index + 1), 'MachinedAlloy', (1.520, Lane, DrumZ),
                    (1.0, 0.0, 0.0), 0.260, 0.130, Bore=0.100 + Slip, Segments=24)
+        for Along in (-FallX, FallX):
+            for Lane in (-FallY, FallY):
+                Tag = '%s%s' % ('A' if Along < 0 else 'B', 'L' if Lane < 0 else 'R')
+                SheaveBlock(Kit, 'Sheaf%s' % Tag, (Along, math.copysign(SheafY, Lane), SheafZ),
+                            (1.0, 0.0, 0.0), SheafR, -math.copysign(0.407, Lane), 8.450,
+                            Low=FrameFoot, Width=0.120, Pin=0.070, Cheek=0.045)
+                Fall(Kit, 'Sheaf%s.Lead' % Tag, (Along, math.copysign(LeadY, Lane), LeadTop),
+                     (Along, math.copysign(LeadY, Lane), SheafZ))
         Barrel(Kit, 'Trolley.Idler', 'MachinedAlloy', (1.520, 0.0, DrumZ), (1.0, 0.0, 0.0),
                0.440, 0.130, Bore=0.070 + Slip, Segments=28)
         Shaft(Kit, 'Trolley.IdlerPin', 'BrushedSteel', (1.330, 0.0, DrumZ), (1.0, 0.0, 0.0),
@@ -754,9 +827,16 @@ def BuildContainerGantryCrane():
         Beacon(Kit, 'Trolley.Beacon', (1.340, 1.000, HouseTop + 0.090))
         Plate(Kit, 'Trolley.Panel', 'PowderCoatGrey', (0.900, 1.420, 8.700), 1.100, 0.160, 1.300,
               0.040)
+        #-- 📝 Eight knees in the four corners where the end-truck webs stand on their saddles.
+        #   A 70 mm plate carrying a 60 t trolley off a 80 mm cap plate is a butt weld doing a
+        #   bracket's job: the knee is what a fabricator adds and what a render reads as weight.
+        for Index, (Along, Facing) in enumerate(((-2.900, 1.0), (-1.900, -1.0),
+                                                 (1.900, 1.0), (2.900, -1.0))):
+            Knee(Kit, 'Trolley.Knee%d' % (Index + 1), (Along, 0.0, 7.980), (Facing, 0.0, 0.0),
+                 (0.0, 0.0, 1.0), 0.260, 0.260, 0.030, (-0.550, 0.550), 'PowderCoatGrey')
         Kit.Weld('Trolley.Cross1', 'Trolley.Cross2', 'Trolley.Bearer*', 'Trolley.Web*',
                  'Trolley.Saddle*', 'Trolley.Pedestal*', 'Trolley.House*', 'Trolley.Gable*',
-                 'Trolley.Lid')
+                 'Trolley.Lid', 'Trolley.Knee*', 'Sheaf*.Cheek*', 'Sheaf*.Boss*', 'Sheaf*.Pin')
 
         Kit.Joint('Hoist', (0.0, 0.0, 5.016), (0.0, 0.0, 1.0), 'Traverse', 'Prismatic',
                   (0.0, Lift.Current), 'the rope lift: the load starts on the deck')
@@ -779,7 +859,7 @@ def BuildContainerGantryCrane():
             #-- Clear is measured to the top of the SOCKET, not to the end of the rope: the socket
             #   is a 230 mm forging standing above the block, and 20 mm of clearance put 150 mm of it
             #   inside the guide tube at the top of every lift.
-            Reeve(Kit, 'Fall%s' % Tag, (Along, Lane, DrumTop), (Along, Lane, BlockTop + 0.060),
+            Reeve(Kit, 'Sheaf%s.Fall' % Tag, (Along, Lane, SheafZ), (Along, Lane, BlockTop + 0.060),
                   Lift.Current, 'Traverse', 'Hoist', Clear=0.240)
 
     with Kit.On('Hoist'):
@@ -1062,6 +1142,14 @@ def BuildCargoDeckGrabCrane():
                         FrameAt((Along, Lane, 4.825), (0.0, 0.0, 1.0), (1.0, 0.0, 0.0)),
                         RoundedRectangle(0.480, 0.480, 0.040), 0.060,
                         Inner=RoundedRectangle(0.362, 0.362, 0.031), ArcSegments=4)
+        #-- 📝 Six knees along the two seams where the sole plate meets the side girders. This is
+        #   the one joint on the machine that carries everything hanging under it, and until now
+        #   it was a 160 mm plate laid against a web with nothing in the corner at all.
+        for Index, Lane in enumerate((-1.260, 1.260)):
+            Facing = 1.0 if Lane < 0.0 else -1.0
+            Knee(Kit, 'Car.Knee%d' % (Index + 1), (0.0, Lane + Facing * 0.230, 5.040),
+                 (0.0, Facing, 0.0), (0.0, 0.0, 1.0), 0.300, 0.360, 0.035,
+                 (-1.700, 0.0, 1.700), 'RobotGraphite')
         Kit.Weld('Car.*', 'Bogie*', 'Post*.Case', 'Post*.Flange', 'Ram*.Sleeve')
         #-- 📝 The sole is 160 mm thick and the cases run clean through it, which is a lap the sampler
         #   cannot miss and a joint a fabricator would recognise.
@@ -1651,6 +1739,14 @@ def BuildTelescopicBoomCrane():
                   (Station, Lane, 0.518), 0.300, 0.140, 0.260, 0.030)
     Barrel(Kit, 'Chassis.Race', 'MachinedAlloy', (0.0, 0.0, 1.105), (0.0, 0.0, 1.0), 0.620, 0.130,
            Bore=0.460, Segments=30)
+    #-- 📝 Two brackets at the nose. The drawbar fin stands on the drawbar and laps the front
+    #   cross member, which is where a towed machine's whole pull goes; the landing-leg knee
+    #   braces the jack leg back to the drawbar it hangs off. Both are small, both are the first
+    #   things a fabricator draws, and the trailer read as a stick and a box without them.
+    Knee(Kit, 'Chassis.Fin1', (-3.200, 0.0, 0.810), (-1.0, 0.0, 0.0), (0.0, 0.0, 1.0), 0.380,
+         0.190, 0.026, (0.0,), 'RobotGraphite')
+    Knee(Kit, 'Chassis.Fin2', (-3.340, 0.0, 0.590), (1.0, 0.0, 0.0), (0.0, 0.0, -1.0), 0.200,
+         0.240, 0.020, (0.0,), 'RobotGraphite')
     Kit.Weld('Chassis.*')
 
     #-- Rim and tyre are one wheel, named so the auditor reads them as one: a tyre bored exactly to its own
@@ -1854,7 +1950,8 @@ def BuildTelescopicBoomCrane():
     #-- 📝 The drop is named as a detail of the sheave on purpose: its top end runs INSIDE the rim,
     #   which is where a rope in a groove belongs, and the prefix tells the auditor these two are one
     #   piece rather than a rope sawing through a pulley.
-    Reeve(Kit, 'Lead', At(1.050, 0.300), At(5.190, 0.300), 2.0 * Reach.Current, 'Luff', 'Reach2')
+    Reeve(Kit, 'Lead', At(1.050, 0.300), At(5.190, 0.300), 0.0, 'Luff', 'Reach2',
+          Grow=2.0 * Reach.Current)
     Reeve(Kit, 'Boom3.Sheave.Drop', (Sheaf[0], 0.0, Sheaf[2] - 0.1500),
           (Sheaf[0], 0.0, BlockTop + 0.170), Lift.Current, 'Plumb', 'Hoist', Clear=0.210)
 
