@@ -1491,7 +1491,7 @@ def BuildFoldingConcertina():
              0.014)
         Footing(Kit, 'Foot%d' % Hand, (Side * 1.800, 0.000), 0.380, 0.740, 0.160, 0.300, 0.240)
         Chevrons(Kit, 'Frame.Hazard%d' % Hand, (Side * 1.800, -0.234, 0.900), (0.0, 0.0, 1.0),
-                 (0.0, -1.0, 0.0), 1.200, 0.160, 0.300)
+                 (0.0, -1.0, 0.0), 1.200, 0.160, 0.240)
         #-- 📝 Three frame bands at 660, 1440 and 2220 leave two 420 mm windows for the leaf's own
         #   knuckles. Drawn at matching heights the two halves are simply inside each other.
         for Step, Height in enumerate((0.660, 1.440, 2.220)):

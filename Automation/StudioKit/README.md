@@ -26,7 +26,7 @@ neither, and the kernel ships no glTF/OBJ exporter of its own.
 | Previews | `Content/Geometry/StudioKit/Previews/*.png` | Plus `StudioKitContactSheet.png`. |
 | Rig | the same `.glb`, plus `Links` and `Clips` in the manifest | One node per joint, one keyframe track per link. |
 
-## The 49 parts
+## The 59 parts
 
 **Camera** — four 2026-generation cine bodies, each a machined block with hard chamfers, a bored locking lens
 mount and a prime that runs down inside it: `CineCameraFlagship` (ALEXA 35 class, 186 x 149 x 132 mm body —
@@ -167,6 +167,32 @@ has none, and the reason generalises: the 130 mm behind a tow hitch is the most 
 machine, because the eye of the vehicle behind turns through the middle of it and that vehicle's
 drawbar converges through what is left. A fin of any useful depth there is drawn through one or the
 other, and a bracket that cannot be built is worse than a corner without one.
+
+**Airlocks** — ten powered doors, every one **rigged** and every one hydraulic. They are drawn as door and
+frame alone: no wall section, no floor cut, so each stands on its own feet at `z = 0` and drops into a
+bulkhead you build yourself. The mechanism is bare steel and the leaves carry the colour.
+`DogRingAirlock` (a 700 mm pressure hatch: six dogs drawn radially inward by a ring before the leaf can
+swing, which is the order every real airlock works in), `IrisHatch` (eight wedge gates on prismatic slides
+closing on a common bore — a petal iris was drawn first and abandoned, because petals that rotate about
+their own roots cannot clear each other at the hub), `BiPartingBlastDoor` (two 700 mm leaves on one rail,
+each with its own ram), `SlidingPlugDoor` (the one that moves in two axes: a screw unseats the plug 110 mm
+before the carriage runs it 1.6 m sideways), `GuillotineGate` (a 1.18 m straight lift on twin columns),
+`SlatLiftShutter` (nine slats that close up into a 110 mm pack under the head), `VaultDoor` (four bolts
+thrown by a hand wheel, then 85 degrees of swing on a davit), `PersonnelHatch` (a rack and pinion dog
+turning 90 degrees to free a 350 mm door), `CantileverGate` (a 4.6 m vehicle gate crossing a 2.2 m opening
+on two bogies, carrying its own track on the moving beam) and `FoldingConcertina` (two bi-folds, four
+panels, trolleys in the head track).
+
+Four things here cost more than they look. **A hinge is two halves that interleave**: knuckles drawn at
+matching heights are two solids in the same air, so the frame takes three bands and the leaf takes the two
+between them with one pin through the lot. **A gate that rides over fixed rollers has to be an open C**
+whose cheeks clear the roller bodies, and whose infill sits ABOVE the beam — anything hanging below is
+something the gate tears off its own pier on the first opening. **A ram needs about two and a half times
+its stroke in overall length**, which is why 2.3 m of gate travel is a two-stage telescope written as two
+tracks that add. And **a folding door's carriage is not a second opinion about where the leaf is**: the
+free edge of a bi-fold travels two hinge pitches times cos alpha, so a trolley keyed in a straight line
+between its endpoints is 247 mm off its own pintle at half fold. One angle is sampled along the sweep and
+all three tracks per leaf are cut from it.
 
 **Automation** — four driverless carts for the floor the cranes work over, each **rigged**, all four in the
 same KODEX orange and sized around the same 1200 x 800 pallet. `DeckCarrierAgv` (a 1.2 m unit-load carrier
@@ -495,7 +521,7 @@ both. The exit code is the fault count, so it drops straight into a check.
 - Arcs must satisfy `|CS| = |CE|`; parameter values must sit inside `[Low, High]`.
 - Appearance may only name a baked or procedural matcap the kernel knows.
 
-Mesh-side invariants are checked too: all 3764 solids are closed — every directed edge has exactly one opposite —
+Mesh-side invariants are checked too: all 4543 solids are closed — every directed edge has exactly one opposite —
 so the meshes are safe for shadow volumes, physics hulls and boolean work.
 
 That closure check earns its keep. `Geometry.RoundCorners` reads the sense each fillet must be swept in off the

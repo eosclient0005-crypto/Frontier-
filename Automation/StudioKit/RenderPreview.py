@@ -389,10 +389,13 @@ def Main():
     #   at it. That is exactly how the first aeroplane here passed its build and rendered nothing.
     from BuildStudioKit import KitCatalogue
 
-    Catalogue = [Builder for _Department, Builder in KitCatalogue]
+    Catalogue = list(KitCatalogue)
 
     Parser = argparse.ArgumentParser(description='Render preview sheets for the studio kit.')
     Parser.add_argument('--only', default='')
+    #-- 📝 `--only` matches part names, and a department is not a name: the ten doors of Airlocks share
+    #   no substring at all. The catalogue already knows which shelf each part came off, so ask it.
+    Parser.add_argument('--department', default='', help='render one department, e.g. Airlocks')
     Parser.add_argument('--width', type=int, default=760)
     Parser.add_argument('--height', type=int, default=0)
     Parser.add_argument('--samples', type=int, default=2, help='supersampling factor')
@@ -413,7 +416,9 @@ def Main():
 
     PreviewRoot.mkdir(parents=True, exist_ok=True)
     Tiles = []
-    for Builder in Catalogue:
+    for Department, Builder in Catalogue:
+        if Options.department and Options.department.lower() != Department.lower():
+            continue
         Kit = Builder()
         if Options.only and Options.only.lower() not in Kit.Name.lower():
             continue

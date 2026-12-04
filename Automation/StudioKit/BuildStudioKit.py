@@ -26,6 +26,10 @@ from Parts.CineCameras import (                                                 
     BuildCompactBoxCamera, BuildFlagshipCineCamera, BuildLargeFormatCineCamera,
     BuildStudioShoulderCamera,
 )
+from Parts.Airlocks import (BuildBiPartingBlastDoor, BuildCantileverGate,                     # noqa: E402
+                            BuildDogRingAirlock, BuildFoldingConcertina, BuildGuillotineGate,
+                            BuildIrisHatch, BuildPersonnelHatch, BuildSlatLiftShutter,
+                            BuildSlidingPlugDoor, BuildVaultDoor)
 from Parts.Automation import (BuildDeckCarrierAgv, BuildForkStackerAgv,                       # noqa: E402
                               BuildHeavyTransporterAgv, BuildTuggerAgv)
 from Parts.Cones import (                                                                    # noqa: E402
@@ -101,6 +105,16 @@ KitCatalogue = [
     ('Aircraft', BuildCarrierFighter),
     ('Aircraft', BuildInlineFighter),
     ('Aircraft', BuildTwinBoomFighter),
+    ('Airlocks', BuildDogRingAirlock),
+    ('Airlocks', BuildIrisHatch),
+    ('Airlocks', BuildBiPartingBlastDoor),
+    ('Airlocks', BuildSlidingPlugDoor),
+    ('Airlocks', BuildGuillotineGate),
+    ('Airlocks', BuildSlatLiftShutter),
+    ('Airlocks', BuildVaultDoor),
+    ('Airlocks', BuildPersonnelHatch),
+    ('Airlocks', BuildCantileverGate),
+    ('Airlocks', BuildFoldingConcertina),
     ('Automation', BuildDeckCarrierAgv),
     ('Automation', BuildTuggerAgv),
     ('Automation', BuildForkStackerAgv),
