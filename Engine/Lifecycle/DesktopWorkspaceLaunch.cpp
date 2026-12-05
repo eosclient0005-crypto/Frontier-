@@ -46,6 +46,7 @@
 #include "Engine/Editor/Explorer/ContentBrowser.h"
 #include "Engine/Editor/Explorer/ProjectBrowser.h"
 #include "Engine/Lifecycle/EditorLifecycle.h"
+#include "Engine/Lifecycle/UnifiedWorkspaceViewportHost.h"
 #endif
 
 #include <imgui.h>
@@ -1483,6 +1484,21 @@ int LaunchDesktopWorkspace(
             else if (EnsureFractureHostReady())
             {
                 CurrentSurface = ActiveHostSurface::FractureWorkspaceSurface;
+            }
+        }
+        else if (const auto UnifiedTarget = Lifecycle::ResolveAuthoringWorkspaceForHost(Target);
+                 UnifiedTarget.has_value() && *UnifiedTarget != Lifecycle::EditorAuthoringWorkspace::Scene &&
+                 *UnifiedTarget != Lifecycle::EditorAuthoringWorkspace::Fracture &&
+                 ((EditorStackReady && EditorLoopPtr != nullptr) ||
+                  EnsureEditorLifecycleReady(
+                      InitialOptions.StartupProjectSpacePath,
+                      {},
+                      false,
+                      InitialOptions.StartupProjectSceneVariantIndex)))
+        {
+            if (EditorLoopPtr != nullptr && EditorLoopPtr->ActivateAuthoringWorkspace(*UnifiedTarget))
+            {
+                CurrentSurface = ActiveHostSurface::WorldEditorSurface;
             }
         }
         else if (Target == ToolDeckHostSurface::Uv && EnsureUvHostReady({}))

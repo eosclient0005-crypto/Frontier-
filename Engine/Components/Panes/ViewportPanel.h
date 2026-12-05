@@ -219,6 +219,7 @@ struct ViewportRasterSurface
 using ViewportPaneRasterCallback      = std::function<ViewportRasterSurface(const ViewportPaneSurfaceSpecification&)>;
 using ViewportPaneInteractionCallback = std::function<void(uint32_t PaneIndex, Rectangle2D PaneBounds, const PaneInputReading& Input)>;
 using ViewportCanvasOverlayCallback   = std::function<void(PixelSpace& Surface, uint32_t PaneIndex, Rectangle2D PaneBounds)>;
+using ViewportWorldRegionQuery        = std::function<Rectangle2D(Rectangle2D LogicalCanvas)>;
 
 //------------------------------------------------------------------------------------------------------------------------
 //                                                  FUNCTION PROTOTYPES
@@ -252,6 +253,7 @@ public:
     void ConfigureRasterCallback(ViewportPaneRasterCallback Callback);
     void ConfigureInteractionCallback(ViewportPaneInteractionCallback Callback);
     void ConfigureCanvasOverlayCallback(ViewportCanvasOverlayCallback Callback);
+    void ConfigureWorldRegionQuery(ViewportWorldRegionQuery Query);
     void ConfigureToolDeckReadingSyncCallback(std::function<void(ToolShelf&)> Callback);
     void ConfigureViewportTimingBreakdown(const ViewportTimingBreakdown& Breakdown) noexcept;
     void ConfigurePhysicsTelemetry(const PhysicsTelemetryReading& Reading);
@@ -417,6 +419,7 @@ private:
     ViewportPaneRasterCallback      RasterCallback               {};                                   // [-]   - Optional GPU / software surface feeder
     ViewportPaneInteractionCallback InteractionCallback          {};                                   // [-]   - Optional canvas pointer router
     ViewportCanvasOverlayCallback   CanvasOverlayCallback        {};
+    ViewportWorldRegionQuery        WorldRegionQuery             {};
     std::function<void(ToolShelf&)> ToolDeckReadingSyncCallback  {};                                   // [-]   - M7 marquee/lasso/measure/placement overlay
     int32_t                         CapturedInteractionPaneIndex = -1;                                 // [idx] - Pane holding pointer drag across borders
     std::string                     ProbeReadoutText        {};                                        // [-]   - Optional bottom strip readout

@@ -39,6 +39,7 @@
 #include "Engine/GeometricRaster/GlobalIllumination/VulkanWorldRenderSequence.h"
 #include "Engine/Input/InputExtension.h"
 #include "Engine/Lifecycle/LifecycleSequence.h"
+#include "Engine/Lifecycle/UnifiedWorkspaceViewportHost.h"
 #include "Engine/Lifecycle/WorkspaceLifecycle.h"
 #include "Engine/Windowing/PlatformWindow.h"
 
@@ -76,8 +77,14 @@ struct ProjectEditorSceneAdapter;
 
 enum class EditorAuthoringWorkspace : uint8_t
 {
-    Scene    = 0u,
-    Fracture = 1u,
+    Scene     = 0u,
+    Fracture  = 1u,
+    Sketcher  = 2u,
+    Uv        = 3u,
+    Paint     = 4u,
+    Material  = 5u,
+    Bake      = 6u,
+    Component = 7u,
 };
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -355,6 +362,8 @@ private:
     Editor::WorldInstanceEditorBridge                                InstanceEditorBridge {}; // [-] - Outliner/WorldScene dual-profile bridge
     World::WorkspaceLayerRegister                                    LayerRegister        {}; // [-] - Shared workspace layer folders & active-layer readings
     OutlinerLayerAdapter                                             LayerAdapter         {}; // [-] - Outliner <-> LayerRegister <-> world pose enclosure sink & undo
+    UnifiedWorkspaceViewportHost                                     UnifiedViewportHost {}; // [-] - Phase 0 U3 shared-world canvas adapters & ToolDeck router
+    World::GeometryRevisionRegister                                  RevisionRegister    {}; // [-] - Monotonic geometry/UV/surface-texture content revisions
     InspectorRegistry                                                Inspectors           {}; // [-] - Modular per-type Inspector registry & multi-instance register
     std::unique_ptr<GeometricRaster::TieredWorldRenderSequence>      ShowcaseRenderer     {}; // [-] - Calibrated MatCap / OpenPBR Direct world renderer
     std::unique_ptr<GeometricRaster::VulkanWorldRenderSequence>      GpuWorldRenderer     {}; // [-] - Hardware Vulkan .slang compute world render sequence
@@ -464,6 +473,8 @@ private:
     bool                                                             CameraInteractiveDrag = false;
     bool                                                             CameraLagSettling     = false;
     bool                                                             PendingInteractionWorldRefresh = false;
+    bool                                                             AdapterGeometryPrepPending      = false;
+    uint64_t                                                         LastObservedAdapterEdits       = 0ull;
     bool                                                             PendingInteractionGizmoRefresh = false;
     bool                                                             PendingInteractionSceneSync    = false;
     bool                                                             PendingInteractionFastDrag     = false;

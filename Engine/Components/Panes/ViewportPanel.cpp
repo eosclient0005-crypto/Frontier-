@@ -527,6 +527,11 @@ void ViewportPanel::ConfigureCanvasOverlayCallback(ViewportCanvasOverlayCallback
     CanvasOverlayCallback = std::move(Callback);
 }
 
+void ViewportPanel::ConfigureWorldRegionQuery(ViewportWorldRegionQuery Query)
+{
+    WorldRegionQuery = std::move(Query);
+}
+
 void ViewportPanel::ConfigureToolDeckReadingSyncCallback(std::function<void(ToolShelf&)> Callback)
 {
     ToolDeckReadingSyncCallback = std::move(Callback);
@@ -602,13 +607,39 @@ void ViewportPanel::RenderCanvasPane(
     const Point2D Cursor{ Input.PrimaryPointer.X, Input.PrimaryPointer.Y };
     Surface.PushClip(PaneBounds);
 
+    // Unified authoring adapters (e.g. UV Split / UV Sheet) may occupy only a sub-region with the SAME live 3D world.
+    Rectangle2D WorldBounds = PaneBounds;
+    if (WorldRegionQuery && (!SplitViewportEnabled || PaneIndex == 0u))
+    {
+        const Rectangle2D Queried = WorldRegionQuery(PaneBounds);
+        if (Queried.Width < 4.0f || Queried.Height < 4.0f)
+        {
+            Surface.FillRectangle(PaneBounds, ColorRgba{ 14, 15, 18, 255 });
+            LastCanvasPaneBounds = {};
+            if (CanvasOverlayCallback)
+            {
+                CanvasOverlayCallback(Surface, PaneIndex, PaneBounds);
+            }
+            Surface.PopClip();
+            return;
+        }
+        WorldBounds.X      = std::clamp(Queried.X, PaneBounds.X, PaneBounds.Right());
+        WorldBounds.Y      = std::clamp(Queried.Y, PaneBounds.Y, PaneBounds.Bottom());
+        WorldBounds.Width  = std::clamp(Queried.Width, 4.0f, PaneBounds.Right() - WorldBounds.X);
+        WorldBounds.Height = std::clamp(Queried.Height, 4.0f, PaneBounds.Bottom() - WorldBounds.Y);
+        if (WorldBounds.Width < PaneBounds.Width - 0.5f || WorldBounds.Height < PaneBounds.Height - 0.5f)
+        {
+            Surface.FillRectangle(PaneBounds, ColorRgba{ 14, 15, 18, 255 });
+        }
+    }
+
     bool RenderedLiveSurface = false;
     if (RasterCallback)
     {
         ViewportPaneSurfaceSpecification Spec{};
         Spec.PaneIndex     = PaneIndex;
-        Spec.WidthPx       = static_cast<uint32_t>(std::max(1.0f, std::round(PaneBounds.Width)));
-        Spec.HeightPx      = static_cast<uint32_t>(std::max(1.0f, std::round(PaneBounds.Height)));
+        Spec.WidthPx       = static_cast<uint32_t>(std::max(1.0f, std::round(WorldBounds.Width)));
+        Spec.HeightPx      = static_cast<uint32_t>(std::max(1.0f, std::round(WorldBounds.Height)));
         Spec.Projection    = Projection;
         Spec.ExecutionMode = ExecutionMode;
         Spec.PlayPaused    = PlayPaused;
@@ -618,7 +649,7 @@ void ViewportPanel::RenderCanvasPane(
         if (LiveSurface.SoftwareTextureData != nullptr || LiveSurface.NativeTextureHandle != 0ull)
         {
             Surface.FillTexturedRectangle(
-                PaneBounds,
+                WorldBounds,
                 LiveSurface.SoftwareTextureData,
                 LiveSurface.NativeTextureHandle,
                 ColorRgba{ 255u, 255u, 255u, 255u });
@@ -628,9 +659,9 @@ void ViewportPanel::RenderCanvasPane(
 
     if (!RenderedLiveSurface && CanvasGpuTextureHandle != 0ull && CanvasGpuWidthPx > 0u && CanvasGpuHeightPx > 0u)
     {
-        Surface.FillRectangle(PaneBounds, ColorRgba{ 14, 15, 18, 255 });
+        Surface.FillRectangle(WorldBounds, ColorRgba{ 14, 15, 18, 255 });
         const float SourceAspect = static_cast<float>(CanvasGpuWidthPx) / static_cast<float>(CanvasGpuHeightPx);
-        const float TargetAspect = PaneBounds.Width / std::max(1.0f, PaneBounds.Height);
+        const float TargetAspect = WorldBounds.Width / std::max(1.0f, WorldBounds.Height);
         Point2D     UvMin{ 0.0f, 0.0f };
         Point2D     UvMax{ 1.0f, 1.0f };
         if (TargetAspect > SourceAspect)
@@ -646,7 +677,7 @@ void ViewportPanel::RenderCanvasPane(
             UvMax.X           = 1.0f - UvMin.X;
         }
         Surface.FillTexturedRectangle(
-            PaneBounds,
+            WorldBounds,
             nullptr,
             CanvasGpuTextureHandle,
             ColorRgba{ 255u, 255u, 255u, 255u },
@@ -657,9 +688,9 @@ void ViewportPanel::RenderCanvasPane(
 
     if (!RenderedLiveSurface && CanvasRasterTexture.Pixels != nullptr && CanvasRasterTexture.Width > 0 && CanvasRasterTexture.Height > 0)
     {
-        Surface.FillRectangle(PaneBounds, ColorRgba{ 14, 15, 18, 255 });
+        Surface.FillRectangle(WorldBounds, ColorRgba{ 14, 15, 18, 255 });
         const float SourceAspect = static_cast<float>(CanvasRasterTexture.Width) / static_cast<float>(CanvasRasterTexture.Height);
-        const float TargetAspect = PaneBounds.Width / std::max(1.0f, PaneBounds.Height);
+        const float TargetAspect = WorldBounds.Width / std::max(1.0f, WorldBounds.Height);
         Point2D     UvMin{ 0.0f, 0.0f };
         Point2D     UvMax{ 1.0f, 1.0f };
         if (TargetAspect > SourceAspect)
@@ -674,7 +705,7 @@ void ViewportPanel::RenderCanvasPane(
             UvMin.X           = 0.5f * (1.0f - CropW);
             UvMax.X           = 1.0f - UvMin.X;
         }
-        Surface.FillTexturedRectangle(PaneBounds, &CanvasRasterTexture, UvMin, UvMax);
+        Surface.FillTexturedRectangle(WorldBounds, &CanvasRasterTexture, UvMin, UvMax);
         RenderedLiveSurface = true;
     }
 
@@ -707,7 +738,7 @@ void ViewportPanel::RenderCanvasPane(
             RenderSettingsSheetOpen      = false;
             DebugDropdownOpen            = false;
         }
-        else if (!OverlayCoversCanvas && PaneBounds.Contains(Cursor) &&
+        else if (!OverlayCoversCanvas && WorldBounds.Contains(Cursor) &&
                  (Input.PrimaryPointer.Pressed || Input.SecondaryPressed))
         {
             ActivePaneIndex = PaneIndex;
@@ -724,7 +755,7 @@ void ViewportPanel::RenderCanvasPane(
     if (CapturedInteractionPaneIndex < 0 &&
         !OverlayCoversCanvas &&
         !ProjectionChipConsumed &&
-        PaneBounds.Contains(Cursor) &&
+        WorldBounds.Contains(Cursor) &&
         AnyMouseHeld)
     {
         CapturedInteractionPaneIndex = static_cast<int32_t>(PaneIndex);
@@ -817,14 +848,14 @@ void ViewportPanel::RenderCanvasPane(
     // Bottom-right reusable + | - | Fit navigation capsule above 3D X/Y/Z orientation triad sign
     if (!SplitViewportEnabled || ActivePaneIndex == PaneIndex)
     {
-        LastCanvasPaneBounds = PaneBounds;
+        LastCanvasPaneBounds = WorldBounds;
         const Point2D Origin = Surface.QueryOrigin();
         const float   Scale  = std::max(0.25f, Surface.QueryScale());
         LastCanvasPhysicalBounds = {
-            Origin.X + PaneBounds.X * Scale,
-            Origin.Y + PaneBounds.Y * Scale,
-            PaneBounds.Width * Scale,
-            PaneBounds.Height * Scale,
+            Origin.X + WorldBounds.X * Scale,
+            Origin.Y + WorldBounds.Y * Scale,
+            WorldBounds.Width * Scale,
+            WorldBounds.Height * Scale,
         };
     }
     if (PaneBounds.Width >= 140.0f && PaneBounds.Height >= 186.0f &&

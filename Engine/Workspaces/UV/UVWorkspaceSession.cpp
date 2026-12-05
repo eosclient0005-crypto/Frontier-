@@ -174,7 +174,7 @@ void UVWorkspaceSession::TeardownGPUSolvers() noexcept
     SkylinePacker.TeardownGPUCompute();
 }
 
-void UVWorkspaceSession::InitializeLoadedAssetLayout()
+void UVWorkspaceSession::InitializeLoadedAssetLayout(bool FitPreviewCamera)
 {
     Instances         = GeometrySpace::GeometryInstanceRegistry{};
     RootInstanceToken = Instances.IssueInstance(Asset.Network.NetworkTitle, 0u);
@@ -218,7 +218,7 @@ void UVWorkspaceSession::InitializeLoadedAssetLayout()
 
     auto&                    Projection = ActiveDocument.AccessViewportProjection();
     Editor::SpatialCameraRig Rig        = Projection.InspectSpatialCamera();
-    if (!Asset.Network.Vertices.empty() && BoundsMin.X <= BoundsMax.X)
+    if (FitPreviewCamera && !Asset.Network.Vertices.empty() && BoundsMin.X <= BoundsMax.X)
     {
         const Mathematics::Axis3D Center {
             0.5f * (BoundsMin.X + BoundsMax.X),
@@ -236,7 +236,7 @@ void UVWorkspaceSession::InitializeLoadedAssetLayout()
         Rig.YawRadians     = 0.88f;
         Rig.PitchRadians   = 0.30f;
     }
-    else
+    else if (FitPreviewCamera)
     {
         Rig.DistanceMeters = 6.20f;
         Rig.TargetPivot    = { 0.0f, 0.0f, 0.42f };
@@ -286,13 +286,14 @@ void UVWorkspaceSession::LoadSamplePreset(GeometrySpace::SampleAssetPreset Prese
 void UVWorkspaceSession::AdoptScenePolygonNetwork(
     GeometrySpace::PolygonNetwork NextNetwork,
     std::string_view              LayerTitle,
-    std::span<const uint32_t>     UdimTiles)
+    std::span<const uint32_t>     UdimTiles,
+    bool                          FitPreviewCamera)
 {
     ActivePreset = GeometrySpace::SampleAssetPreset::TacticalCrate;
     Asset        = GeometrySpace::ConstructedSampleAsset{};
     if (NextNetwork.Faces.empty())
     {
-        InitializeLoadedAssetLayout();
+        InitializeLoadedAssetLayout(FitPreviewCamera);
         return;
     }
     Asset.Network   = std::move(NextNetwork);
@@ -309,7 +310,7 @@ void UVWorkspaceSession::AdoptScenePolygonNetwork(
     }
     Asset.Layers.AssignFacesToLayer(Asset.Network, AllFaces, Layer);
     Asset.Layers.SynchronizePartitions(Asset.Network);
-    InitializeLoadedAssetLayout();
+    InitializeLoadedAssetLayout(FitPreviewCamera);
 }
 
 bool UVWorkspaceSession::ImportExternalGeometry(

@@ -4409,6 +4409,8 @@ bool PublishShowcaseObjectGeometry(
     }
 
     Geom->Network = std::move(NextNetwork);
+    ++Geom->Network.NetworkRevision;
+    ++Geom->Network.UVRevision;
     SpatialAcceleration::ClusterLodBakeConfiguration LodBake {};
     LodBake.MaximumLevels          = 4u;
     LodBake.CoarsestAllowedLevel   = Obj.GlassShell ? 1u : 0xFFFFFFFFu;
@@ -4435,9 +4437,9 @@ bool PublishShowcaseObjectGeometry(
         {
             if (OutlinerRecordEntry* Rec = OptionalOutliner->AccessEntry(Obj.SlotToken))
             {
-                Rec->ScaleX = Dims.X;
-                Rec->ScaleY = Dims.Y;
-                Rec->ScaleZ = Dims.Z;
+                Rec->ScaleX = Dims.X * Inst.NonUniformScale.X;
+                Rec->ScaleY = Dims.Y * Inst.NonUniformScale.Y;
+                Rec->ScaleZ = Dims.Z * Inst.NonUniformScale.Z;
             }
         }
     }

@@ -139,7 +139,7 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     LeftDesc.Directives        = Components::PaneDirectiveMask::StandardPaneDirectives;
     LeftDesc.ContentPresenter  = [this]()
     {
-        if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
+        if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture)
         {
             if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
             {
@@ -160,7 +160,7 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     CenterDesc.Directives        = Components::PaneDirectiveMask::CentralViewportDirectives;
     CenterDesc.ContentPresenter  = [this]()
     {
-        if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
+        if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture)
         {
             if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
             {
@@ -181,7 +181,7 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     RightDesc.Directives        = Components::PaneDirectiveMask::StandardPaneDirectives;
     RightDesc.ContentPresenter  = [this]()
     {
-        if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
+        if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture)
         {
             if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
             {
@@ -215,13 +215,9 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
         Panes->Viewport.ConfigureWorkspaceSwitchCallback(
             [this](uint32_t WorkspaceIndex)
             {
-                if (WorkspaceIndex == static_cast<uint32_t>(EditorAuthoringWorkspace::Scene))
+                if (WorkspaceIndex <= static_cast<uint32_t>(EditorAuthoringWorkspace::Component))
                 {
-                    (void)ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Scene);
-                }
-                else if (WorkspaceIndex == static_cast<uint32_t>(EditorAuthoringWorkspace::Fracture))
-                {
-                    (void)ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Fracture);
+                    (void)ActivateAuthoringWorkspace(static_cast<EditorAuthoringWorkspace>(WorkspaceIndex));
                 }
             });
 
@@ -439,7 +435,7 @@ bool EditorLifecycle::AttachSelectedSceneGeometryToFracture(std::string& OutDiag
 
 bool EditorLifecycle::ActivateAuthoringWorkspace(EditorAuthoringWorkspace Workspace)
 {
-    if (!Initialized || (Workspace != EditorAuthoringWorkspace::Scene && Workspace != EditorAuthoringWorkspace::Fracture))
+    if (!Initialized || static_cast<uint8_t>(Workspace) > static_cast<uint8_t>(EditorAuthoringWorkspace::Component))
     {
         return false;
     }
@@ -452,7 +448,7 @@ bool EditorLifecycle::ActivateAuthoringWorkspace(EditorAuthoringWorkspace Worksp
         return false;
     }
 
-    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene &&
+    if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture &&
         Workspace == EditorAuthoringWorkspace::Fracture)
     {
         if (WorldSimulation.QueryPlaying())
@@ -529,7 +525,9 @@ bool EditorLifecycle::ActivateAuthoringWorkspace(EditorAuthoringWorkspace Worksp
         if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
         {
             ContentBrowserDrawer.SynchronizeWorkspaceTargets(&Panes->Outliner, &Panes->Inspector);
-            Panes->Viewport.AccessToolShelf().ConfigureActiveHost(ToolDeckHostSurface::WorldEditor);
+            LayerAdapter.SynchronizeFromRegister();
+            UnifiedViewportHost.EnterWorkspace(Workspace, LayerRegister, LayerAdapter, Panes->Viewport);
+            LayerAdapter.SynchronizeFromRegister();
         }
         ConfigureSceneContentBrowserActivationCallback();
 
@@ -564,7 +562,7 @@ void EditorLifecycle::ConfigureSceneContentBrowserActivationCallback()
     ContentBrowserDrawer.AccessPanel().AssignContentActivationCallback(
         [this](const ContentRepositoryEntry& Entry)
         {
-            if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Scene || ShowcaseBundle == nullptr)
+            if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Fracture || ShowcaseBundle == nullptr)
             {
                 return;
             }
@@ -836,14 +834,9 @@ void EditorLifecycle::ConfigureToolDeckIntegration(WorkspaceSessionPanes& Panes)
         [this](ToolDeckHostSurface Surface, const ToolDeckWorkspaceEntry& Workspace)
         {
             const std::string_view Key = Workspace.Key;
-            if (Key == "Scene")
+            if (const auto UnifiedTarget = ResolveAuthoringWorkspaceForKey(Key); UnifiedTarget.has_value())
             {
-                PendingToolDeckAuthoringSwitch = EditorAuthoringWorkspace::Scene;
-                return;
-            }
-            if (Key == "Fracture")
-            {
-                PendingToolDeckAuthoringSwitch = EditorAuthoringWorkspace::Fracture;
+                PendingToolDeckAuthoringSwitch = *UnifiedTarget;
                 return;
             }
             if (ToolDeckHostCallback && Surface != ToolDeckHostSurface::None)
@@ -1035,6 +1028,12 @@ bool EditorLifecycle::VerifyToolDeckSupport(const ToolDeckDirective& Directive)
     }
     if (std::string_view(Directive.Workspace->Key) != "Scene")
     {
+        return ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Scene &&
+               ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture &&
+               UnifiedViewportHost.VerifyToolDeckSupport(Directive);
+    }
+    if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Scene)
+    {
         return false;
     }
     const WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes();
@@ -1115,7 +1114,28 @@ void EditorLifecycle::ExecuteToolDeckDirective(const ToolDeckDirective& Directiv
     {
         return;
     }
-    if (std::string_view(Directive.Workspace->Key) != "Scene" || !VerifyToolDeckSupport(Directive))
+    if (std::string_view(Directive.Workspace->Key) != "Scene")
+    {
+        if (!VerifyToolDeckSupport(Directive))
+        {
+            return;
+        }
+        UnifiedViewportHost.ExecuteToolDeckDirective(Directive);
+        if (UnifiedViewportHost.AccessActiveAdapter() != nullptr)
+        {
+            (void)UnifiedViewportHost.AccessActiveAdapter()->FlushToWorld();
+        }
+        if (UnifiedViewportHost.QueryAdapterWorldEditCount() != LastObservedAdapterEdits)
+        {
+            LastObservedAdapterEdits    = UnifiedViewportHost.QueryAdapterWorldEditCount();
+            AdapterGeometryPrepPending  = true;
+            PendingInteractionWorldRefresh = true;
+            Inspectors.NotifyExternalMutation();
+        }
+        PendingInteractionGizmoRefresh = true;
+        return;
+    }
+    if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Scene || !VerifyToolDeckSupport(Directive))
     {
         return;
     }
@@ -1417,6 +1437,11 @@ double EditorLifecycle::EvaluateSceneMeasureReading() const noexcept
 void EditorLifecycle::SynchronizeSceneToolDeckReading(ToolShelf& Deck)
 {
     if (std::string_view(Deck.QueryActiveWorkspace().Key) != "Scene")
+    {
+        UnifiedViewportHost.SynchronizeToolDeckReading(Deck);
+        return;
+    }
+    if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Scene)
     {
         return;
     }
@@ -1799,6 +1824,13 @@ void EditorLifecycle::PresentSceneCanvasToolOverlay(PixelSpace& Surface, uint32_
 {
     if (PaneIndex != 0u || ShowcaseBundle == nullptr) return;
     LastToolCanvasLogical = PaneBounds;
+    if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Scene &&
+        ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture &&
+        UnifiedViewportHost.AccessActiveAdapter() != nullptr)
+    {
+        UnifiedViewportHost.PresentOverlay(Surface, ShowcaseBundle->EditorCamera, PaneBounds);
+        return;
+    }
     const ColorRgba Accent { 96u, 165u, 250u, 230u };
     const ColorRgba Tint   { 96u, 165u, 250u, 38u };
 
@@ -2323,6 +2355,26 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
     LayerAdapter.ConfigureWorldTokenResolver(
         [this](OutlinerSlotToken Slot) { return InstanceEditorBridge.QueryInstanceToken(Slot); });
     LayerAdapter.Bind(LayerRegister, Panes->Outliner, ShowcaseBundle.get(), &WorldRegister);
+    RevisionRegister = World::GeometryRevisionRegister{};
+    {
+        Workspaces::Shared::WorkspaceCanvasHostContext HostCtx {};
+        HostCtx.Layers     = &LayerRegister;
+        HostCtx.Revisions  = &RevisionRegister;
+        HostCtx.Outliner   = &Panes->Outliner;
+        HostCtx.Bundle     = ShowcaseBundle.get();
+        HostCtx.InstanceResolver = [this](OutlinerSlotToken Slot) { return LayerAdapter.QueryInstanceForSlot(Slot); };
+        HostCtx.WorldEditedSink  = [this](uint64_t /*SafeTick*/)
+        {
+            AdapterGeometryPrepPending     = true;
+            PendingInteractionWorldRefresh = true;
+            Inspectors.NotifyExternalMutation();
+        };
+        UnifiedViewportHost.Bind(HostCtx);
+        if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture)
+        {
+            UnifiedViewportHost.EnterWorkspace(ActiveAuthoringWorkspace, LayerRegister, LayerAdapter, Panes->Viewport);
+        }
+    }
     LayerAdapter.ConfigureHostMutationCallback(
         [this]()
         {
@@ -2634,6 +2686,16 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
         [this](PixelSpace& OverlaySurf, uint32_t PaneIdx, Rectangle2D PaneBounds)
         {
             PresentSceneCanvasToolOverlay(OverlaySurf, PaneIdx, PaneBounds);
+        });
+    Panes->Viewport.ConfigureWorldRegionQuery(
+        [this](Rectangle2D LogicalCanvas) -> Rectangle2D
+        {
+            if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene ||
+                ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Fracture)
+            {
+                return LogicalCanvas;
+            }
+            return UnifiedViewportHost.QueryWorldViewportRegion(LogicalCanvas);
         });
     Panes->Viewport.AssignNavigationCallback(
         [this](ViewportNavigationDirective Directive)
@@ -3318,8 +3380,18 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
         }
     }
 
-    const float RawNormU = std::clamp((Cursor.X - PaneBounds.X) / PaneBounds.Width, 0.0f, 1.0f);
-    const float RawNormV = std::clamp((Cursor.Y - PaneBounds.Y) / PaneBounds.Height, 0.0f, 1.0f);
+    const bool AdapterActive =
+        ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Scene &&
+        ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture &&
+        UnifiedViewportHost.AccessActiveAdapter() != nullptr;
+    const Rectangle2D WorldCanvas = AdapterActive
+        ? UnifiedViewportHost.QueryWorldViewportRegion(PaneBounds)
+        : PaneBounds;
+    const bool WorldCanvasLive = (WorldCanvas.Width >= 16.0f && WorldCanvas.Height >= 16.0f);
+    const float SafeCanvasW = std::max(1.0f, WorldCanvas.Width);
+    const float SafeCanvasH = std::max(1.0f, WorldCanvas.Height);
+    const float RawNormU = std::clamp((Cursor.X - WorldCanvas.X) / SafeCanvasW, 0.0f, 1.0f);
+    const float RawNormV = std::clamp((Cursor.Y - WorldCanvas.Y) / SafeCanvasH, 0.0f, 1.0f);
 
     bool CameraMoved      = false;
     bool SceneChanged     = false;
@@ -3384,7 +3456,7 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
 
     // Match ViewportPanel::ConstructSingleViewportPane aspect-fit UV crop so cursor UVs align 1:1 with pixels!
     const float SourceAspect = static_cast<float>(PickSurfaceW) / static_cast<float>(PickSurfaceH);
-    const float TargetAspect = PaneBounds.Width / std::max(1.0f, PaneBounds.Height);
+    const float TargetAspect = SafeCanvasW / SafeCanvasH;
     Point2D     UvMin{ 0.0f, 0.0f };
     Point2D     UvMax{ 1.0f, 1.0f };
     if (TargetAspect > SourceAspect)
@@ -3411,7 +3483,53 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
         Mathematics::NormalizeAxis(RenderFwd + RenderRight * NdcX + RenderUp * NdcY, RenderFwd),
     };
 
-    if (WorldTransformGizmo.QueryDragging())
+    const float WheelDeltaY = (std::fabs(Input.WheelDeltaY) >= std::fabs(Io.MouseWheel)) ? Input.WheelDeltaY : Io.MouseWheel;
+    bool AdapterConsumedLmb = false;
+    if (AdapterActive)
+    {
+        if (!Io.WantTextInput && PaneBounds.Contains(Cursor) && ImGui::IsKeyPressed(ImGuiKey_Tab, false) &&
+            ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Uv)
+        {
+            UnifiedViewportHost.AccessUvAdapter().ToggleSheetPresentation();
+            GizmoOverlayOnly = true;
+        }
+
+        Workspaces::Shared::CanvasPointerSample Sample {};
+        Sample.LogicalCursor   = Cursor;
+        Sample.LogicalDelta    = { DeltaX, DeltaY };
+        Sample.LogicalCanvas   = PaneBounds;
+        Sample.PrimaryPressed  = Input.PrimaryPointer.Pressed  || ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+        Sample.PrimaryDown     = Input.PrimaryPointer.Down     || ImGui::IsMouseDown(ImGuiMouseButton_Left);
+        Sample.PrimaryReleased = Input.PrimaryPointer.Released || ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+        Sample.WheelDeltaY     = WheelDeltaY;
+        Sample.ShiftHeld       = ShiftHeld;
+        Sample.ControlHeld     = CtrlHeld;
+        Sample.AltHeld         = AltHeld;
+        if (UnifiedViewportHost.HandleCanvasPointer(Sample))
+        {
+            AdapterConsumedLmb = true;
+            GizmoOverlayOnly   = true;
+        }
+        else if (Sample.PrimaryPressed && !AltHeld && !RightHeld && !MiddleHeld &&
+                 WorldCanvasLive && WorldCanvas.Contains(Cursor))
+        {
+            // Shared active-layer click selection inside the 3D region (identical pick path as Scene).
+            const OutlinerSlotToken Picked = PickViewportEntryAtScreenUv(
+                *Panes, RawNormU, RawNormV, WorldCanvas, "Click");
+            if (Picked.Valid())
+            {
+                if (ShiftHeld || CtrlHeld || Picked != Panes->Outliner.QueryPrimarySelection())
+                {
+                    Panes->Outliner.SelectWithModifiers(Picked, ShiftHeld, CtrlHeld);
+                    PendingInteractionWorldRefresh = true;
+                    GizmoOverlayOnly               = true;
+                }
+            }
+            AdapterConsumedLmb = true;
+        }
+    }
+
+    if (!AdapterActive && WorldTransformGizmo.QueryDragging())
     {
         if (LeftHeld && LastGizmoSlot.Valid())
         {
@@ -3554,7 +3672,7 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
             }
         }
     }
-    else if (!AltHeld && !RightHeld && !MiddleHeld && PrimaryDragMode == ScenePrimaryDragMode::CanvasTool)
+    else if (!AdapterActive && WorldCanvasLive && !AltHeld && !RightHeld && !MiddleHeld && PrimaryDragMode == ScenePrimaryDragMode::CanvasTool)
     {
         bool CursorNearGizmo = false;
         if (LastGizmoSlot.Valid())
@@ -3694,7 +3812,7 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
         }
     }
 
-    if (PrimaryDragMode == ScenePrimaryDragMode::CanvasTool)
+    if (!AdapterActive && PrimaryDragMode == ScenePrimaryDragMode::CanvasTool)
     {
         const bool PlacingNow =
             CanvasToolMode >= SceneCanvasToolMode::PlacePrimitive && CanvasToolMode <= SceneCanvasToolMode::PlaceInstance;
@@ -3774,7 +3892,7 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
         }
     }
 
-    if (!Io.WantTextInput && !WorldTransformGizmo.QueryDragging() && ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+    if (!AdapterActive && !Io.WantTextInput && !WorldTransformGizmo.QueryDragging() && ImGui::IsKeyPressed(ImGuiKey_Escape, false))
     {
         if (MarqueeDragging || PaintSelectActive)
         {
@@ -3812,12 +3930,11 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
     //    - Wheel (with or without RMB): Fly-Speed Adjustment (never Dolly-Zoom; Dolly stays on Alt+RMB & +/- capsule)
     //    - Shift is a Sprint modifier only: it must never switch RMB Mouse-Look into Pan or stop Fly keys
     //    - Arrow Keys + PageUp/PageDown (no mouse button): Keyboard Fly
-    const bool GizmoBusy = WorldTransformGizmo.QueryDragging() || MarqueeDragging || PaintSelectActive;
+    const bool GizmoBusy = WorldTransformGizmo.QueryDragging() || MarqueeDragging || PaintSelectActive ||
+                           (AdapterConsumedLmb && LeftHeld && !AltHeld) || !WorldCanvasLive ||
+                           (AdapterActive && !WorldCanvas.Contains(Cursor) && !RightMouseFlyActive && !CameraInteractiveDrag);
     const bool FlyKeysPossible = !Io.WantTextInput && !GizmoBusy && (RightHeld || ExplicitLmbFly) && !AltHeld;
 
-    // Wheel source: InputExtension snapshot and ImGui carry the same packet in the desktop host;
-    // take the larger magnitude so neither path is double-counted and headless ImGui-only frames still work.
-    const float WheelDeltaY = (std::fabs(Input.WheelDeltaY) >= std::fabs(Io.MouseWheel)) ? Input.WheelDeltaY : Io.MouseWheel;
 
     if (!GizmoBusy)
     {
@@ -3984,7 +4101,13 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
 
     // 4. Gizmo & Frame-Selection Keyboard Shortcuts (ToolShelf owns W/E/R/T/Q/X/F first when rendered this step)
     const bool DeckConsumedShortcut = Panes->Viewport.InspectToolShelf().InspectReading().ShortcutConsumed;
-    if (!DeckConsumedShortcut && !RightHeld && !LeftHeld && !Io.WantTextInput && !CtrlHeld && !AltHeld)
+    if (AdapterActive && !DeckConsumedShortcut && !RightHeld && !LeftHeld && !Io.WantTextInput && !CtrlHeld && !AltHeld &&
+        ImGui::IsKeyPressed(ImGuiKey_F, false))
+    {
+        FrameShowcaseCameraSelection();
+        return;
+    }
+    if (!AdapterActive && !DeckConsumedShortcut && !RightHeld && !LeftHeld && !Io.WantTextInput && !CtrlHeld && !AltHeld)
     {
         if (ImGui::IsKeyPressed(ImGuiKey_W, false))
         {
@@ -4845,6 +4968,7 @@ void EditorLifecycle::RefreshGizmoOverlayFromCachedWorld()
     }
 
     const bool GpuReady = (GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryReady());
+    const bool SceneGizmoVisible = (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene);
     const bool UseGpuViewport =
         GpuReady &&
         StartupConfig.ImGuiPresenter != nullptr &&
@@ -4909,7 +5033,7 @@ void EditorLifecycle::RefreshGizmoOverlayFromCachedWorld()
         }
 #endif
 
-        if (!LastGizmoSlot.Valid() && ComposedWorldView != VK_NULL_HANDLE)
+        if (!SceneGizmoVisible && ComposedWorldView != VK_NULL_HANDLE)
         {
             LatestViewportTiming.GizmoOverlayMs = 0.0f;
             const uint64_t DirectGen =
@@ -4933,7 +5057,7 @@ void EditorLifecycle::RefreshGizmoOverlayFromCachedWorld()
         CompReq.TargetHeightPx       = LastTargetHeightPx;
         CompReq.Camera               = ShowcaseBundle->EditorCamera;
         CompReq.Gizmo3D              = &WorldTransformGizmo;
-        CompReq.DrawGizmo            = LastGizmoSlot.Valid();
+        CompReq.DrawGizmo            = SceneGizmoVisible;
         CompReq.RequestPickPatch     = false;
         CompReq.PickCursorX          = PickX;
         CompReq.PickCursorY          = PickY;
@@ -4969,7 +5093,7 @@ void EditorLifecycle::RefreshGizmoOverlayFromCachedWorld()
     std::vector<uint8_t> ViewportRgba = CachedWorldRgba8;
 
     const auto GizmoStart = std::chrono::steady_clock::now();
-    if (WorldGizmoRasterizer != nullptr && WorldGizmoRasterizer->QueryReady() && LastGizmoSlot.Valid())
+    if (WorldGizmoRasterizer != nullptr && WorldGizmoRasterizer->QueryReady() && SceneGizmoVisible)
     {
         (void)WorldGizmoRasterizer->RasterizeGizmoOntoWorldBuffer(
             ViewportRgba,
@@ -4986,6 +5110,7 @@ void EditorLifecycle::RefreshGizmoOverlayFromCachedWorld()
 
 void EditorLifecycle::RefreshShowcaseViewportRaster()
 {
+    const bool SceneGizmoVisible = (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene);
     WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes();
     if (Panes == nullptr || ShowcaseBundle == nullptr || ShowcaseRenderer == nullptr)
     {
@@ -5289,7 +5414,7 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
             }
 #endif
 
-            if (!LastGizmoSlot.Valid() && ComposedWorldView != VK_NULL_HANDLE)
+            if (!SceneGizmoVisible && ComposedWorldView != VK_NULL_HANDLE)
             {
                 // Zero-copy direct ImGui bypass when no 3D gizmo is visible:
                 // skips an entire fullscreen graphics blit pass, 3 attachment clears, and a 3rd vkQueueSubmit/frame!
@@ -5318,7 +5443,7 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
                 CompReq.Camera.ViewportWidthPx  = TargetW;
                 CompReq.Camera.ViewportHeightPx = TargetH;
                 CompReq.Gizmo3D              = &WorldTransformGizmo;
-                CompReq.DrawGizmo            = LastGizmoSlot.Valid();
+                CompReq.DrawGizmo            = SceneGizmoVisible;
                 CompReq.RequestPickPatch     = false;
                 CompReq.PickCursorX          = PickX;
                 CompReq.PickCursorY          = PickY;
@@ -5406,7 +5531,7 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
 
         SynchronizeShowcaseGizmoAnchor();
         const auto GizmoStart = std::chrono::steady_clock::now();
-        if (WorldGizmoRasterizer != nullptr && WorldGizmoRasterizer->QueryReady() && LastGizmoSlot.Valid())
+        if (WorldGizmoRasterizer != nullptr && WorldGizmoRasterizer->QueryReady() && SceneGizmoVisible)
         {
             (void)WorldGizmoRasterizer->RasterizeGizmoOntoWorldBuffer(
                 CleanWorldRgba,
@@ -6178,6 +6303,20 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             LastCloudWindSpeedMps  = DisplayCfg.CloudWindSpeedMps;
             LastRenderScalePct     = CurScale;
 
+            if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Scene &&
+                ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture)
+            {
+                LayerAdapter.SynchronizeFromRegister();
+                UnifiedViewportHost.Tick(Panes->Viewport);
+                if (UnifiedViewportHost.QueryAdapterWorldEditCount() != LastObservedAdapterEdits)
+                {
+                    LastObservedAdapterEdits       = UnifiedViewportHost.QueryAdapterWorldEditCount();
+                    AdapterGeometryPrepPending     = true;
+                    PendingInteractionWorldRefresh = true;
+                }
+            }
+            (void)RevisionRegister.AdvanceTimeline(TimingFrameCounter);
+
             const bool InteractionWorldRefresh = PendingInteractionWorldRefresh;
             const bool InteractionGizmoRefresh = PendingInteractionGizmoRefresh;
             const bool InteractionSceneSync    = PendingInteractionSceneSync;
@@ -6269,7 +6408,8 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
                 }
             }
 
-            bool       NeedsPrep = false;
+            bool       NeedsPrep = AdapterGeometryPrepPending;
+            AdapterGeometryPrepPending = false;
             const bool UseGpuDynamicSync = GpuReady;
             const bool PhysicsOwnsRigid  = SimulationAdapter.InspectWorldExchange().QueryActive();
             const OutlinerSlotToken DragRoot = WorldTransformGizmo.QueryDragging() ? LastGizmoSlot : OutlinerSlotToken{};
@@ -6280,6 +6420,10 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
                 UseGpuDynamicSync,
                 PhysicsOwnsRigid,
                 DragRoot) || WorldSimStepped || ApocalypticSimMutated || WorldRegisterMutated || ProjectAdapterMutated;
+            if (InteractionWorldRefresh && NeedsPrep && GpuReady && GpuWorldRenderer != nullptr)
+            {
+                GpuWorldRenderer->ResetProgressiveAccumulation();
+            }
             if (SceneMutated && !NeedsPrep && GpuReady && GpuWorldRenderer != nullptr)
             {
                 if (ProjectAdapterMaterialsDirty)
@@ -6371,7 +6515,7 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             }
         }
     }
-    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
+    if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture)
     {
         RefreshOutlinerFooterTelemetry();
     }
@@ -6389,7 +6533,7 @@ bool EditorLifecycle::QueryRequiresContinuousRefresh() noexcept
     {
         return true;
     }
-    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene &&
+    if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture &&
         (CameraInteractiveDrag || CameraLagSettling || RightMouseFlyActive ||
          PendingInteractionWorldRefresh || PendingInteractionGizmoRefresh ||
          PendingInteractionSceneSync || PendingInitialLevelScreenshot ||
@@ -6654,7 +6798,7 @@ void EditorLifecycle::PresentPrimaryEditorImGui(double Δt)
         }
     }
 
-    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
+    if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture)
     {
         if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
         {
@@ -6682,7 +6826,7 @@ void EditorLifecycle::PresentPrimaryEditorImGui(double Δt)
         }
     }
 
-    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
+    if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Fracture)
     {
         if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
         {

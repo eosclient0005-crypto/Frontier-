@@ -158,7 +158,8 @@ public:
     void AdoptScenePolygonNetwork(
         GeometrySpace::PolygonNetwork NextNetwork,
         std::string_view              LayerTitle,
-        std::span<const uint32_t>     UdimTiles);
+        std::span<const uint32_t>     UdimTiles,
+        bool                          FitPreviewCamera = true);
 
     [[nodiscard]] bool ImportExternalGeometry(
         const std::filesystem::path& SourcePath,
@@ -311,7 +312,7 @@ public:
     bool                                     DeferredPlanarRefresh = false;
 
 private:
-    void InitializeLoadedAssetLayout();
+    void InitializeLoadedAssetLayout(bool FitPreviewCamera = true);
     [[nodiscard]] std::vector<std::byte> CaptureAuthoringSnapshot() const;
     [[nodiscard]] bool                   ApplyAuthoringSnapshot(std::span<const std::byte> SnapshotBytes);
     void RecordUVRevisionStep(std::string_view OperationTag);
