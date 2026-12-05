@@ -2318,6 +2318,19 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
     EnvironmentRegistry.AdoptInitialSceneState(Panes->Outliner, ShowcaseBundle->Scene, &Panes->Viewport.AccessDisplaySettings());
     EnvironmentRegistry.RefreshViewportConstructRegistry(Panes->Viewport);
     InstanceEditorBridge.AdoptWorldSceneIntoRegister(WorldRegister, ShowcaseBundle->Scene);
+
+    // Phase 0 U2: bind shared WorkspaceLayerRegister + OutlinerLayerAdapter (reuses existing world InstanceTokens).
+    LayerAdapter.ConfigureWorldTokenResolver(
+        [this](OutlinerSlotToken Slot) { return InstanceEditorBridge.QueryInstanceToken(Slot); });
+    LayerAdapter.Bind(LayerRegister, Panes->Outliner, ShowcaseBundle.get(), &WorldRegister);
+    LayerAdapter.ConfigureHostMutationCallback(
+        [this]()
+        {
+            Inspectors.NotifyExternalMutation();
+            PendingInteractionWorldRefresh = true;
+            PendingInteractionSceneSync    = true;
+        });
+
     (void)Inspectors.AccessInstances().PruneOrphanedEntries(Panes->Outliner);
 
     // Wire Construct modal -> WorldEnvironmentRegistry
@@ -2445,6 +2458,19 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
             {
                 return false;
             }
+            // Unified cross-workspace undo order: multi-drag enclosure edits -> pure layer commands -> environment removals.
+            if (LayerAdapter.ApplyUndo())
+            {
+                return true;
+            }
+            if (LayerRegister.ApplyUndo())
+            {
+                LayerAdapter.SynchronizeFromRegister();
+                Inspectors.NotifyExternalMutation();
+                PendingInteractionWorldRefresh = true;
+                PendingInteractionSceneSync    = true;
+                return true;
+            }
             if (EnvironmentRegistry.UndoLastRemoval(
                     ActivePanes->Outliner,
                     ShowcaseBundle->Scene,
@@ -2455,6 +2481,7 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
                     ActivePanes->Outliner,
                     ShowcaseBundle->Scene,
                     &ActivePanes->Viewport.AccessDisplaySettings());
+                LayerAdapter.SynchronizeFromRegister();
                 Inspectors.NotifyExternalMutation();
                 PendingInteractionWorldRefresh = true;
                 PendingInteractionSceneSync    = true;
@@ -2466,7 +2493,9 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
     Panes->Outliner.ConfigureQueryUndoAvailableCallback(
         [this]() -> bool
         {
-            return EnvironmentRegistry.QueryUndoAvailable();
+            return (LayerAdapter.QueryUndoCount() > 0u) ||
+                   (LayerRegister.QueryUndoCount() > 0u) ||
+                   EnvironmentRegistry.QueryUndoAvailable();
         });
 
     Panes->Outliner.ConfigureDirectConstructCallback(
@@ -2530,7 +2559,7 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
     Panes->Inspector.ConfigureOverrideSignatureCallback(
         [this]() noexcept -> uint64_t
         {
-            uint64_t Sig = Inspectors.QueryActiveSignature();
+            uint64_t Sig = RetainedCanvasCache::MixHash(Inspectors.QueryActiveSignature(), LayerRegister.ComputeSessionHash64());
             if (const WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
             {
                 const OutlinerSlotToken Sel = ActivePanes->Outliner.QueryPrimarySelection();

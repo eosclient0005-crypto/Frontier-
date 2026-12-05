@@ -20,6 +20,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 namespace Frontier
 {
@@ -30,6 +31,19 @@ namespace
 //------------------------------------------------------------------------------------------------------------------------
 //                                                    INTERNAL HELPERS
 //------------------------------------------------------------------------------------------------------------------------
+
+[[nodiscard]] std::string FormatWorkspaceChipCaption(uint32_t Mask)
+{
+    static constexpr const char* Tags[8] = { "SC", "SK", "UV", "PT", "MT", "BK", "FR", "CP" };
+    std::string Out {};
+    for (uint32_t Bit = 0u; Bit < 8u; ++Bit)
+    {
+        if ((Mask & (1u << Bit)) == 0u) continue;
+        if (!Out.empty()) Out.push_back(' ');
+        Out += Tags[Bit];
+    }
+    return Out.empty() ? std::string("-") : Out;
+}
 
 [[nodiscard]] bool CaseInsensitiveContains(std::string_view Haystack, std::string_view Needle) noexcept
 {
@@ -309,6 +323,12 @@ void OutlinerPanel::AssignSelectionHidden(bool Hidden) noexcept
             if (!Entry->VisibilityLocked)
             {
                 Entry->VisibilityEnabled = !Hidden;
+                const World::WorkspaceLayerToken Layer = ResolveLayerToken(Token);
+                if (Layer.QueryValid() && LayerRegister != nullptr)
+                {
+                    (void)LayerRegister->AssignLayerVisibility(Layer, !Hidden);
+                    if (LayerMutationCallback) LayerMutationCallback();
+                }
             }
         }
     }
@@ -557,7 +577,9 @@ void OutlinerPanel::ClearAll() noexcept
     SelectionAnchor    = {};
     ScrollView.Reset();
     DirectiveSheetOpen   = false;
-    DragActive         = false;
+    LayerAccessSheetOpen = false;
+    DragActive           = false;
+    CollapseSelectionOnRelease = false;
 }
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -643,32 +665,465 @@ bool OutlinerPanel::ContainsNestedSlot(OutlinerSlotToken PotentialEnclosure, Out
     return false;
 }
 
+void OutlinerPanel::AttachWorkspaceLayerRegister(World::WorkspaceLayerRegister* Register) noexcept
+{
+    LayerRegister = Register;
+    RetainedCanvas.Invalidate();
+}
+
+void OutlinerPanel::ConfigureLayerWorkspace(World::WorkspaceAccessBit Workspace) noexcept
+{
+    if (LayerWorkspace != Workspace)
+    {
+        LayerWorkspace = Workspace;
+        RetainedCanvas.Invalidate();
+    }
+}
+
+void OutlinerPanel::ConfigureLayerTokenResolver(std::function<World::WorkspaceLayerToken(OutlinerSlotToken)> Resolver)
+{
+    LayerTokenResolver = std::move(Resolver);
+}
+
+void OutlinerPanel::ConfigureLayerSlotResolver(std::function<OutlinerSlotToken(World::WorkspaceLayerToken)> Resolver)
+{
+    LayerSlotResolver = std::move(Resolver);
+}
+
+void OutlinerPanel::ConfigureInstanceTokenResolver(std::function<World::InstanceToken(OutlinerSlotToken)> Resolver)
+{
+    InstanceTokenResolver = std::move(Resolver);
+}
+
+void OutlinerPanel::ConfigureConstructLayerCallback(std::function<void()> Callback) noexcept
+{
+    ConstructLayerCallback = std::move(Callback);
+}
+
+void OutlinerPanel::ConfigureLayerMutationCallback(std::function<void()> Callback) noexcept
+{
+    LayerMutationCallback = std::move(Callback);
+}
+
+void OutlinerPanel::ConfigureEnclosureEditSink(std::function<bool(const OutlinerEnclosureEditDirective&)> Sink)
+{
+    EnclosureEditSink = std::move(Sink);
+}
+
+World::WorkspaceLayerToken OutlinerPanel::ResolveLayerToken(OutlinerSlotToken Token) const noexcept
+{
+    if (!Token.Valid() || LayerRegister == nullptr) return {};
+    if (LayerTokenResolver)
+    {
+        const World::WorkspaceLayerToken Resolved = LayerTokenResolver(Token);
+        if (Resolved.QueryValid()) return Resolved;
+    }
+    const OutlinerRecordEntry* Entry = FindEntry(Token);
+    if (Entry == nullptr || Entry->DomainTag.rfind("wslayer:", 0u) != 0u) return {};
+    const char* Digits = Entry->DomainTag.c_str() + 8;
+    if (*Digits < '0' || *Digits > '9') return {};
+    const uint64_t Serial = std::strtoull(Digits, nullptr, 10);
+    return LayerRegister->FindLayerBySerial(Serial);
+}
+
+OutlinerSlotToken OutlinerPanel::ResolveLayerSlot(World::WorkspaceLayerToken Layer) const noexcept
+{
+    if (!Layer.QueryValid()) return {};
+    if (LayerSlotResolver)
+    {
+        const OutlinerSlotToken Resolved = LayerSlotResolver(Layer);
+        if (Resolved.Valid()) return Resolved;
+    }
+    const World::WorkspaceLayerFolderEntry* Entry = LayerRegister ? LayerRegister->FindLayer(Layer) : nullptr;
+    if (Entry == nullptr) return {};
+    const std::string Wanted = "wslayer:" + std::to_string(Entry->Serial);
+    for (const OutlinerRecordEntry& Rec : Entries)
+    {
+        if (Rec.DomainTag == Wanted) return Rec.Token;
+    }
+    return {};
+}
+
+World::InstanceToken OutlinerPanel::ResolveInstanceToken(OutlinerSlotToken Token) const noexcept
+{
+    if (!Token.Valid() || !InstanceTokenResolver) return {};
+    return InstanceTokenResolver(Token);
+}
+
+bool OutlinerPanel::QueryUnassignedGroupSlot(OutlinerSlotToken Token) const noexcept
+{
+    const OutlinerRecordEntry* Entry = FindEntry(Token);
+    return Entry != nullptr && Entry->DomainTag == "wslayer:unassigned";
+}
+
+OutlinerLayerActiveMark OutlinerPanel::QueryLayerActiveMark(World::WorkspaceLayerToken Layer) const noexcept
+{
+    if (LayerRegister == nullptr || !Layer.QueryValid()) return OutlinerLayerActiveMark::Inactive;
+    const World::WorkspaceAccessBit EffectiveWorkspace =
+        (LayerWorkspace == World::WorkspaceAccessBit::Scene) ? World::WorkspaceAccessBit::Paint : LayerWorkspace;
+    const auto Reading = LayerRegister->QueryReading(EffectiveWorkspace);
+    for (std::size_t I = 0u; I < Reading.OrderedActiveLayers.size(); ++I)
+    {
+        if (Reading.OrderedActiveLayers[I] == Layer)
+        {
+            return (I == 0u) ? OutlinerLayerActiveMark::PrimaryActive : OutlinerLayerActiveMark::SecondaryActive;
+        }
+    }
+    return OutlinerLayerActiveMark::Inactive;
+}
+
+OutlinerTriState OutlinerPanel::QueryLayerWorkspaceTriState(World::WorkspaceLayerToken Layer, World::WorkspaceAccessBit Bit) const
+{
+    if (LayerRegister == nullptr || LayerRegister->FindLayer(Layer) == nullptr) return OutlinerTriState::Unchecked;
+    const uint32_t Mask = World::ToWorkspaceMask(Bit);
+    bool AnySet   = false;
+    bool AnyClear = false;
+    auto VisitLayer = [&](auto&& Self, World::WorkspaceLayerToken Current) -> void
+    {
+        const auto* Folder = LayerRegister->FindLayer(Current);
+        if (Folder == nullptr) return;
+        if ((Folder->AccessMask & Mask) != 0u) AnySet = true; else AnyClear = true;
+        for (const auto& Row : LayerRegister->BuildVisibleLayerRows())
+        {
+            const auto* Candidate = LayerRegister->FindLayer(Row.Token);
+            if (Candidate != nullptr && Candidate->EnclosingLayer == Current) Self(Self, Row.Token);
+        }
+    };
+    VisitLayer(VisitLayer, Layer);
+    if (AnySet && AnyClear) return OutlinerTriState::Mixed;
+    return AnySet ? OutlinerTriState::Checked : OutlinerTriState::Unchecked;
+}
+
+std::vector<OutlinerSlotToken> OutlinerPanel::CollectEffectiveDragTokens(OutlinerSlotToken PressedToken) const
+{
+    std::vector<OutlinerSlotToken> Candidates {};
+    if (!PressedToken.Valid() || FindEntry(PressedToken) == nullptr) return Candidates;
+    if (QuerySlotSelected(PressedToken) && SelectedTokens.size() > 1u)
+    {
+        std::vector<OutlinerVisibleRow> Rows {};
+        BuildVisibleRows(Rows);
+        for (const auto& Row : Rows)
+        {
+            if (QuerySlotSelected(Row.Token)) Candidates.push_back(Row.Token);
+        }
+        for (const OutlinerSlotToken Tok : SelectedTokens)
+        {
+            if (FindEntry(Tok) != nullptr &&
+                std::find(Candidates.begin(), Candidates.end(), Tok) == Candidates.end())
+            {
+                Candidates.push_back(Tok);
+            }
+        }
+    }
+    else
+    {
+        Candidates.push_back(PressedToken);
+    }
+
+    // Prune any token whose enclosing chain already contains another moving token (prevents double-move).
+    std::vector<OutlinerSlotToken> Pruned {};
+    for (const OutlinerSlotToken Tok : Candidates)
+    {
+        bool EnclosedByMoving = false;
+        for (const OutlinerSlotToken Other : Candidates)
+        {
+            if (Other != Tok && ContainsNestedSlot(Other, Tok))
+            {
+                EnclosedByMoving = true;
+                break;
+            }
+        }
+        if (!EnclosedByMoving) Pruned.push_back(Tok);
+    }
+    return Pruned;
+}
+
+OutlinerSlotToken OutlinerPanel::ConstructLayerFromSelection(std::string_view Title)
+{
+    if (LayerRegister == nullptr) return {};
+    uint32_t AccessMask = World::ToWorkspaceMask(World::WorkspaceAccessBit::All);
+    if (LayerWorkspace != World::WorkspaceAccessBit::Scene)
+    {
+        AccessMask = World::ToWorkspaceMask(World::WorkspaceAccessBit::Scene) | World::ToWorkspaceMask(LayerWorkspace);
+    }
+    std::string UniqueTitle(Title.empty() ? std::string_view("Layer") : Title);
+    if (UniqueTitle == "Layer")
+    {
+        UniqueTitle = "Layer " + std::to_string(LayerRegister->QueryActiveLayerCount() + 1u);
+    }
+    const uint32_t UndoDepthBefore = LayerRegister->QueryUndoCount();
+    const World::WorkspaceLayerToken Layer = LayerRegister->ConstructLayer(UniqueTitle, AccessMask);
+    if (!Layer.QueryValid()) return {};
+    const auto* Folder = LayerRegister->FindLayer(Layer);
+
+    OutlinerRecordEntry Rec {};
+    Rec.Token         = OutlinerSlotToken{ NextTokenCounter++ };
+    Rec.Category      = ConstructSlotCategory::LayerGroup;
+    Rec.Title         = UniqueTitle;
+    Rec.CategoryLabel = "Workspace Layer";
+    Rec.DomainTag     = "wslayer:" + std::to_string(Folder->Serial);
+    Rec.FolderTint    = ColorRgba{ Folder->TintRgba[0], Folder->TintRgba[1], Folder->TintRgba[2], 255u };
+    Rec.Expanded      = true;
+    const OutlinerSlotToken LayerSlot = Rec.Token;
+    Entries.push_back(std::move(Rec));
+    TokenIndexCache.clear();
+
+    std::vector<World::InstanceToken> SelectedInstances {};
+    for (const OutlinerSlotToken Tok : SelectedTokens)
+    {
+        const World::InstanceToken Inst = ResolveInstanceToken(Tok);
+        if (Inst.QueryValid()) SelectedInstances.push_back(Inst);
+    }
+    if (!SelectedInstances.empty())
+    {
+        (void)LayerRegister->AssignInstancesToLayer(SelectedInstances, Layer);
+    }
+    if (LayerWorkspace != World::WorkspaceAccessBit::Scene)
+    {
+        (void)LayerRegister->AssignSoleActiveLayer(LayerWorkspace, Layer);
+    }
+    SelectSingle(LayerSlot);
+    RetainedCanvas.Invalidate();
+    if (LayerRegister->QueryUndoCount() > UndoDepthBefore + 1u)
+    {
+        LayerRegister->CoalesceLastUndoCheckpoints(LayerRegister->QueryUndoCount() - UndoDepthBefore);
+    }
+    if (LayerMutationCallback) LayerMutationCallback();
+    BeginInlineRename(LayerSlot);
+    return LayerSlot;
+}
+
+void OutlinerPanel::BeginInlineRename(OutlinerSlotToken Slot)
+{
+    OutlinerRecordEntry* Entry = AccessEntry(Slot);
+    if (Entry == nullptr || QueryUnassignedGroupSlot(Slot) || Entry->RemovalProtected) return;
+    if (Entry->DomainTag.rfind("env:", 0u) == 0u && !ResolveLayerToken(Slot).QueryValid()) return;
+    RenameEditor.Begin(Entry->Title.c_str());
+    RenameEditor.SelectAll();
+    RenameSlot = Slot;
+    RetainedCanvas.Invalidate();
+}
+
+bool OutlinerPanel::ExecuteLayerRadioClick(World::WorkspaceLayerToken Layer, bool ControlHeld)
+{
+    if (LayerRegister == nullptr || LayerRegister->FindLayer(Layer) == nullptr) return false;
+    const World::WorkspaceAccessBit EffectiveWorkspace =
+        (LayerWorkspace == World::WorkspaceAccessBit::Scene) ? World::WorkspaceAccessBit::Paint : LayerWorkspace;
+    const auto* Folder = LayerRegister->FindLayer(Layer);
+    if ((Folder->AccessMask & World::ToWorkspaceMask(EffectiveWorkspace)) == 0u)
+    {
+        // Auto-enable the workspace bit on click so assigning an active layer from Scene is never a silent no-op.
+        (void)LayerRegister->AssignLayerWorkspaces(Layer, Folder->AccessMask | World::ToWorkspaceMask(EffectiveWorkspace), false);
+    }
+    const bool Changed = ControlHeld
+        ? LayerRegister->ToggleSecondaryActiveLayer(EffectiveWorkspace, Layer)
+        : LayerRegister->AssignSoleActiveLayer(EffectiveWorkspace, Layer);
+    RetainedCanvas.Invalidate();
+    if (LayerMutationCallback) LayerMutationCallback();
+    return Changed;
+}
+
+bool OutlinerPanel::ToggleLayerWorkspaceBit(World::WorkspaceLayerToken Layer, World::WorkspaceAccessBit Bit, bool ApplyToNested)
+{
+    if (LayerRegister == nullptr || Bit == World::WorkspaceAccessBit::Scene) return false;
+    const auto* Folder = LayerRegister->FindLayer(Layer);
+    if (Folder == nullptr) return false;
+    const OutlinerTriState Tri = QueryLayerWorkspaceTriState(Layer, Bit);
+    const uint32_t BitMask = World::ToWorkspaceMask(Bit);
+    const uint32_t NextMask = (Tri == OutlinerTriState::Checked)
+        ? ((Folder->AccessMask & ~BitMask) | World::ToWorkspaceMask(World::WorkspaceAccessBit::Scene))
+        : (Folder->AccessMask | BitMask | World::ToWorkspaceMask(World::WorkspaceAccessBit::Scene));
+    const bool Changed = LayerRegister->AssignLayerWorkspaces(Layer, NextMask, ApplyToNested);
+    RetainedCanvas.Invalidate();
+    if (Changed && LayerMutationCallback) LayerMutationCallback();
+    return Changed;
+}
+
+bool OutlinerPanel::RepositionSelectionRelativeToTarget(
+    OutlinerSlotToken PressedToken,
+    OutlinerSlotToken TargetToken,
+    DropRelativePlacement Placement,
+    bool AddSecondaryLink)
+{
+    const std::vector<OutlinerSlotToken> Moving = CollectEffectiveDragTokens(PressedToken);
+    if (Moving.empty()) return false;
+    if (TargetToken.Valid() && FindEntry(TargetToken) == nullptr) return false;
+    for (const OutlinerSlotToken Tok : Moving)
+    {
+        if (TargetToken.Valid() && (Tok == TargetToken || ContainsNestedSlot(Tok, TargetToken))) return false;
+    }
+
+    if (EnclosureEditSink && !ApplyingEnclosureSink)
+    {
+        OutlinerEnclosureEditDirective Directive {};
+        Directive.MovingTokens     = Moving;
+        Directive.TargetToken      = TargetToken;
+        Directive.Placement        = Placement;
+        Directive.AddSecondaryLink = AddSecondaryLink;
+        ApplyingEnclosureSink = true;
+        const bool Handled = EnclosureEditSink(Directive);
+        ApplyingEnclosureSink = false;
+        RetainedCanvas.Invalidate();
+        return Handled;
+    }
+    if (AddSecondaryLink) return false;
+    const bool Applied = ApplyLocalEnclosureEdit(Moving, TargetToken, Placement);
+    RetainedCanvas.Invalidate();
+    return Applied;
+}
+
+bool OutlinerPanel::ApplyLocalEnclosureEdit(
+    std::span<const OutlinerSlotToken> MovingTokens,
+    OutlinerSlotToken                  TargetToken,
+    DropRelativePlacement              Placement) noexcept
+{
+    if (TargetToken.Valid() && FindEntry(TargetToken) == nullptr) return false;
+    if (!TargetToken.Valid())
+    {
+        // Root detach: keep existing flat order; only enclosure links change.
+        bool Changed = false;
+        for (const OutlinerSlotToken Tok : MovingTokens)
+        {
+            if (OutlinerRecordEntry* Rec = AccessEntry(Tok))
+            {
+                if (Rec->EnclosingToken.Valid()) Changed = true;
+                Rec->EnclosingToken = {};
+            }
+        }
+        return Changed;
+    }
+
+    const OutlinerRecordEntry* Target = FindEntry(TargetToken);
+    const OutlinerSlotToken NewEnclosure = (Placement == DropRelativePlacement::InsideTarget) ? TargetToken : Target->EnclosingToken;
+    std::vector<OutlinerRecordEntry> Extracted {};
+    Extracted.reserve(MovingTokens.size());
+    for (const OutlinerSlotToken Tok : MovingTokens)
+    {
+        if (!Tok.Valid() || Tok == TargetToken) return false;
+        if (NewEnclosure.Valid() && (NewEnclosure == Tok || ContainsNestedSlot(Tok, NewEnclosure))) return false;
+        const OutlinerRecordEntry* Rec = FindEntry(Tok);
+        if (Rec == nullptr) return false;
+        Extracted.push_back(*Rec);
+    }
+    if (Extracted.empty()) return false;
+
+    bool AnyEnclosureChange = false;
+    for (auto& Rec : Extracted)
+    {
+        if (Rec.EnclosingToken != NewEnclosure) AnyEnclosureChange = true;
+        Rec.EnclosingToken = NewEnclosure;
+    }
+
+    // Check if already contiguous at the requested position with identical enclosure (avoid false-positive mutations).
+    if (!AnyEnclosureChange && Placement != DropRelativePlacement::InsideTarget)
+    {
+        bool OrderDiffers = false;
+        std::size_t TargetFlatIdx = Entries.size();
+        for (std::size_t I = 0u; I < Entries.size(); ++I) if (Entries[I].Token == TargetToken) TargetFlatIdx = I;
+        if (Placement == DropRelativePlacement::BeforeTarget && TargetFlatIdx >= Extracted.size())
+        {
+            for (std::size_t K = 0u; K < Extracted.size(); ++K)
+                if (Entries[TargetFlatIdx - Extracted.size() + K].Token != Extracted[K].Token) OrderDiffers = true;
+            if (!OrderDiffers) return false;
+        }
+    }
+
+    for (const auto& Rec : Extracted)
+    {
+        const auto It = std::find_if(Entries.begin(), Entries.end(),
+            [&](const OutlinerRecordEntry& E) noexcept { return E.Token == Rec.Token; });
+        if (It != Entries.end()) Entries.erase(It);
+    }
+
+    if (Placement == DropRelativePlacement::InsideTarget)
+    {
+        if (OutlinerRecordEntry* MutableTarget = AccessEntry(TargetToken)) MutableTarget->Expanded = true;
+        for (auto& Rec : Extracted) Entries.push_back(std::move(Rec));
+    }
+    else
+    {
+        auto TargetIt = std::find_if(Entries.begin(), Entries.end(),
+            [&](const OutlinerRecordEntry& E) noexcept { return E.Token == TargetToken; });
+        if (TargetIt == Entries.end())
+        {
+            for (auto& Rec : Extracted) Entries.push_back(std::move(Rec));
+        }
+        else
+        {
+            if (Placement == DropRelativePlacement::AfterTarget) ++TargetIt;
+            TargetIt = Entries.insert(TargetIt, std::make_move_iterator(Extracted.begin()), std::make_move_iterator(Extracted.end()));
+            (void)TargetIt;
+        }
+    }
+    TokenIndexCache.clear();
+    return true;
+}
+
+void OutlinerPanel::OpenLayerAccessSheet(OutlinerSlotToken LayerSlot, Point2D AnchorPosition) noexcept
+{
+    if (!ResolveLayerToken(LayerSlot).QueryValid()) return;
+    LayerAccessSheetOpen   = true;
+    LayerAccessSheetSlot   = LayerSlot;
+    LayerAccessSheetAnchor = AnchorPosition;
+    ConstructDropdownOpen  = false;
+    SettingsDropdownOpen   = false;
+    DirectiveSheetOpen     = false;
+    RetainedCanvas.Invalidate();
+}
+
+void OutlinerPanel::RestoreEntryLedger(
+    std::vector<OutlinerRecordEntry> RestoredEntries,
+    std::vector<OutlinerSlotToken>   RestoredSelection,
+    OutlinerSlotToken                RestoredAnchor)
+{
+    uint32_t MaxId = NextTokenCounter;
+    for (const auto& Rec : RestoredEntries) MaxId = std::max(MaxId, Rec.Token.Identifier + 1u);
+    Entries          = std::move(RestoredEntries);
+    SelectedTokens   = std::move(RestoredSelection);
+    SelectionAnchor  = RestoredAnchor;
+    NextTokenCounter = MaxId;
+    TokenIndexCache.clear();
+    RetainedCanvas.Invalidate();
+}
+
+Rectangle2D OutlinerPanel::QueryNamedHitZone(std::string_view Name) const noexcept
+{
+    for (const auto& Zone : LastNamedHitZones)
+        if (Zone.Name == Name) return Zone.PhysicalBounds;
+    return {};
+}
+
+uint64_t OutlinerPanel::QueryLayerUiSignature() const noexcept
+{
+    uint64_t Sig = RetainedCanvasCache::MixHash(0x9E3779B97F4A7C15ull, static_cast<uint64_t>(LayerWorkspace));
+    Sig = RetainedCanvasCache::MixHash(Sig, static_cast<uint64_t>(WorkspaceChipFilter + 2));
+    Sig = RetainedCanvasCache::MixHash(Sig, LayerAccessSheetOpen ? 0x51ED270Bull : 0ull);
+    Sig = RetainedCanvasCache::MixHash(Sig, static_cast<uint64_t>(LayerAccessSheetSlot.Identifier));
+    Sig = RetainedCanvasCache::MixHash(Sig, LayerAccessApplyNested ? 1ull : 0ull);
+    Sig = RetainedCanvasCache::MixHash(Sig, CollapseSelectionOnRelease ? 1ull : 0ull);
+    if (LayerRegister != nullptr)
+    {
+        Sig = RetainedCanvasCache::MixHash(Sig, LayerRegister->ComputeSessionHash64());
+    }
+    return Sig;
+}
+
 bool OutlinerPanel::AttachToEnclosure(OutlinerSlotToken Token, OutlinerSlotToken NewEnclosure) noexcept
 {
-    if (!Token.Valid() || Token == NewEnclosure)
+    if (EnclosureEditSink && !ApplyingEnclosureSink)
     {
-        return false;
+        return RepositionSelectionRelativeToTarget(Token, NewEnclosure, DropRelativePlacement::InsideTarget, false);
     }
-
+    if (!Token.Valid() || Token == NewEnclosure) return false;
     OutlinerRecordEntry* Moving = AccessEntry(Token);
-    if (Moving == nullptr)
-    {
-        return false;
-    }
-
+    if (Moving == nullptr) return false;
     if (NewEnclosure.Valid())
     {
-        if (FindEntry(NewEnclosure) == nullptr || ContainsNestedSlot(Token, NewEnclosure))
-        {
-            return false;
-        }
-        if (OutlinerRecordEntry* TargetEnclosure = AccessEntry(NewEnclosure))
-        {
-            TargetEnclosure->Expanded = true;
-        }
+        if (FindEntry(NewEnclosure) == nullptr || ContainsNestedSlot(Token, NewEnclosure)) return false;
+        if (OutlinerRecordEntry* TargetEnclosure = AccessEntry(NewEnclosure)) TargetEnclosure->Expanded = true;
     }
-
     Moving->EnclosingToken = NewEnclosure;
+    RetainedCanvas.Invalidate();
     return true;
 }
 
@@ -677,56 +1132,14 @@ bool OutlinerPanel::RepositionRelativeToTarget(
     OutlinerSlotToken     TargetToken,
     DropRelativePlacement Placement) noexcept
 {
-    if (!MovingToken.Valid() || !TargetToken.Valid() || MovingToken == TargetToken)
+    if (EnclosureEditSink && !ApplyingEnclosureSink)
     {
-        return false;
+        return RepositionSelectionRelativeToTarget(MovingToken, TargetToken, Placement, false);
     }
-
-    if (Placement == DropRelativePlacement::InsideTarget)
-    {
-        return AttachToEnclosure(MovingToken, TargetToken);
-    }
-
-    const OutlinerRecordEntry* Target = FindEntry(TargetToken);
-    if (Target == nullptr)
-    {
-        return false;
-    }
-    if (Target->EnclosingToken.Valid() &&
-        (Target->EnclosingToken == MovingToken || ContainsNestedSlot(MovingToken, Target->EnclosingToken)))
-    {
-        return false;
-    }
-
-    auto MovingIterator = std::find_if(
-        Entries.begin(),
-        Entries.end(),
-        [&](const OutlinerRecordEntry& Entry) noexcept { return Entry.Token == MovingToken; });
-    if (MovingIterator == Entries.end())
-    {
-        return false;
-    }
-
-    OutlinerRecordEntry Extracted = std::move(*MovingIterator);
-    Extracted.EnclosingToken      = Target->EnclosingToken;
-    Entries.erase(MovingIterator);
-
-    auto TargetIterator = std::find_if(
-        Entries.begin(),
-        Entries.end(),
-        [&](const OutlinerRecordEntry& Entry) noexcept { return Entry.Token == TargetToken; });
-    if (TargetIterator == Entries.end())
-    {
-        Entries.push_back(std::move(Extracted));
-        return true;
-    }
-
-    if (Placement == DropRelativePlacement::AfterTarget)
-    {
-        ++TargetIterator;
-    }
-    Entries.insert(TargetIterator, std::move(Extracted));
-    return true;
+    const OutlinerSlotToken Single[1] = { MovingToken };
+    const bool Applied = ApplyLocalEnclosureEdit(Single, TargetToken, Placement);
+    RetainedCanvas.Invalidate();
+    return Applied;
 }
 
 bool OutlinerPanel::QuerySlotSelected(OutlinerSlotToken Token) const noexcept
@@ -935,14 +1348,16 @@ void OutlinerPanel::OpenConstructDropdown() noexcept
 {
     ConstructDropdownOpen = true;
     SettingsDropdownOpen  = false;
-    DirectiveSheetOpen      = false;
+    DirectiveSheetOpen    = false;
+    LayerAccessSheetOpen  = false;
 }
 
 void OutlinerPanel::OpenHeaderSettingsDropdown() noexcept
 {
     SettingsDropdownOpen  = true;
     ConstructDropdownOpen = false;
-    DirectiveSheetOpen      = false;
+    DirectiveSheetOpen    = false;
+    LayerAccessSheetOpen  = false;
 }
 
 void OutlinerPanel::OpenDirectiveSheetForSlot(OutlinerSlotToken Token, Point2D AnchorPosition) noexcept
@@ -954,15 +1369,19 @@ void OutlinerPanel::OpenDirectiveSheetForSlot(OutlinerSlotToken Token, Point2D A
     DirectiveTargetToken    = Token;
     DirectiveSheetAnchor    = AnchorPosition;
     DirectiveSheetOpen      = true;
-    ConstructDropdownOpen = false;
-    SettingsDropdownOpen  = false;
+    ConstructDropdownOpen   = false;
+    SettingsDropdownOpen    = false;
+    LayerAccessSheetOpen    = false;
+    if (ResolveLayerToken(Token) != PendingLayerDeleteConfirm) PendingLayerDeleteConfirm = {};
 }
 
 void OutlinerPanel::CloseOverlays() noexcept
 {
-    ConstructDropdownOpen = false;
-    SettingsDropdownOpen  = false;
-    DirectiveSheetOpen      = false;
+    ConstructDropdownOpen      = false;
+    SettingsDropdownOpen       = false;
+    DirectiveSheetOpen         = false;
+    LayerAccessSheetOpen       = false;
+    PendingLayerDeleteConfirm  = {};
 }
 
 bool OutlinerPanel::MatchesActiveFilters(const OutlinerRecordEntry& Entry) const noexcept
@@ -975,6 +1394,46 @@ bool OutlinerPanel::MatchesActiveFilters(const OutlinerRecordEntry& Entry) const
     if (VisibilityFilter == OutlinerVisibilityFilter::HiddenOnly && EffectiveVisible)
     {
         return false;
+    }
+
+    if (WorkspaceChipFilter == 0)
+    {
+        const World::WorkspaceLayerToken Layer = ResolveLayerToken(Entry.Token);
+        if (Layer.QueryValid()) return QueryLayerActiveMark(Layer) != OutlinerLayerActiveMark::Inactive;
+        const World::InstanceToken Inst = ResolveInstanceToken(Entry.Token);
+        if (!Inst.QueryValid() || LayerRegister == nullptr) return false;
+        if (QueryUnassignedGroupSlot(Entry.EnclosingToken) || !FindEntry(Entry.EnclosingToken)) return false;
+        const auto VisibleSet = LayerRegister->QueryWorkspaceVisibleInstances(
+            LayerWorkspace == World::WorkspaceAccessBit::Scene ? World::WorkspaceAccessBit::Paint : LayerWorkspace);
+        return std::find(VisibleSet.begin(), VisibleSet.end(), Inst) != VisibleSet.end();
+    }
+    if (WorkspaceChipFilter == 1)
+    {
+        return ResolveLayerToken(Entry.Token).QueryValid();
+    }
+    if (WorkspaceChipFilter >= 2 && WorkspaceChipFilter <= 9)
+    {
+        const auto Bit = static_cast<World::WorkspaceAccessBit>(1u << (WorkspaceChipFilter - 2));
+        const World::WorkspaceLayerToken Layer = ResolveLayerToken(Entry.Token);
+        if (Layer.QueryValid() && LayerRegister != nullptr)
+        {
+            const auto* Folder = LayerRegister->FindLayer(Layer);
+            return Folder != nullptr && (Folder->AccessMask & World::ToWorkspaceMask(Bit)) != 0u;
+        }
+        const World::InstanceToken Inst = ResolveInstanceToken(Entry.Token);
+        return Inst.QueryValid() && LayerRegister != nullptr && LayerRegister->VerifyInstanceAccessible(Inst, Bit);
+    }
+
+    if (LayerRegister != nullptr && LayerWorkspace != World::WorkspaceAccessBit::Scene && WorkspaceChipFilter < 0)
+    {
+        // Authoring workspaces never list Unassigned geometry or the Unassigned group in the Outliner.
+        if (QueryUnassignedGroupSlot(Entry.Token)) return false;
+        const World::InstanceToken Inst = ResolveInstanceToken(Entry.Token);
+        if (Inst.QueryValid())
+        {
+            const auto* Assign = LayerRegister->FindAssignment(Inst);
+            if (Assign == nullptr || !Assign->PrimaryLayer.QueryValid()) return false;
+        }
     }
 
     switch (CategoryFilter)
@@ -1033,7 +1492,8 @@ void OutlinerPanel::AppendVisibleSubtree(
 {
     const bool ForceExpand = (SearchEditor.Length > 0u) ||
                              (VisibilityFilter != OutlinerVisibilityFilter::All) ||
-                             (CategoryFilter != OutlinerCategoryFilter::All);
+                             (CategoryFilter != OutlinerCategoryFilter::All) ||
+                             (WorkspaceChipFilter >= 0);
 
     for (const auto& Entry : Entries)
     {
@@ -1130,13 +1590,53 @@ void OutlinerPanel::Render(
             Bounds.Height * Scale,
         };
         LastRenderedRowBounds.clear();
+        LastNamedHitZones.clear();
     }
 
     PixelSpace& ActiveOverlay = (OverlaySurface != nullptr) ? *OverlaySurface : Surface;
     const Point2D Cursor{ Input.PrimaryPointer.X, Input.PrimaryPointer.Y };
-    const bool    OverlayOpenBefore = ConstructDropdownOpen || SettingsDropdownOpen || DirectiveSheetOpen;
+    const bool    OverlayOpenBefore = ConstructDropdownOpen || SettingsDropdownOpen || DirectiveSheetOpen || LayerAccessSheetOpen;
 
     WorkspaceAppearance::ForwardInputToTextBuffer(SearchEditor, Input, Δt);
+    if (RenameEditor.Active)
+    {
+        WorkspaceAppearance::ForwardInputToTextBuffer(RenameEditor, Input, Δt);
+        if (Input.EnterPressed)       RenameEditor.Finalize();
+        else if (Input.EscapePressed) RenameEditor.Cancel();
+        if (RenameEditor.Finalized)
+        {
+            OutlinerRecordEntry* Target = AccessEntry(RenameSlot);
+            const std::string NextTitle(RenameEditor.Text, RenameEditor.Length);
+            if (Target != nullptr && !NextTitle.empty() && NextTitle != Target->Title)
+            {
+                const uint32_t DepthBefore = (LayerRegister != nullptr) ? LayerRegister->QueryUndoCount() : 0u;
+                if (const World::WorkspaceLayerToken Layer = ResolveLayerToken(RenameSlot);
+                    Layer.QueryValid() && LayerRegister != nullptr)
+                {
+                    (void)LayerRegister->RenameLayer(Layer, NextTitle);
+                    if (LayerRegister->QueryUndoCount() > DepthBefore + 1u)
+                        LayerRegister->CoalesceLastUndoCheckpoints(LayerRegister->QueryUndoCount() - DepthBefore);
+                    Target->Title = NextTitle;
+                    if (LayerMutationCallback) LayerMutationCallback();
+                }
+                else
+                {
+                    Target->Title = NextTitle;
+                }
+            }
+            RenameEditor.Finalized = false;
+            RenameEditor.Active    = false;
+            RenameSlot             = {};
+            RetainedCanvas.Invalidate();
+        }
+        else if (RenameEditor.Cancelled)
+        {
+            RenameEditor.Cancelled = false;
+            RenameEditor.Active    = false;
+            RenameSlot             = {};
+            RetainedCanvas.Invalidate();
+        }
+    }
     if (Input.EscapePressed)
     {
         CloseOverlays();
@@ -1144,7 +1644,7 @@ void OutlinerPanel::Render(
     }
 
     // Keyboard shortcuts when search field is not actively editing
-    if (!SearchEditor.Active && Input.KeyboardFocused)
+    if (!SearchEditor.Active && !RenameEditor.Active && Input.KeyboardFocused)
     {
         if (Input.ShortcutUndo)
         {
@@ -1192,7 +1692,31 @@ void OutlinerPanel::Render(
         (QueryTotalCount() == 1u) ? "entry" : "entries");
 
     const Rectangle2D SettingsButton{ HeadingBounds.Right() - 18.0f - 29.0f, HeadingBounds.Y + 17.0f, 29.0f, 29.0f };
-    const Rectangle2D PlusButton{ SettingsButton.X - 6.0f - 29.0f, HeadingBounds.Y + 17.0f, 29.0f, 29.0f };
+    const float       LayerCapsuleW = (LayerRegister != nullptr) ? 68.0f : 0.0f;
+    const Rectangle2D PlusButton{ SettingsButton.X - 6.0f - 29.0f - (LayerCapsuleW > 0.0f ? LayerCapsuleW + 6.0f : 0.0f), HeadingBounds.Y + 17.0f, 29.0f, 29.0f };
+    const Rectangle2D LayerButton{ PlusButton.Right() + 6.0f, HeadingBounds.Y + 17.0f, LayerCapsuleW, 29.0f };
+
+    if (LayerRegister != nullptr)
+    {
+        const Point2D ZoneOrigin = Surface.QueryOrigin();
+        const float   ZoneScale  = std::max(0.25f, Surface.QueryScale());
+        LastNamedHitZones.push_back({ "hdr:+Layer",
+            { ZoneOrigin.X + LayerButton.X * ZoneScale, ZoneOrigin.Y + LayerButton.Y * ZoneScale,
+              LayerButton.Width * ZoneScale, LayerButton.Height * ZoneScale } });
+        const bool Hovered = !OverlayOpenBefore && LayerButton.Contains(Cursor);
+        Surface.FillRectangle(LayerButton, Hovered ? ColorRgba{ 52, 56, 50, 255 } : ColorRgba{ 32, 36, 33, 255 }, 14.5f);
+        Surface.StrokeRectangle(LayerButton, Hovered ? WorkspaceSurfaceColors::ShowcaseSage : ColorRgba{ 58, 68, 60, 255 }, 14.5f, 1.0f);
+        const float LabelW = WorkspaceAppearance::MeasureWeightedTextWidth(Surface, FontWeightClass::Medium, 10.5f, "+ Layer");
+        WorkspaceAppearance::ConstructWeightedText(
+            Surface, FontWeightClass::Medium,
+            { LayerButton.Center().X - LabelW * 0.5f, LayerButton.Y + 8.0f },
+            10.5f, Hovered ? WorkspaceSurfaceColors::PrimaryInk : ColorRgba{ 168, 206, 178, 255 }, "+ Layer");
+        if (Hovered && Input.PrimaryPointer.Pressed)
+        {
+            if (ConstructLayerCallback) ConstructLayerCallback();
+            else (void)ConstructLayerFromSelection("Layer");
+        }
+    }
 
     const float SubtitleX    = HeadingBounds.X + 22.0f + TitleW + 10.0f;
     const float SubtitleMaxW = std::max(0.0f, PlusButton.X - 8.0f - SubtitleX);
@@ -1232,7 +1756,8 @@ void OutlinerPanel::Render(
         {
             ConstructDropdownOpen = !ConstructDropdownOpen;
             SettingsDropdownOpen  = false;
-            DirectiveSheetOpen      = false;
+            DirectiveSheetOpen    = false;
+            LayerAccessSheetOpen  = false;
         }
     }
 
@@ -1258,7 +1783,8 @@ void OutlinerPanel::Render(
         {
             SettingsDropdownOpen  = !SettingsDropdownOpen;
             ConstructDropdownOpen = false;
-            DirectiveSheetOpen      = false;
+            DirectiveSheetOpen    = false;
+            LayerAccessSheetOpen  = false;
         }
     }
 
@@ -1494,9 +2020,47 @@ void OutlinerPanel::Render(
 
             if (Hovered && Input.PrimaryPointer.Pressed)
             {
-                CategoryFilter = Chip.Filter;
+                CategoryFilter     = Chip.Filter;
+                WorkspaceChipFilter = -1;
             }
             ChipX += ChipW + 5.0f;
+        }
+
+        if (LayerRegister != nullptr)
+        {
+            struct LayerChipEntry { const char* Label; int32_t Code; };
+            constexpr std::array<LayerChipEntry, 10u> LayerChips = {{
+                { "Active Layer", 0 }, { "Layers", 1 }, { "CAD", 3 }, { "UV", 4 }, { "Paint", 5 },
+                { "Material", 6 }, { "Bake", 7 }, { "Fracture", 8 }, { "Component", 9 }, { "Unassigned", 10 },
+            }};
+            ChipX = Bounds.X + 14.0f;
+            ChipY += 28.0f;
+            for (const auto& LChip : LayerChips)
+            {
+                if (LChip.Code == 10 && LayerWorkspace != World::WorkspaceAccessBit::Scene) continue;
+                const float ChipW = WorkspaceAppearance::MeasureWeightedTextWidth(Surface, FontWeightClass::Regular, 9.5f, LChip.Label) + 16.0f;
+                if (ChipX + ChipW > Bounds.Right() - 14.0f && ChipX > Bounds.X + 15.0f)
+                {
+                    ChipX = Bounds.X + 14.0f;
+                    ChipY += 26.0f;
+                }
+                const Rectangle2D ChipRect{ ChipX, ChipY, ChipW, 22.0f };
+                const int32_t EffectiveCode = (LChip.Code == 10) ? 1 : LChip.Code;
+                const bool Selected = (WorkspaceChipFilter == EffectiveCode && CategoryFilter == OutlinerCategoryFilter::All);
+                const bool Hovered  = !OverlayOpenBefore && ChipRect.Contains(Cursor);
+                Surface.FillRectangle(ChipRect, Selected ? ColorRgba{ 44, 58, 48, 255 } : (Hovered ? ColorRgba{ 34, 38, 35, 255 } : ColorRgba{ 25, 28, 26, 255 }), 11.0f);
+                Surface.StrokeRectangle(ChipRect, Selected ? WorkspaceSurfaceColors::ShowcaseSage : ColorRgba{ 46, 52, 48, 255 }, 11.0f, 1.0f);
+                WorkspaceAppearance::ConstructWeightedText(
+                    Surface, FontWeightClass::Regular, { ChipRect.X + 8.0f, ChipRect.Y + 5.5f }, 9.5f,
+                    Selected ? ColorRgba{ 190, 232, 200, 255 } : ColorRgba{ 156, 164, 158, 255 }, LChip.Label);
+                if (Hovered && Input.PrimaryPointer.Pressed)
+                {
+                    CategoryFilter      = OutlinerCategoryFilter::All;
+                    WorkspaceChipFilter = Selected ? -1 : EffectiveCode;
+                }
+                ChipX += ChipW + 5.0f;
+            }
+            ChipY += 2.0f;
         }
         ContentTopY = ChipY + 30.0f;
     }
@@ -1559,8 +2123,9 @@ void OutlinerPanel::Render(
     }
     else
     {
-        HoverDropTarget = {};
-        bool AnyRowHit  = false;
+        HoverDropTarget        = {};
+        HoverDropWorkspaceChip = false;
+        bool AnyRowHit         = false;
 
         for (std::size_t RowIndex = 0u; RowIndex < VisibleRows.size(); ++RowIndex)
         {
@@ -1642,8 +2207,45 @@ void OutlinerPanel::Render(
                 }
             }
 
+            const World::WorkspaceLayerToken RowLayer      = ResolveLayerToken(Entry->Token);
+            const World::InstanceToken       RowInstance   = ResolveInstanceToken(Entry->Token);
+            const bool                       LayerRow    = RowLayer.QueryValid();
+            const bool                       UnassignedRow = QueryUnassignedGroupSlot(Entry->Token);
+            bool                             ConsumedRadioClick = false;
+            bool                             ConsumedLockClick  = false;
+            bool                             ConsumedChipClick  = false;
+
+            float IconStartX = DisclosureRect.Right() + 4.0f;
+            if (LayerRow)
+            {
+                // Active-layer radio dot (click = sole active, Ctrl+click = toggle secondary active)
+                const Rectangle2D RadioHit{ IconStartX - 2.0f, RowRect.Y + 10.0f, 18.0f, 19.0f };
+                const Point2D     RadioCenter{ RadioHit.X + 8.0f, RowRect.Center().Y };
+                const OutlinerLayerActiveMark Mark = QueryLayerActiveMark(RowLayer);
+                const bool RadioHovered = RowHovered && RadioHit.Contains(Cursor);
+                const ColorRgba RingCol = (Mark == OutlinerLayerActiveMark::PrimaryActive)
+                    ? WorkspaceSurfaceColors::SelectionAmber
+                    : ((Mark == OutlinerLayerActiveMark::SecondaryActive) ? ColorRgba{ 108u, 190u, 236u, 255u } : ColorRgba{ 96u, 100u, 96u, 255u });
+                Surface.FillCircle(RadioCenter, RadioHovered ? 6.2f : 5.4f, ColorRgba{ 22u, 22u, 22u, 255u });
+                Surface.StrokeCircle(RadioCenter, RadioHovered ? 6.2f : 5.4f, RingCol, 1.4f);
+                if (Mark == OutlinerLayerActiveMark::PrimaryActive)
+                {
+                    Surface.FillCircle(RadioCenter, 3.0f, WorkspaceSurfaceColors::SelectionAmber);
+                }
+                else if (Mark == OutlinerLayerActiveMark::SecondaryActive)
+                {
+                    Surface.FillCircle(RadioCenter, 2.8f, ColorRgba{ 108u, 190u, 236u, 255u });
+                }
+                if (RadioHovered && Input.PrimaryPointer.Pressed)
+                {
+                    (void)ExecuteLayerRadioClick(RowLayer, Input.ControlHeld);
+                    ConsumedRadioClick = true;
+                }
+                IconStartX = RadioHit.Right() + 2.0f;
+            }
+
             // 24px Showcase GPU-baked specimen icon (placed geometry objects only), environment symbol, folder, or SVG category icon
-            const Point2D                   IconOrigin{ DisclosureRect.Right() + 4.0f, RowRect.Y + 7.5f };
+            const Point2D                   IconOrigin{ IconStartX, RowRect.Y + 7.5f };
             const EnvironmentSymbolCategory EnvSymbol      = WorkspaceAppearance::ResolveEnvironmentSymbolFromTag(Entry->DomainTag);
             const bool                      IsEnvDomainRow =
                 (Entry->Category == ConstructSlotCategory::Folder) ||
@@ -1727,13 +2329,68 @@ void OutlinerPanel::Render(
                 if (EyeHovered && Input.PrimaryPointer.Pressed)
                 {
                     Entry->VisibilityEnabled = !Entry->VisibilityEnabled;
-                    ConsumedEyeClick         = true;
+                    if (LayerRow && LayerRegister != nullptr)
+                    {
+                        (void)LayerRegister->AssignLayerVisibility(RowLayer, Entry->VisibilityEnabled);
+                        if (LayerMutationCallback) LayerMutationCallback();
+                    }
+                    ConsumedEyeClick = true;
                 }
             }
 
             // Two-line row identity (title + subtitle) + optional right-side lock icon & folder count indicator
             float RightLimitX = StatusCenter.X - 14.0f;
-            if (Entry->Locked)
+            if (LayerRow)
+            {
+                // Clickable lock toggle on layer rows (always shown so unlocked layers can be locked too)
+                const Rectangle2D LockHit{ RightLimitX - 18.0f, RowRect.Y + 10.0f, 18.0f, 19.0f };
+                const bool LockHovered = RowHovered && LockHit.Contains(Cursor);
+                if (Entry->Locked || RowHovered || Selected)
+                {
+                    VectorIconRepository::ConstructControl(
+                        Surface,
+                        Entry->Locked ? ControlIcon::LockClosed : ControlIcon::LockOpen,
+                        VectorIconPlacement{
+                            LockHit.X + 3.0f,
+                            RowRect.Center().Y - 6.0f,
+                            12.0f,
+                            (LockHovered ? WorkspaceSurfaceColors::PrimaryInk : ColorRgba{ 148, 148, 148, 255 }).ScaledAlpha(RowAlpha),
+                            1.7f });
+                }
+                if (LockHovered && Input.PrimaryPointer.Pressed && LayerRegister != nullptr)
+                {
+                    (void)LayerRegister->AssignLayerLock(RowLayer, !Entry->Locked, true);
+                    Entry->Locked = !Entry->Locked;
+                    ConsumedLockClick = true;
+                    if (LayerMutationCallback) LayerMutationCallback();
+                }
+                RightLimitX -= 22.0f;
+
+                // Workspace chips / "…" trigger -> tri-state Assign Workspaces sheet
+                if (RightLimitX > IconStartX + 150.0f || RowHovered || LayerAccessSheetSlot == Entry->Token)
+                {
+                    const Rectangle2D ChipHit{ RightLimitX - 24.0f, RowRect.Center().Y - 9.0f, 24.0f, 18.0f };
+                    const bool ChipHovered = RowHovered && ChipHit.Contains(Cursor);
+                    const bool SheetOnThis = LayerAccessSheetOpen && LayerAccessSheetSlot == Entry->Token;
+                    Surface.FillRectangle(ChipHit, (ChipHovered || SheetOnThis) ? ColorRgba{ 54u, 62u, 56u, 255u } : ColorRgba{ 30u, 32u, 30u, 255u }, 4.0f);
+                    Surface.StrokeRectangle(ChipHit, SheetOnThis ? WorkspaceSurfaceColors::ShowcaseSage : ColorRgba{ 52u, 58u, 54u, 255u }, 4.0f, 1.0f);
+                    WorkspaceAppearance::ConstructWeightedText(
+                        Surface, FontWeightClass::Medium, { ChipHit.X + 7.0f, ChipHit.Y + 2.5f }, 10.0f,
+                        ChipHovered ? WorkspaceSurfaceColors::PrimaryInk : ColorRgba{ 174u, 196u, 180u, 255u }, "...");
+                    if (DragActive && ChipHovered && PressedRowToken != Entry->Token)
+                    {
+                        HoverDropWorkspaceChip = true;
+                        Surface.StrokeRectangle(ChipHit, WorkspaceSurfaceColors::SelectionAmber, 4.0f, 1.5f);
+                    }
+                    else if (ChipHovered && Input.PrimaryPointer.Pressed)
+                    {
+                        OpenLayerAccessSheet(Entry->Token, { ChipHit.Right() + 4.0f, ChipHit.Y });
+                        ConsumedChipClick = true;
+                    }
+                    RightLimitX -= 28.0f;
+                }
+            }
+            else if (Entry->Locked)
             {
                 RightLimitX -= 20.0f;
                 VectorIconRepository::ConstructControl(
@@ -1746,7 +2403,7 @@ void OutlinerPanel::Render(
                         ColorRgba{ 148, 148, 148, 255 }.ScaledAlpha(RowAlpha),
                         1.7f });
             }
-            if (Entry->Category == ConstructSlotCategory::Folder && RightLimitX > RowRect.X + 120.0f)
+            if ((Entry->Category == ConstructSlotCategory::Folder || LayerRow || UnassignedRow) && RightLimitX > RowRect.X + 120.0f)
             {
                 char CountLabel[24]{};
                 std::snprintf(CountLabel, sizeof(CountLabel), "%u", VisRow.NestedEntryCount);
@@ -1769,26 +2426,78 @@ void OutlinerPanel::Render(
             const float IdentityX    = IconOrigin.X + 31.0f;
             const float IdentityMaxW = std::max(24.0f, RightLimitX - IdentityX);
 
-            WorkspaceAppearance::ConstructTruncatedText(
-                Surface,
-                FontWeightClass::Regular,
-                { IdentityX, RowRect.Y + 7.5f },
-                IdentityMaxW,
-                12.0f,
-                (Selected ? WorkspaceSurfaceColors::PrimaryInk : WorkspaceSurfaceColors::SecondaryInk).ScaledAlpha(RowAlpha),
-                Entry->Title);
-
-            char FolderSubBuffer[64]{};
-            std::string_view SubText = Entry->Subtitle;
-            if (Entry->Category == ConstructSlotCategory::Folder)
+            const bool RenamingThis = RenameEditor.Active && RenameSlot == Entry->Token;
+            if (RenamingThis)
             {
-                std::snprintf(
-                    FolderSubBuffer,
-                    sizeof(FolderSubBuffer),
-                    "%u %s",
-                    VisRow.NestedEntryCount,
-                    (VisRow.NestedEntryCount == 1u) ? "entry" : "entries");
-                SubText = FolderSubBuffer;
+                const Rectangle2D EditBox{ IdentityX - 3.0f, RowRect.Y + 4.0f, IdentityMaxW + 4.0f, 19.0f };
+                Surface.FillRectangle(EditBox, ColorRgba{ 18u, 20u, 22u, 255u }, 3.0f);
+                Surface.StrokeRectangle(EditBox, WorkspaceSurfaceColors::SelectionAmber, 3.0f, 1.0f);
+                const std::string_view EditView(RenameEditor.Text, RenameEditor.Length);
+                WorkspaceAppearance::ConstructTruncatedText(
+                    Surface, FontWeightClass::Regular, { EditBox.X + 4.0f, EditBox.Y + 3.5f },
+                    EditBox.Width - 8.0f, 11.5f, WorkspaceSurfaceColors::PrimaryInk, EditView);
+                if (RenameEditor.BlinkPhase < ControlMetrics::CaretBlinkSeconds * 0.5f)
+                {
+                    const std::string BeforeCaret(RenameEditor.Text, RenameEditor.Caret);
+                    const float CaretX = EditBox.X + 4.0f +
+                        WorkspaceAppearance::MeasureWeightedTextWidth(Surface, FontWeightClass::Regular, 11.5f, BeforeCaret);
+                    Surface.StrokeLine({ CaretX, EditBox.Y + 3.0f }, { CaretX, EditBox.Bottom() - 3.0f },
+                        WorkspaceSurfaceColors::SelectionAmber, 1.2f);
+                }
+            }
+            else
+            {
+                WorkspaceAppearance::ConstructTruncatedText(
+                    Surface,
+                    FontWeightClass::Regular,
+                    { IdentityX, RowRect.Y + 7.5f },
+                    IdentityMaxW,
+                    12.0f,
+                    (Selected ? WorkspaceSurfaceColors::PrimaryInk : WorkspaceSurfaceColors::SecondaryInk).ScaledAlpha(RowAlpha),
+                    Entry->Title);
+            }
+
+            std::string      DynamicSubBuffer {};
+            std::string_view SubText = Entry->Subtitle;
+            if (LayerRow && LayerRegister != nullptr)
+            {
+                if (const auto* Folder = LayerRegister->FindLayer(RowLayer))
+                {
+                    DynamicSubBuffer = std::to_string(VisRow.NestedEntryCount) +
+                                       ((VisRow.NestedEntryCount == 1u) ? " entry · " : " entries · ") +
+                                       FormatWorkspaceChipCaption(Folder->AccessMask);
+                    SubText = DynamicSubBuffer;
+                }
+            }
+            else if (RowInstance.QueryValid() && LayerRegister != nullptr)
+            {
+                if (const auto* Assign = LayerRegister->FindAssignment(RowInstance))
+                {
+                    DynamicSubBuffer = Entry->Subtitle;
+                    if (!Assign->AdditionalLayers.empty())
+                    {
+                        if (!DynamicSubBuffer.empty()) DynamicSubBuffer += " · ";
+                        DynamicSubBuffer += "+" + std::to_string(Assign->AdditionalLayers.size()) + " layers";
+                    }
+                    if (Assign->GlassSurface)
+                    {
+                        std::string Lower = DynamicSubBuffer;
+                        std::transform(Lower.begin(), Lower.end(), Lower.begin(), [](unsigned char C) { return static_cast<char>(std::tolower(C)); });
+                        if (Lower.find("glass") == std::string::npos) DynamicSubBuffer += " · glass";
+                    }
+                    else if (!Assign->QuerySurfelGiEnabled())
+                    {
+                        DynamicSubBuffer += " · Surfel off";
+                    }
+                    SubText = DynamicSubBuffer;
+                }
+            }
+            else if (Entry->Category == ConstructSlotCategory::Folder || UnassignedRow)
+            {
+                DynamicSubBuffer = std::to_string(VisRow.NestedEntryCount) +
+                                   ((VisRow.NestedEntryCount == 1u) ? " entry" : " entries");
+                if (UnassignedRow) DynamicSubBuffer += " · drag into a layer";
+                SubText = DynamicSubBuffer;
             }
             WorkspaceAppearance::ConstructTruncatedText(
                 Surface,
@@ -1800,13 +2509,36 @@ void OutlinerPanel::Render(
                 SubText);
 
             // Row selection, drag initiation & right-click
-            if (RowHovered && !ConsumedDisclosureClick && !ConsumedEyeClick)
+            if (RowHovered && !ConsumedDisclosureClick && !ConsumedEyeClick && !ConsumedRadioClick && !ConsumedLockClick && !ConsumedChipClick)
             {
-                if (Input.PrimaryPointer.Pressed)
+                if (RenamingThis && Input.PrimaryPointer.Pressed)
+                {
+                    // Keep focus inside inline editor when clicking the edit box; clicking elsewhere commits.
+                }
+                if (RenameEditor.Active && !RenamingThis && Input.PrimaryPointer.Pressed)
+                {
+                    RenameEditor.Finalize();
+                }
+                if (Input.DoubleClicked && Cursor.X >= IdentityX - 2.0f && Cursor.X <= IdentityX + IdentityMaxW &&
+                    Cursor.Y <= RowRect.Y + 23.0f && !UnassignedRow)
+                {
+                    BeginInlineRename(Entry->Token);
+                }
+                else if (Input.PrimaryPointer.Pressed && !RenamingThis)
                 {
                     PressedRowToken = Entry->Token;
                     PressOrigin     = Cursor;
-                    SelectWithModifiers(Entry->Token, Input.ShiftHeld, Input.ControlHeld);
+                    // Keep an existing multi-selection intact when pressing an already-selected row to drag it;
+                    // collapse to single on release only if no drag occurred and no modifier is held.
+                    if (QuerySlotSelected(Entry->Token) && SelectedTokens.size() > 1u && !Input.ShiftHeld && !Input.ControlHeld)
+                    {
+                        CollapseSelectionOnRelease = true;
+                    }
+                    else
+                    {
+                        CollapseSelectionOnRelease = false;
+                        SelectWithModifiers(Entry->Token, Input.ShiftHeld, Input.ControlHeld);
+                    }
                 }
                 if (Input.SecondaryPressed)
                 {
@@ -1815,7 +2547,10 @@ void OutlinerPanel::Render(
             }
 
             // Drag-and-drop hover zone evaluation
-            if (DragActive && PressedRowToken.Valid() && PressedRowToken != Entry->Token && RowHovered)
+            const bool HoverInsideDragSubtree =
+                DragActive && PressedRowToken.Valid() &&
+                (PressedRowToken == Entry->Token || QuerySlotSelected(Entry->Token) || ContainsNestedSlot(PressedRowToken, Entry->Token));
+            if (DragActive && PressedRowToken.Valid() && !HoverInsideDragSubtree && RowHovered)
             {
                 const float LocalT = (Cursor.Y - RowRect.Y) / RowRect.Height;
                 HoverDropTarget    = Entry->Token;
@@ -1848,7 +2583,7 @@ void OutlinerPanel::Render(
         }
 
         // Drag motion progression & drop completion
-        if (PressedRowToken.Valid() && Input.PrimaryPointer.Down)
+        if (PressedRowToken.Valid() && Input.PrimaryPointer.Down && !OverlayOpenBefore)
         {
             const float DeltaX = Cursor.X - PressOrigin.X;
             const float DeltaY = Cursor.Y - PressOrigin.Y;
@@ -1857,14 +2592,26 @@ void OutlinerPanel::Render(
                 DragActive = true;
             }
         }
-        if (Input.PrimaryPointer.Released)
+        if (Input.PrimaryPointer.Released && PressedRowToken.Valid())
         {
-            if (DragActive && PressedRowToken.Valid() && HoverDropTarget.Valid())
+            if (DragActive && HoverDropWorkspaceChip && HoverDropTarget.Valid())
             {
-                RepositionRelativeToTarget(PressedRowToken, HoverDropTarget, HoverDropPlacement);
+                const World::WorkspaceLayerToken ChipLayer = ResolveLayerToken(HoverDropTarget);
+                const auto Bit = (LayerWorkspace == World::WorkspaceAccessBit::Scene) ? World::WorkspaceAccessBit::Sketcher : LayerWorkspace;
+                if (ChipLayer.QueryValid()) (void)ToggleLayerWorkspaceBit(ChipLayer, Bit, true);
             }
-            DragActive      = false;
-            PressedRowToken = {};
+            else if (DragActive && HoverDropTarget.Valid())
+            {
+                (void)RepositionSelectionRelativeToTarget(PressedRowToken, HoverDropTarget, HoverDropPlacement, Input.AltHeld);
+            }
+            else if (!DragActive && CollapseSelectionOnRelease)
+            {
+                SelectSingle(PressedRowToken);
+            }
+            DragActive               = false;
+            CollapseSelectionOnRelease = false;
+            PressedRowToken          = {};
+            HoverDropTarget          = {};
         }
 
         if (!OverlayOpenBefore && !AnyRowHit && TreeViewport.Contains(Cursor))
@@ -1882,6 +2629,26 @@ void OutlinerPanel::Render(
 
     ScrollView.RenderIndicator(Surface, TreeViewport, ContentHeight, Cursor);
     Surface.PopClip();
+
+    if (DragActive && PressedRowToken.Valid())
+    {
+        const std::size_t DragCount = CollectEffectiveDragTokens(PressedRowToken).size();
+        std::string GhostText = std::to_string(DragCount) + ((DragCount == 1u) ? " entry" : " entries");
+        if (const OutlinerRecordEntry* TargetRec = FindEntry(HoverDropTarget))
+        {
+            GhostText += (Input.AltHeld ? "  +Alt→ " : "  → ") + TargetRec->Title;
+        }
+        const float GW = WorkspaceAppearance::MeasureWeightedTextWidth(Surface, FontWeightClass::Medium, 10.5f, GhostText) + 20.0f;
+        const Rectangle2D GhostRect{
+            std::clamp(Cursor.X + 14.0f, TreeViewport.X + 4.0f, std::max(TreeViewport.X + 4.0f, TreeViewport.Right() - GW - 4.0f)),
+            std::clamp(Cursor.Y + 12.0f, TreeViewport.Y + 4.0f, std::max(TreeViewport.Y + 4.0f, TreeViewport.Bottom() - 26.0f)),
+            GW, 24.0f };
+        Surface.FillRectangle(GhostRect, ColorRgba{ 38u, 34u, 24u, 242u }, 6.0f);
+        Surface.StrokeRectangle(GhostRect, WorkspaceSurfaceColors::SelectionAmber, 6.0f, 1.0f);
+        WorkspaceAppearance::ConstructWeightedText(
+            Surface, FontWeightClass::Medium, { GhostRect.X + 10.0f, GhostRect.Y + 6.0f }, 10.5f,
+            WorkspaceSurfaceColors::PrimaryInk, GhostText);
+    }
 
     // 5. workspace Outliner Footer (.outliner-footer: 45px height, #151515)
     const Rectangle2D FooterBounds{ Bounds.X, Bounds.Bottom() - FooterHeight, Bounds.Width, FooterHeight };
@@ -2042,6 +2809,123 @@ void OutlinerPanel::Render(
         }
     }
 
+    if (LayerAccessSheetOpen && LayerRegister != nullptr)
+    {
+        const World::WorkspaceLayerToken SheetLayer = ResolveLayerToken(LayerAccessSheetSlot);
+        const auto* Folder = LayerRegister->FindLayer(SheetLayer);
+        if (Folder == nullptr)
+        {
+            LayerAccessSheetOpen = false;
+        }
+        else
+        {
+            const float SheetW = 252.0f;
+            const float SheetH = 356.0f;
+            const Rectangle2D Sheet{
+                std::clamp(LayerAccessSheetAnchor.X - SheetW * 0.5f, Bounds.X + 6.0f, std::max(Bounds.X + 6.0f, Bounds.Right() - SheetW - 6.0f)),
+                std::clamp(LayerAccessSheetAnchor.Y, Bounds.Y + 6.0f, std::max(Bounds.Y + 6.0f, Bounds.Bottom() - SheetH - 6.0f)),
+                SheetW, SheetH };
+            ActiveOverlay.FillRectangle(Sheet, ColorRgba{ 24u, 25u, 27u, 252u }, 8.0f);
+            ActiveOverlay.StrokeRectangle(Sheet, ColorRgba{ 66u, 72u, 78u, 255u }, 8.0f, 1.0f);
+            WorkspaceAppearance::ConstructWeightedText(
+                ActiveOverlay, FontWeightClass::Medium, { Sheet.X + 14.0f, Sheet.Y + 12.0f }, 12.0f,
+                WorkspaceSurfaceColors::PrimaryInk, "Assign Workspaces");
+            WorkspaceAppearance::ConstructTruncatedText(
+                ActiveOverlay, FontWeightClass::Regular, { Sheet.X + 14.0f, Sheet.Y + 29.0f }, SheetW - 28.0f, 9.5f,
+                WorkspaceSurfaceColors::ShowcaseSage, Folder->Title);
+
+            static constexpr std::array<const char*, 8u> WorkspaceNames = {{
+                "Scene (unfiltered world)", "Sketcher (CAD)", "UV", "Texture Paint",
+                "Material", "Bake", "Fracture", "Component" }};
+            float RowY = Sheet.Y + 48.0f;
+            for (uint32_t BitIdx = 0u; BitIdx < 8u; ++BitIdx)
+            {
+                const auto Bit = static_cast<World::WorkspaceAccessBit>(1u << BitIdx);
+                const OutlinerTriState Tri = (BitIdx == 0u) ? OutlinerTriState::Checked : QueryLayerWorkspaceTriState(SheetLayer, Bit);
+                const Rectangle2D RowRect{ Sheet.X + 8.0f, RowY, SheetW - 16.0f, 26.0f };
+                {
+                    const Point2D O = ActiveOverlay.QueryOrigin();
+                    const float   S = std::max(0.25f, ActiveOverlay.QueryScale());
+                    LastNamedHitZones.push_back({ "ws:bit:" + std::to_string(BitIdx),
+                        { O.X + RowRect.X * S, O.Y + RowRect.Y * S, RowRect.Width * S, RowRect.Height * S } });
+                }
+                const bool Hovered = RowRect.Contains(Cursor) && BitIdx != 0u;
+                if (Hovered) ActiveOverlay.FillRectangle(RowRect, ColorRgba{ 36u, 40u, 44u, 255u }, 4.0f);
+
+                const Rectangle2D Box{ RowRect.X + 6.0f, RowRect.Y + 5.0f, 16.0f, 16.0f };
+                ActiveOverlay.FillRectangle(Box, (Tri == OutlinerTriState::Unchecked) ? ColorRgba{ 28u, 28u, 30u, 255u } : ColorRgba{ 58u, 98u, 72u, 255u }, 3.0f);
+                ActiveOverlay.StrokeRectangle(Box, (Tri == OutlinerTriState::Unchecked) ? ColorRgba{ 86u, 90u, 96u, 255u } : WorkspaceSurfaceColors::ShowcaseSage, 3.0f, 1.0f);
+                const Point2D BoxC = Box.Center();
+                if (Tri == OutlinerTriState::Checked)
+                {
+                    WorkspaceAppearance::ConstructCheckSymbol(ActiveOverlay, BoxC, 9.0f, ColorRgba{ 214u, 244u, 222u, 255u }, 1.7f);
+                }
+                else if (Tri == OutlinerTriState::Mixed)
+                {
+                    ActiveOverlay.StrokeLine({ BoxC.X - 4.5f, BoxC.Y }, { BoxC.X + 4.5f, BoxC.Y }, WorkspaceSurfaceColors::SelectionAmber, 2.0f);
+                }
+                WorkspaceAppearance::ConstructWeightedText(
+                    ActiveOverlay, FontWeightClass::Regular, { Box.Right() + 10.0f, RowRect.Y + 6.5f }, 10.5f,
+                    (BitIdx == 0u) ? ColorRgba{ 126u, 130u, 136u, 255u } : WorkspaceSurfaceColors::PrimaryInk, WorkspaceNames[BitIdx]);
+                if (BitIdx == 0u)
+                {
+                    WorkspaceAppearance::ConstructWeightedText(
+                        ActiveOverlay, FontWeightClass::Regular, { RowRect.Right() - 48.0f, RowRect.Y + 7.0f }, 9.0f,
+                        ColorRgba{ 112u, 118u, 124u, 255u }, "always");
+                }
+                if (Hovered && Input.PrimaryPointer.Pressed)
+                {
+                    (void)ToggleLayerWorkspaceBit(SheetLayer, Bit, LayerAccessApplyNested);
+                }
+                RowY += 28.0f;
+            }
+
+            // Apply-to-nested checkbox
+            const Rectangle2D NestedRow{ Sheet.X + 8.0f, RowY + 4.0f, SheetW - 16.0f, 26.0f };
+            ActiveOverlay.StrokeLine({ Sheet.X + 12.0f, RowY }, { Sheet.Right() - 12.0f, RowY }, ColorRgba{ 48u, 50u, 54u, 255u }, 1.0f);
+            const Rectangle2D NBox{ NestedRow.X + 6.0f, NestedRow.Y + 5.0f, 15.0f, 15.0f };
+            ActiveOverlay.FillRectangle(NBox, LayerAccessApplyNested ? ColorRgba{ 58u, 98u, 72u, 255u } : ColorRgba{ 28u, 28u, 30u, 255u }, 3.0f);
+            if (LayerAccessApplyNested)
+                WorkspaceAppearance::ConstructCheckSymbol(ActiveOverlay, NBox.Center(), 8.5f, ColorRgba{ 214u, 244u, 222u, 255u }, 1.6f);
+            WorkspaceAppearance::ConstructWeightedText(
+                ActiveOverlay, FontWeightClass::Regular, { NBox.Right() + 9.0f, NestedRow.Y + 6.0f }, 10.0f,
+                WorkspaceSurfaceColors::SecondaryInk, "Apply to nested layers");
+            if (NestedRow.Contains(Cursor) && Input.PrimaryPointer.Pressed) LayerAccessApplyNested = !LayerAccessApplyNested;
+
+            const Rectangle2D AllBtn{ Sheet.X + 12.0f, Sheet.Bottom() - 36.0f, (SheetW - 30.0f) * 0.5f, 24.0f };
+            const Rectangle2D NoneBtn{ AllBtn.Right() + 6.0f, AllBtn.Y, AllBtn.Width, 24.0f };
+            {
+                const Point2D O = ActiveOverlay.QueryOrigin();
+                const float   S = std::max(0.25f, ActiveOverlay.QueryScale());
+                auto RecordZone = [&](const char* Key, Rectangle2D R)
+                {
+                    LastNamedHitZones.push_back({ Key, { O.X + R.X * S, O.Y + R.Y * S, R.Width * S, R.Height * S } });
+                };
+                RecordZone("ws:ApplyNested", NestedRow);
+                RecordZone("ws:EnableAll", AllBtn);
+                RecordZone("ws:SceneOnly", NoneBtn);
+            }
+            ActiveOverlay.FillRectangle(AllBtn, AllBtn.Contains(Cursor) ? ColorRgba{ 46u, 60u, 50u, 255u } : ColorRgba{ 32u, 36u, 34u, 255u }, 5.0f);
+            ActiveOverlay.FillRectangle(NoneBtn, NoneBtn.Contains(Cursor) ? ColorRgba{ 52u, 42u, 42u, 255u } : ColorRgba{ 34u, 32u, 32u, 255u }, 5.0f);
+            WorkspaceAppearance::ConstructWeightedText(ActiveOverlay, FontWeightClass::Medium, { AllBtn.X + 24.0f, AllBtn.Y + 6.0f }, 10.0f, WorkspaceSurfaceColors::PrimaryInk, "Enable All");
+            WorkspaceAppearance::ConstructWeightedText(ActiveOverlay, FontWeightClass::Medium, { NoneBtn.X + 20.0f, NoneBtn.Y + 6.0f }, 10.0f, WorkspaceSurfaceColors::PrimaryInk, "Scene Only");
+            if (AllBtn.Contains(Cursor) && Input.PrimaryPointer.Pressed)
+            {
+                (void)LayerRegister->AssignLayerWorkspaces(SheetLayer, World::ToWorkspaceMask(World::WorkspaceAccessBit::All), LayerAccessApplyNested);
+                if (LayerMutationCallback) LayerMutationCallback();
+            }
+            if (NoneBtn.Contains(Cursor) && Input.PrimaryPointer.Pressed)
+            {
+                (void)LayerRegister->AssignLayerWorkspaces(SheetLayer, World::ToWorkspaceMask(World::WorkspaceAccessBit::Scene), LayerAccessApplyNested);
+                if (LayerMutationCallback) LayerMutationCallback();
+            }
+            if (OverlayOpenBefore && Input.PrimaryPointer.Pressed && !Sheet.Contains(Cursor))
+            {
+                LayerAccessSheetOpen = false;
+            }
+        }
+    }
+
     if (DirectiveSheetOpen)
     {
         enum class OutlinerDirectiveAction : uint8_t
@@ -2064,6 +2948,18 @@ void OutlinerPanel::Render(
             QuickAddClouds,
             QuickAddMoon,
             QuickAddStars,
+            NewLayerFromSelection,
+            LayerSetActive,
+            LayerOpenWorkspaces,
+            LayerSelectInstances,
+            LayerEnableSurfel,
+            LayerDisableSurfel,
+            LayerUngroup,
+            LayerDeleteWithInstances,
+            EncloseUnderFirst,
+            DetachToRoot,
+            UngroupFolder,
+            RenameRow,
         };
 
         OutlinerRecordEntry* TargetEntry   = AccessEntry(DirectiveTargetToken);
@@ -2099,6 +2995,24 @@ void OutlinerPanel::Render(
         std::string ShowLabelText   = "Show";
         std::string HideLabelText   = "Hide";
         std::string DeleteLabelText = "Delete";
+        std::string LayerDeleteText {};
+        const World::WorkspaceLayerToken TargetLayer = TargetPresent ? ResolveLayerToken(TargetEntry->Token) : World::WorkspaceLayerToken{};
+        const bool TargetLayerLocked = TargetLayer.QueryValid() && LayerRegister != nullptr && LayerRegister->VerifyLayerLocked(TargetLayer);
+        bool SelectionHasInstances = false;
+        for (const OutlinerSlotToken Tok : ActionTargets)
+        {
+            if (ResolveInstanceToken(Tok).QueryValid()) SelectionHasInstances = true;
+        }
+
+        if (TargetPresent && TargetLayer.QueryValid() && LayerRegister != nullptr)
+        {
+            PushRow({ "WORKSPACE LAYER", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, true }, OutlinerDirectiveAction::None);
+            PushRow({ "Set Active Layer", "Ctrl = multi", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false }, OutlinerDirectiveAction::LayerSetActive);
+            PushRow({ "Assign Workspaces...", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, TargetLayerLocked, "Layer is locked" }, OutlinerDirectiveAction::LayerOpenWorkspaces);
+            PushRow({ "Select Layer Instances", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false }, OutlinerDirectiveAction::LayerSelectInstances);
+            PushRow({ "Enable Surfel GI on Layer", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, true, false, TargetLayerLocked, "Layer is locked" }, OutlinerDirectiveAction::LayerEnableSurfel);
+            PushRow({ "Disable Surfel GI on Layer", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, TargetLayerLocked, "Layer is locked" }, OutlinerDirectiveAction::LayerDisableSurfel);
+        }
 
         if (TargetPresent)
         {
@@ -2155,19 +3069,34 @@ void OutlinerPanel::Render(
                 { "Focus in viewport", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, !static_cast<bool>(FocusViewportCallback), "Viewport focus not bound" },
                 OutlinerDirectiveAction::FocusViewport);
 
-            // Section divider + Hierarchy operations (exact 1:1 HTML order)
-            if (SingleFolder)
+            // Section divider + Enclosure & Layer operations
+            if (SelectionHasInstances && LayerRegister != nullptr)
             {
-                const bool HasNested = CountDirectNested(TargetEntry->Token) > 0u;
                 PushRow(
-                    { "Select children", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, true, false, !HasNested, "Folder is empty" },
+                    { "New Layer from Selection", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, true, false },
+                    OutlinerDirectiveAction::NewLayerFromSelection);
+            }
+            if (TargetLayer.QueryValid())
+            {
+                PushRow(
+                    { "Select layer rows", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, true, false },
+                    OutlinerDirectiveAction::SelectNested);
+                PushRow(
+                    { "Ungroup Layer (keep instances)", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, TargetLayerLocked, "Layer is locked" },
+                    OutlinerDirectiveAction::LayerUngroup);
+            }
+            else if (SingleFolder)
+            {
+                const bool NestedPresent = CountDirectNested(TargetEntry->Token) > 0u;
+                PushRow(
+                    { "Select nested rows", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, true, false, !NestedPresent, "Folder is empty" },
                     OutlinerDirectiveAction::SelectNested);
                 PushRow(
                     { "Move into new collection", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false },
                     OutlinerDirectiveAction::GroupIntoCollection);
                 PushRow(
-                    { "Ungroup / dissolve", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, true, "Not yet implemented" },
-                    OutlinerDirectiveAction::None);
+                    { "Ungroup / dissolve", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false },
+                    OutlinerDirectiveAction::UngroupFolder);
             }
             else if (MultiSelection)
             {
@@ -2182,13 +3111,14 @@ void OutlinerPanel::Render(
                     OutlinerDirectiveAction::GroupIntoCollection);
             }
 
-            // Unimplemented hierarchy actions kept visibly greyed out to match HTML reference 1:1
+            const bool AnyEnclosed = std::any_of(ActionTargets.begin(), ActionTargets.end(),
+                [&](OutlinerSlotToken Tok) { const auto* R = FindEntry(Tok); return R != nullptr && R->EnclosingToken.Valid(); });
             PushRow(
-                { "Make parent (first selected)", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, true, "Not yet implemented" },
-                OutlinerDirectiveAction::None);
+                { "Enclose under first selected", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, !MultiSelection, "Select 2+ entries" },
+                MultiSelection ? OutlinerDirectiveAction::EncloseUnderFirst : OutlinerDirectiveAction::None);
             PushRow(
-                { "Unparent", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, true, "Not yet implemented" },
-                OutlinerDirectiveAction::None);
+                { TargetLayer.QueryValid() ? "Detach layer to root" : "Detach to root / Unassigned", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, !AnyEnclosed, "Already at root" },
+                AnyEnclosed ? OutlinerDirectiveAction::DetachToRoot : OutlinerDirectiveAction::None);
 
             // Section divider + Edit / Copy operations
             const bool DuplicateBlocked = MultiSelection || SingleFolder || TargetEntry->DuplicateProtected;
@@ -2201,9 +3131,11 @@ void OutlinerPanel::Render(
                 { "Duplicate", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, true, false, DuplicateBlocked, DuplicateBlocked ? DuplicateTip : nullptr },
                 DuplicateBlocked ? OutlinerDirectiveAction::None : OutlinerDirectiveAction::DuplicateSingle);
 
+            const bool RenameBlocked = MultiSelection || QueryUnassignedGroupSlot(TargetEntry->Token) || TargetEntry->RemovalProtected ||
+                (TargetEntry->DomainTag.rfind("env:", 0u) == 0u && !TargetLayer.QueryValid());
             PushRow(
-                { "Rename", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, true, "Inline rename not yet implemented" },
-                OutlinerDirectiveAction::None);
+                { "Rename", "Double-click", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false, RenameBlocked, "Row title is managed by Environment" },
+                RenameBlocked ? OutlinerDirectiveAction::None : OutlinerDirectiveAction::RenameRow);
 
             PushRow(
                 { "Copy name(s)", "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, false, false },
@@ -2218,17 +3150,31 @@ void OutlinerPanel::Render(
                 { "Undo delete", "Ctrl+Z", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, false, true, false, !UndoAvailable, "Nothing to undo" },
                 UndoAvailable ? OutlinerDirectiveAction::UndoDelete : OutlinerDirectiveAction::None);
 
-            if (MultiSelection)
+            if (TargetLayer.QueryValid() && LayerRegister != nullptr)
             {
-                DeleteLabelText = "Delete (" + std::to_string(DeletableCount) + ")";
+                const std::size_t OwnedCount = LayerRegister->QueryLayerInstances(TargetLayer, true).size();
+                const bool Armed = (PendingLayerDeleteConfirm == TargetLayer);
+                LayerDeleteText = Armed
+                    ? ("CONFIRM Delete Layer + " + std::to_string(OwnedCount) + " Instances")
+                    : ("Delete Layer + " + std::to_string(OwnedCount) + " Instances...");
+                PushRow(
+                    { LayerDeleteText.c_str(), Armed ? "click again" : "", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, true, false, false, TargetLayerLocked, "Layer is locked" },
+                    OutlinerDirectiveAction::LayerDeleteWithInstances);
             }
-            const bool DeleteBlocked = (DeletableCount == 0u);
-            const char* DeleteTip    = (!MultiSelection && !TargetEntry->RemovalReason.empty())
-                                           ? TargetEntry->RemovalReason.c_str()
-                                           : "Protected entry cannot be removed";
-            PushRow(
-                { DeleteLabelText.c_str(), "Del", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, true, false, false, DeleteBlocked, DeleteBlocked ? DeleteTip : nullptr },
-                DeleteBlocked ? OutlinerDirectiveAction::None : OutlinerDirectiveAction::DeleteTargets);
+            else
+            {
+                if (MultiSelection)
+                {
+                    DeleteLabelText = "Delete (" + std::to_string(DeletableCount) + ")";
+                }
+                const bool DeleteBlocked = (DeletableCount == 0u);
+                const char* DeleteTip    = (!MultiSelection && !TargetEntry->RemovalReason.empty())
+                                               ? TargetEntry->RemovalReason.c_str()
+                                               : "Protected entry cannot be removed";
+                PushRow(
+                    { DeleteLabelText.c_str(), "Del", { 0u, 0u, 0u, 0u }, ControlIcon::Count, false, true, false, false, DeleteBlocked, DeleteBlocked ? DeleteTip : nullptr },
+                    DeleteBlocked ? OutlinerDirectiveAction::None : OutlinerDirectiveAction::DeleteTargets);
+            }
         }
         else
         {
@@ -2263,12 +3209,32 @@ void OutlinerPanel::Render(
             RawSheet.Width,
             RawSheet.Height,
         };
+        {
+            const Point2D O = ActiveOverlay.QueryOrigin();
+            const float   S = std::max(0.25f, ActiveOverlay.QueryScale());
+            LastNamedHitZones.push_back({ "sheet:Directives",
+                { O.X + Sheet.X * S, O.Y + Sheet.Y * S, Sheet.Width * S, Sheet.Height * S } });
+            float RowCursorY = Sheet.Y + ControlMetrics::DropdownPaddingY;
+            for (std::size_t Idx = 0u; Idx < DirectiveRows.size(); ++Idx)
+            {
+                const auto& DRow = DirectiveRows[Idx];
+                if (DRow.DividerAbove) RowCursorY += 9.0f;
+                const float RowH = DRow.SectionCaption ? 22.0f : 34.0f;
+                const Rectangle2D R { Sheet.X + ControlMetrics::DropdownPaddingX, RowCursorY,
+                                      Sheet.Width - 2.0f * ControlMetrics::DropdownPaddingX, RowH };
+                LastNamedHitZones.push_back({ "dir:" + std::string(DRow.Label),
+                    { O.X + R.X * S, O.Y + R.Y * S, R.Width * S, R.Height * S } });
+                RowCursorY += RowH;
+                if (Idx + 1u < DirectiveRows.size() && !DRow.SectionCaption) RowCursorY += ControlMetrics::DropdownRowGap;
+            }
+        }
 
         int32_t ChosenRow = -1;
         if (DropdownSelector::ConstructDirectiveSheet(ActiveOverlay, Sheet, DirectiveRows, Input.PrimaryPointer, ChosenRow).Clicked &&
             ChosenRow >= 0 && ChosenRow < static_cast<int32_t>(DirectiveActions.size()))
         {
             const OutlinerDirectiveAction Chosen = DirectiveActions[static_cast<std::size_t>(ChosenRow)];
+            bool KeepDirectiveOpen = false;
             switch (Chosen)
             {
                 case OutlinerDirectiveAction::ShowSelection:
@@ -2379,6 +3345,9 @@ void OutlinerPanel::Render(
                     }
                     break;
                 }
+                case OutlinerDirectiveAction::RenameRow:
+                    BeginInlineRename(DirectiveTargetToken);
+                    break;
                 case OutlinerDirectiveAction::QuickNewCollection:
                     ConstructFolder("Collection");
                     break;
@@ -2400,11 +3369,147 @@ void OutlinerPanel::Render(
                 case OutlinerDirectiveAction::QuickAddStars:
                     if (DirectConstructCallback) DirectConstructCallback("env:stars");
                     break;
+                case OutlinerDirectiveAction::NewLayerFromSelection:
+                {
+                    if (!TargetInSel && TargetPresent) SelectSingle(TargetEntry->Token);
+                    (void)ConstructLayerFromSelection("Layer");
+                    if (LayerMutationCallback) LayerMutationCallback();
+                    break;
+                }
+                case OutlinerDirectiveAction::LayerSetActive:
+                    if (TargetLayer.QueryValid()) (void)ExecuteLayerRadioClick(TargetLayer, Input.ControlHeld);
+                    break;
+                case OutlinerDirectiveAction::LayerOpenWorkspaces:
+                    if (TargetPresent) OpenLayerAccessSheet(TargetEntry->Token, DirectiveSheetAnchor);
+                    break;
+                case OutlinerDirectiveAction::LayerSelectInstances:
+                {
+                    if (LayerRegister != nullptr && TargetLayer.QueryValid())
+                    {
+                        ClearSelection();
+                        const auto Owned = LayerRegister->QueryLayerInstances(TargetLayer, true);
+                        for (const auto& Rec : Entries)
+                        {
+                            const World::InstanceToken Inst = ResolveInstanceToken(Rec.Token);
+                            if (Inst.QueryValid() && std::find(Owned.begin(), Owned.end(), Inst) != Owned.end())
+                                SelectedTokens.push_back(Rec.Token);
+                        }
+                        if (!SelectedTokens.empty()) SelectionAnchor = SelectedTokens.front();
+                    }
+                    break;
+                }
+                case OutlinerDirectiveAction::LayerEnableSurfel:
+                case OutlinerDirectiveAction::LayerDisableSurfel:
+                    if (LayerRegister != nullptr && TargetLayer.QueryValid())
+                    {
+                        (void)LayerRegister->AssignSurfelGiForLayer(
+                            TargetLayer, Chosen == OutlinerDirectiveAction::LayerEnableSurfel, true);
+                        if (LayerMutationCallback) LayerMutationCallback();
+                    }
+                    break;
+                case OutlinerDirectiveAction::LayerUngroup:
+                {
+                    if (LayerRegister != nullptr && TargetLayer.QueryValid() && TargetPresent)
+                    {
+                        const OutlinerSlotToken EnclosingSlot = TargetEntry->EnclosingToken;
+                        if (LayerRegister->DeleteLayer(TargetLayer, false, false))
+                        {
+                            for (auto& Rec : Entries)
+                            {
+                                if (Rec.EnclosingToken == TargetEntry->Token) Rec.EnclosingToken = EnclosingSlot;
+                            }
+                            Entries.erase(std::remove_if(Entries.begin(), Entries.end(),
+                                [&](const OutlinerRecordEntry& R) { return R.Token == TargetEntry->Token; }), Entries.end());
+                            TokenIndexCache.clear();
+                            SelectedTokens.erase(std::remove(SelectedTokens.begin(), SelectedTokens.end(), TargetEntry->Token), SelectedTokens.end());
+                            if (LayerMutationCallback) LayerMutationCallback();
+                        }
+                    }
+                    break;
+                }
+                case OutlinerDirectiveAction::LayerDeleteWithInstances:
+                {
+                    if (LayerRegister != nullptr && TargetLayer.QueryValid() && TargetPresent)
+                    {
+                        if (PendingLayerDeleteConfirm != TargetLayer)
+                        {
+                            PendingLayerDeleteConfirm = TargetLayer;
+                            KeepDirectiveOpen = true; // explicit second-click confirmation
+                            RetainedCanvas.Invalidate();
+                            break;
+                        }
+                        PendingLayerDeleteConfirm = {};
+                        std::vector<OutlinerSlotToken> Condemned { TargetEntry->Token };
+                        for (std::size_t C = 0u; C < Condemned.size(); ++C)
+                        {
+                            for (const auto& Rec : Entries)
+                                if (Rec.EnclosingToken == Condemned[C] && !Rec.RemovalProtected) Condemned.push_back(Rec.Token);
+                        }
+                        (void)LayerRegister->DeleteLayer(TargetLayer, true, true);
+                        if (DeleteOverrideCallback) DeleteOverrideCallback(Condemned);
+                        else (void)DeleteSlot(TargetEntry->Token);
+                        if (LayerMutationCallback) LayerMutationCallback();
+                    }
+                    break;
+                }
+                case OutlinerDirectiveAction::EncloseUnderFirst:
+                {
+                    if (ActionTargets.size() >= 2u)
+                    {
+                        OutlinerEnclosureEditDirective Edit {};
+                        Edit.TargetToken = ActionTargets.front();
+                        Edit.Placement   = DropRelativePlacement::InsideTarget;
+                        Edit.MovingTokens.assign(ActionTargets.begin() + 1, ActionTargets.end());
+                        if (EnclosureEditSink && !ApplyingEnclosureSink)
+                        {
+                            ApplyingEnclosureSink = true;
+                            (void)EnclosureEditSink(Edit);
+                            ApplyingEnclosureSink = false;
+                        }
+                        else
+                        {
+                            (void)ApplyLocalEnclosureEdit(Edit.MovingTokens, Edit.TargetToken, Edit.Placement);
+                        }
+                    }
+                    break;
+                }
+                case OutlinerDirectiveAction::DetachToRoot:
+                {
+                    SelectSingle(ActionTargets.front());
+                    for (std::size_t K = 1u; K < ActionTargets.size(); ++K) SelectedTokens.push_back(ActionTargets[K]);
+                    (void)RepositionSelectionRelativeToTarget(
+                        ActionTargets.front(), OutlinerSlotToken{}, DropRelativePlacement::InsideTarget, false);
+                    if (LayerMutationCallback) LayerMutationCallback();
+                    break;
+                }
+                case OutlinerDirectiveAction::UngroupFolder:
+                {
+                    if (TargetPresent && !TargetLayer.QueryValid())
+                    {
+                        std::vector<OutlinerSlotToken> DirectNested {};
+                        for (const auto& Rec : Entries)
+                            if (Rec.EnclosingToken == TargetEntry->Token) DirectNested.push_back(Rec.Token);
+                        if (!DirectNested.empty() && TargetEntry->EnclosingToken.Valid())
+                        {
+                            (void)ApplyLocalEnclosureEdit(DirectNested, TargetEntry->EnclosingToken, DropRelativePlacement::InsideTarget);
+                        }
+                        else
+                        {
+                            for (auto& Rec : Entries)
+                                if (Rec.EnclosingToken == TargetEntry->Token) Rec.EnclosingToken = {};
+                        }
+                        Entries.erase(std::remove_if(Entries.begin(), Entries.end(),
+                            [&](const OutlinerRecordEntry& R) { return R.Token == TargetEntry->Token; }), Entries.end());
+                        TokenIndexCache.clear();
+                        if (LayerMutationCallback) LayerMutationCallback();
+                    }
+                    break;
+                }
                 case OutlinerDirectiveAction::None:
                 default:
                     break;
             }
-            DirectiveSheetOpen = false;
+            DirectiveSheetOpen = KeepDirectiveOpen;
         }
         else if (OverlayOpenBefore && Input.PrimaryPointer.Pressed && !Sheet.Contains(Cursor))
         {
@@ -2508,9 +3613,13 @@ void OutlinerPanel::PresentInImGuiPane(double Δt, float ScaleFactor)
     Sig = MixString(Sig, FooterReadings.PrimarySlot);
     Sig = MixString(Sig, FooterReadings.SecondarySlot);
     Sig = MixString(Sig, FooterReadings.CameraText);
+    if (LayerRegister != nullptr || LayerAccessSheetOpen)
+    {
+        Sig = RetainedCanvasCache::MixHash(Sig, QueryLayerUiSignature());
+    }
 
-    const ImVec2 RawMouse = ImGui::GetIO().MousePos;
-    const Point2D PhysicalMouse{ RawMouse.x, RawMouse.y };
+    const ImVec2  RawMouse      = ImGui::GetIO().MousePos;
+    const Point2D PhysicalMouse = WorkspaceAppearance::QueryActiveHardwareCursor({ RawMouse.x, RawMouse.y });
     const bool PointerActiveInPane =
         PhysicalMouse.X >= ScreenBounds.X && PhysicalMouse.X <= ScreenBounds.Right() &&
         PhysicalMouse.Y >= ScreenBounds.Y && PhysicalMouse.Y <= ScreenBounds.Bottom();
@@ -2519,9 +3628,11 @@ void OutlinerPanel::PresentInImGuiPane(double Δt, float ScaleFactor)
         ConstructDropdownOpen ||
         SettingsDropdownOpen ||
         DirectiveSheetOpen ||
+        LayerAccessSheetOpen ||
         DragActive ||
         PressedRowToken.Valid() ||
         SearchEditor.Active ||
+        RenameEditor.Active ||
         (PointerActiveInPane && (Input.PrimaryPointer.Down || Input.PrimaryPointer.Pressed ||
                                  Input.PrimaryPointer.Released || Input.SecondaryPressed ||
                                  std::fabs(Input.WheelDeltaY) > 1.0e-4f)) ||
@@ -2558,12 +3669,11 @@ void OutlinerPanel::PresentInImGuiPane(double Δt, float ScaleFactor)
         for (const OutlinerRowHitBounds& Row : LastRenderedRowBounds)
         {
             RetainedCanvas.RegisterInteractiveZone(Row.PhysicalBounds);
-            // Eye & Lock right-aligned icon cells inside each row so hovering eye/lock updates highlight
+            // Workspace "..." chip + Lock + Status + Eye right-aligned icon cells so hover updates highlight
             const float RightEdge = Row.PhysicalBounds.Right();
+            const float RightSpan = ResolveLayerToken(Row.Token).QueryValid() ? 98.0f : 58.0f;
             RetainedCanvas.RegisterInteractiveZone(
-                { RightEdge - 58.0f * SafeScale, Row.PhysicalBounds.Y, 28.0f * SafeScale, Row.PhysicalBounds.Height });
-            RetainedCanvas.RegisterInteractiveZone(
-                { RightEdge - 30.0f * SafeScale, Row.PhysicalBounds.Y, 28.0f * SafeScale, Row.PhysicalBounds.Height });
+                { RightEdge - RightSpan * SafeScale, Row.PhysicalBounds.Y, RightSpan * SafeScale, Row.PhysicalBounds.Height });
         }
         RetainedCanvas.EndCapture(PaneCanvasList, Sig, ScreenBounds, PhysicalMouse);
     }

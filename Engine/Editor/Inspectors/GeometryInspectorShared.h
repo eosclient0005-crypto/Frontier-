@@ -176,8 +176,174 @@ struct GeometrySummaryDesc
     bool                                       HasLocalSdf      = false;
     GeometrySurfaceBinding*                    SurfaceBinding   = nullptr;
     GeometricRaster::WorldSceneSpecification*  Scene            = nullptr;
+    const OutlinerPanel*                       Outliner         = nullptr;
     std::function<float(PixelSpace&, float, float, float, uint32_t&, const PaneInputReading&, bool&)> ConstructCategoryCard {};
 };
+
+inline Rectangle2D LastSurfelTogglePhysical {}; // [px] - Last rendered Enable Surfel GI row hit zone (physical host coords)
+inline Rectangle2D LastSurfelBulkPhysical   {}; // [px] - Last rendered Apply-to-Entire-Layer button hit zone
+
+// Per-instance Enable Surfel GI policy card (single + multi-selection tri-state + glass forcing + Apply to Entire Layer).
+inline float ConstructSurfelGiPolicyCard(
+    PixelSpace&               Surface,
+    float                     WideX,
+    float                     TopY,
+    float                     WideW,
+    float                     BodyX,
+    float                     BodyW,
+    OutlinerRecordEntry&      Entry,
+    const GeometrySummaryDesc& Desc,
+    uint32_t                  MatchedIdx,
+    const PaneInputReading&   Input,
+    bool&                     OutMutated)
+{
+    World::WorkspaceLayerRegister* Register = (Desc.Outliner != nullptr) ? Desc.Outliner->QueryLayerRegister() : nullptr;
+    std::vector<World::InstanceToken> Targets {};
+    World::WorkspaceLayerToken PrimaryLayer {};
+    bool RegisterGlass = false;
+    bool RegisterRequestedPrimary = true;
+
+    if (Register != nullptr && Desc.Outliner != nullptr)
+    {
+        auto Selected = Desc.Outliner->QuerySelectedTokens();
+        const bool EntryInSelection = std::find(Selected.begin(), Selected.end(), Entry.Token) != Selected.end();
+        if (EntryInSelection)
+        {
+            for (const OutlinerSlotToken Tok : Selected)
+            {
+                const World::InstanceToken Inst = Desc.Outliner->ResolveInstanceToken(Tok);
+                if (Inst.QueryValid() && Register->FindAssignment(Inst) != nullptr) Targets.push_back(Inst);
+            }
+        }
+        const World::InstanceToken PrimaryInst = Desc.Outliner->ResolveInstanceToken(Entry.Token);
+        if (Targets.empty() && PrimaryInst.QueryValid() && Register->FindAssignment(PrimaryInst) != nullptr)
+            Targets.push_back(PrimaryInst);
+
+        if (const auto* PrimaryAssign = Register->FindAssignment(PrimaryInst))
+        {
+            PrimaryLayer             = PrimaryAssign->PrimaryLayer;
+            RegisterGlass            = PrimaryAssign->GlassSurface;
+            RegisterRequestedPrimary = PrimaryAssign->SurfelGiRequested;
+        }
+    }
+
+    const bool SceneGlass = (Desc.Scene != nullptr && MatchedIdx < Desc.Scene->ClusterInstances.size())
+        ? Desc.Scene->ClusterInstances[MatchedIdx].TransparentGlass
+        : false;
+    const bool GlassSurface = RegisterGlass || SceneGlass;
+
+    uint32_t RequestedCount = 0u;
+    uint32_t EffectiveCount = 0u;
+    if (!Targets.empty() && Register != nullptr)
+    {
+        for (const World::InstanceToken Inst : Targets)
+        {
+            const auto* A = Register->FindAssignment(Inst);
+            if (A == nullptr) continue;
+            if (A->SurfelGiRequested) ++RequestedCount;
+            if (A->QuerySurfelGiEnabled()) ++EffectiveCount;
+        }
+    }
+    else
+    {
+        const bool Req = (Desc.SurfaceBinding != nullptr) ? Desc.SurfaceBinding->SurfelGiRequested : true;
+        RequestedCount = Req ? 1u : 0u;
+        EffectiveCount = (Req && !GlassSurface) ? 1u : 0u;
+    }
+    const uint32_t TotalCount = std::max(1u, static_cast<uint32_t>(Targets.size()));
+    if (Targets.empty() && Register != nullptr && RegisterRequestedPrimary) RequestedCount = 1u;
+
+    const bool AllRequested = (RequestedCount == TotalCount);
+    const bool Mixed        = (RequestedCount > 0u && RequestedCount < TotalCount);
+    const bool NextRequested = !AllRequested; // mixed or off -> turn ON; all on -> turn OFF
+
+    const bool ShowLayerButton = (Register != nullptr && PrimaryLayer.QueryValid() && Register->FindLayer(PrimaryLayer) != nullptr);
+    const float CardH = ShowLayerButton ? 210.0f : 162.0f;
+    const Rectangle2D Card { WideX, TopY, WideW, CardH };
+    ConstructGeomCard(Surface, Card);
+    WorkspaceAppearance::ConstructWeightedText(Surface, FontWeightClass::Regular, { BodyX, Card.Y + 22.0f }, 14.0f, ControlAppearance::Colors().Text.ToRgba8(), "Global Illumination");
+    const float KW = WorkspaceAppearance::MeasureWeightedTextWidth(Surface, FontWeightClass::Regular, 9.2f, "SURFEL GI");
+    WorkspaceAppearance::ConstructWeightedText(Surface, FontWeightClass::Regular, { BodyX + BodyW - KW, Card.Y + 25.0f }, 9.2f, ControlAppearance::Colors().TextFaint.ToRgba8(), "SURFEL GI");
+
+    const Point2D Cursor { Input.PrimaryPointer.X, Input.PrimaryPointer.Y };
+    LastSurfelTogglePhysical = {};
+    LastSurfelBulkPhysical   = {};
+    const Point2D ZoneOrigin = Surface.QueryOrigin();
+    const float   ZoneScale  = std::max(0.25f, Surface.QueryScale());
+    const Rectangle2D ToggleRow { BodyX - 4.0f, Card.Y + 48.0f, BodyW + 8.0f, 42.0f };
+    LastSurfelTogglePhysical = { ZoneOrigin.X + ToggleRow.X * ZoneScale, ZoneOrigin.Y + ToggleRow.Y * ZoneScale,
+                                 ToggleRow.Width * ZoneScale, ToggleRow.Height * ZoneScale };
+    const bool RowHovered = ToggleRow.Contains(Cursor);
+    if (RowHovered) Surface.FillRectangle(ToggleRow, ColorRgba{ 30u, 32u, 35u, 255u }, 8.0f);
+    WorkspaceAppearance::ConstructWeightedText(Surface, FontWeightClass::Medium, { BodyX + 2.0f, Card.Y + 53.0f }, 12.2f, ControlAppearance::Colors().Text.ToRgba8(), "Enable Surfel GI");
+    char ScopeBuf[96] {};
+    if (TotalCount > 1u)
+        std::snprintf(ScopeBuf, sizeof(ScopeBuf), "%u of %u selected instances enabled", RequestedCount, TotalCount);
+    else
+        std::snprintf(ScopeBuf, sizeof(ScopeBuf), "Bounce irradiance from surfel forest");
+    WorkspaceAppearance::ConstructWeightedText(Surface, FontWeightClass::Regular, { BodyX + 2.0f, Card.Y + 70.0f }, 9.6f, ControlAppearance::Colors().TextFaint.ToRgba8(), ScopeBuf);
+
+    // Tri-state pill (ON / MIXED / OFF)
+    const Rectangle2D Pill { ToggleRow.Right() - 58.0f, ToggleRow.Y + 10.0f, 54.0f, 22.0f };
+    const ColorRgba PillFill = AllRequested ? ColorRgba{ 58u, 178u, 108u, 255u }
+        : (Mixed ? ColorRgba{ 196u, 146u, 62u, 255u } : ColorRgba{ 52u, 54u, 58u, 255u });
+    Surface.FillRectangle(Pill, PillFill, 11.0f);
+    if (Mixed)
+    {
+        Surface.FillCircle({ Pill.Center().X, Pill.Center().Y }, 8.2f, ColorRgba{ 246u, 246u, 246u, 255u });
+        Surface.StrokeLine({ Pill.Center().X - 4.0f, Pill.Center().Y }, { Pill.Center().X + 4.0f, Pill.Center().Y }, ColorRgba{ 150u, 106u, 30u, 255u }, 2.0f);
+    }
+    else
+    {
+        const float KnobX = AllRequested ? (Pill.Right() - 11.0f) : (Pill.X + 11.0f);
+        Surface.FillCircle({ KnobX, Pill.Center().Y }, 8.2f, ColorRgba{ 246u, 246u, 246u, 255u });
+    }
+
+    const char* StatusText = GlassSurface
+        ? "Glass surface · forced OFF (Direct PBR + RT refraction)"
+        : ((EffectiveCount > 0u) ? "Active in Surfel GI · Direct PBR in MatCap/Direct"
+                                 : "Direct PBR + GTAO + CWBVH8 shadows only");
+    const ColorRgba StatusCol = GlassSurface ? ColorRgba{ 226u, 176u, 96u, 255u }
+        : ((EffectiveCount > 0u) ? ColorRgba{ 112u, 214u, 142u, 255u } : ControlAppearance::Colors().TextDim.ToRgba8());
+    WorkspaceAppearance::ConstructTruncatedText(Surface, FontWeightClass::Regular, { BodyX + 2.0f, Card.Y + 102.0f }, BodyW - 4.0f, 10.0f, StatusCol, StatusText);
+
+    bool Changed = false;
+    if (RowHovered && Input.PrimaryPointer.Pressed && Input.PrimaryPointer.Enabled)
+    {
+        Changed = true;
+    }
+
+    if (ShowLayerButton)
+    {
+        const auto* Folder = Register->FindLayer(PrimaryLayer);
+        const std::size_t LayerCount = Register->QueryLayerInstances(PrimaryLayer, true).size();
+        const std::string BtnLabel = std::string(NextRequested ? "Enable on Layer: " : "Disable on Layer: ") +
+                                     Folder->Title + " (" + std::to_string(LayerCount) + ")";
+        const float BtnY = Card.Y + 134.0f;
+        LastSurfelBulkPhysical = { ZoneOrigin.X + BodyX * ZoneScale, ZoneOrigin.Y + (BtnY + 6.0f) * ZoneScale,
+                                   BodyW * ZoneScale, 30.0f * ZoneScale };
+        WorkspaceAppearance::ConstructWeightedText(Surface, FontWeightClass::Regular, { BodyX + 2.0f, BtnY - 10.0f }, 9.4f, ControlAppearance::Colors().TextFaint.ToRgba8(), "BULK LAYER POLICY");
+        if (InspectorPrimitives::ConstructSectionActionButton(Surface, BodyX, BtnY + 6.0f, BodyW, BtnLabel.c_str(), Input, NextRequested))
+        {
+            (void)Register->AssignSurfelGiForLayer(PrimaryLayer, NextRequested, true);
+            if (Desc.SurfaceBinding != nullptr) Desc.SurfaceBinding->SurfelGiRequested = NextRequested;
+            OutMutated = true;
+            Changed = false;
+        }
+    }
+
+    if (Changed)
+    {
+        if (Register != nullptr && !Targets.empty())
+        {
+            (void)Register->AssignSurfelGiRequested(Targets, NextRequested);
+        }
+        if (Desc.SurfaceBinding != nullptr) Desc.SurfaceBinding->SurfelGiRequested = NextRequested;
+        OutMutated = true;
+    }
+
+    return Card.Bottom() + InspectorMetrics::SectionGap;
+}
 
 // Lightweight live sync: updates matching RigidClusterInstance transform & GPU bindless material slot without rebuilding CPU BVH
 inline uint32_t ResolveSceneClusterInstance(
@@ -563,6 +729,8 @@ inline float ConstructGeometryPages(
         DrawIsometricCube(Surface, { SCard.Center().X - 10.0f, SCard.Y + 196.0f }, 44.0f,
             ColorRgba{ 36u, 36u, 38u, 255u }, ColorRgba{ 30u, 30u, 32u, 255u }, ColorRgba{ 26u, 26u, 28u, 255u }, ColorRgba{ 138u, 140u, 144u, 210u });
         CursorY = SCard.Bottom() + InspectorMetrics::SectionGap;
+
+        CursorY = ConstructSurfelGiPolicyCard(Surface, WideX, CursorY, WideW, BodyX, BodyW, Entry, Desc, MatchedIdx, Input, OutMutated);
     }
     else if (ActivePage == 3u)
     {

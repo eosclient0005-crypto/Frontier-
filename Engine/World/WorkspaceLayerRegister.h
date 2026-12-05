@@ -172,18 +172,19 @@ public:
         uint32_t                 AccessMask     = ToWorkspaceMask(WorkspaceAccessBit::Scene),
         WorkspaceLayerToken      EnclosingLayer = {},
         std::array<uint8_t, 4u>  TintRgba       = { 126u, 178u, 146u, 255u });
-    bool DeleteLayer(WorkspaceLayerToken Layer, bool DeleteOwnedEntities = false, bool OverrideLock = false) noexcept;
+    bool DeleteLayer(WorkspaceLayerToken Layer, bool DeleteOwnedInstances = false, bool OverrideLock = false) noexcept;
     bool RenameLayer(WorkspaceLayerToken Layer, std::string_view NextTitle);
     bool AssignLayerTint(WorkspaceLayerToken Layer, std::array<uint8_t, 4u> TintRgba);
     bool AssignLayerWorkspaces(WorkspaceLayerToken Layer, uint32_t AccessMask, bool ApplyToNested = true);
     bool AssignLayerVisibility(WorkspaceLayerToken Layer, bool Visible);
     bool AssignLayerLock(WorkspaceLayerToken Layer, bool Locked, bool ApplyToNested = true);
     bool RepositionLayer(WorkspaceLayerToken Moving, WorkspaceLayerToken Target, LayerDropPlacement Placement);
+    bool DetachLayerToRoot(WorkspaceLayerToken Layer);
 
     // ---- Instance registration, secondary layer link & Surfel GI policy (each records one undo checkpoint) ------------
     bool RegisterInstance(InstanceToken Instance, bool SurfelGiRequested = true, bool GlassSurface = false);
     bool UnregisterInstance(InstanceToken Instance);
-    bool AssignEntitiesToLayer(
+    bool AssignInstancesToLayer(
         std::span<const InstanceToken> Instances,
         WorkspaceLayerToken            TargetLayer,
         LayerDropPlacement             Placement         = LayerDropPlacement::Inside,
@@ -203,6 +204,7 @@ public:
     // ---- Undo / Redo --------------------------------------------------------------------------------------
     [[nodiscard]] bool ApplyUndo() noexcept;
     [[nodiscard]] bool ApplyRedo() noexcept;
+    void               CoalesceLastUndoCheckpoints(uint32_t Count) noexcept;
     [[nodiscard]] uint32_t QueryUndoCount() const noexcept { return static_cast<uint32_t>(UndoCheckpoints.size()); }
     [[nodiscard]] uint32_t QueryRedoCount() const noexcept { return static_cast<uint32_t>(RedoCheckpoints.size()); }
 
@@ -212,10 +214,10 @@ public:
     [[nodiscard]] WorkspaceLayerReading            QueryReading(WorkspaceAccessBit Workspace) const noexcept;
     [[nodiscard]] WorkspaceLayerToken              FindLayerBySerial(uint64_t Serial) const noexcept;
     [[nodiscard]] std::vector<WorkspaceLayerVisibleRow> BuildVisibleLayerRows() const;
-    [[nodiscard]] std::vector<InstanceToken>       QueryLayerEntities(WorkspaceLayerToken Layer, bool IncludeNested) const;
-    [[nodiscard]] std::vector<InstanceToken>       QueryUnassignedEntities() const;
-    [[nodiscard]] std::vector<InstanceToken>       QueryWorkspaceVisibleEntities(WorkspaceAccessBit Workspace) const;
-    [[nodiscard]] std::vector<InstanceToken>       QueryWorkspaceEditableEntities(WorkspaceAccessBit Workspace) const;
+    [[nodiscard]] std::vector<InstanceToken>       QueryLayerInstances(WorkspaceLayerToken Layer, bool IncludeNested) const;
+    [[nodiscard]] std::vector<InstanceToken>       QueryUnassignedInstances() const;
+    [[nodiscard]] std::vector<InstanceToken>       QueryWorkspaceVisibleInstances(WorkspaceAccessBit Workspace) const;
+    [[nodiscard]] std::vector<InstanceToken>       QueryWorkspaceEditableInstances(WorkspaceAccessBit Workspace) const;
     [[nodiscard]] uint32_t                         QueryEffectiveWorkspaceMask(InstanceToken Instance) const noexcept;
     [[nodiscard]] bool                             QuerySurfelGiEnabled(InstanceToken Instance) const noexcept;
     [[nodiscard]] bool                             VerifyInstanceAccessible(InstanceToken Instance, WorkspaceAccessBit Workspace) const noexcept;

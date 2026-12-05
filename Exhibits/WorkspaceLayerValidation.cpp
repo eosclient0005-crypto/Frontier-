@@ -115,7 +115,7 @@ void RenderViewportTile(
     const std::string Heading = std::string(Caption);
     Painter->AddText({ OriginX + 10.0f, OriginY + 6.0f }, IM_COL32(232, 238, 246, 255), Heading.c_str());
 
-    const auto Visible = Reg.QueryWorkspaceVisibleEntities(Workspace);
+    const auto Visible = Reg.QueryWorkspaceVisibleInstances(Workspace);
     const float PlanY = OriginY + 32.0f;
     Painter->AddRectFilled({ OriginX + 12.0f, PlanY + 12.0f }, { OriginX + 328.0f, PlanY + 238.0f }, IM_COL32(15, 17, 21, 255), 4.0f);
 
@@ -217,22 +217,22 @@ int main()
     (void)Reg.RegisterInstance(Windshield, true, true);
 
     const std::vector<InstanceToken> ExteriorParts { Body, WheelFL, WheelFR, WheelRL, WheelRR };
-    VerifyCheck(Reg.AssignEntitiesToLayer(ExteriorParts, Exterior), "Multi-select assign 5 exterior instances", Passed, Failed);
-    VerifyCheck(Reg.AssignEntitiesToLayer(std::vector<InstanceToken>{ Seats, Dash, Windshield }, Interior), "Assign interior instances", Passed, Failed);
-    VerifyCheck(Reg.AssignEntitiesToLayer(std::vector<InstanceToken>{ Ground, CityBlk }, Environment), "Assign environment instances", Passed, Failed);
+    VerifyCheck(Reg.AssignInstancesToLayer(ExteriorParts, Exterior), "Multi-select assign 5 exterior instances", Passed, Failed);
+    VerifyCheck(Reg.AssignInstancesToLayer(std::vector<InstanceToken>{ Seats, Dash, Windshield }, Interior), "Assign interior instances", Passed, Failed);
+    VerifyCheck(Reg.AssignInstancesToLayer(std::vector<InstanceToken>{ Ground, CityBlk }, Environment), "Assign environment instances", Passed, Failed);
 
 
     // Scene = UNFILTERED: all 11 instances + Prop in Unassigned
-    VerifyCheck(Reg.QueryWorkspaceVisibleEntities(WorkspaceAccessBit::Scene).size() == 11u,
+    VerifyCheck(Reg.QueryWorkspaceVisibleInstances(WorkspaceAccessBit::Scene).size() == 11u,
                 "Scene returns all 11 instances regardless of layer", Passed, Failed);
-    VerifyCheck(Reg.QueryUnassignedEntities() == std::vector<InstanceToken>{ Prop },
+    VerifyCheck(Reg.QueryUnassignedInstances() == std::vector<InstanceToken>{ Prop },
                 "Unassigned query returns only Prop", Passed, Failed);
 
     // Sketcher: Environment lacks Sketcher access -> cannot activate; Exterior activates -> ONLY 5 visible
     VerifyCheck(!Reg.AssignSoleActiveLayer(WorkspaceAccessBit::Sketcher, Environment),
                 "Environment rejected as Sketcher active layer (missing access bit)", Passed, Failed);
     VerifyCheck(Reg.AssignSoleActiveLayer(WorkspaceAccessBit::Sketcher, Exterior), "Activate Exterior in Sketcher", Passed, Failed);
-    VerifyCheck(Reg.QueryWorkspaceVisibleEntities(WorkspaceAccessBit::Sketcher) == ExteriorParts,
+    VerifyCheck(Reg.QueryWorkspaceVisibleInstances(WorkspaceAccessBit::Sketcher) == ExteriorParts,
                 "Sketcher shows ONLY Exterior+Wheels (Interior/Environment/Prop hidden)", Passed, Failed);
     VerifyCheck(Reg.VerifyInstanceEditable(WheelFL, WorkspaceAccessBit::Sketcher) &&
                 !Reg.VerifyInstanceEditable(Seats, WorkspaceAccessBit::Sketcher) &&
@@ -246,21 +246,21 @@ int main()
                 "Paint primary active layer == Exterior", Passed, Failed);
     VerifyCheck(!Reg.AutoActivateFromSceneSelection(WorkspaceAccessBit::Fracture, std::vector<InstanceToken>{ Body }),
                 "Fracture auto-activate honestly fails when selection lacks Fracture access", Passed, Failed);
-    VerifyCheck(Reg.QueryWorkspaceVisibleEntities(WorkspaceAccessBit::Fracture).empty(),
+    VerifyCheck(Reg.QueryWorkspaceVisibleInstances(WorkspaceAccessBit::Fracture).empty(),
                 "Fracture with no active layer renders empty set", Passed, Failed);
 
     // Ctrl multi-active ordering in UV (Exterior primary + Interior secondary = 8 instances in deterministic order)
     VerifyCheck(Reg.AssignSoleActiveLayer(WorkspaceAccessBit::Uv, Exterior), "UV sole active Exterior", Passed, Failed);
     VerifyCheck(Reg.ToggleSecondaryActiveLayer(WorkspaceAccessBit::Uv, Interior), "UV Ctrl-add Interior as secondary active", Passed, Failed);
     {
-        const auto UvVisible = Reg.QueryWorkspaceVisibleEntities(WorkspaceAccessBit::Uv);
+        const auto UvVisible = Reg.QueryWorkspaceVisibleInstances(WorkspaceAccessBit::Uv);
         std::vector<InstanceToken> Expected = ExteriorParts;
         Expected.insert(Expected.end(), { Seats, Dash, Windshield });
         VerifyCheck(UvVisible == Expected, "UV multi-active returns Exterior then Interior in exact order (8 instances)", Passed, Failed);
         VerifyCheck(Reg.QueryReading(WorkspaceAccessBit::Uv).OrderedActiveLayers.front() == Exterior,
                     "OrderedActiveLayers[0] stays primary after Ctrl-add", Passed, Failed);
         VerifyCheck(Reg.ToggleSecondaryActiveLayer(WorkspaceAccessBit::Uv, Interior) &&
-                    Reg.QueryWorkspaceVisibleEntities(WorkspaceAccessBit::Uv) == ExteriorParts,
+                    Reg.QueryWorkspaceVisibleInstances(WorkspaceAccessBit::Uv) == ExteriorParts,
                     "UV Ctrl-remove Interior restores sole Exterior", Passed, Failed);
     }
 
@@ -268,9 +268,9 @@ int main()
     {
         const WorkspaceLayerToken Wheels = Reg.ConstructLayer("Wheels", TrimMask, Exterior);
         VerifyCheck(Wheels.QueryValid(), "Constructed nested Wheels layer under Exterior", Passed, Failed);
-        VerifyCheck(Reg.AssignEntitiesToLayer(std::vector<InstanceToken>{ WheelFL, WheelFR, WheelRL, WheelRR }, Wheels),
+        VerifyCheck(Reg.AssignInstancesToLayer(std::vector<InstanceToken>{ WheelFL, WheelFR, WheelRL, WheelRR }, Wheels),
                     "Move 4 wheels into nested Wheels layer", Passed, Failed);
-        VerifyCheck(Reg.QueryWorkspaceVisibleEntities(WorkspaceAccessBit::Sketcher) == ExteriorParts,
+        VerifyCheck(Reg.QueryWorkspaceVisibleInstances(WorkspaceAccessBit::Sketcher) == ExteriorParts,
                     "Activating enclosing Exterior includes nested Wheels subtree in order", Passed, Failed);
         VerifyCheck(Reg.QueryEffectiveWorkspaceMask(WheelFL) == CarMask,
                     "Nested Wheels inherits enclosing Exterior Sketcher/Material/Bake bits", Passed, Failed);
@@ -294,13 +294,13 @@ int main()
         VerifyCheck(Reg.AssignInstanceWorkspaceOverride(Body, 0u, false), "Clear Body override", Passed, Failed);
 
         // Alt-secondary layer link: Body also belongs to Environment (Scene-only) -> effective mask unchanged, Environment active in Scene lists Body too
-        VerifyCheck(Reg.AssignEntitiesToLayer(std::vector<InstanceToken>{ Body }, Environment, LayerDropPlacement::Inside, {}, true),
+        VerifyCheck(Reg.AssignInstancesToLayer(std::vector<InstanceToken>{ Body }, Environment, LayerDropPlacement::Inside, {}, true),
                     "Alt-drop adds Body secondary secondary layer link into Environment", Passed, Failed);
-        const auto EnvEntities = Reg.QueryLayerEntities(Environment, false);
-        VerifyCheck(EnvEntities == std::vector<InstanceToken>({ Ground, CityBlk, Body }),
-                    "QueryLayerEntities includes Alt-secondary layer link instance", Passed, Failed);
+        const auto EnvInstances = Reg.QueryLayerInstances(Environment, false);
+        VerifyCheck(EnvInstances == std::vector<InstanceToken>({ Ground, CityBlk, Body }),
+                    "QueryLayerInstances includes Alt-secondary layer link instance", Passed, Failed);
         // Sketcher still shows Body once (deduplicated)
-        VerifyCheck(Reg.QueryWorkspaceVisibleEntities(WorkspaceAccessBit::Sketcher) == ExteriorParts,
+        VerifyCheck(Reg.QueryWorkspaceVisibleInstances(WorkspaceAccessBit::Sketcher) == ExteriorParts,
                     "Alt-secondary layer link never duplicates instance in active visible set", Passed, Failed);
 
         // Cycle rejection
@@ -312,9 +312,9 @@ int main()
                     "Moving Wheels out from under Exterior drops inherited Material bit", Passed, Failed);
         VerifyCheck(Reg.RepositionLayer(Wheels, Exterior, LayerDropPlacement::Inside),
                     "Restore Wheels inside Exterior", Passed, Failed);
-        VerifyCheck(Reg.AssignEntitiesToLayer(std::vector<InstanceToken>{ Body }, Environment, LayerDropPlacement::Inside, {}, false),
+        VerifyCheck(Reg.AssignInstancesToLayer(std::vector<InstanceToken>{ Body }, Environment, LayerDropPlacement::Inside, {}, false),
                     "Move Body back out of Environment Alt path check setup", Passed, Failed);
-        VerifyCheck(Reg.AssignEntitiesToLayer(ExteriorParts, Exterior), "Restore all 5 exterior parts at root of Exterior", Passed, Failed);
+        VerifyCheck(Reg.AssignInstancesToLayer(ExteriorParts, Exterior), "Restore all 5 exterior parts at root of Exterior", Passed, Failed);
         VerifyCheck(Reg.DeleteLayer(Wheels, false, false), "Ungroup empty nested Wheels layer", Passed, Failed);
     }
 
@@ -323,14 +323,14 @@ int main()
         VerifyCheck(Reg.AssignLayerLock(Exterior, true, true), "Lock Exterior layer", Passed, Failed);
         VerifyCheck(!Reg.VerifyInstanceEditable(Body, WorkspaceAccessBit::Sketcher),
                     "Locked layer blocks instance edit in Sketcher", Passed, Failed);
-        VerifyCheck(!Reg.AssignEntitiesToLayer(std::vector<InstanceToken>{ Body }, Interior),
+        VerifyCheck(!Reg.AssignInstancesToLayer(std::vector<InstanceToken>{ Body }, Interior),
                     "Cannot drag instance out of locked layer", Passed, Failed);
         VerifyCheck(!Reg.DeleteLayer(Exterior), "Locked layer refuses delete without OverrideLock", Passed, Failed);
         VerifyCheck(Reg.AssignLayerLock(Exterior, false, true), "Unlock Exterior layer", Passed, Failed);
 
         VerifyCheck(Reg.AssignLayerVisibility(Interior, false), "Hide Interior layer", Passed, Failed);
         VerifyCheck(Reg.AssignSoleActiveLayer(WorkspaceAccessBit::Uv, Interior), "Activate hidden Interior in UV", Passed, Failed);
-        VerifyCheck(Reg.QueryWorkspaceVisibleEntities(WorkspaceAccessBit::Uv).empty(),
+        VerifyCheck(Reg.QueryWorkspaceVisibleInstances(WorkspaceAccessBit::Uv).empty(),
                     "Hidden active layer yields empty visible set in UV", Passed, Failed);
         VerifyCheck(Reg.AssignLayerVisibility(Interior, true), "Restore Interior visibility", Passed, Failed);
     }
@@ -381,18 +381,18 @@ int main()
 
         const WorkspaceLayerToken TempA = UndoReg.ConstructLayer("Temp A", CarMask);
         const WorkspaceLayerToken TempB = UndoReg.ConstructLayer("Temp B", TrimMask, TempA);
-        (void)UndoReg.AssignEntitiesToLayer(std::vector<InstanceToken>{ Body, WheelFL }, TempA);
-        (void)UndoReg.AssignEntitiesToLayer(std::vector<InstanceToken>{ WheelFR, WheelRL }, TempB);
-        (void)UndoReg.AssignEntitiesToLayer(std::vector<InstanceToken>{ WheelRR }, TempA, LayerDropPlacement::Before, Body, false);
+        (void)UndoReg.AssignInstancesToLayer(std::vector<InstanceToken>{ Body, WheelFL }, TempA);
+        (void)UndoReg.AssignInstancesToLayer(std::vector<InstanceToken>{ WheelFR, WheelRL }, TempB);
+        (void)UndoReg.AssignInstancesToLayer(std::vector<InstanceToken>{ WheelRR }, TempA, LayerDropPlacement::Before, Body, false);
         (void)UndoReg.RepositionLayer(TempB, Environment, LayerDropPlacement::Before);
         (void)UndoReg.AssignLayerWorkspaces(TempA, EnvMask, true);
         (void)UndoReg.RenameLayer(TempA, "Temp Renamed");
         (void)UndoReg.AssignLayerTint(TempA, { 200u, 80u, 60u, 255u });
         (void)UndoReg.AssignSurfelGiForLayer(TempA, false, true);
         (void)UndoReg.AssignInstanceWorkspaceOverride(Body, ToWorkspaceMask(WorkspaceAccessBit::Fracture), false);
-        (void)UndoReg.AssignEntitiesToLayer(std::vector<InstanceToken>{ Dash }, TempA, LayerDropPlacement::Inside, {}, true);
+        (void)UndoReg.AssignInstancesToLayer(std::vector<InstanceToken>{ Dash }, TempA, LayerDropPlacement::Inside, {}, true);
         (void)UndoReg.RegisterInstance(ConstructInstance(42u), false, false);
-        (void)UndoReg.AssignEntitiesToLayer(std::vector<InstanceToken>{ ConstructInstance(42u) }, TempB);
+        (void)UndoReg.AssignInstancesToLayer(std::vector<InstanceToken>{ ConstructInstance(42u) }, TempB);
         (void)UndoReg.DeleteLayer(TempA, false, true); // ungroup TempB + instances to root
         (void)UndoReg.AssignLayerLock(TempB, true, true);
         (void)UndoReg.AssignLayerLock(TempB, false, true);
@@ -416,7 +416,7 @@ int main()
                     "20x Redo restores byte-identical final hash", Passed, Failed);
     }
 
-    // 8. Ungroup vs DeleteOwnedEntities subtree semantics
+    // 8. Ungroup vs DeleteOwnedInstances subtree semantics
     {
         WorkspaceLayerRegister DelReg {};
         const InstanceToken EA = ConstructInstance(21u);
@@ -427,14 +427,14 @@ int main()
         const auto RootA = DelReg.ConstructLayer("Root A", CarMask);
         const auto SubB  = DelReg.ConstructLayer("Sub B", CarMask, RootA);
         const auto SubC  = DelReg.ConstructLayer("Sub C", CarMask, SubB);
-        (void)DelReg.AssignEntitiesToLayer(std::vector<InstanceToken>{ EA }, RootA);
-        (void)DelReg.AssignEntitiesToLayer(std::vector<InstanceToken>{ EB }, SubB);
-        (void)DelReg.AssignEntitiesToLayer(std::vector<InstanceToken>{ EC, ED }, SubC);
-        (void)DelReg.AssignEntitiesToLayer(std::vector<InstanceToken>{ EA }, SubC, LayerDropPlacement::Inside, {}, true); // EA primary=RootA, Alt=SubC
+        (void)DelReg.AssignInstancesToLayer(std::vector<InstanceToken>{ EA }, RootA);
+        (void)DelReg.AssignInstancesToLayer(std::vector<InstanceToken>{ EB }, SubB);
+        (void)DelReg.AssignInstancesToLayer(std::vector<InstanceToken>{ EC, ED }, SubC);
+        (void)DelReg.AssignInstancesToLayer(std::vector<InstanceToken>{ EA }, SubC, LayerDropPlacement::Inside, {}, true); // EA primary=RootA, Alt=SubC
 
         const std::string BaselineToml = DelReg.SerializeToToml();
 
-        // (a) Ungroup RootA (DeleteOwnedEntities=false): EA, EB stay registered; SubB/SubC promoted to root in place; EA Alt-deduped
+        // (a) Ungroup RootA (DeleteOwnedInstances=false): EA, EB stay registered; SubB/SubC promoted to root in place; EA Alt-deduped
         VerifyCheck(DelReg.DeleteLayer(RootA, false, false), "Ungroup Root A", Passed, Failed);
         VerifyCheck(DelReg.QueryRegisteredInstanceCount() == 4u && DelReg.QueryActiveLayerCount() == 2u,
                     "Ungroup keeps all 4 instances & promotes SubB + SubC", Passed, Failed);
@@ -444,10 +444,10 @@ int main()
                     DelReg.FindAssignment(EA)->AdditionalLayers.size() == 1u &&
                     DelReg.FindAssignment(EA)->AdditionalLayers.front() == SubC,
                     "Ungrouped EA goes to Unassigned primary, keeps single Alt secondary layer link in Sub C", Passed, Failed);
-        VerifyCheck(DelReg.QueryWorkspaceVisibleEntities(WorkspaceAccessBit::Scene).size() == 4u,
+        VerifyCheck(DelReg.QueryWorkspaceVisibleInstances(WorkspaceAccessBit::Scene).size() == 4u,
                     "Scene still sees all 4 instances after ungroup", Passed, Failed);
 
-        // (b) Undo then DeleteOwnedEntities=true on SubB: deletes SubB + SubC + EB + EC + ED, keeps EA (primary was Unassigned)
+        // (b) Undo then DeleteOwnedInstances=true on SubB: deletes SubB + SubC + EB + EC + ED, keeps EA (primary was Unassigned)
         VerifyCheck(DelReg.ApplyUndo() && DelReg.SerializeToToml() == BaselineToml,
                     "Undo ungroup restores byte-identical TOML", Passed, Failed);
         VerifyCheck(DelReg.DeleteLayer(SubB, true, false), "Delete Sub B subtree with owned instances", Passed, Failed);
@@ -615,7 +615,7 @@ int main()
             DL->AddText({ PanelX + 630.0f, RowY }, IM_COL32(180, 186, 196, 255), "per instance ->");
             RowY += 23.0f;
 
-            for (const InstanceToken E : Reg.QueryLayerEntities(Row.Token, false))
+            for (const InstanceToken E : Reg.QueryLayerInstances(Row.Token, false))
             {
                 char Line[192] {};
                 std::snprintf(Line, sizeof(Line), "%s%s", QueryInstanceTitle(E),
@@ -633,7 +633,7 @@ int main()
         }
         DL->AddText({ PanelX + 14.0f, RowY + 4.0f }, IM_COL32(214, 168, 110, 255), "Unassigned (Scene only)");
         RowY += 24.0f;
-        for (const InstanceToken E : Reg.QueryUnassignedEntities())
+        for (const InstanceToken E : Reg.QueryUnassignedInstances())
         {
             DL->AddText({ PanelX + 42.0f, RowY }, IM_COL32(196, 204, 216, 255), QueryInstanceTitle(E));
             RowY += 20.0f;

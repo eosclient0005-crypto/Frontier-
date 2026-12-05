@@ -135,6 +135,16 @@ struct PointerOwnershipRegister
 //                                             INPUT & TYPOGRAPHY CONSTRUCTION
 //------------------------------------------------------------------------------------------------------------------------
 
+Point2D QueryActiveHardwareCursor(Point2D ImGuiFallback) noexcept
+{
+    const auto& Snapshot = Input::InputExtension::InspectActiveEditorSnapshot();
+    if (Snapshot.PointerSeeded && Snapshot.PositionX > -1.0e8f && Snapshot.PositionY > -1.0e8f)
+    {
+        return { Snapshot.PositionX, Snapshot.PositionY };
+    }
+    return ImGuiFallback;
+}
+
 PaneInputReading CaptureImGuiPaneInput(Rectangle2D ScreenBounds, float ScaleFactor) noexcept
 {
     PaneInputReading Reading{};

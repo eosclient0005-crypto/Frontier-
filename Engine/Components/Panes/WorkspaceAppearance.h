@@ -218,6 +218,7 @@ namespace WorkspaceAppearance
 {
 
 [[nodiscard]] PaneInputReading CaptureImGuiPaneInput(Rectangle2D ScreenBounds, float ScaleFactor) noexcept;
+[[nodiscard]] Point2D          QueryActiveHardwareCursor(Point2D ImGuiFallback) noexcept;
 [[nodiscard]] PaneInputReading CaptureImGuiStandaloneInput(Rectangle2D ScreenBounds, float ScaleFactor) noexcept;
 
 void SuppressPanePointerInput(PaneInputReading& InOutInput) noexcept;

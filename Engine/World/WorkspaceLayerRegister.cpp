@@ -249,6 +249,26 @@ bool WorkspaceLayerRegister::ApplyUndo() noexcept
     return true;
 }
 
+bool WorkspaceLayerRegister::DetachLayerToRoot(WorkspaceLayerToken Layer)
+{
+    const auto* Entry = FindLayer(Layer);
+    if (Entry == nullptr || VerifyLayerLocked(Layer) || !Entry->EnclosingLayer.QueryValid()) return false;
+    PushUndoCheckpoint("Detach Layer to Root");
+    auto& OldAdjacent = NestedLayerOrder[Entry->EnclosingLayer.SlotIndex];
+    OldAdjacent.erase(std::remove(OldAdjacent.begin(), OldAdjacent.end(), Layer.SlotIndex), OldAdjacent.end());
+    LayerSlots[Layer.SlotIndex].Entry.EnclosingLayer = {};
+    RootLayerOrder.push_back(Layer.SlotIndex);
+    ++DocumentRevision;
+    return true;
+}
+
+void WorkspaceLayerRegister::CoalesceLastUndoCheckpoints(uint32_t Count) noexcept
+{
+    if (Count <= 1u || UndoCheckpoints.size() < Count) return;
+    // Checkpoints hold full pre-edit payloads: keeping the oldest of the trailing Count merges them into one step.
+    for (uint32_t I = 1u; I < Count; ++I) UndoCheckpoints.pop_back();
+}
+
 bool WorkspaceLayerRegister::ApplyRedo() noexcept
 {
     if (RedoCheckpoints.empty()) return false;
@@ -419,7 +439,7 @@ WorkspaceLayerToken WorkspaceLayerRegister::ConstructLayer(
     return Storage.Entry.Token;
 }
 
-bool WorkspaceLayerRegister::DeleteLayer(WorkspaceLayerToken Layer, bool DeleteOwnedEntities, bool OverrideLock) noexcept
+bool WorkspaceLayerRegister::DeleteLayer(WorkspaceLayerToken Layer, bool DeleteOwnedInstances, bool OverrideLock) noexcept
 {
     const auto* Entry = FindLayer(Layer);
     if (Entry == nullptr) return false;
@@ -446,7 +466,7 @@ bool WorkspaceLayerRegister::DeleteLayer(WorkspaceLayerToken Layer, bool DeleteO
                 DirectNestedTokens.push_back(LayerSlots[NestedSlot].Entry.Token);
             }
         }
-        if (!DeleteOwnedEntities)
+        if (!DeleteOwnedInstances)
         {
             for (const uint32_t NestedSlot : NestedIt->second)
             {
@@ -462,13 +482,13 @@ bool WorkspaceLayerRegister::DeleteLayer(WorkspaceLayerToken Layer, bool DeleteO
         NestedLayerOrder.erase(NestedIt);
     }
 
-    std::vector<InstanceToken> DirectEntities = LayerInstanceOrder.count(Slot) ? LayerInstanceOrder[Slot] : std::vector<InstanceToken>{};
+    std::vector<InstanceToken> DirectInstances = LayerInstanceOrder.count(Slot) ? LayerInstanceOrder[Slot] : std::vector<InstanceToken>{};
     LayerInstanceOrder.erase(Slot);
-    for (const InstanceToken Instance : DirectEntities)
+    for (const InstanceToken Instance : DirectInstances)
     {
         auto AssignIt = AssignmentBySlot.find(Instance.SlotIndex);
         if (AssignIt == AssignmentBySlot.end()) continue;
-        if (DeleteOwnedEntities)
+        if (DeleteOwnedInstances)
         {
             EraseInstanceFromList(InstanceOrder, Instance);
             AssignmentBySlot.erase(AssignIt);
@@ -480,7 +500,7 @@ bool WorkspaceLayerRegister::DeleteLayer(WorkspaceLayerToken Layer, bool DeleteO
         }
     }
 
-    if (DeleteOwnedEntities)
+    if (DeleteOwnedInstances)
     {
         // Recursively delete nested layers under the removed folder (bottom-up).
         std::vector<WorkspaceLayerToken> RemovedSubtreeTokens {};
@@ -689,7 +709,7 @@ bool WorkspaceLayerRegister::UnregisterInstance(InstanceToken Instance)
     return true;
 }
 
-bool WorkspaceLayerRegister::AssignEntitiesToLayer(
+bool WorkspaceLayerRegister::AssignInstancesToLayer(
     std::span<const InstanceToken> Instances,
     WorkspaceLayerToken            TargetLayer,
     LayerDropPlacement             Placement,
@@ -793,7 +813,7 @@ bool WorkspaceLayerRegister::AssignSurfelGiRequested(std::span<const InstanceTok
 
 bool WorkspaceLayerRegister::AssignSurfelGiForLayer(WorkspaceLayerToken Layer, bool EnableSurfelGi, bool ApplyToNested)
 {
-    const auto Instances = QueryLayerEntities(Layer, ApplyToNested);
+    const auto Instances = QueryLayerInstances(Layer, ApplyToNested);
     return AssignSurfelGiRequested(Instances, EnableSurfelGi);
 }
 
@@ -907,7 +927,7 @@ std::vector<WorkspaceLayerVisibleRow> WorkspaceLayerRegister::BuildVisibleLayerR
     return Rows;
 }
 
-std::vector<InstanceToken> WorkspaceLayerRegister::QueryLayerEntities(WorkspaceLayerToken Layer, bool IncludeNested) const
+std::vector<InstanceToken> WorkspaceLayerRegister::QueryLayerInstances(WorkspaceLayerToken Layer, bool IncludeNested) const
 {
     std::vector<InstanceToken> Out {};
     if (!VerifyLayerToken(Layer)) return Out;
@@ -957,7 +977,7 @@ std::vector<InstanceToken> WorkspaceLayerRegister::QueryLayerEntities(WorkspaceL
     return Out;
 }
 
-std::vector<InstanceToken> WorkspaceLayerRegister::QueryUnassignedEntities() const
+std::vector<InstanceToken> WorkspaceLayerRegister::QueryUnassignedInstances() const
 {
     std::vector<InstanceToken> Out {};
     for (const InstanceToken Instance : InstanceOrder)
@@ -968,7 +988,7 @@ std::vector<InstanceToken> WorkspaceLayerRegister::QueryUnassignedEntities() con
     return Out;
 }
 
-std::vector<InstanceToken> WorkspaceLayerRegister::QueryWorkspaceVisibleEntities(WorkspaceAccessBit Workspace) const
+std::vector<InstanceToken> WorkspaceLayerRegister::QueryWorkspaceVisibleInstances(WorkspaceAccessBit Workspace) const
 {
     if (Workspace == WorkspaceAccessBit::Scene) return InstanceOrder;
 
@@ -978,7 +998,7 @@ std::vector<InstanceToken> WorkspaceLayerRegister::QueryWorkspaceVisibleEntities
     for (const WorkspaceLayerToken Active : Reading.OrderedActiveLayers)
     {
         if (!VerifyLayerToken(Active) || !VerifyLayerEffectivelyVisible(Active)) continue;
-        for (const InstanceToken Instance : QueryLayerEntities(Active, true))
+        for (const InstanceToken Instance : QueryLayerInstances(Active, true))
         {
             if (!VerifyInstanceAccessible(Instance, Workspace)) continue;
             if (Seen.insert(Instance.SlotIndex).second) Out.push_back(Instance);
@@ -987,9 +1007,9 @@ std::vector<InstanceToken> WorkspaceLayerRegister::QueryWorkspaceVisibleEntities
     return Out;
 }
 
-std::vector<InstanceToken> WorkspaceLayerRegister::QueryWorkspaceEditableEntities(WorkspaceAccessBit Workspace) const
+std::vector<InstanceToken> WorkspaceLayerRegister::QueryWorkspaceEditableInstances(WorkspaceAccessBit Workspace) const
 {
-    auto Visible = QueryWorkspaceVisibleEntities(Workspace);
+    auto Visible = QueryWorkspaceVisibleInstances(Workspace);
     std::erase_if(Visible, [&](InstanceToken Instance) { return !VerifyInstanceEditable(Instance, Workspace); });
     return Visible;
 }
@@ -1045,7 +1065,7 @@ bool WorkspaceLayerRegister::VerifyInstanceEditable(InstanceToken Instance, Work
     if (Assignment->PrimaryLayer.QueryValid() && VerifyLayerLocked(Assignment->PrimaryLayer)) return false;
     if (Workspace != WorkspaceAccessBit::Scene)
     {
-        const auto Visible = QueryWorkspaceVisibleEntities(Workspace);
+        const auto Visible = QueryWorkspaceVisibleInstances(Workspace);
         if (std::find(Visible.begin(), Visible.end(), Instance) == Visible.end()) return false;
     }
     return true;
@@ -1138,7 +1158,7 @@ std::string WorkspaceLayerRegister::SerializeToToml() const
                                   static_cast<int64_t>(Instance.CategoryOrdinal) };
             Instances.push_back(std::move(IdParts));
         }
-        Row.insert_or_assign("PrimaryEntities", std::move(Instances));
+        Row.insert_or_assign("PrimaryInstances", std::move(Instances));
         LayerArray.push_back(std::move(Row));
     }
     Root.insert_or_assign("Layers", std::move(LayerArray));
@@ -1220,7 +1240,7 @@ bool WorkspaceLayerRegister::DeserializeFromToml(std::string_view TomlText, std:
         uint64_t Serial          = 0ull;
         uint64_t EnclosingSerial = 0ull;
         WorkspaceLayerFolderEntry Entry {};
-        std::vector<InstanceToken> PrimaryEntities {};
+        std::vector<InstanceToken> PrimaryInstances {};
     };
     std::vector<PendingLayerRow> PendingLayers {};
     if (const toml::array* LayerArr = Parsed["Layers"].as_array())
@@ -1250,13 +1270,13 @@ bool WorkspaceLayerRegister::DeserializeFromToml(std::string_view TomlText, std:
             {
                 for (std::size_t C = 0u; C < 4u; ++C) Pending.Entry.TintRgba[C] = static_cast<uint8_t>((*Tint)[C].value_or<int64_t>(0));
             }
-            if (const toml::array* Ents = (*Row)["PrimaryEntities"].as_array())
+            if (const toml::array* Ents = (*Row)["PrimaryInstances"].as_array())
             {
                 for (const auto& IdNode : *Ents)
                 {
                     InstanceToken Tok {};
-                    if (!ParseInstanceId(IdNode.as_array(), Tok)) { OutDiagnostic = "Invalid PrimaryEntities token"; return false; }
-                    Pending.PrimaryEntities.push_back(Tok);
+                    if (!ParseInstanceId(IdNode.as_array(), Tok)) { OutDiagnostic = "Invalid PrimaryInstances token"; return false; }
+                    Pending.PrimaryInstances.push_back(Tok);
                 }
             }
             PendingLayers.push_back(std::move(Pending));
@@ -1292,9 +1312,9 @@ bool WorkspaceLayerRegister::DeserializeFromToml(std::string_view TomlText, std:
         {
             Fresh.RootLayerOrder.push_back(Slot);
         }
-        if (!PendingLayers[I].PrimaryEntities.empty())
+        if (!PendingLayers[I].PrimaryInstances.empty())
         {
-            Fresh.LayerInstanceOrder[Slot] = std::move(PendingLayers[I].PrimaryEntities);
+            Fresh.LayerInstanceOrder[Slot] = std::move(PendingLayers[I].PrimaryInstances);
         }
     }
     for (const auto& Slot : Fresh.LayerSlots)

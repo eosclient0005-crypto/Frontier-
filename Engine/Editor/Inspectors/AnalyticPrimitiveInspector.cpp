@@ -42,7 +42,8 @@ float AnalyticPrimitiveInspector::Construct(
     PixelSpace& Surface, float LeftX, float TopY, float InnerWidth,
     OutlinerRecordEntry& Entry, AnalyticPrimitiveData& Instance,
     GeometricRaster::WorldSceneSpecification& Scene,
-    const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched)
+    const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched,
+    const OutlinerPanel* Outliner)
 {
     UpdatePrimitiveSurface(Instance);
     static constexpr std::array<const char*, 7u> ShapeNames = {{
@@ -59,6 +60,7 @@ float AnalyticPrimitiveInspector::Construct(
     Desc.LodLevels      = 3u;
     Desc.SurfaceBinding = &Instance.Surface;
     Desc.Scene          = &Scene;
+    Desc.Outliner       = Outliner;
 
     Desc.ConstructCategoryCard = [&](PixelSpace& Srf, float WX, float CY, float WW, uint32_t& DragId, const PaneInputReading& Inp, bool& Mut) -> float
     {

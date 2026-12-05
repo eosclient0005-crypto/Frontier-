@@ -37,7 +37,8 @@ float NativeGeometryInspector::Construct(
     PixelSpace& Surface, float LeftX, float TopY, float InnerWidth,
     OutlinerRecordEntry& Entry, NativeGeometryData& Instance,
     GeometricRaster::WorldSceneSpecification& Scene,
-    const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched)
+    const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched,
+    const OutlinerPanel* Outliner)
 {
     UpdateSpecimenSurface(Instance);
     GeometryUi::GeometrySummaryDesc Desc {};
@@ -48,6 +49,7 @@ float NativeGeometryInspector::Construct(
     Desc.LodLevels      = std::max(1u, Instance.LodTierCount);
     Desc.SurfaceBinding = &Instance.Surface;
     Desc.Scene          = &Scene;
+    Desc.Outliner       = Outliner;
 
     Desc.ConstructCategoryCard = [&](PixelSpace& Srf, float WX, float CY, float WW, uint32_t& DragId, const PaneInputReading& Inp, bool& Mut) -> float
     {

@@ -537,6 +537,7 @@ struct GeometrySurfaceBinding
     float                  Metallic            = 0.10f;                 // [0-1] - Conductor fraction
     float                  SelfGlow            = 0.0f;                  // [x]   - Self-illuminance gain
     uint16_t               MaterialSlotOrdinal = 0u;                    // [idx] - Bound CompactMaterialRegister slot
+    bool                   SurfelGiRequested   = true;                  // [-]   - Enable Surfel GI request (forced off on glass)
 };
 
 // Shared Position / Rotation / Scale sections (used by all 4 geometry categories)

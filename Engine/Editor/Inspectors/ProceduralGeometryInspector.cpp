@@ -42,7 +42,8 @@ float ProceduralGeometryInspector::Construct(
     PixelSpace& Surface, float LeftX, float TopY, float InnerWidth,
     OutlinerRecordEntry& Entry, ProceduralGeometryData& Instance,
     GeometricRaster::WorldSceneSpecification& Scene,
-    const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched)
+    const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched,
+    const OutlinerPanel* Outliner)
 {
     UpdateProceduralSurface(Instance);
 
@@ -81,6 +82,7 @@ float ProceduralGeometryInspector::Construct(
     Desc.SubPartCount   = LiveAsset.IsValid() ? static_cast<uint32_t>(std::max<std::size_t>(1u, LiveAsset.QueryOutput().SubParts.size())) : 1u;
     Desc.SurfaceBinding = &Instance.Surface;
     Desc.Scene          = &Scene;
+    Desc.Outliner       = Outliner;
 
     Desc.ConstructCategoryCard = [&](PixelSpace& Srf, float WX, float CY, float WW, uint32_t& DragId, const PaneInputReading& Inp, bool& Mut) -> float
     {

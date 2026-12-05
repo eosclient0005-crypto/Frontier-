@@ -13,6 +13,7 @@
 #include "Engine/Components/Controls/TextInputField.h"
 #include "Engine/Components/Panes/WorkspaceAppearance.h"
 #include "Engine/Components/RetainedCanvasCache.h"
+#include "Engine/World/WorkspaceLayerRegister.h"
 
 #include <cstdint>
 #include <functional>
@@ -160,6 +161,34 @@ struct OutlinerRowHitBounds
     Rectangle2D       PhysicalBounds {}; // [px] - Physical host coordinates of row
 };
 
+struct OutlinerNamedHitZone
+{
+    std::string Name           {}; // [-]   - Stable hit-zone key ("hdr:+Layer", "ws:bit:2", "dir:<Label>")
+    Rectangle2D PhysicalBounds {}; // [px]  - Physical host coordinates of zone
+};
+
+enum class OutlinerLayerActiveMark : uint8_t
+{
+    Inactive        = 0, // [-] - Layer not active in current workspace
+    PrimaryActive   = 1, // [-] - OrderedActiveLayers[0] (sole/primary authoring target)
+    SecondaryActive = 2, // [-] - Ctrl-added secondary active layer
+};
+
+enum class OutlinerTriState : uint8_t
+{
+    Unchecked = 0,
+    Mixed     = 1,
+    Checked   = 2,
+};
+
+struct OutlinerEnclosureEditDirective
+{
+    std::vector<OutlinerSlotToken> MovingTokens      {};                               // [ids] - Ancestor-pruned drag set in display order
+    OutlinerSlotToken              TargetToken       {};                               // [id]  - Hovered drop target (invalid = root/unassigned)
+    DropRelativePlacement          Placement         = DropRelativePlacement::InsideTarget; // [-] - Before / Inside / After
+    bool                           AddSecondaryLink  = false;                          // [-]   - Alt held: add secondary layer link without moving primary
+};
+
 //------------------------------------------------------------------------------------------------------------------------
 //                                                  FUNCTION PROTOTYPES
 //------------------------------------------------------------------------------------------------------------------------
@@ -197,6 +226,48 @@ public:
     void ConfigureQueryUndoAvailableCallback(std::function<bool()> Callback) noexcept;
     void ConfigureClipboardCopyCallback(std::function<void(std::string_view)> Callback) noexcept;
     void ConfigureDirectConstructCallback(std::function<void(std::string_view)> Callback) noexcept;
+
+    // ---- Phase 0 U2: Workspace Layer folders, active-layer radio, tri-state access sheet & multi-drag sink ----
+    void AttachWorkspaceLayerRegister(World::WorkspaceLayerRegister* Register) noexcept;
+    void ConfigureLayerWorkspace(World::WorkspaceAccessBit Workspace) noexcept;
+    void ConfigureLayerTokenResolver(std::function<World::WorkspaceLayerToken(OutlinerSlotToken)> Resolver);
+    void ConfigureLayerSlotResolver(std::function<OutlinerSlotToken(World::WorkspaceLayerToken)> Resolver);
+    void ConfigureInstanceTokenResolver(std::function<World::InstanceToken(OutlinerSlotToken)> Resolver);
+    void ConfigureConstructLayerCallback(std::function<void()> Callback) noexcept;
+    void ConfigureLayerMutationCallback(std::function<void()> Callback) noexcept;
+    void ConfigureEnclosureEditSink(std::function<bool(const OutlinerEnclosureEditDirective&)> Sink);
+
+    [[nodiscard]] World::WorkspaceLayerToken ResolveLayerToken(OutlinerSlotToken Token) const noexcept;
+    [[nodiscard]] OutlinerSlotToken          ResolveLayerSlot(World::WorkspaceLayerToken Layer) const noexcept;
+    [[nodiscard]] World::InstanceToken       ResolveInstanceToken(OutlinerSlotToken Token) const noexcept;
+    [[nodiscard]] bool                       QueryUnassignedGroupSlot(OutlinerSlotToken Token) const noexcept;
+    [[nodiscard]] OutlinerLayerActiveMark    QueryLayerActiveMark(World::WorkspaceLayerToken Layer) const noexcept;
+    [[nodiscard]] OutlinerTriState           QueryLayerWorkspaceTriState(World::WorkspaceLayerToken Layer, World::WorkspaceAccessBit Bit) const;
+    [[nodiscard]] std::vector<OutlinerSlotToken> CollectEffectiveDragTokens(OutlinerSlotToken PressedToken) const;
+
+    OutlinerSlotToken ConstructLayerFromSelection(std::string_view Title = "Layer");
+    void              BeginInlineRename(OutlinerSlotToken Slot);
+    [[nodiscard]] bool QueryInlineRenameActive() const noexcept { return RenameEditor.Active; }
+    bool ExecuteLayerRadioClick(World::WorkspaceLayerToken Layer, bool ControlHeld);
+    bool ToggleLayerWorkspaceBit(World::WorkspaceLayerToken Layer, World::WorkspaceAccessBit Bit, bool ApplyToNested);
+    bool RepositionSelectionRelativeToTarget(
+        OutlinerSlotToken     PressedToken,
+        OutlinerSlotToken     TargetToken,
+        DropRelativePlacement Placement,
+        bool                  AddSecondaryLink = false);
+    bool ApplyLocalEnclosureEdit(
+        std::span<const OutlinerSlotToken> MovingTokens,
+        OutlinerSlotToken                  TargetToken,
+        DropRelativePlacement              Placement) noexcept;
+    void OpenLayerAccessSheet(OutlinerSlotToken LayerSlot, Point2D AnchorPosition) noexcept;
+    void RestoreEntryLedger(
+        std::vector<OutlinerRecordEntry> RestoredEntries,
+        std::vector<OutlinerSlotToken>   RestoredSelection,
+        OutlinerSlotToken                RestoredAnchor = {});
+    [[nodiscard]] World::WorkspaceAccessBit QueryLayerWorkspace() const noexcept { return LayerWorkspace; }
+    [[nodiscard]] World::WorkspaceLayerRegister* QueryLayerRegister() const noexcept { return LayerRegister; }
+    [[nodiscard]] bool     QueryLayerAccessSheetOpen() const noexcept { return LayerAccessSheetOpen; }
+    [[nodiscard]] uint64_t QueryLayerUiSignature() const noexcept;
 
     bool AttachToEnclosure(OutlinerSlotToken Token, OutlinerSlotToken NewEnclosure) noexcept;
     bool RepositionRelativeToTarget(
@@ -254,6 +325,9 @@ public:
     [[nodiscard]] bool                                     QuerySettingsDropdownOpen() const noexcept;
     [[nodiscard]] bool                                     QueryDirectiveSheetOpen() const noexcept;
     [[nodiscard]] Rectangle2D                              QueryLastPhysicalBounds() const noexcept;
+    [[nodiscard]] std::span<const OutlinerRowHitBounds>    QueryLastRenderedRowBounds() const noexcept { return LastRenderedRowBounds; }
+    [[nodiscard]] std::span<const OutlinerNamedHitZone>    QueryLastNamedHitZones() const noexcept { return LastNamedHitZones; }
+    [[nodiscard]] Rectangle2D QueryNamedHitZone(std::string_view Name) const noexcept;
     [[nodiscard]] OutlinerSlotToken                        QuerySlotAtPhysicalPoint(Point2D PhysicalPoint) const noexcept;
     [[nodiscard]] const OutlinerFooterReadings&            QueryFooterReadings() const noexcept { return FooterReadings; }
 
@@ -279,6 +353,8 @@ private:
     uint32_t                               NextTokenCounter        = 1u;                                  // [id]  - Monotonic token generator
 
     TextEditBuffer                         SearchEditor            {};                                    // [-]   - Live search text buffer
+    TextEditBuffer                         RenameEditor            {};                                    // [-]   - Inline row/layer title editor
+    OutlinerSlotToken                      RenameSlot              {};                                    // [id]  - Row currently being renamed
     OutlinerVisibilityFilter               VisibilityFilter        = OutlinerVisibilityFilter::All;       // [-]   - Active Visible/Hidden filter
     OutlinerCategoryFilter                 CategoryFilter          = OutlinerCategoryFilter::All;         // [-]   - Active category chip filter
     bool                                   FilterStripOpen         = false;                               // [-]   - Filter chip strip visibility
@@ -294,14 +370,34 @@ private:
 
     OutlinerSlotToken                      PressedRowToken         {};                                    // [id]  - Row pressed on pointer down
     Point2D                                PressOrigin             {};                                    // [px]  - Pointer press coordinate
+    bool                                   CollapseSelectionOnRelease = false;                            // [-]   - Pressed inside existing multi-selection without modifiers
     bool                                   DragActive              = false;                               // [-]   - Tree drag-reposition active
     OutlinerSlotToken                      HoverDropTarget         {};                                    // [id]  - Hovered drop destination slot
     DropRelativePlacement                  HoverDropPlacement      = DropRelativePlacement::InsideTarget; // [-]   - Hovered drop placement zone
+    bool                                   HoverDropWorkspaceChip  = false;                               // [-]   - Drag hovering a layer workspace chip trigger
+
+    World::WorkspaceLayerRegister*         LayerRegister           = nullptr;                             // [-]   - Optional non-owning workspace layer register
+    World::WorkspaceAccessBit              LayerWorkspace          = World::WorkspaceAccessBit::Scene;    // [-]   - Active ToolDeck workspace for radio & filters
+    int32_t                                WorkspaceChipFilter     = -1;                                  // [-]   - -1=none, 0=ActiveLayer, 1=LayersOnly, 2..9=workspace bit
+    bool                                   LayerAccessSheetOpen    = false;                               // [-]   - Tri-state Assign Workspaces sheet open
+    OutlinerSlotToken                      LayerAccessSheetSlot    {};                                    // [id]  - Layer row owning the access sheet
+    Point2D                                LayerAccessSheetAnchor  {};                                    // [px]  - Access sheet top-left anchor
+    bool                                   LayerAccessApplyNested  = true;                                // [-]   - Apply workspace bit changes to nested layers
+    World::WorkspaceLayerToken             PendingLayerDeleteConfirm {};                                  // [id]  - Armed destructive layer+instances delete token
+
+    std::function<World::WorkspaceLayerToken(OutlinerSlotToken)>     LayerTokenResolver    {};
+    std::function<OutlinerSlotToken(World::WorkspaceLayerToken)>     LayerSlotResolver     {};
+    std::function<World::InstanceToken(OutlinerSlotToken)>           InstanceTokenResolver {};
+    std::function<void()>                                            ConstructLayerCallback {};
+    std::function<void()>                                            LayerMutationCallback  {};
+    std::function<bool(const OutlinerEnclosureEditDirective&)>       EnclosureEditSink      {};
+    bool                                   ApplyingEnclosureSink   = false;                               // [-]   - Re-entrancy guard while sink applies local order
 
     OutlinerFooterReadings                 FooterReadings          {};                                    // [-]   - Bottom 5-slot telemetry strings
     OutlinerSettingsDirective              LastSettingsDirective   = OutlinerSettingsDirective::None;     // [-]   - Most recent settings selection
     Rectangle2D                            LastPhysicalBounds      {};                                    // [px]  - Last rendered Outliner physical bounds
     std::vector<OutlinerRowHitBounds>      LastRenderedRowBounds   {};                                    // [px]  - Last rendered row physical rects
+    std::vector<OutlinerNamedHitZone>      LastNamedHitZones       {};                                    // [px]  - Last rendered named overlay/header zones
     RetainedCanvasCache                    RetainedCanvas          {};                                    // [-]   - Cached ImDrawList snapshot for unchanged ticks
 
     std::function<void(OutlinerSlotToken)>                     FocusViewportCallback      {};             // [-]   - Optional viewport focus handler

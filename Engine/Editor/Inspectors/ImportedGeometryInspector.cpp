@@ -39,7 +39,8 @@ float ImportedGeometryInspector::Construct(
     PixelSpace& Surface, float LeftX, float TopY, float InnerWidth,
     OutlinerRecordEntry& Entry, ImportedGeometryData& Instance,
     GeometricRaster::WorldSceneSpecification& Scene,
-    const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched)
+    const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched,
+    const OutlinerPanel* Outliner)
 {
     UpdateExchangeSurface(Instance);
     static constexpr std::array<const char*, 6u> FormatNames = {{ "glTF", "FBX", "OBJ", "USD", "STEP", "STL" }};
@@ -51,6 +52,7 @@ float ImportedGeometryInspector::Construct(
     Desc.LodLevels      = Instance.BuildClusterPyramid ? 3u : 1u;
     Desc.SurfaceBinding = &Instance.Surface;
     Desc.Scene          = &Scene;
+    Desc.Outliner       = Outliner;
 
     Desc.ConstructCategoryCard = [&](PixelSpace& Srf, float WX, float CY, float WW, uint32_t& DragId, const PaneInputReading& Inp, bool& Mut) -> float
     {

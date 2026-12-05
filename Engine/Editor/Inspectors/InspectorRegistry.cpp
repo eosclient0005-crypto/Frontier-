@@ -304,6 +304,21 @@ bool InspectorRegistry::ConstructActiveInspector(
         return false;
     }
 
+    if (Outliner.QuerySelectedTokens().size() > 1u)
+    {
+        // Multi-selection: route only homogeneous geometry selections on the Geometry page (page 2, Surfel GI & surface policy).
+        // All other multi-selections return false so InspectorPanel keeps its generic multi-transform editor.
+        for (const OutlinerSlotToken Tok : Outliner.QuerySelectedTokens())
+        {
+            const OutlinerRecordEntry* Sel = Outliner.FindEntry(Tok);
+            if (Sel == nullptr || Sel->Category != ConstructSlotCategory::GeometryVolume) return false;
+        }
+        const bool AnyGeometryPage2 =
+            (AnalyticPrimitive.QueryActivePage()  == 2u) || (NativeGeometry.QueryActivePage()  == 2u) ||
+            (ImportedGeometry.QueryActivePage()   == 2u) || (ProceduralGeometry.QueryActivePage() == 2u);
+        if (!AnyGeometryPage2) return false;
+    }
+
     if (Entry->Token.Identifier != LastEntryId)
     {
         LastEntryId = Entry->Token.Identifier;
@@ -508,16 +523,16 @@ bool InspectorRegistry::ConstructActiveInspector(
             CursorY = Sharpen.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessSharpen(Entry->Token), Input, LocalMutated, PageSwitched);
             break;
         case ResolvedInspectorTarget::AnalyticPrimitive:
-            CursorY = AnalyticPrimitive.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessAnalyticPrimitive(Entry->Token, *Entry, Scene), Scene, Input, LocalMutated, PageSwitched);
+            CursorY = AnalyticPrimitive.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessAnalyticPrimitive(Entry->Token, *Entry, Scene), Scene, Input, LocalMutated, PageSwitched, &Outliner);
             break;
         case ResolvedInspectorTarget::NativeGeometry:
-            CursorY = NativeGeometry.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessNativeGeometry(Entry->Token, *Entry, Scene), Scene, Input, LocalMutated, PageSwitched);
+            CursorY = NativeGeometry.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessNativeGeometry(Entry->Token, *Entry, Scene), Scene, Input, LocalMutated, PageSwitched, &Outliner);
             break;
         case ResolvedInspectorTarget::ImportedGeometry:
-            CursorY = ImportedGeometry.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessImportedGeometry(Entry->Token, *Entry, Scene), Scene, Input, LocalMutated, PageSwitched);
+            CursorY = ImportedGeometry.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessImportedGeometry(Entry->Token, *Entry, Scene), Scene, Input, LocalMutated, PageSwitched, &Outliner);
             break;
         case ResolvedInspectorTarget::ProceduralGeometry:
-            CursorY = ProceduralGeometry.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessProceduralGeometry(Entry->Token, *Entry, Scene), Scene, Input, LocalMutated, PageSwitched);
+            CursorY = ProceduralGeometry.Construct(Surface, InnerLeft, CursorY, InnerWidth, *Entry, Instances.AccessProceduralGeometry(Entry->Token, *Entry, Scene), Scene, Input, LocalMutated, PageSwitched, &Outliner);
             break;
     }
 

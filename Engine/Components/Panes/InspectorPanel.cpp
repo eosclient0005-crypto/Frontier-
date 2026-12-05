@@ -1615,12 +1615,15 @@ void InspectorPanel::Render(
     const std::span<const OutlinerSlotToken> Selected =
         (AttachedOutliner != nullptr) ? AttachedOutliner->QuerySelectedTokens() : std::span<const OutlinerSlotToken>{};
 
-    const OutlinerSlotToken PrimaryToken = (Selected.size() == 1u) ? Selected.front() : OutlinerSlotToken{};
+    const OutlinerSlotToken PrimaryToken = (AttachedOutliner != nullptr && !Selected.empty())
+        ? AttachedOutliner->QueryPrimarySelection()
+        : OutlinerSlotToken{};
     OutlinerRecordEntry*    PrimaryEntry = (AttachedOutliner != nullptr) ? AttachedOutliner->AccessEntry(PrimaryToken) : nullptr;
     SyncNotesBufferWithSelection(PrimaryToken, PrimaryEntry);
 
-    if (FullOverrideCallback && Selected.size() <= 1u)
+    if (FullOverrideCallback && !Selected.empty())
     {
+        // Registry may route all-geometry multi-selections (e.g. Surfel GI policy card); false falls back to generic multi-transform.
         if (FullOverrideCallback(Surface, Bounds, AttachedOutliner, PrimaryEntry, Input, Δt))
         {
             Surface.PopClip();

@@ -29,6 +29,7 @@
 #include "Engine/Components/Overlays/ToolCluster.h"
 #include "Engine/Editor/Explorer/ContentBrowser.h"
 #include "Engine/Editor/Inspectors/InspectorRegistry.h"
+#include "Engine/Editor/OutlinerLayerAdapter.h"
 #include "Engine/Editor/WorldEnvironmentRegistry.h"
 #include "Engine/Editor/WorldInstanceEditorBridge.h"
 #include "Engine/GeometricRaster/Gizmo/TransformGizmo.h"
@@ -208,6 +209,9 @@ public:
     [[nodiscard]] const World::WorldInstanceRegister&                    InspectWorldRegister() const noexcept { return WorldRegister; }
     [[nodiscard]] Editor::WorldInstanceEditorBridge&                     AccessInstanceEditorBridge() noexcept { return InstanceEditorBridge; }
     [[nodiscard]] World::WorldSceneSyncBridge&                           AccessSceneSyncBridge() noexcept { return SceneSyncBridge; }
+    [[nodiscard]] World::WorkspaceLayerRegister&                         AccessLayerRegister() noexcept { return LayerRegister; }
+    [[nodiscard]] const World::WorkspaceLayerRegister&                   InspectLayerRegister() const noexcept { return LayerRegister; }
+    [[nodiscard]] OutlinerLayerAdapter&                                  AccessLayerAdapter() noexcept { return LayerAdapter; }
     [[nodiscard]] const std::vector<ComponentClass::ComponentClassDefinition>& QueryComponentDefinitions() const noexcept { return ComponentDefinitions; }
     [[nodiscard]] bool BeginWorldSimulationPlay(std::string* OutError = nullptr);
     [[nodiscard]] bool BeginWorldSimulationFromSceneFile(const std::filesystem::path& ScenePath, std::string* OutError = nullptr);
@@ -349,6 +353,8 @@ private:
     World::WorldInstanceRegister                                     WorldRegister        {}; // [-] - Contiguous SoA world instance register
     World::WorldSceneSyncBridge                                      SceneSyncBridge      {}; // [-] - O(rebuilt) transform & atmosphere sync bridge
     Editor::WorldInstanceEditorBridge                                InstanceEditorBridge {}; // [-] - Outliner/WorldScene dual-profile bridge
+    World::WorkspaceLayerRegister                                    LayerRegister        {}; // [-] - Shared workspace layer folders & active-layer readings
+    OutlinerLayerAdapter                                             LayerAdapter         {}; // [-] - Outliner <-> LayerRegister <-> world pose enclosure sink & undo
     InspectorRegistry                                                Inspectors           {}; // [-] - Modular per-type Inspector registry & multi-instance register
     std::unique_ptr<GeometricRaster::TieredWorldRenderSequence>      ShowcaseRenderer     {}; // [-] - Calibrated MatCap / OpenPBR Direct world renderer
     std::unique_ptr<GeometricRaster::VulkanWorldRenderSequence>      GpuWorldRenderer     {}; // [-] - Hardware Vulkan .slang compute world render sequence

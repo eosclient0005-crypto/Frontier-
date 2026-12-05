@@ -25,9 +25,11 @@ public:
         PixelSpace& Surface, float LeftX, float TopY, float InnerWidth,
         OutlinerRecordEntry& Entry, NativeGeometryData& Instance,
         GeometricRaster::WorldSceneSpecification& Scene,
-        const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched);
+        const PaneInputReading& Input, bool& OutMutated, bool& OutPageSwitched,
+        const OutlinerPanel* Outliner = nullptr);
 
     void SetActivePage(uint32_t PageIndex) noexcept { ActivePage = PageIndex; }
+    [[nodiscard]] uint32_t QueryActivePage() const noexcept { return ActivePage; }
     [[nodiscard]] uint32_t QueryPreviewUploads() const noexcept { return SpecimenPreview.QueryUploadCount(); }
 
 private:

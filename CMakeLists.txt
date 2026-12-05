@@ -1566,6 +1566,7 @@ if(FRONTIER_PROFILE STREQUAL "Editor")
         Engine/Editor/Explorer/ContentBrowser.cpp
         Engine/Editor/Explorer/ProjectBrowser.cpp
         Engine/Editor/WorldEnvironmentRegistry.cpp
+        Engine/Editor/OutlinerLayerAdapter.cpp
         Engine/Editor/WorldInstanceEditorBridge.cpp
         Engine/Editor/Inspectors/InspectorInstanceRegister.cpp
         Engine/Editor/Inspectors/AtmosphereInspector.cpp
@@ -1849,6 +1850,7 @@ if(BUILD_TESTING)
         frontier_register_exhibit(ComponentEditorUIValidation             Exhibits/ComponentEditorUIValidation.cpp)
         frontier_register_exhibit(ToolDeckDirectiveValidation             Exhibits/ToolDeckDirectiveValidation.cpp)
         frontier_register_exhibit(WorkspaceLayerValidation                Exhibits/WorkspaceLayerValidation.cpp)
+        frontier_register_exhibit(OutlinerWorkspaceLayerValidation        Exhibits/OutlinerWorkspaceLayerValidation.cpp)
     endif()
     frontier_register_exhibit(WorkspaceRevisionValidation               Exhibits/WorkspaceRevisionValidation.cpp)
     if(FRONTIER_PROFILE STREQUAL "Editor")
