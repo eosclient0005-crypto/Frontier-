@@ -1058,6 +1058,60 @@ bool WorkspaceLayerRegister::VerifyInstanceAccessible(InstanceToken Instance, Wo
     return (QueryEffectiveWorkspaceMask(Instance) & ToWorkspaceMask(Workspace)) != 0u;
 }
 
+bool WorkspaceLayerRegister::VerifyInstanceInActiveReading(InstanceToken Instance, WorkspaceAccessBit Workspace) const noexcept
+{
+    if (Workspace == WorkspaceAccessBit::Scene) return FindAssignment(Instance) != nullptr;
+    const auto& Reading = Readings[WorkspaceOrdinal(Workspace)];
+    if (Reading.OrderedActiveLayers.empty()) return false;
+    if (!VerifyInstanceAccessible(Instance, Workspace)) return false;
+    const auto* Assignment = FindAssignment(Instance);
+    if (Assignment == nullptr) return false;
+
+    auto LayerVisibleFromActive = [&](WorkspaceLayerToken Candidate) noexcept -> bool
+    {
+        if (!Candidate.QueryValid()) return false;
+        for (const WorkspaceLayerToken Active : Reading.OrderedActiveLayers)
+        {
+            if (!VerifyLayerToken(Active) || !VerifyLayerEffectivelyVisible(Active)) continue;
+            if (Candidate == Active) return true;
+            if (ContainsNestedLayer(Active, Candidate)) return true;
+        }
+        return false;
+    };
+    if (LayerVisibleFromActive(Assignment->PrimaryLayer)) return true;
+    for (const WorkspaceLayerToken Extra : Assignment->AdditionalLayers)
+    {
+        if (LayerVisibleFromActive(Extra)) return true;
+    }
+    return false;
+}
+
+WorkspaceLayerToken WorkspaceLayerRegister::QueryPrimaryActiveLayer(WorkspaceAccessBit Workspace) const noexcept
+{
+    const auto& Reading = Readings[WorkspaceOrdinal(Workspace)];
+    for (const WorkspaceLayerToken Active : Reading.OrderedActiveLayers)
+    {
+        if (VerifyLayerToken(Active)) return Active;
+    }
+    return {};
+}
+
+bool WorkspaceLayerRegister::AutoActivateFirstCompatibleLayer(WorkspaceAccessBit Workspace) noexcept
+{
+    if (Workspace == WorkspaceAccessBit::Scene) return false;
+    const uint32_t Mask = ToWorkspaceMask(Workspace);
+    for (const WorkspaceLayerVisibleRow& Row : BuildVisibleLayerRows())
+    {
+        const WorkspaceLayerFolderEntry* Layer = FindLayer(Row.Token);
+        if (Layer != nullptr && (Layer->AccessMask & Mask) != 0u &&
+            !QueryLayerInstances(Row.Token, true).empty())
+        {
+            return AssignSoleActiveLayer(Workspace, Row.Token);
+        }
+    }
+    return false;
+}
+
 bool WorkspaceLayerRegister::VerifyInstanceEditable(InstanceToken Instance, WorkspaceAccessBit Workspace) const noexcept
 {
     const auto* Assignment = FindAssignment(Instance);

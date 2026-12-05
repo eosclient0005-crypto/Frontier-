@@ -2175,7 +2175,7 @@ bool SynchronizeShowcaseGalleryFromOutliner(
         auto&                      Inst  = InOutBundle.Scene.ClusterInstances[Obj.ClusterInstanceIndex];
 
         const bool EffectiveVis = (Entry != nullptr) &&
-                                  SourceOutliner.QueryEffectiveVisibility(Obj.SlotToken) &&
+                                  SourceOutliner.QueryWorkspaceRenderVisibility(Obj.SlotToken) &&
                                   !QueryEntrySuppressedByHiddenLight(SourceOutliner, InOutBundle, ObjIdx);
         Mathematics::Axis3D TargetNonUniform { 1.0f, 1.0f, 1.0f };
         if (Entry != nullptr && Obj.AuthoredDimensions.X > 1.0e-4f)
@@ -3611,7 +3611,7 @@ OutlinerSlotToken PickShowcaseGalleryEntryAtUv(
 
     for (const ShowcaseWorldAssetEntry& Obj : Bundle.Objects)
     {
-        if (!Obj.SlotToken.Valid() || !SourceOutliner.QueryEffectiveVisibility(Obj.SlotToken))
+        if (!Obj.SlotToken.Valid() || !SourceOutliner.QueryWorkspaceRenderVisibility(Obj.SlotToken))
         {
             continue;
         }
@@ -4231,6 +4231,256 @@ bool BakeSingleShowcaseOutlinerIcon(
 
     Entry->IconTileIndex = InOutRepository.BakeAndRegisterMeshSnapshotTile(Entry->Title, Payload.Desc);
     return Entry->IconTileIndex != OutlinerNoIconTile;
+}
+
+ShowcaseGeometryAsset* ResolveShowcaseGeometryAsset(
+    ShowcaseWorldSceneBundle& Bundle,
+    const RigidClusterInstance& Instance) noexcept
+{
+    if (Instance.PyramidAsset == nullptr)
+    {
+        return nullptr;
+    }
+    for (ShowcaseGeometryAsset& Entry : Bundle.GeometryAssets)
+    {
+        if (&Entry.Pyramid == Instance.PyramidAsset)
+        {
+            return &Entry;
+        }
+    }
+    for (const std::unique_ptr<ShowcaseGeometryAsset>& Dyn : Bundle.DynamicGeometryAssets)
+    {
+        if (Dyn != nullptr && &Dyn->Pyramid == Instance.PyramidAsset)
+        {
+            return Dyn.get();
+        }
+    }
+    return nullptr;
+}
+
+const ShowcaseGeometryAsset* ResolveShowcaseGeometryAsset(
+    const ShowcaseWorldSceneBundle& Bundle,
+    const RigidClusterInstance& Instance) noexcept
+{
+    return ResolveShowcaseGeometryAsset(const_cast<ShowcaseWorldSceneBundle&>(Bundle), Instance);
+}
+
+std::size_t ResolveShowcaseObjectIndexBySlot(
+    const ShowcaseWorldSceneBundle& Bundle,
+    OutlinerSlotToken Slot) noexcept
+{
+    if (!Slot.Valid())
+    {
+        return static_cast<std::size_t>(-1);
+    }
+    for (std::size_t Idx = 0u; Idx < Bundle.Objects.size(); ++Idx)
+    {
+        if (Bundle.Objects[Idx].SlotToken == Slot)
+        {
+            return Idx;
+        }
+    }
+    return static_cast<std::size_t>(-1);
+}
+
+void BuildShowcaseCameraRay(
+    const PerspectiveCameraBasis& Camera,
+    float                         NormalizedU,
+    float                         NormalizedV,
+    Mathematics::Axis3D&          OutOrigin,
+    Mathematics::Axis3D&          OutDirection) noexcept
+{
+    BuildCameraRay(Camera, NormalizedU, NormalizedV, OutOrigin, OutDirection);
+}
+
+bool ProjectShowcaseWorldPoint(
+    const PerspectiveCameraBasis& Camera,
+    Mathematics::Axis3D           WorldPoint,
+    float&                        OutNormalizedU,
+    float&                        OutNormalizedV,
+    float&                        OutViewDepthMeters) noexcept
+{
+    const Mathematics::Axis3D Fwd   = Mathematics::NormalizeAxis(Camera.TargetPoint - Camera.CameraOrigin, { 0.0f, 1.0f, 0.0f });
+    const Mathematics::Axis3D Right = Mathematics::NormalizeAxis(Mathematics::EvaluateCross(Fwd, Camera.WorldUpAxis), { 1.0f, 0.0f, 0.0f });
+    const Mathematics::Axis3D Up    = Mathematics::NormalizeAxis(Mathematics::EvaluateCross(Right, Fwd), { 0.0f, 0.0f, 1.0f });
+    const Mathematics::Axis3D Delta = WorldPoint - Camera.CameraOrigin;
+    const float Depth = Mathematics::EvaluateDot(Delta, Fwd);
+    OutViewDepthMeters = Depth;
+    if (Depth <= std::max(1.0e-4f, Camera.NearClipMeters))
+    {
+        return false;
+    }
+    const float Aspect  = static_cast<float>(std::max(1u, Camera.ViewportWidthPx)) / static_cast<float>(std::max(1u, Camera.ViewportHeightPx));
+    const float TanHalf = std::tan(std::clamp(Camera.VerticalFovRadians, 0.10f, 2.60f) * 0.5f);
+    const float NdcX    = Mathematics::EvaluateDot(Delta, Right) / (Depth * Aspect * TanHalf);
+    const float NdcY    = Mathematics::EvaluateDot(Delta, Up) / (Depth * TanHalf);
+    OutNormalizedU      = 0.5f * (NdcX + 1.0f);
+    OutNormalizedV      = 0.5f * (1.0f - NdcY);
+    return true;
+}
+
+namespace
+{
+void RebuildCachedTrianglesFromNetwork(
+    ShowcaseWorldAssetEntry&              InOutObj,
+    const GeometrySpace::PolygonNetwork&  Net,
+    uint16_t                              DefaultMaterialSlot)
+{
+    InOutObj.LocalSmoothTriangles.clear();
+    for (const GeometrySpace::Face& Poly : Net.Faces)
+    {
+        if (Poly.CornerCount < 3u || Poly.BoundaryLoopEdgeIndex >= Net.Edges.size())
+        {
+            continue;
+        }
+        std::vector<uint32_t> LoopVerts {};
+        LoopVerts.reserve(Poly.CornerCount);
+        uint32_t CurEdge = Poly.BoundaryLoopEdgeIndex;
+        for (uint16_t Step = 0u; Step < Poly.CornerCount && CurEdge < Net.Edges.size(); ++Step)
+        {
+            LoopVerts.push_back(Net.Edges[CurEdge].OriginVertexIndex);
+            CurEdge = Net.Edges[CurEdge].NextEdgeIndex;
+        }
+        if (LoopVerts.size() < 3u)
+        {
+            continue;
+        }
+        const uint16_t ResolvedSlot = (Poly.PartGroupOrdinal != 0u) ? Poly.PartGroupOrdinal : DefaultMaterialSlot;
+        for (std::size_t K = 1u; K + 1u < LoopVerts.size(); ++K)
+        {
+            const uint32_t I0 = LoopVerts[0u];
+            const uint32_t I1 = LoopVerts[K];
+            const uint32_t I2 = LoopVerts[K + 1u];
+            if (I0 >= Net.Vertices.size() || I1 >= Net.Vertices.size() || I2 >= Net.Vertices.size())
+            {
+                continue;
+            }
+            CachedLocalSmoothTriangle Tri {};
+            Tri.Corner0              = Net.Vertices[I0].Axes;
+            Tri.Corner1              = Net.Vertices[I1].Axes;
+            Tri.Corner2              = Net.Vertices[I2].Axes;
+            Tri.Normal0              = Net.Vertices[I0].Normal;
+            Tri.Normal1              = Net.Vertices[I1].Normal;
+            Tri.Normal2              = Net.Vertices[I2].Normal;
+            Tri.MaterialSlotOverride = ResolvedSlot;
+            InOutObj.LocalSmoothTriangles.push_back(Tri);
+        }
+    }
+}
+} // namespace
+
+bool PublishShowcaseObjectGeometry(
+    ShowcaseWorldSceneBundle&     InOutBundle,
+    OutlinerPanel*                OptionalOutliner,
+    std::size_t                   ObjectIndex,
+    GeometrySpace::PolygonNetwork NextNetwork,
+    uint16_t                      MaterialSlot)
+{
+    if (ObjectIndex >= InOutBundle.Objects.size() || NextNetwork.Faces.empty())
+    {
+        return false;
+    }
+    ShowcaseWorldAssetEntry& Obj = InOutBundle.Objects[ObjectIndex];
+    if (Obj.ClusterInstanceIndex >= InOutBundle.Scene.ClusterInstances.size())
+    {
+        return false;
+    }
+    RigidClusterInstance& Inst = InOutBundle.Scene.ClusterInstances[Obj.ClusterInstanceIndex];
+    ShowcaseGeometryAsset* Geom = ResolveShowcaseGeometryAsset(InOutBundle, Inst);
+    if (Geom == nullptr)
+    {
+        return false;
+    }
+
+    for (GeometrySpace::Face& Poly : NextNetwork.Faces)
+    {
+        Poly.PartGroupOrdinal = MaterialSlot;
+    }
+    NextNetwork.LinkOppositeEdges(false);
+    NextNetwork.RecomputeNormals();
+    NextNetwork.MarkDihedralSharpSeams(35.0f, true);
+
+    Mathematics::Axis3D MinP {  1.0e30f,  1.0e30f,  1.0e30f };
+    Mathematics::Axis3D MaxP { -1.0e30f, -1.0e30f, -1.0e30f };
+    for (const GeometrySpace::Vertex& V : NextNetwork.Vertices)
+    {
+        MinP.X = std::min(MinP.X, V.Axes.X); MinP.Y = std::min(MinP.Y, V.Axes.Y); MinP.Z = std::min(MinP.Z, V.Axes.Z);
+        MaxP.X = std::max(MaxP.X, V.Axes.X); MaxP.Y = std::max(MaxP.Y, V.Axes.Y); MaxP.Z = std::max(MaxP.Z, V.Axes.Z);
+    }
+
+    Geom->Network = std::move(NextNetwork);
+    SpatialAcceleration::ClusterLodBakeConfiguration LodBake {};
+    LodBake.MaximumLevels          = 4u;
+    LodBake.CoarsestAllowedLevel   = Obj.GlassShell ? 1u : 0xFFFFFFFFu;
+    LodBake.LockMaterialBoundaries = true;
+    LodBake.LockUvSeamBoundaries   = true;
+    if (!Geom->Pyramid.BuildFromPolygonNetwork(Geom->Network, LodBake))
+    {
+        return false;
+    }
+    Inst.PyramidAsset = &Geom->Pyramid;
+    RebuildCachedTrianglesFromNetwork(Obj, Geom->Network, MaterialSlot);
+
+    if (MinP.X <= MaxP.X)
+    {
+        const Mathematics::Scalar3D Dims {
+            std::max(0.02f, MaxP.X - MinP.X),
+            std::max(0.02f, MaxP.Y - MinP.Y),
+            std::max(0.02f, MaxP.Z - MinP.Z),
+        };
+        Obj.AuthoredDimensions = Dims;
+        Obj.DimensionsMeters   = Dims;
+        Inst.LocalHalfExtents  = { Dims.X * 0.5f, Dims.Y * 0.5f, Dims.Z * 0.5f };
+        if (OptionalOutliner != nullptr)
+        {
+            if (OutlinerRecordEntry* Rec = OptionalOutliner->AccessEntry(Obj.SlotToken))
+            {
+                Rec->ScaleX = Dims.X;
+                Rec->ScaleY = Dims.Y;
+                Rec->ScaleZ = Dims.Z;
+            }
+        }
+    }
+    return true;
+}
+
+bool PublishShowcaseObjectUvs(
+    ShowcaseWorldSceneBundle&            InOutBundle,
+    std::size_t                          ObjectIndex,
+    const GeometrySpace::PolygonNetwork& UvSource)
+{
+    if (ObjectIndex >= InOutBundle.Objects.size())
+    {
+        return false;
+    }
+    ShowcaseWorldAssetEntry& Obj = InOutBundle.Objects[ObjectIndex];
+    if (Obj.ClusterInstanceIndex >= InOutBundle.Scene.ClusterInstances.size())
+    {
+        return false;
+    }
+    RigidClusterInstance& Inst = InOutBundle.Scene.ClusterInstances[Obj.ClusterInstanceIndex];
+    ShowcaseGeometryAsset* Geom = ResolveShowcaseGeometryAsset(InOutBundle, Inst);
+    if (Geom == nullptr || UvSource.Edges.size() != Geom->Network.Edges.size())
+    {
+        return false;
+    }
+    for (std::size_t EdgeIdx = 0u; EdgeIdx < UvSource.Edges.size(); ++EdgeIdx)
+    {
+        Geom->Network.Edges[EdgeIdx].ParameterUV = UvSource.Edges[EdgeIdx].ParameterUV;
+        Geom->Network.AssignEdgeSeam(
+            static_cast<uint32_t>(EdgeIdx),
+            GeometrySpace::QueryEdgeAttributeEnabled(UvSource.Edges[EdgeIdx].AttributeMask, GeometrySpace::EdgeAttributeMask::EnableSeamCut));
+        Geom->Network.AssignCornerPin(
+            static_cast<uint32_t>(EdgeIdx),
+            GeometrySpace::QueryEdgeAttributeEnabled(UvSource.Edges[EdgeIdx].AttributeMask, GeometrySpace::EdgeAttributeMask::EnablePinLock));
+    }
+    ++Geom->Network.UVRevision;
+    SpatialAcceleration::ClusterLodBakeConfiguration LodBake {};
+    LodBake.MaximumLevels          = 4u;
+    LodBake.CoarsestAllowedLevel   = Obj.GlassShell ? 1u : 0xFFFFFFFFu;
+    LodBake.LockMaterialBoundaries = true;
+    LodBake.LockUvSeamBoundaries   = true;
+    return Geom->Pyramid.BuildFromPolygonNetwork(Geom->Network, LodBake);
 }
 
 } // namespace Frontier::GeometricRaster

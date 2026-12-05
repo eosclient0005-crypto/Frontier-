@@ -195,6 +195,44 @@ bool SynchronizeShowcaseGallerySceneLive(
 // Rebuilds SceneTree (WideBoundingTree) across all visible opaque geometry
 void RebuildShowcaseSceneAcceleration(ShowcaseWorldSceneBundle& InOutBundle);
 
+// ---- Shared-layer live geometry / UV publish & camera projection (Phase 0 U3) ------------------------------------------
+[[nodiscard]] ShowcaseGeometryAsset*       ResolveShowcaseGeometryAsset(
+    ShowcaseWorldSceneBundle& Bundle, const RigidClusterInstance& Instance) noexcept;
+[[nodiscard]] const ShowcaseGeometryAsset* ResolveShowcaseGeometryAsset(
+    const ShowcaseWorldSceneBundle& Bundle, const RigidClusterInstance& Instance) noexcept;
+[[nodiscard]] std::size_t ResolveShowcaseObjectIndexBySlot(
+    const ShowcaseWorldSceneBundle& Bundle, OutlinerSlotToken Slot) noexcept;
+
+void BuildShowcaseCameraRay(
+    const PerspectiveCameraBasis& Camera,
+    float                         NormalizedU,
+    float                         NormalizedV,
+    Mathematics::Axis3D&          OutOrigin,
+    Mathematics::Axis3D&          OutDirection) noexcept;
+
+// Projects a world-space point through EditorCamera; returns false when behind NearClipMeters.
+[[nodiscard]] bool ProjectShowcaseWorldPoint(
+    const PerspectiveCameraBasis& Camera,
+    Mathematics::Axis3D           WorldPoint,
+    float&                        OutNormalizedU,
+    float&                        OutNormalizedV,
+    float&                        OutViewDepthMeters) noexcept;
+
+// Replaces an object's local PolygonNetwork + rebuilds ClusterPyramid in-place (PyramidAsset pointer stays stable),
+// refreshes cached smooth triangles, local half-extents & Outliner scale/subtitle so NonUniformScale remains 1:1.
+[[nodiscard]] bool PublishShowcaseObjectGeometry(
+    ShowcaseWorldSceneBundle&        InOutBundle,
+    OutlinerPanel*                   OptionalOutliner,
+    std::size_t                      ObjectIndex,
+    GeometrySpace::PolygonNetwork    NextNetwork,
+    uint16_t                         MaterialSlot);
+
+// Applies UV coordinates + seam/pin attributes from UvSource onto the object's live network & rebuilds UV-locked pyramid.
+[[nodiscard]] bool PublishShowcaseObjectUvs(
+    ShowcaseWorldSceneBundle&            InOutBundle,
+    std::size_t                          ObjectIndex,
+    const GeometrySpace::PolygonNetwork& UvSource);
+
 // Constructs a new analytical primitive directly in Showcase folder + OutlinerPanel and compiles its geometry
 OutlinerSlotToken ConstructShowcasePrimitiveInOutliner(
     OutlinerPanel&            InOutOutliner,

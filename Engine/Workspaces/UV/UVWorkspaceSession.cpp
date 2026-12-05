@@ -283,6 +283,35 @@ void UVWorkspaceSession::LoadSamplePreset(GeometrySpace::SampleAssetPreset Prese
     InitializeLoadedAssetLayout();
 }
 
+void UVWorkspaceSession::AdoptScenePolygonNetwork(
+    GeometrySpace::PolygonNetwork NextNetwork,
+    std::string_view              LayerTitle,
+    std::span<const uint32_t>     UdimTiles)
+{
+    ActivePreset = GeometrySpace::SampleAssetPreset::TacticalCrate;
+    Asset        = GeometrySpace::ConstructedSampleAsset{};
+    if (NextNetwork.Faces.empty())
+    {
+        InitializeLoadedAssetLayout();
+        return;
+    }
+    Asset.Network   = std::move(NextNetwork);
+    Asset.UDIMTiles = UdimTiles.empty() ? std::vector<uint32_t>{ 1001u } : std::vector<uint32_t>(UdimTiles.begin(), UdimTiles.end());
+    const uint16_t Layer = Asset.Layers.ConstructLayer(
+        LayerTitle.empty() ? "Active Layer" : LayerTitle,
+        { 0.86f, 0.91f, 0.96f },
+        100.0f,
+        Asset.UDIMTiles.front());
+    std::vector<uint32_t> AllFaces(Asset.Network.Faces.size());
+    for (uint32_t Idx = 0u; Idx < static_cast<uint32_t>(AllFaces.size()); ++Idx)
+    {
+        AllFaces[Idx] = Idx;
+    }
+    Asset.Layers.AssignFacesToLayer(Asset.Network, AllFaces, Layer);
+    Asset.Layers.SynchronizePartitions(Asset.Network);
+    InitializeLoadedAssetLayout();
+}
+
 bool UVWorkspaceSession::ImportExternalGeometry(
     const std::filesystem::path& SourcePath,
     std::string&                 OutDiagnostic)

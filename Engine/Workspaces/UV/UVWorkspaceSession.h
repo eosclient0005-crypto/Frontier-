@@ -154,6 +154,12 @@ public:
 
     void LoadSamplePreset(GeometrySpace::SampleAssetPreset Preset);
 
+    // Phase 0 U3: replaces the sample preset with live active-layer scene geometry across UDIM tiles.
+    void AdoptScenePolygonNetwork(
+        GeometrySpace::PolygonNetwork NextNetwork,
+        std::string_view              LayerTitle,
+        std::span<const uint32_t>     UdimTiles);
+
     [[nodiscard]] bool ImportExternalGeometry(
         const std::filesystem::path& SourcePath,
         std::string&                 OutDiagnostic);

@@ -312,6 +312,8 @@ public:
     [[nodiscard]] bool                                     QueryUndoDeleteSupported() const noexcept;
     [[nodiscard]] bool                                     QuerySlotSelected(OutlinerSlotToken Token) const noexcept;
     [[nodiscard]] bool                                     QueryEffectiveVisibility(OutlinerSlotToken Token) const noexcept;
+    // Authored eye visibility AND authoring-workspace active-layer filter (Scene = unfiltered).
+    [[nodiscard]] bool                                     QueryWorkspaceRenderVisibility(OutlinerSlotToken Token) const noexcept;
     [[nodiscard]] uint32_t                                 QueryTotalCount() const noexcept;
     [[nodiscard]] uint32_t                                 QueryVisibleCount() const noexcept;
     [[nodiscard]] uint32_t                                 QueryHiddenCount() const noexcept;

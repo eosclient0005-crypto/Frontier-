@@ -220,7 +220,11 @@ public:
     [[nodiscard]] std::vector<InstanceToken>       QueryWorkspaceEditableInstances(WorkspaceAccessBit Workspace) const;
     [[nodiscard]] uint32_t                         QueryEffectiveWorkspaceMask(InstanceToken Instance) const noexcept;
     [[nodiscard]] bool                             QuerySurfelGiEnabled(InstanceToken Instance) const noexcept;
-    [[nodiscard]] bool                             VerifyInstanceAccessible(InstanceToken Instance, WorkspaceAccessBit Workspace) const noexcept;
+    [[nodiscard]] bool VerifyInstanceAccessible(InstanceToken Instance, WorkspaceAccessBit Workspace) const noexcept;
+    // Scene: every registered instance. Authoring: only members of OrderedActiveLayers (incl. nested) with visible layers.
+    [[nodiscard]] bool VerifyInstanceInActiveReading(InstanceToken Instance, WorkspaceAccessBit Workspace) const noexcept;
+    [[nodiscard]] WorkspaceLayerToken QueryPrimaryActiveLayer(WorkspaceAccessBit Workspace) const noexcept;
+    bool AutoActivateFirstCompatibleLayer(WorkspaceAccessBit Workspace) noexcept;
     [[nodiscard]] bool                             VerifyInstanceEditable(InstanceToken Instance, WorkspaceAccessBit Workspace) const noexcept;
     [[nodiscard]] bool                             VerifyLayerLocked(WorkspaceLayerToken Layer) const noexcept;
     [[nodiscard]] bool                             VerifyLayerEffectivelyVisible(WorkspaceLayerToken Layer) const noexcept;

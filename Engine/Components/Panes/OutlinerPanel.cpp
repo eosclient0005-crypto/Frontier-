@@ -1260,6 +1260,49 @@ bool OutlinerPanel::QueryEffectiveVisibility(OutlinerSlotToken Token) const noex
     return true;
 }
 
+bool OutlinerPanel::QueryWorkspaceRenderVisibility(OutlinerSlotToken Token) const noexcept
+{
+    if (!QueryEffectiveVisibility(Token)) return false;
+    if (LayerWorkspace == World::WorkspaceAccessBit::Scene) return true;
+    const OutlinerRecordEntry* Entry = FindEntry(Token);
+    if (Entry == nullptr) return false;
+    if (Entry->Category != ConstructSlotCategory::GeometryVolume)
+    {
+        // Environment / camera / light rows keep their authored visibility; layer/folder rows are UI-only.
+        return true;
+    }
+    if (LayerRegister == nullptr) return false;
+    const World::InstanceToken Instance = ResolveInstanceToken(Token);
+    if (Instance.QueryValid())
+    {
+        return LayerRegister->VerifyInstanceInActiveReading(Instance, LayerWorkspace);
+    }
+    // Not yet registered into the layer register: only visible if enclosed directly/indirectly under an active layer row.
+    const auto Reading = LayerRegister->QueryReading(LayerWorkspace);
+    if (Reading.OrderedActiveLayers.empty()) return false;
+    OutlinerSlotToken Cursor = Entry->EnclosingToken;
+    uint32_t Guard = 0u;
+    while (Cursor.Valid() && Guard++ <= Entries.size())
+    {
+        const OutlinerRecordEntry* Enclosing = FindEntry(Cursor);
+        if (Enclosing == nullptr) break;
+        if (LayerTokenResolver)
+        {
+            const World::WorkspaceLayerToken Layer = LayerTokenResolver(Cursor);
+            if (Layer.QueryValid())
+            {
+                for (const World::WorkspaceLayerToken Active : Reading.OrderedActiveLayers)
+                {
+                    if (Active == Layer) return LayerRegister->VerifyLayerEffectivelyVisible(Active);
+                }
+                return false;
+            }
+        }
+        Cursor = Enclosing->EnclosingToken;
+    }
+    return false;
+}
+
 uint32_t OutlinerPanel::QueryVisibleCount() const noexcept
 {
     uint32_t Count = 0u;
