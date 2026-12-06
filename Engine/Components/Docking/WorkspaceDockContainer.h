@@ -503,6 +503,23 @@ public:
 
     [[nodiscard]] std::size_t RegisteredPaneCount() const noexcept { return Panes.size(); }
 
+    bool AssignPaneTitle(WorkspaceDockPaneToken Token, std::string_view NextTitle)
+    {
+        for (auto &Pane : Panes)
+        {
+            if (Pane.Token.Identifier == Token.Identifier && Token.Identifier != 0u)
+            {
+                if (Pane.Title != NextTitle)
+                {
+                    Pane.Title.assign(NextTitle.data(), NextTitle.size());
+                    if (!HostWindows.empty() && HostWindows[0]) HostWindows[0]->LayoutDirty = true;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
     [[nodiscard]] WorkspaceDockPaneReading InspectPane(WorkspaceDockPaneToken PaneToken) const noexcept
     {
         WorkspaceDockPaneReading Reading{};

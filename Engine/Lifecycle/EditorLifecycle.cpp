@@ -168,7 +168,8 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     {
         if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
         {
-            Panes->Inspector.PresentInImGuiPane(CurrentStepSeconds, ControlCentre.QueryInterfaceScaleFactor());
+            (void)UnifiedViewportHost.PresentActiveInspectorPane(
+                ActiveAuthoringWorkspace, Panes->Inspector, CurrentStepSeconds, ControlCentre.QueryInterfaceScaleFactor());
         }
     };
     InspectorPaneToken = DockContainer.RegisterPane(RightDesc);
@@ -307,6 +308,8 @@ bool EditorLifecycle::ActivateAuthoringWorkspace(EditorAuthoringWorkspace Worksp
     WorkspaceAppearance::ClearOverlayPointerShield();
 
     ActiveAuthoringWorkspace = Workspace;
+    (void)DockContainer.AssignPaneTitle(
+        InspectorPaneToken, UnifiedWorkspaceViewportHost::QueryInspectorTitle(Workspace));
     auto& BrowserPanel = ContentBrowserDrawer.AccessPanel();
     BrowserPanel.ClearColourSlots();
     BrowserPanel.ClearColourRampSlots();
@@ -2084,6 +2087,36 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
             PendingInteractionWorldRefresh = true;
             Inspectors.NotifyExternalMutation();
         };
+        HostCtx.CameraPoseSink = [this](Mathematics::Axis3D Origin, Mathematics::Axis3D Target)
+        {
+            AssignShowcaseCameraPose(Origin, Target);
+            PendingInteractionWorldRefresh = true;
+        };
+        HostCtx.DeleteSlotsSink = [this](std::span<const OutlinerSlotToken> Tokens)
+        {
+            if (ShowcaseBundle == nullptr || Tokens.empty()) return;
+            WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes();
+            if (ActivePanes == nullptr) return;
+            const std::vector<OutlinerSlotToken> Saved(
+                ActivePanes->Outliner.QuerySelectedTokens().begin(), ActivePanes->Outliner.QuerySelectedTokens().end());
+            ActivePanes->Outliner.ClearSelection();
+            for (const OutlinerSlotToken Token : Tokens)
+            {
+                if (Token.Valid() && ActivePanes->Outliner.FindEntry(Token) != nullptr)
+                {
+                    ActivePanes->Outliner.SelectWithModifiers(Token, false, !ActivePanes->Outliner.QuerySelectedTokens().empty());
+                }
+            }
+            (void)ActivePanes->Outliner.ExecuteProtectedDeleteSelection();
+            ActivePanes->Outliner.ClearSelection();
+            for (const OutlinerSlotToken Token : Saved)
+            {
+                if (Token.Valid() && ActivePanes->Outliner.FindEntry(Token) != nullptr)
+                {
+                    ActivePanes->Outliner.SelectWithModifiers(Token, false, !ActivePanes->Outliner.QuerySelectedTokens().empty());
+                }
+            }
+        };
         UnifiedViewportHost.Bind(HostCtx);
         UnifiedViewportHost.EnterWorkspace(ActiveAuthoringWorkspace, LayerRegister, LayerAdapter, Panes->Viewport);
     }
@@ -3845,32 +3878,6 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
 
     // 4. Gizmo & Frame-Selection Keyboard Shortcuts (ToolShelf owns W/E/R/T/Q/X/F first when rendered this step)
     const bool DeckConsumedShortcut = Panes->Viewport.InspectToolShelf().InspectReading().ShortcutConsumed;
-    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Sketcher &&
-        !DeckConsumedShortcut && !Io.WantTextInput && !CtrlHeld && !AltHeld && !RightHeld &&
-        ImGui::IsKeyPressed(ImGuiKey_E, false))
-    {
-        auto& Sketch = UnifiedViewportHost.AccessSketchAdapter();
-        OutlinerSlotToken Target = Panes->Outliner.QueryPrimarySelection();
-        if (!Target.Valid() || !Panes->Outliner.QueryWorkspaceRenderVisibility(Target))
-        {
-            for (const auto& Obj : ShowcaseBundle->Objects)
-            {
-                if (Obj.SlotToken.Valid() && Panes->Outliner.QueryWorkspaceRenderVisibility(Obj.SlotToken))
-                {
-                    Target = Obj.SlotToken;
-                    break;
-                }
-            }
-        }
-        if (Target.Valid() && Sketch.ExtrudeTopFace(Target, 0.12f, false))
-        {
-            LastObservedAdapterEdits       = UnifiedViewportHost.QueryAdapterWorldEditCount();
-            AdapterGeometryPrepPending     = true;
-            PendingInteractionWorldRefresh = true;
-            Inspectors.NotifyExternalMutation();
-        }
-        GizmoOverlayOnly = true;
-    }
     if (AdapterActive && !DeckConsumedShortcut && !RightHeld && !LeftHeld && !Io.WantTextInput && !CtrlHeld && !AltHeld &&
         ImGui::IsKeyPressed(ImGuiKey_F, false))
     {

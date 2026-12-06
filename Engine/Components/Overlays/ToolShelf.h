@@ -85,6 +85,8 @@ public:
     void ApplyExternalReading(const ToolShelfExternalReading& Reading) noexcept;
     void SelectActiveTool(std::string_view GroupKey, std::string_view ToolKey) noexcept;
     void AssignToolToggle(std::string_view GroupKey, std::string_view ToolKey, bool Enabled) noexcept;
+    [[nodiscard]] bool    SelectDebugOption(uint32_t OptionIndex);
+    [[nodiscard]] int32_t QueryActiveDebugOrdinal() const noexcept;
 
     void DismissOverlays() noexcept;
     void TogglePicker() noexcept;

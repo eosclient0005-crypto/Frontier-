@@ -17304,6 +17304,47 @@ std::pair<IconSymbol, const char*> StepGlyph(const FeatureStep& Step)
     return { IconSymbol::SketcherBody, "step" };
 }
 
+namespace {
+void DrawUnifiedGizmoOverlay(SketcherWorkspaceStatus& State, ImDrawList* Canvas, const OrbitCameraBasis& Frame)
+{
+    const GizmoGeometry& Geo = State.Style.Gizmo;
+    if (Geo.Vertices.size() < 3u) return;
+    const auto& Rect = State.ViewportRect;
+    Canvas->PushClipRect(ImVec2(Rect[0], Rect[1]), ImVec2(Rect[0] + Rect[2], Rect[1] + Rect[3]), true);
+    auto Project = [&](const GizmoVertex& V, ImVec2& Out)
+    {
+        return ProjectWorldPoint(State, Frame, Vector3{ V.Position[0], V.Position[1], V.Position[2] }, Out);
+    };
+    const double LightDir[3] = { -Frame.Forward[0] * 0.6 + Frame.Up[0] * 0.7 - Frame.Right[0] * 0.3,
+                                 -Frame.Forward[1] * 0.6 + Frame.Up[1] * 0.7 - Frame.Right[1] * 0.3,
+                                 -Frame.Forward[2] * 0.6 + Frame.Up[2] * 0.7 - Frame.Right[2] * 0.3 };
+    const std::size_t Count = Geo.Vertices.size() - (Geo.Vertices.size() % 3u);
+    for (std::size_t I = 0; I < Count; I += 3u)
+    {
+        ImVec2 P0 {}, P1 {}, P2 {};
+        const auto& V0 = Geo.Vertices[I];
+        const auto& V1 = Geo.Vertices[I + 1u];
+        const auto& V2 = Geo.Vertices[I + 2u];
+        if (!Project(V0, P0) || !Project(V1, P1) || !Project(V2, P2)) continue;
+        const uint32_t Rgba = V0.Colour;
+        double Shade = 1.0;
+        const bool Lit = I < Geo.OpaqueCount && (V0.Normal[0] != 0.0f || V0.Normal[1] != 0.0f || V0.Normal[2] != 0.0f);
+        if (Lit)
+        {
+            const double D = std::abs(double(V0.Normal[0]) * LightDir[0] + double(V0.Normal[1]) * LightDir[1] + double(V0.Normal[2]) * LightDir[2]);
+            Shade = 0.62 + 0.38 * std::clamp(D, 0.0, 1.0);
+        }
+        const auto Chan = [&](uint32_t Shift) -> ImU32
+        {
+            return static_cast<ImU32>(std::clamp(double((Rgba >> Shift) & 0xffu) * Shade, 0.0, 255.0));
+        };
+        const ImU32 Col = IM_COL32(Chan(0u), Chan(8u), Chan(16u), (Rgba >> 24u) & 0xffu);
+        Canvas->AddTriangleFilled(P0, P1, P2, Col);
+    }
+    Canvas->PopClipRect();
+}
+} // namespace
+
 void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, ImVec2 Position, ImVec2 Size, bool Hosted = false)
 {
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));
@@ -17314,21 +17355,28 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
                                       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoScrollbar |
                                       ImGuiWindowFlags_NoScrollWithMouse);
     ImDrawList* Canvas = ImGui::GetWindowDrawList();
+    const bool UnifiedHosted = Hosted && State.UnifiedViewportHosted;
     // 📝 HTML .scene-panel: #151515, radius 23, #ffffff08 hairline; the .viewport (#171b23) between the bar and the history.
     SketcherSheet Chrome;
     Chrome.Begin();
-    Chrome.Box(Spanning(Position.x, Position.y, Size.x, Size.y), SketcherInk(0x151515), SketcherStyleTokens::PanelRadius, SketcherWash(0x08));
+    if (!UnifiedHosted)
+    {
+        Chrome.Box(Spanning(Position.x, Position.y, Size.x, Size.y), SketcherInk(0x151515), SketcherStyleTokens::PanelRadius, SketcherWash(0x08));
+    }
     const float EffectiveBar = State.SharedChromeActive ? 0.0f : ViewportBar;
     if (!State.SharedChromeActive)
     {
         DrawViewportBar(State, Chrome, Spanning(Position.x, Position.y, Size.x, ViewportBar));
     }
-    DrawConstructMenu(State, ImVec2(Position.x + 13.0f, Position.y + (State.SharedChromeActive ? 8.0f : 48.0f))); // under the Construct chip
+    if (!UnifiedHosted)
+    {
+        DrawConstructMenu(State, ImVec2(Position.x + 13.0f, Position.y + (State.SharedChromeActive ? 8.0f : 48.0f))); // under the Construct chip
+    }
 
     const ImVec2 Image(Position.x, Position.y + EffectiveBar);
     const ImVec2 Extent(Size.x, std::max(8.0f, Size.y - EffectiveBar));                    // Construction history lives in the Inspector (History tab)
     State.SplitView.FullRect = { Image.x, Image.y, Extent.x, Extent.y };
-    const int    PaneCount   = SketcherViewportPaneCount(State.SplitView.Layout);
+    const int    PaneCount   = UnifiedHosted ? 1 : SketcherViewportPaneCount(State.SplitView.Layout);
     const bool   MultiCondition = PaneCount > 1;
     if (!MultiCondition)
     {
@@ -17360,8 +17408,11 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
         ImGui::PopStyleColor();
         return;
     }
-    Canvas->AddRectFilled(Image, ImVec2(Image.x + Extent.x, Image.y + Extent.y), IM_COL32(0x11, 0x14, 0x1a, 0xff));
-    if (ViewportTexture.GetTexID() != ImTextureID_Invalid || ViewportTexture._TexData != nullptr) Canvas->AddImage(ViewportTexture, Image, ImVec2(Image.x + Extent.x, Image.y + Extent.y));
+    if (!UnifiedHosted)
+    {
+        Canvas->AddRectFilled(Image, ImVec2(Image.x + Extent.x, Image.y + Extent.y), IM_COL32(0x11, 0x14, 0x1a, 0xff));
+        if (ViewportTexture.GetTexID() != ImTextureID_Invalid || ViewportTexture._TexData != nullptr) Canvas->AddImage(ViewportTexture, Image, ImVec2(Image.x + Extent.x, Image.y + Extent.y));
+    }
 
     ImGuiIO& Io = ImGui::GetIO();
 
@@ -17506,7 +17557,7 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
         Navigation.WheelSteps = 0.0f;
         Announce(State, Compose("%d sides", State.Drawing.Sides));
     }
-    NavigateSketcherPointer(State.Camera, Frame, Navigation);
+    if (!UnifiedHosted) NavigateSketcherPointer(State.Camera, Frame, Navigation);
     if (MultiCondition) State.SplitView.Cameras[State.SplitView.ActivePane] = State.Camera;
     Frame = ViewportFrame(State);   // Refresh Frame after pointer zoom/pan/orbit so gizmo & overlays have zero 1-frame zoom lag.
     // Transform gizmo (no command running): a held or hovered handle owns the left button this frame.
@@ -17935,7 +17986,7 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
         const SketcherSelection& Selection = State.Document.Selection;
         const bool NothingSelected = Selection.Bodies.empty() && Selection.Faces.empty() && Selection.Edges.empty() && Selection.Vertices.empty()
                                   && Selection.Curves.empty() && State.SketchPoints.Points.empty();
-        if (RightClick && !OverCube && NothingSelected)
+        if (!UnifiedHosted && RightClick && !OverCube && NothingSelected)
         {
             // Empty-space RMB is the viewport's creation context menu. A right drag remains pan because RightClick is
             // release-within-click-tolerance; active modal tools consumed RMB in their branches above.
@@ -18150,12 +18201,13 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
             }
         }
     }
+    if (!UnifiedHosted)
     {
         SketcherSheet Label;
         Label.Begin();
         DrawViewportLabel(State, Label, Image, Hovered);
     }
-    if (State.Bevel.ActiveCondition)
+    if (!UnifiedHosted && State.Bevel.ActiveCondition)
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         const bool Refused = !State.Bevel.Refusal.empty() && !State.Bevel.LimitProbeCondition;  // A bound search is not an error
@@ -18181,7 +18233,7 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
                                               State.Bevel.PinnedCondition ? "" : " · follows the pointer"), Refused ? RefusalColour : ActiveColour);
         if (Refused) DrawStatusPill(Canvas, Below, State.Bevel.Refusal + (State.Bevel.GoodCondition ? " · showing " + FormatLength(State.Bevel.GoodSize) + " m" : std::string{}), RefusalColour);
     }
-    if (State.Gizmo.DragCondition)
+    if (!UnifiedHosted && State.Gizmo.DragCondition)
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         const SketcherGizmoSession& Gizmo = State.Gizmo;
@@ -18189,7 +18241,7 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
                        Gizmo.Refusal.empty() ? ActiveColour : RefusalColour);
         if (!Gizmo.Refusal.empty()) DrawStatusPill(Canvas, Below, Gizmo.Refusal, RefusalColour);
     }
-    if (State.DimensionTool.ActiveCondition)
+    if (!UnifiedHosted && State.DimensionTool.ActiveCondition)
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         const char* AxisTxt = State.DimensionTool.AxisFilter == 0 ? " · dX" : State.DimensionTool.AxisFilter == 1 ? " · dY" : State.DimensionTool.AxisFilter == 2 ? " · dZ" : " · Parallel";
@@ -18203,19 +18255,19 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
                              : " · X/Y/Z/A axis";
         DrawStatusPill(Canvas, Below, std::string("Dimension") + AxisTxt + " · " + StepTxt + ExtraTxt + " · Esc cancels", IM_COL32(0x52, 0xd6, 0xff, 0xff));
     }
-    if (State.Isolate.ActiveCondition)
+    if (!UnifiedHosted && (State.Isolate.ActiveCondition))
     {
         ImVec2 Below(Image.x + 20, Image.y + 52);
         DrawStatusPill(Canvas, Below, "Isolated view · Ctrl+I restores all", IM_COL32(0x4d, 0xd2, 0xff, 0xff));
     }
-    if (Drag.ActiveCondition)
+    if (!UnifiedHosted && Drag.ActiveCondition)
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         const Vector3 Shift = Drag.Position - Drag.Origin;
         DrawStatusPill(Canvas, Below, Compose("Pole %d of %s · moved %.2f mm (%.2f, %.2f, %.2f)", Drag.Pole, CaptionOf(State.Document, Drag.Label).c_str(), Length(Shift) * 1000.0,
                                               Shift.X * 1000.0, Shift.Y * 1000.0, Shift.Z * 1000.0), ActiveColour);
     }
-    if (State.Drawing.ActiveCondition)
+    if (!UnifiedHosted && State.Drawing.ActiveCondition)
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         const SketcherDrawingSession& Drawing = State.Drawing;
@@ -18226,7 +18278,7 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
         else DrawStatusPill(Canvas, Below, Compose("%s · %d point(s)%s", DrawingCaption(Drawing).c_str(), int(Drawing.Points.size()), Pointer.c_str()), ActiveColour);
         if (!Drawing.Refusal.empty()) DrawStatusPill(Canvas, Below, Drawing.Refusal, RefusalColour);
     }
-    if (State.Trim.ActiveCondition)
+    if (!UnifiedHosted && State.Trim.ActiveCondition)
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         const SketcherTrimSession& Trim = State.Trim;
@@ -18238,13 +18290,13 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
         else if (Trim.SplitCondition) DrawStatusPill(Canvas, Below, Compose("Cut · %d cut / trimmed%s", Trim.Commits, Trim.HoverCondition ? " · click breaks the curve at the ring · Ctrl snaps to crossings" : " · Ctrl snaps to crossings"), ActiveColour);
         else DrawStatusPill(Canvas, Below, Compose("Trim · %d trimmed%s", Trim.Commits, Trim.HoverCondition ? " · click removes the red piece" : ""), ActiveColour);
     }
-    if (State.Fill.ActiveCondition)
+    if (!UnifiedHosted && (State.Fill.ActiveCondition))
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         const SketcherFillSession& Fill = State.Fill;
         DrawStatusPill(Canvas, Below, Compose("Fill · %d filled · %s", Fill.Commits, Fill.HoverCondition ? (Fill.WholeSketch.empty() ? "click fills this region into a new sketch" : Compose("click fills %s", CaptionOf(State.Document, Fill.WholeSketch).c_str()).c_str()) : Fill.Refusal.c_str()), ActiveColour);
     }
-    if (State.Constrain.ActiveCondition)
+    if (!UnifiedHosted && State.Constrain.ActiveCondition)
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         bool Trouble = false;
@@ -18256,7 +18308,7 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
             DrawStatusPill(Canvas, Next, State.Constrain.Refusal, RefusalColour);
         }
     }
-    if (State.Transform.ActiveCondition)
+    if (!UnifiedHosted && State.Transform.ActiveCondition)
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         const SketcherTransformSession& Transform = State.Transform;
@@ -18270,13 +18322,13 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
         DrawStatusPill(Canvas, Below, Compose("%s%s · %d %s", Transform.DuplicateCondition ? "Duplicate · " : "", Transform.Readout.c_str(), ItemCount, KindLabel), PillAccent);
         if (!Transform.Refusal.empty()) DrawStatusPill(Canvas, Below, Transform.Refusal, RefusalColour);
     }
-    if (State.Knife.ActiveCondition && !State.Knife.DrawPendingCondition)
+    if (!UnifiedHosted && (State.Knife.ActiveCondition && !State.Knife.DrawPendingCondition))
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         DrawStatusPill(Canvas, Below, KnifeReadout(State), State.Knife.Refusal.empty() ? ActiveColour : RefusalColour);
         if (!State.Knife.Refusal.empty()) DrawStatusPill(Canvas, Below, State.Knife.Refusal, RefusalColour);
     }
-    if (State.Sweep.ActiveCondition)
+    if (!UnifiedHosted && (State.Sweep.ActiveCondition))
     {
         ImVec2 Below(Image.x + 72, Image.y + 64);
         const SketcherSweepSession& Sweep = State.Sweep;
@@ -18299,77 +18351,81 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
         }
         if (!Sweep.Refusal.empty()) DrawStatusPill(Canvas, Below, Sweep.Refusal, RefusalColour);
     }
-    const char* Hint = State.Gizmo.DragCondition
-                           ? "Gizmo: drag the handle (snaps: 0.1 move · 5° turn · ×0.1 scale; Ctrl free) · release commits · Esc cancels"
-                       : State.Gizmo.Hover != GizmoHandle::None
-                           ? "Gizmo: press and drag · cones move along an axis · squares move in a plane · arcs rotate · cylinders scale · ring screen move / uniform scale · y cycles modes"
-                       : State.Transform.ActiveCondition
-                           ? (State.Transform.Verb == SketcherTransformVerb::Move && State.Transform.SlideCondition
-                                  ? "Slide (GG): move mouse toward an incident edge · C or Alt unclamps extension · Ctrl 5% steps · Shift fine · G free move · X / Y / Z axis · LMB / Enter commit · RMB / Esc cancel"
-                              : State.Transform.Verb == SketcherTransformVerb::Move
-                                  ? (!State.Transform.SlideRails.empty()
-                                         ? "Move: G again slides along incident edge (GG) · X / Y / Z axis · Shift+X / Y / Z plane · Shift fine · Ctrl snap · type a distance · LMB / Enter commit · RMB / Esc cancel"
-                                         : "Move: pointer snaps to points / edges / faces (Ctrl free) · X / Y / Z axis · Shift+X / Y / Z plane · G screen · type a distance · LMB / Enter commit · RMB cancel · Esc cancel")
-                              : State.Transform.Verb == SketcherTransformVerb::Rotate ? "Rotate: sweep about the centre (5° steps, Ctrl free) · X / Y / Z axis · R screen · type degrees · LMB / Enter commit · RMB cancel · Esc cancel"
-                              : "Scale: distance to the centre (×0.1 steps, Ctrl free) · X / Y / Z one axis · S uniform · type a factor · LMB / Enter commit · RMB cancel · Esc cancel")
-                       : State.Knife.ActiveCondition && !State.Knife.DrawPendingCondition
-                           ? (State.Knife.Mode == SketcherKnifeMode::Insert ? (!State.Knife.PlacedCondition ? "Knife boolean library: click a face for the centre → Stage 1 Ø → Stage 1 extrude → Stage 2 Ø → Stage 2 extrude (T through · L live boolean · [ / ] turn 15° · Esc cancel)"
-                               : State.Knife.CompoundStage <= 1 ? "Knife Stage 1: move radially from centre for outer Ø / width (uniform, never stretched, Ctrl free) · click for Stage 1 extrude"
-                               : State.Knife.CompoundStage == 2 && KnifeCompoundCondition(State.Knife) ? "Knife Stage 1 extrude: pull along normal for Stage 1 depth · click for Stage 2 inner circle · Backspace steps back"
-                               : State.Knife.CompoundStage == 3 && KnifeCompoundCondition(State.Knife) ? "Knife Stage 2: move radially for inner Ø / width · click for Stage 2 extrude · Backspace steps back"
-                               : "Knife extrude: pull along normal for bore depth · T through · L live boolean · LMB / Enter cut · RMB cancel · Backspace steps back · Esc lift")
-                              : KnifePlacementCondition(State) ? (State.Knife.PlacedCondition ? "Knife cutter: pointer along the normal pushes it in / pulls it out (Ctrl free) · type a depth · LMB / Enter cut · RMB cancel · Esc lift"
-                                                                                               : "Knife cutter: the picked body follows the pointer over faces · Ctrl along the face normal · [ / ] turn · LMB place · RMB cancel · Q / W / E · K keep · Esc cancel")
-                              : State.Knife.Mode == SketcherKnifeMode::Object ? "Knife object: the first picked body is cut by the others (Shift-click adds cutters) · K keep cutters · Q add · W cut · E intersect · LMB / Enter apply · RMB cancel · Tab mode · Esc cancel"
-                              : KnifeSliceCondition(State) ? "Knife line: slices the body through along the line (two bodies) · click edges of the pieces to fillet / chamfer them (D / C, type a size, Delete drops) · LMB / Enter apply · RMB cancel · Esc cancel"
-                              : "Knife sketch: pull along the face normal for the depth (Ctrl free) · type a depth · T through · Q add (boss) · W cut · E intersect · R separate · LMB / Enter apply · RMB cancel · Tab mode · Esc cancel")
-                       : State.Sweep.ActiveCondition
-                           ? (State.Sweep.Verb == SketcherSweepVerb::Offset ? "Offset: move sideways (Shift fine, Ctrl free; negative = inward / right) · type a distance · LMB / Enter commit · RMB cancel · Esc cancel"
-                              : State.Sweep.Verb == SketcherSweepVerb::Revolve ? "Revolve: type degrees (360) · X / Y sketch axis · click a profile line for the axis · Q union · W difference · E intersect · R new body · click elsewhere / Enter commit · Esc cancel"
-                              : State.Sweep.Verb == SketcherSweepVerb::Evolution ? "Evolution: click another sketch's curve for the path (or select a curve first) · Q union · W difference · E intersect · R new body · click elsewhere / Enter commit · Esc cancel"
-                              : "Pipe: move sideways for the radius (Shift fine, Ctrl free) · type a radius · Q union · W difference · E intersect · R new body · click / Enter commit · Esc cancel")
-                       : State.Drawing.ActiveCondition
-                           ? (KnifeSolidCondition(State) ? "Knife cutter: draw its base on the body face (snaps, Ctrl free) · then pull into the body for the depth (Q add: out of it) · the cut shows live · W cut · E intersect · R separate · K keep · LMB / Enter cuts · RMB cancels · Esc cancels"
-                           : State.Drawing.SolidCondition ? "Draw on the ground or any body face (oriented to it; snaps, Ctrl free) · move out for the height (0.1 steps) · R new body · Q union · W difference · E intersect · Tab exact size · Ctrl+Z drop · Esc abort"
-                              : State.Drawing.Kind == SketcherDrawingCategory::Polygon ? (State.Drawing.Points.size() >= 2 ? "Polygon drawn: wheel (or + / −) changes the sides · click / right-click / Enter confirms · Ctrl+Z drop · Esc abort" : "Click (or press-drag) the centre, then a vertex (snaps, Ctrl free) · wheel or + / − sides · x y z t n b lock · Ctrl+Z drop · Esc abort")
-                              : State.Drawing.Kind == SketcherDrawingCategory::Curve ? "Click points (free; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · 1 Hermite · 2 Bezier · 3 NURBS · 4 cubic · click first point closes · Enter / right-click finish · Ctrl+Z drop · Esc abort"
-                              : State.Drawing.Kind == SketcherDrawingCategory::Line ? "Click points (hold Shift for straight axes; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · click first point closes · Enter / right-click finish · Ctrl+Z drop · Esc abort"
-                              : State.Drawing.Kind == SketcherDrawingCategory::Rectangle ? "Click two corners (free; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · s square · Alt centre / corner · Ctrl+Z drop · Esc abort"
-                              : State.Drawing.Kind == SketcherDrawingCategory::Circle ? "Click centre then rim (free; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · choose the circle mode in Context · Ctrl+Z drop · Esc abort"
-                              : State.Drawing.Kind == SketcherDrawingCategory::Arc ? "Click start, Shift-align end, then free bulge point (planar; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · Ctrl+Z drop · Esc abort"
-                              : "Click cap centres (Shift aligns), then free rim (Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · Ctrl+Z drop · Esc abort")
-                       : State.Constrain.ActiveCondition
-                           ? "Constrain: click points / curves · D dimension · N angle · H horizontal · Vertical in card · O on · Q equal · M midpoint · Y symmetric · L parallel / tangent · [ perpendicular · ] lock · drag a point · click a glyph: Delete removes, digits + Enter edit · Esc / K end"
-                       : State.Trim.ActiveCondition && State.Trim.InsertCondition
-                           ? "Point: hover a curve (blue, a ring where the point goes) · click adds the point, the shape stays · Ctrl snaps the ring onto a midpoint / quarter / crossing · drag a point (or the gizmo) to move it · Esc / right-click end"
-                       : State.Trim.ActiveCondition && State.Trim.SplitCondition
-                           ? "Split: hover a 3D spline or planar curve; the ring marks the mouse position · click preserves both pieces · Esc / right-click ends"
-                       : State.Trim.ActiveCondition
-                           ? "Trim: hover a curve (the red piece comes off between its crossings) · click removes it · Esc / T / right-click end"
-                       : State.Fill.ActiveCondition
-                           ? "Fill: hover inside closed curves (overlaps are their own regions) · click fills the highlighted region · E then extrudes a solid · Esc / F / right-click end"
-                       : State.Bevel.ActiveCondition && State.Bevel.Verb == SketcherSessionVerb::Profile
-                           ? "Move along the sketch normal: distance (Shift fine) · Q union · W difference · E intersect · R new body · Enter / right-click finish · Esc abort"
-                       : State.Bevel.ActiveCondition && State.Bevel.Verb == SketcherSessionVerb::Inset
-                           ? "Move: inset distance or depth (Shift fine) · D distance · H depth (− pocket) · click edits the faces · Enter / right-click finish · Esc abort"
-                       : State.Bevel.ActiveCondition && State.Bevel.Verb == SketcherSessionVerb::Extrude
-                           ? (State.Bevel.AxisCondition ? "Extrude: the face follows the pointer along its normal (Blender; Shift fine) · out adds, in pushes / cuts · type a distance in the card · click edits the faces · Enter / right-click finish · Esc abort"
-                                                        : "Extrude: move horizontally (Shift fine) · out adds, in pushes / cuts · type a distance in the card · click edits the faces · Enter / right-click finish · Esc abort")
-                       : State.Bevel.ActiveCondition
-                           ? "Drag anywhere / a handle: size, stops at the max (Shift fine) · corner diamonds: variable · D fillet · C chamfer · variable size in the card · F flip anchor · click / Alt (loop) / Ctrl+Alt (ring) edits edges · Enter / right-click finish · Esc abort"
-                       : State.PickMode == SketcherPickMode::ControlPoint
-                           ? "Mode 1: drag a vertex, sketch point, or pole (Alt slides along edge / curve) · click a vertex for gizmo · G move · GG slide along edge · 2/3/4/5 modes"
-                           : "Middle orbit · right pan · wheel zoom · click select (Shift add, Ctrl remove · Ctrl on a new edge: path, Alt loop, Ctrl+Alt ring, double-click chain) · 1-5 modes · B fillet · E extrude · L loft · Shift+A line · Shift+S curve";
-    float HintTop = 0.0f;                                                                   // [px] - The toolbar stays above the hint lines
+    float HintTop = Image.y + Extent.y;                                                       // [px] - Standalone toolbar anchor
+    if (!UnifiedHosted)
     {
-        SketcherSheet Instructions;
-        Instructions.Begin();
-        HintTop = DrawViewportInstructions(Instructions, Image.x + 17.0f, Image.y + Extent.y - 12.0f, Extent.x - 34.0f - CubeExtent - 18.0f, Hint);
+        const char* Hint = State.Gizmo.DragCondition
+                               ? "Gizmo: drag the handle (snaps: 0.1 move · 5° turn · ×0.1 scale; Ctrl free) · release commits · Esc cancels"
+                           : State.Gizmo.Hover != GizmoHandle::None
+                               ? "Gizmo: press and drag · cones move along an axis · squares move in a plane · arcs rotate · cylinders scale · ring screen move / uniform scale · y cycles modes"
+                           : State.Transform.ActiveCondition
+                               ? (State.Transform.Verb == SketcherTransformVerb::Move && State.Transform.SlideCondition
+                                      ? "Slide (GG): move mouse toward an incident edge · C or Alt unclamps extension · Ctrl 5% steps · Shift fine · G free move · X / Y / Z axis · LMB / Enter commit · RMB / Esc cancel"
+                                  : State.Transform.Verb == SketcherTransformVerb::Move
+                                      ? (!State.Transform.SlideRails.empty()
+                                             ? "Move: G again slides along incident edge (GG) · X / Y / Z axis · Shift+X / Y / Z plane · Shift fine · Ctrl snap · type a distance · LMB / Enter commit · RMB / Esc cancel"
+                                             : "Move: pointer snaps to points / edges / faces (Ctrl free) · X / Y / Z axis · Shift+X / Y / Z plane · G screen · type a distance · LMB / Enter commit · RMB cancel · Esc cancel")
+                                  : State.Transform.Verb == SketcherTransformVerb::Rotate ? "Rotate: sweep about the centre (5° steps, Ctrl free) · X / Y / Z axis · R screen · type degrees · LMB / Enter commit · RMB cancel · Esc cancel"
+                                  : "Scale: distance to the centre (×0.1 steps, Ctrl free) · X / Y / Z one axis · S uniform · type a factor · LMB / Enter commit · RMB cancel · Esc cancel")
+                           : State.Knife.ActiveCondition && !State.Knife.DrawPendingCondition
+                               ? (State.Knife.Mode == SketcherKnifeMode::Insert ? (!State.Knife.PlacedCondition ? "Knife boolean library: click a face for the centre → Stage 1 Ø → Stage 1 extrude → Stage 2 Ø → Stage 2 extrude (T through · L live boolean · [ / ] turn 15° · Esc cancel)"
+                                   : State.Knife.CompoundStage <= 1 ? "Knife Stage 1: move radially from centre for outer Ø / width (uniform, never stretched, Ctrl free) · click for Stage 1 extrude"
+                                   : State.Knife.CompoundStage == 2 && KnifeCompoundCondition(State.Knife) ? "Knife Stage 1 extrude: pull along normal for Stage 1 depth · click for Stage 2 inner circle · Backspace steps back"
+                                   : State.Knife.CompoundStage == 3 && KnifeCompoundCondition(State.Knife) ? "Knife Stage 2: move radially for inner Ø / width · click for Stage 2 extrude · Backspace steps back"
+                                   : "Knife extrude: pull along normal for bore depth · T through · L live boolean · LMB / Enter cut · RMB cancel · Backspace steps back · Esc lift")
+                                  : KnifePlacementCondition(State) ? (State.Knife.PlacedCondition ? "Knife cutter: pointer along the normal pushes it in / pulls it out (Ctrl free) · type a depth · LMB / Enter cut · RMB cancel · Esc lift"
+                                                                                                   : "Knife cutter: the picked body follows the pointer over faces · Ctrl along the face normal · [ / ] turn · LMB place · RMB cancel · Q / W / E · K keep · Esc cancel")
+                                  : State.Knife.Mode == SketcherKnifeMode::Object ? "Knife object: the first picked body is cut by the others (Shift-click adds cutters) · K keep cutters · Q add · W cut · E intersect · LMB / Enter apply · RMB cancel · Tab mode · Esc cancel"
+                                  : KnifeSliceCondition(State) ? "Knife line: slices the body through along the line (two bodies) · click edges of the pieces to fillet / chamfer them (D / C, type a size, Delete drops) · LMB / Enter apply · RMB cancel · Esc cancel"
+                                  : "Knife sketch: pull along the face normal for the depth (Ctrl free) · type a depth · T through · Q add (boss) · W cut · E intersect · R separate · LMB / Enter apply · RMB cancel · Tab mode · Esc cancel")
+                           : State.Sweep.ActiveCondition
+                               ? (State.Sweep.Verb == SketcherSweepVerb::Offset ? "Offset: move sideways (Shift fine, Ctrl free; negative = inward / right) · type a distance · LMB / Enter commit · RMB cancel · Esc cancel"
+                                  : State.Sweep.Verb == SketcherSweepVerb::Revolve ? "Revolve: type degrees (360) · X / Y sketch axis · click a profile line for the axis · Q union · W difference · E intersect · R new body · click elsewhere / Enter commit · Esc cancel"
+                                  : State.Sweep.Verb == SketcherSweepVerb::Evolution ? "Evolution: click another sketch's curve for the path (or select a curve first) · Q union · W difference · E intersect · R new body · click elsewhere / Enter commit · Esc cancel"
+                                  : "Pipe: move sideways for the radius (Shift fine, Ctrl free) · type a radius · Q union · W difference · E intersect · R new body · click / Enter commit · Esc cancel")
+                           : State.Drawing.ActiveCondition
+                               ? (KnifeSolidCondition(State) ? "Knife cutter: draw its base on the body face (snaps, Ctrl free) · then pull into the body for the depth (Q add: out of it) · the cut shows live · W cut · E intersect · R separate · K keep · LMB / Enter cuts · RMB cancels · Esc cancels"
+                               : State.Drawing.SolidCondition ? "Draw on the ground or any body face (oriented to it; snaps, Ctrl free) · move out for the height (0.1 steps) · R new body · Q union · W difference · E intersect · Tab exact size · Ctrl+Z drop · Esc abort"
+                                  : State.Drawing.Kind == SketcherDrawingCategory::Polygon ? (State.Drawing.Points.size() >= 2 ? "Polygon drawn: wheel (or + / −) changes the sides · click / right-click / Enter confirms · Ctrl+Z drop · Esc abort" : "Click (or press-drag) the centre, then a vertex (snaps, Ctrl free) · wheel or + / − sides · x y z t n b lock · Ctrl+Z drop · Esc abort")
+                                  : State.Drawing.Kind == SketcherDrawingCategory::Curve ? "Click points (free; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · 1 Hermite · 2 Bezier · 3 NURBS · 4 cubic · click first point closes · Enter / right-click finish · Ctrl+Z drop · Esc abort"
+                                  : State.Drawing.Kind == SketcherDrawingCategory::Line ? "Click points (hold Shift for straight axes; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · click first point closes · Enter / right-click finish · Ctrl+Z drop · Esc abort"
+                                  : State.Drawing.Kind == SketcherDrawingCategory::Rectangle ? "Click two corners (free; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · s square · Alt centre / corner · Ctrl+Z drop · Esc abort"
+                                  : State.Drawing.Kind == SketcherDrawingCategory::Circle ? "Click centre then rim (free; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · choose the circle mode in Context · Ctrl+Z drop · Esc abort"
+                                  : State.Drawing.Kind == SketcherDrawingCategory::Arc ? "Click start, Shift-align end, then free bulge point (planar; Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · Ctrl+Z drop · Esc abort"
+                                  : "Click cap centres (Shift aligns), then free rim (Ctrl ends / midpoints / quarters / centres / edges, Alt slides along a curve; a body face under the first click carries the sketch) · x y z t n b lock · Ctrl+Z drop · Esc abort")
+                           : State.Constrain.ActiveCondition
+                               ? "Constrain: click points / curves · D dimension · N angle · H horizontal · Vertical in card · O on · Q equal · M midpoint · Y symmetric · L parallel / tangent · [ perpendicular · ] lock · drag a point · click a glyph: Delete removes, digits + Enter edit · Esc / K end"
+                           : State.Trim.ActiveCondition && State.Trim.InsertCondition
+                               ? "Point: hover a curve (blue, a ring where the point goes) · click adds the point, the shape stays · Ctrl snaps the ring onto a midpoint / quarter / crossing · drag a point (or the gizmo) to move it · Esc / right-click end"
+                           : State.Trim.ActiveCondition && State.Trim.SplitCondition
+                               ? "Split: hover a 3D spline or planar curve; the ring marks the mouse position · click preserves both pieces · Esc / right-click ends"
+                           : State.Trim.ActiveCondition
+                               ? "Trim: hover a curve (the red piece comes off between its crossings) · click removes it · Esc / T / right-click end"
+                           : State.Fill.ActiveCondition
+                               ? "Fill: hover inside closed curves (overlaps are their own regions) · click fills the highlighted region · E then extrudes a solid · Esc / F / right-click end"
+                           : State.Bevel.ActiveCondition && State.Bevel.Verb == SketcherSessionVerb::Profile
+                               ? "Move along the sketch normal: distance (Shift fine) · Q union · W difference · E intersect · R new body · Enter / right-click finish · Esc abort"
+                           : State.Bevel.ActiveCondition && State.Bevel.Verb == SketcherSessionVerb::Inset
+                               ? "Move: inset distance or depth (Shift fine) · D distance · H depth (− pocket) · click edits the faces · Enter / right-click finish · Esc abort"
+                           : State.Bevel.ActiveCondition && State.Bevel.Verb == SketcherSessionVerb::Extrude
+                               ? (State.Bevel.AxisCondition ? "Extrude: the face follows the pointer along its normal (Blender; Shift fine) · out adds, in pushes / cuts · type a distance in the card · click edits the faces · Enter / right-click finish · Esc abort"
+                                                            : "Extrude: move horizontally (Shift fine) · out adds, in pushes / cuts · type a distance in the card · click edits the faces · Enter / right-click finish · Esc abort")
+                           : State.Bevel.ActiveCondition
+                               ? "Drag anywhere / a handle: size, stops at the max (Shift fine) · corner diamonds: variable · D fillet · C chamfer · variable size in the card · F flip anchor · click / Alt (loop) / Ctrl+Alt (ring) edits edges · Enter / right-click finish · Esc abort"
+                           : State.PickMode == SketcherPickMode::ControlPoint
+                               ? "Mode 1: drag a vertex, sketch point, or pole (Alt slides along edge / curve) · click a vertex for gizmo · G move · GG slide along edge · 2/3/4/5 modes"
+                               : "Middle orbit · right pan · wheel zoom · click select (Shift add, Ctrl remove · Ctrl on a new edge: path, Alt loop, Ctrl+Alt ring, double-click chain) · 1-5 modes · B fillet · E extrude · L loft · Shift+A line · Shift+S curve";
+        HintTop = 0.0f;                                                                           // [px] - The toolbar stays above the hint lines
+        {
+            SketcherSheet Instructions;
+            Instructions.Begin();
+            HintTop = DrawViewportInstructions(Instructions, Image.x + 17.0f, Image.y + Extent.y - 12.0f, Extent.x - 34.0f - CubeExtent - 18.0f, Hint);
+        }
     }
 
     // Keep the sketch Boolean choice in the viewport while the extrusion is being adjusted. The Inspector card has the
     // same controls, but this HUD makes Cut/Add explicit even when that pane is hidden or the viewport is maximized.
-    if (State.Bevel.ActiveCondition && State.Bevel.Verb == SketcherSessionVerb::Profile)
+    if (!UnifiedHosted && State.Bevel.ActiveCondition && State.Bevel.Verb == SketcherSessionVerb::Profile)
     {
         ImGui::SetNextWindowPos(ImVec2(Image.x + 16.0f, Image.y + 56.0f), ImGuiCond_Always);
         ImGui::SetNextWindowBgAlpha(0.94f);
@@ -18397,10 +18453,17 @@ void DrawViewport(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture, 
         ImGui::PopStyleVar(2);
     }
 
-    // The overlay clusters are top-level windows of their own (begun here so they measure inside a window).
-    DrawSelectionRail(State, Image);
-    DrawGizmoChips(State, Image, Extent.x);
-    DrawSketchToolbar(State, Image, Extent, HintTop);
+    if (UnifiedHosted)
+    {
+        DrawUnifiedGizmoOverlay(State, Canvas, Frame);
+    }
+    else
+    {
+        // The overlay clusters are top-level windows of their own (begun here so they measure inside a window).
+        DrawSelectionRail(State, Image);
+        DrawGizmoChips(State, Image, Extent.x);
+        DrawSketchToolbar(State, Image, Extent, HintTop);
+    }
     if (!Hosted) ImGui::End();
     ImGui::PopStyleVar(2);
     ImGui::PopStyleColor();
@@ -23408,7 +23471,12 @@ void DrawSketcherInterface(SketcherWorkspaceStatus& State, ImTextureID ViewportT
 
 void BeginSketcherHostedFrame(SketcherWorkspaceStatus& State)
 {
-    ControlKit::ConfigurePalette(PanelChrome::StudioPalette(ControlKit::Palette(), {.20f, .19f, .15f, 1}, {.85f, .70f, .51f, 1}));
+    if (!State.HostedPalettePushed)
+    {
+        State.HostedSavedPalette  = ControlKit::Palette();
+        State.HostedPalettePushed = true;
+    }
+    ControlKit::ConfigurePalette(PanelChrome::StudioPalette(State.HostedSavedPalette, {.20f, .19f, .15f, 1}, {.85f, .70f, .51f, 1}));
     SketcherRenderProfile& Profile = State.Profile;
     State.Widgets.Clear();
     // The hosted viewport is rasterized before its ImGui pane is drawn. Preserve the
@@ -23437,6 +23505,70 @@ void DrawSketcherViewportPanel(SketcherWorkspaceStatus& State, ImTextureRef View
     const ImVec2 Pos = ImGui::GetCursorScreenPos();
     const ImVec2 Avail = ImGui::GetContentRegionAvail();
     DrawViewport(State, ViewportTexture, Pos, ImVec2(std::max(60.0f, Avail.x), std::max(60.0f, Avail.y)), true);
+}
+
+void DrawSketcherUnifiedViewportInteraction(SketcherWorkspaceStatus& State, ImVec2 ScreenOrigin, ImVec2 ScreenExtent)
+{
+    const ControlKitTheme SavedPalette = ControlKit::Palette();
+    ControlKit::ConfigurePalette(PanelChrome::StudioPalette(SavedPalette, {.20f, .19f, .15f, 1}, {.85f, .70f, .51f, 1}));
+    State.UnifiedViewportHosted = true;
+    State.SharedChromeActive    = true;
+    State.SplitView.Layout      = SketcherViewportLayout::Single;
+    DrawViewport(State, ImTextureRef{}, ScreenOrigin, ImVec2(std::max(60.0f, ScreenExtent.x), std::max(60.0f, ScreenExtent.y)), true);
+    State.UnifiedViewportHosted = false;
+    ControlKit::ConfigurePalette(SavedPalette);
+}
+
+bool DrawSketcherConstructPopup(SketcherWorkspaceStatus& State, ImVec2 AnchorScreenPos)
+{
+    bool PopupOpen = false;
+    // ImGui popups require a current window + stable ID scope across the OpenPopup frame and subsequent frames.
+    // UnifiedViewportHost invokes this outside any ImGui::Begin window, so provide a transparent 1px host window.
+    ImGui::SetNextWindowPos(AnchorScreenPos, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(1.0f, 1.0f), ImGuiCond_Always);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0, 0, 0, 0));
+    const bool HostShown = ImGui::Begin("##FrontierSketcherConstructHost", nullptr,
+        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoDocking |
+        ImGuiWindowFlags_NoBackground);
+    if (HostShown)
+    {
+        const ControlKitTheme SavedPalette = ControlKit::Palette();
+        ControlKit::ConfigurePalette(PanelChrome::StudioPalette(SavedPalette, {.20f, .19f, .15f, 1}, {.85f, .70f, .51f, 1}));
+        State.Widgets.Clear();
+        DrawConstructMenu(State, AnchorScreenPos);
+        PopupOpen = ImGui::IsPopupOpen("ConstructMenu");
+        ControlKit::ConfigurePalette(SavedPalette);
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+    return PopupOpen;
+}
+
+bool ConfirmSketcherActiveSession(SketcherWorkspaceStatus& State)
+{
+    if (State.Boolean.ActiveCondition)   { ApplyBooleanSession(State); return true; }
+    if (State.Bevel.ActiveCondition)     { ApplyBevelSession(State); return true; }
+    if (State.Transform.ActiveCondition) { ApplyTransformSession(State); return true; }
+    if (State.Sweep.ActiveCondition)     { ApplySweepSession(State); return true; }
+    if (State.Knife.ActiveCondition)     { ApplyKnifeSession(State); return true; }
+    if (State.Joint.ActiveCondition)     { ApplyJointSession(State); return true; }
+    if (State.Drawing.ActiveCondition)   { ConfirmDrawingSession(State); return true; }
+    if (State.Trim.ActiveCondition)      { CloseTrimSession(State); return true; }
+    if (State.Fill.ActiveCondition)      { CloseFillSession(State); return true; }
+    return false;
+}
+
+uint32_t ProbeSketcherHoverIdentity(SketcherWorkspaceStatus& State, ImVec2 LocalPos)
+{
+    const OrbitCameraBasis Frame = ViewportFrame(State);
+    const OrbitRay         Ray   = CastOrbitRay(Frame, double(LocalPos.x), double(LocalPos.y));
+    const SketcherScene&   Scene = DisplayedSketcherScene(State);
+    const std::optional<SketcherPick> Hit = PickSketcherScene(Scene, Ray, 8.0 * Frame.WorldPerPixel, State.Style.XRayEnabled, ActiveSectionClip(State));
+    return Hit ? Hit->Identity : 0u;
 }
 
 void DrawSketcherInspectorPanel(SketcherWorkspaceStatus& State)
@@ -23541,6 +23673,16 @@ void EndSketcherHostedFrame(SketcherWorkspaceStatus& State, double DeltaSeconds,
     { SketcherPhaseClock Clock(Profile, "autosave"); AdvanceAutosave(State, DeltaSeconds); }
     { SketcherPhaseClock Clock(Profile, "bevel preview"); StageBevelPreview(State); }
     State.FrameNumber += 1;
+    RestoreSketcherHostedPalette(State);
+}
+
+void RestoreSketcherHostedPalette(SketcherWorkspaceStatus& State) noexcept
+{
+    if (State.HostedPalettePushed)
+    {
+        ControlKit::ConfigurePalette(State.HostedSavedPalette);
+        State.HostedPalettePushed = false;
+    }
 }
 
 bool IntakeSketcherDroppedFile(SketcherWorkspaceStatus& State, const std::string& FilePath, std::string* OutDiagnostic)

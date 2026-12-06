@@ -81,11 +81,16 @@ public:
 
     [[nodiscard]] OutlinerSlotToken             QueryActiveEntitySlot() const noexcept { return ActiveSlot; }
     [[nodiscard]] std::size_t                   QueryBoundEntityDocumentCount() const noexcept { return DocumentsBySlotId.size(); }
+    [[nodiscard]] std::size_t                   QueryActiveLayerEntityCount() const noexcept { return Slices.size(); }
     [[nodiscard]] uint64_t                      QueryLastFlushRevision() const noexcept { return LastFlushRevision; }
     [[nodiscard]] MaterialSpace::SurfaceMaterial QueryActiveEntityWorldMaterial() const;
 
     [[nodiscard]] MaterialWorkspaceSession&       AccessSession() noexcept { return Session; }
     [[nodiscard]] const MaterialWorkspaceSession& InspectSession() const noexcept { return Session; }
+    void               MarkRecipeDirtyFromInspector() noexcept { RecipeDirty = true; }
+    [[nodiscard]] bool CanReloadSavedPreset() const noexcept { return !LastSavedRecipePath.empty(); }
+    [[nodiscard]] bool PublishInspectorRecipeToWorld() { return PublishActiveRecipeToWorld(false); }
+    void               SaveInspectorTabBackToDocument() { SaveActiveTabBackToDocument(); }
 
 private:
     void SwitchActiveEntity(OutlinerSlotToken Slot, std::size_t ObjectIndex);
@@ -104,11 +109,6 @@ private:
     bool                                                   ApplyingExternalWorldSeed = false;
     std::string                                            LastSavedRecipePath {};
 
-    Rectangle2D LastCoatDownRect   {};
-    Rectangle2D LastCoatUpRect     {};
-    Rectangle2D LastGlossRect      {};
-    Rectangle2D LastSatinRect      {};
-    Rectangle2D LastPresetRect     {};
 };
 
 } // namespace Frontier::Workspaces::Shared

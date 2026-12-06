@@ -12,7 +12,9 @@
 
 #include "Engine/Workspaces/Shared/WorkspaceCanvasAdapter.h"
 #include "Engine/GeometrySpace/Parametric/Connectivity/ModelPartition.h"
+#include "Engine/Workspaces/ParametricSketcher/Interface/SketcherInterface.h"
 
+#include <memory>
 #include <unordered_map>
 
 namespace Frontier::Workspaces::Shared
@@ -48,12 +50,20 @@ enum class SketchProfileShape : uint8_t
 class SketchCanvasAdapter final : public WorkspaceCanvasAdapter
 {
 public:
+    SketchCanvasAdapter() = default;
+    ~SketchCanvasAdapter() noexcept override;
+    SketchCanvasAdapter(const SketchCanvasAdapter&) = delete;
+    SketchCanvasAdapter& operator=(const SketchCanvasAdapter&) = delete;
+    SketchCanvasAdapter(SketchCanvasAdapter&&) = delete;
+    SketchCanvasAdapter& operator=(SketchCanvasAdapter&&) = delete;
+
     [[nodiscard]] ToolDeckHostSurface       QueryHostSurface() const noexcept override { return ToolDeckHostSurface::Sketcher; }
     [[nodiscard]] World::WorkspaceAccessBit QueryWorkspaceBit() const noexcept override { return World::WorkspaceAccessBit::Sketcher; }
     [[nodiscard]] std::string_view          QueryDisplayLabel() const noexcept override { return "Sketcher"; }
 
     void ActivateReading(const World::WorkspaceLayerReading& NextReading) override;
     void SynchronizeFromWorld() override;
+    [[nodiscard]] bool FlushToWorld() override;
     void ResetWorldBindings() noexcept override;
     [[nodiscard]] bool HandleCanvasPointer(const CanvasPointerSample& Sample) override;
 
@@ -102,6 +112,24 @@ public:
     [[nodiscard]] bool QueryEdgesOverlayEnabled() const noexcept { return EdgesOverlayEnabled; }
     [[nodiscard]] Point2D QueryLastHandleLogical() const noexcept { return LastHandleLogical; }
 
+    // ---- Full Parametric Sketcher hosted bridge (Milestone C) ------------------------------------------
+    void EnsureCadInitialized();
+    [[nodiscard]] Sketcher::SketcherWorkspaceStatus&       AccessCadState();
+    [[nodiscard]] const Sketcher::SketcherWorkspaceStatus& InspectCadState() const;
+    [[nodiscard]] bool ExecuteCadCommand(std::string_view CommandKey);
+    [[nodiscard]] bool ConfirmActiveCadSession();
+    [[nodiscard]] int32_t QueryCadDebugOptionIndex() const noexcept;
+    void AssignCadDebugOption(uint32_t OptionIndex);
+    [[nodiscard]] bool PublishCadDocumentToWorld();
+    [[nodiscard]] bool ReseedCadDocumentFromWorld();
+    void SynchronizeCadCameraFromWorld(const GeometricRaster::PerspectiveCameraBasis& Camera, float PaneAspect);
+    void PresentHostedInspector(double DeltaSeconds, bool DeckConsumedShortcut);
+    [[nodiscard]] bool PresentHostedConstructPopup(ImVec2 AnchorScreenPos);
+    void RequestNativeConstructMenu() noexcept;
+    // Selects the slot's highest upward planar CAD face (or its boundary loop edges) by persistent Sketcher name.
+    [[nodiscard]] bool SelectCadTopFaceOfSlot(OutlinerSlotToken Slot, bool AlsoBoundaryEdges = false);
+    void ReleaseHostedResources() noexcept;
+
 private:
     [[nodiscard]] OutlinerSlotToken ResolveEditTargetSlot() const noexcept;
     [[nodiscard]] GeometrySpace::Parametric::FaceToken FindTopPlanarFace(const BRepAuthoringLink& Link) const noexcept;
@@ -118,6 +146,23 @@ private:
     OutlinerSlotToken  DraggedSlot          {};
     float              DragAccumPixels      = 0.0f;
     Point2D LastHandleLogical   {};
+
+    [[nodiscard]] uint64_t ComputeWorldSeedSignature() const noexcept;
+    [[nodiscard]] bool QueryCadHasGeometry() const noexcept;
+    void SyncCadSelectionFromOutliner();
+    void SyncOutlinerSelectionFromCad();
+    void PushCadCameraToHost();
+
+    std::unique_ptr<Sketcher::SketcherWorkspaceStatus> Cad {};
+    std::unordered_map<std::string, OutlinerSlotToken> CadSlotByStep {};
+    std::unordered_map<uint32_t, std::string>          CadStepBySlotId {};
+    uint64_t LastWorldSeedSignature     = 0ull;
+    uint64_t LastPublishedCadRevision   = 0ull;
+    uint64_t LastOutlinerSelectionHash  = 0ull;
+    uint64_t LastCadSelectionHash       = 0ull;
+    bool     CadSeeded                  = false;
+    bool     PublishingCad              = false;
+    std::string LastPushedExclusiveTool {};
 };
 
 } // namespace Frontier::Workspaces::Shared

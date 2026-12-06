@@ -20,12 +20,21 @@
 #include "Engine/Workspaces/Shared/FractureCanvasAdapter.h"
 #include "Engine/Workspaces/Shared/ComponentCanvasAdapter.h"
 
+#include "Engine/Workspaces/UV/UVInspectorPanel.h"
+#include "Engine/Workspaces/Texturing/TexturePaintInspectorPane.h"
+#include "Engine/Workspaces/Texturing/BakingInspectorPane.h"
+#include "Engine/Workspaces/Material/MaterialInspectorPane.h"
+#include "Engine/Workspaces/Material/MaterialOutlinerPane.h"
+#include "Engine/Workspaces/Fracture/FractureInspectorPanel.h"
+#include "Engine/Workspaces/ComponentEditor/ComponentDetailsPanel.h"
+
 #include <array>
 #include <cstdint>
 #include <optional>
 
 namespace Frontier
 {
+class InspectorPanel;
 class OutlinerLayerAdapter;
 }
 
@@ -88,6 +97,28 @@ public:
         const GeometricRaster::PerspectiveCameraBasis& Camera,
         Rectangle2D                        LogicalCanvas);
 
+    // Renders the active workspace's native Inspector inside the shared right dock pane and flushes
+    // session edits back into the shared world. Returns false only for unbound workspaces.
+    bool PresentActiveInspectorPane(
+        EditorAuthoringWorkspace Workspace,
+        InspectorPanel&          SceneInspector,
+        double                   DeltaSeconds,
+        float                    ScaleFactor);
+
+    [[nodiscard]] static std::string_view QueryInspectorTitle(EditorAuthoringWorkspace Workspace) noexcept;
+
+    // Applies workspace-specific Row-2 chrome & custom Construct/Document/Presets/Class sheet to the shared ViewportPanel.
+    void ConfigureWorkspaceConstructChrome(EditorAuthoringWorkspace Workspace, ViewportPanel& Viewport);
+    void PresentWorkspaceConstructSheet(
+        EditorAuthoringWorkspace  Workspace,
+        PixelSpace&               Overlay,
+        Rectangle2D               ConstructAnchor,
+        Rectangle2D               PaneBounds,
+        const PaneInputReading&   Input,
+        bool                      OutsideDismissArmed,
+        bool&                     InOutSheetOpen);
+    [[nodiscard]] bool RunWorkspaceTool(std::string_view WorkspaceKey, std::string_view GroupKey, std::string_view ToolKey, bool ToggleOn = false);
+
     [[nodiscard]] uint64_t QueryWorkspaceSwitchCount() const noexcept { return WorkspaceSwitchCount; }
     [[nodiscard]] uint64_t QueryAdapterWorldEditCount() const noexcept { return AdapterWorldEditCount; }
 
@@ -104,10 +135,20 @@ private:
     Workspaces::Shared::FractureCanvasAdapter      FractureAdapter {};
     Workspaces::Shared::ComponentCanvasAdapter     ComponentAdapter {};
 
+    // Pre-owned native workspace inspectors (bound directly to each adapter's live session).
+    Workspaces::UVInspectorPanel                        UvInspectorPane         {};
+    Workspaces::TexturePaintInspectorPane                   PaintInspectorPane      {};
+    Workspaces::BakingInspectorPane                         BakeInspectorPane       {};
+    Workspaces::MaterialOutlinerPane                        MaterialOutlinerPane    {};
+    Workspaces::MaterialInspectorPane                       MaterialInspectorPane   {};
+    Workspaces::Fracture::FractureInspectorPanel            FractureInspectorPane   {};
+    Workspaces::ComponentEditor::ComponentDetailsPanel      ComponentInspectorPane  {};
+
     Workspaces::Shared::WorkspaceCanvasAdapter* ActiveAdapter        = nullptr;
     uint64_t                                    WorkspaceSwitchCount = 0ull;
     uint64_t                                    ObservedReadingRevision = ~0ull;
     uint64_t                                    AdapterWorldEditCount = 0ull;
+    bool                                        SketchConstructWasOpen = false;
 };
 
 } // namespace Frontier::Lifecycle

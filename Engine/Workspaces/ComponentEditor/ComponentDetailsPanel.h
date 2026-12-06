@@ -34,6 +34,8 @@ public:
         const PaneInputReading&    Input,
         double                     DeltaSeconds) noexcept;
 
+    [[nodiscard]] bool QuerySliderCaptured() const noexcept { return DraggingSlider != 0u; }
+
 private:
     float                  ScrollOffsetPx = 0.0f;
     uint32_t               DraggingSlider = 0u;

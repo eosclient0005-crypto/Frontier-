@@ -135,6 +135,22 @@ void ToolShelf::ApplyExternalReading(const ToolShelfExternalReading& Reading) no
     }
 }
 
+bool ToolShelf::SelectDebugOption(uint32_t OptionIndex)
+{
+    const ToolDeckWorkspaceEntry& Ws = QueryActiveWorkspace();
+    const std::vector<std::string> Options = ResolveDebugOptions(Ws);
+    if (OptionIndex >= Options.size() || ActiveWorkspaceOrd >= DebugOrdinals.size()) return false;
+    DebugOrdinals[ActiveWorkspaceOrd] = OptionIndex;
+    DebugSheetOpen = false;
+    if (DebugSelectionSink) DebugSelectionSink(Ws, OptionIndex, Options[OptionIndex]);
+    return true;
+}
+
+int32_t ToolShelf::QueryActiveDebugOrdinal() const noexcept
+{
+    return ActiveWorkspaceOrd < DebugOrdinals.size() ? static_cast<int32_t>(DebugOrdinals[ActiveWorkspaceOrd]) : -1;
+}
+
 const ToolDeckToolEntry* ToolShelf::FindToolByKey(
     const ToolDeckWorkspaceEntry& Workspace,
     std::string_view              GroupKey,

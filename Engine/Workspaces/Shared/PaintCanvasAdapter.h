@@ -96,10 +96,11 @@ public:
 
     [[nodiscard]] TexturePaintSession&       AccessSession() noexcept { return Session; }
     [[nodiscard]] const TexturePaintSession& InspectSession() const noexcept { return Session; }
+    void               SaveActiveDocumentBack();
+    [[nodiscard]] bool PublishInspectorPaintToWorld() { PaintDirty = true; SaveActiveDocumentBack(); return FlushToWorld(); }
 
 private:
     void SwitchActiveEntity(OutlinerSlotToken Slot, std::size_t ObjectIndex);
-    void SaveActiveDocumentBack();
     [[nodiscard]] OutlinerSlotToken ResolveTargetSlot(std::size_t& OutObjectIndex) const noexcept;
     [[nodiscard]] bool PublishActivePaintToWorld();
     bool ApplyStrokeAtUv(float U, float V, float Du, float Dv, bool InitialPress, bool AltHeld);
@@ -127,9 +128,9 @@ private:
     Rectangle2D LastSplitTabRect {};
     Rectangle2D LastSheetTabRect {};
     Rectangle2D LastSheetInner   {};
-    Rectangle2D LastBrushSizeUp  {};
-    Rectangle2D LastBrushSizeDown{};
-    std::array<Rectangle2D, 6u> LastSwatchRects {};
+    SplitPaneHeaderLayout LeftHeaderLayout  {};
+    SplitPaneHeaderLayout RightHeaderLayout {};
+    SplitPaneHeaderLayout FullHeaderLayout  {};
 };
 
 } // namespace Frontier::Workspaces::Shared

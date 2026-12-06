@@ -412,11 +412,6 @@ bool ComponentCanvasAdapter::HandleCanvasPointer(const CanvasPointerSample& Samp
     }
     if (Sample.PrimaryPressed)
     {
-        if (LastAddPivotRect.Contains(P))    return AddComponentOnActiveEntity(ComponentCategory::TransformPivot, "TransformPivot", { .LocationMeters = { 0.0f, 0.0f, EntityHalfExtents.Z + 0.15f } });
-        if (LastAddJointRect.Contains(P))    return AddComponentOnActiveEntity(ComponentCategory::ConstraintInstance, "HingeConstraint", { .LocationMeters = { EntityHalfExtents.X * 0.8f, 0.0f, 0.0f } }, ComponentClass::PhysicsConstraintCategory::Hinge);
-        if (LastAddColliderRect.Contains(P)) return AddComponentOnActiveEntity(ComponentCategory::CollisionVolume, "BoxCollider");
-        if (LastCompileRect.Contains(P))     return CompileActiveEntityClass();
-        if (LastPlayRect.Contains(P))        { Session.ToggleSimulation(); return true; }
 
         // Pick nearest projected component helper within 14 px
         float BestD2 = 14.0f * 14.0f;
@@ -475,7 +470,6 @@ void ComponentCanvasAdapter::PresentOverlay(
         PresentEmptyLayerHint(Surface, LogicalCanvas, ConstructEmptyLayerHint(), kComponentAccent);
         return;
     }
-    PresentCanvasHudPill(Surface, LogicalCanvas, "Component · Active Layer", OverlayReading.StatusLine, kComponentAccent);
 
     LastHelpers.clear();
     const ComponentEntityBinding* Bind = QueryActiveBinding();
@@ -571,25 +565,6 @@ void ComponentCanvasAdapter::PresentOverlay(
         OverlayReading.ProjectedEdgeCount = static_cast<uint32_t>(LastHelpers.size());
     }
 
-    // Bottom component authoring chips
-    const float ChipY = LogicalCanvas.Bottom() - 36.0f;
-    LastAddPivotRect    = { LogicalCanvas.X + 12.0f, ChipY, 78.0f, 24.0f };
-    LastAddJointRect    = { LastAddPivotRect.Right() + 6.0f, ChipY, 82.0f, 24.0f };
-    LastAddColliderRect = { LastAddJointRect.Right() + 6.0f, ChipY, 88.0f, 24.0f };
-    LastCompileRect     = { LastAddColliderRect.Right() + 6.0f, ChipY, 78.0f, 24.0f };
-    LastPlayRect        = { LastCompileRect.Right() + 6.0f, ChipY, 72.0f, 24.0f };
-    auto DrawChip = [&](Rectangle2D R, const char* Label, bool Active)
-    {
-        Surface.FillRectangle(R, Active ? ColorRgba{ 64u, 44u, 108u, 240u } : ColorRgba{ 22u, 26u, 33u, 232u }, 12.0f);
-        Surface.StrokeRectangle(R, Active ? kComponentAccent : ColorRgba{ 70u, 80u, 96u, 160u }, 12.0f, 1.0f);
-        ConstructCenteredCanvasText(Surface, R, FontWeightClass::SemiBold, 10.5f,
-            Active ? ColorRgba{ 246u, 240u, 255u, 255u } : ColorRgba{ 196u, 206u, 222u, 255u }, Label);
-    };
-    DrawChip(LastAddPivotRect,    "+ Pivot", false);
-    DrawChip(LastAddJointRect,    "+ Hinge", false);
-    DrawChip(LastAddColliderRect, "+ Collider", false);
-    DrawChip(LastCompileRect,     "Compile", Bind != nullptr && Bind->Compiled);
-    DrawChip(LastPlayRect,        Session.SimulationActive ? "Pause" : "Simulate", Session.SimulationActive);
 }
 
 bool ComponentCanvasAdapter::VerifyToolDeckSupport(const ToolDeckDirective& Directive) const noexcept
@@ -692,6 +667,15 @@ void ComponentCanvasAdapter::SynchronizeToolDeckReading(ToolShelf& Deck)
     Deck.AssignToolToggle("navigate", "turntable", Session.RenderOptions.TurntableEnabled);
     Deck.AssignToolToggle("navigate", "dot-floor", Session.RenderOptions.ShowDotFloor);
     Deck.AssignToolToggle("navigate", "helpers",   ShowHelpers);
+}
+
+
+void ComponentCanvasAdapter::SyncSelectionFromDocument() noexcept
+{
+    if (!Session.Documents.empty() && Session.Documents[0].SelectedToken.Valid())
+    {
+        SelectedComponent = Session.Documents[0].SelectedToken;
+    }
 }
 
 } // namespace Frontier::Workspaces::Shared

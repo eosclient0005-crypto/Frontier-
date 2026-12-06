@@ -16,6 +16,38 @@
 namespace Frontier::Workspaces::Shared
 {
 
+
+namespace
+{
+constexpr float kUvSplitHeaderHeight = 38.0f;
+constexpr float kUvSplitContentInset = 40.0f;
+
+constexpr std::array<SplitPaneToolEntry, 12u> kUv2DHeaderTools {{
+    { "select",    "island" },
+    { "select",    "face" },
+    { "select",    "edge" },
+    { "transform", "move" },
+    { "transform", "rotate" },
+    { "transform", "scale" },
+    { "pin",       "pin" },
+    { "pin",       "relax" },
+    { "unwrap",    "auto-unwrap" },
+    { "unwrap",    "box" },
+    { "layout",    "pack" },
+    { "layout",    "straighten" },
+}};
+
+constexpr std::array<SplitPaneToolEntry, 7u> kUv3DHeaderTools {{
+    { "seams", "mark-seam" },
+    { "seams", "clear-seam" },
+    { "seams", "seams-from-islands" },
+    { "texel", "checker" },
+    { "texel", "stretch" },
+    { "texel", "texel-density" },
+    { "texel", "match-density" },
+}};
+} // namespace
+
 void UvCanvasAdapter::ResetWorldBindings() noexcept
 {
     Slices.clear();
@@ -60,15 +92,14 @@ Rectangle2D UvCanvasAdapter::QueryViewportRegion(Rectangle2D LogicalCanvas) cons
     {
         return {};
     }
-    const float TopInset = 46.0f;
     if (SheetMode == UvSheetPresentation::SplitSheet)
     {
         const float HalfW = LogicalCanvas.Width * 0.5f;
         return Rectangle2D{
             LogicalCanvas.X + HalfW + 3.0f,
-            LogicalCanvas.Y + TopInset,
+            LogicalCanvas.Y + kUvSplitContentInset,
             HalfW - 3.0f,
-            std::max(0.0f, LogicalCanvas.Height - TopInset),
+            std::max(0.0f, LogicalCanvas.Height - kUvSplitContentInset),
         };
     }
     return LogicalCanvas;
@@ -404,6 +435,19 @@ bool UvCanvasAdapter::HandleCanvasPointer(const CanvasPointerSample& Sample)
             return true;
         }
     }
+    if (SheetMode == UvSheetPresentation::SplitSheet)
+    {
+        if (HandleSplitPaneHeaderPointer(Sample, *this, LeftHeaderLayout, "UV") ||
+            HandleSplitPaneHeaderPointer(Sample, *this, RightHeaderLayout, "UV"))
+        {
+            return true;
+        }
+    }
+    else if (SheetMode == UvSheetPresentation::FullSheet &&
+             HandleSplitPaneHeaderPointer(Sample, *this, FullHeaderLayout, "UV"))
+    {
+        return true;
+    }
     if (SheetMode == UvSheetPresentation::Hidden3DOnly || LastSheetInnerLogical.Width < 32.0f)
     {
         UvDragging = false;
@@ -468,8 +512,8 @@ void UvCanvasAdapter::PresentUvSheet2D(PixelSpace& Surface, Rectangle2D SheetBou
 {
     Surface.FillRectangle(SheetBounds, ColorRgba{ 17u, 20u, 26u, 255u }, 0.0f);
     Surface.StrokeRectangle(SheetBounds, ColorRgba{ 88u, 110u, 136u, 150u }, 0.0f, 1.0f);
-    LastSheetInnerLogical = Rectangle2D{ SheetBounds.X + 16.0f, SheetBounds.Y + 30.0f,
-                                         SheetBounds.Width - 32.0f, SheetBounds.Height - 44.0f };
+    LastSheetInnerLogical = Rectangle2D{ SheetBounds.X + 14.0f, SheetBounds.Y + 12.0f,
+                                         SheetBounds.Width - 28.0f, SheetBounds.Height - 24.0f };
     if (LastSheetInnerLogical.Width < 16.0f || LastSheetInnerLogical.Height < 16.0f) return;
 
     const uint32_t TileCount = static_cast<uint32_t>(std::max<std::size_t>(1u, UdimTiles.size()));
@@ -554,9 +598,6 @@ void UvCanvasAdapter::PresentUvSheet2D(PixelSpace& Surface, Rectangle2D SheetBou
     }
     Surface.PopClip();
 
-    WorkspaceAppearance::ConstructWeightedText(
-        Surface, FontWeightClass::SemiBold, { SheetBounds.X + 14.0f, SheetBounds.Y + 7.0f }, 11.0f,
-        ColorRgba{ 200u, 216u, 236u, 255u }, "UV Sheet · Active Layer UDIMs");
 }
 
 void UvCanvasAdapter::PresentOverlay(
@@ -584,64 +625,100 @@ void UvCanvasAdapter::PresentOverlay(
         ToggleSheetPresentation();
     }
 
-    // Centre-column presentation capsules: [3D Viewport] [UV Split] [UV Sheet]
-    const float TabY = LogicalCanvas.Y + 8.0f;
-    const Rectangle2D RSheet { LogicalCanvas.Right() - 84.0f - 12.0f, TabY, 84.0f, 24.0f };
-    const Rectangle2D RSplit { RSheet.X - 84.0f - 6.0f, TabY, 84.0f, 24.0f };
-    const Rectangle2D RView3D{ RSplit.X - 92.0f - 6.0f, TabY, 92.0f, 24.0f };
-    LastViewportTabPhysical = Surface.ToPhysical(RView3D);
-    LastSheetTabPhysical    = Surface.ToPhysical(RSheet);
-    LastViewTabLogical      = RView3D;
-    LastSplitTabLogical     = RSplit;
-    LastSheetTabLogical     = RSheet;
+    const Point2D MouseLogical = (ImGui::GetCurrentContext() != nullptr)
+        ? Surface.QueryMousePosition() : Point2D{ -1.0e9f, -1.0e9f };
+    const float HalfW = LogicalCanvas.Width * 0.5f;
 
-    if (ImGui::GetCurrentContext() != nullptr)
+    auto PresentViewTabs = [&](float RightEdge, float TabY, bool Include3D)
     {
-        const Point2D MouseLogical = Surface.QueryMousePosition();
-        auto PresentTab = [&](Rectangle2D R, const char* Label, bool Active)
+        const float W3 = Include3D ? 34.0f : 0.0f;
+        const float WS = 40.0f, WF = 32.0f;
+        LastSheetTabLogical = { RightEdge - WF, TabY, WF, 24.0f };
+        LastSplitTabLogical = { LastSheetTabLogical.X - 4.0f - WS, TabY, WS, 24.0f };
+        LastViewTabLogical  = Include3D
+            ? Rectangle2D{ LastSplitTabLogical.X - 4.0f - W3, TabY, W3, 24.0f }
+            : Rectangle2D{};
+        LastViewportTabPhysical = Include3D ? Surface.ToPhysical(LastViewTabLogical) : Rectangle2D{};
+        LastSheetTabPhysical    = Surface.ToPhysical(LastSheetTabLogical);
+        auto DrawTab = [&](Rectangle2D R, const char* Label, bool Active)
         {
-            Surface.FillRectangle(
-                R, Active ? ColorRgba{ 48u, 82u, 108u, 245u } : ColorRgba{ 22u, 26u, 33u, 225u }, 12.0f);
-            Surface.StrokeRectangle(
-                R, Active ? CeramicAccent.WithAlpha(210u) : ColorRgba{ 70u, 80u, 96u, 160u }, 12.0f, 1.0f);
+            if (R.Width <= 0.0f) return;
+            Surface.FillRectangle(R, Active ? ColorRgba{ 48u, 82u, 108u, 245u } : ColorRgba{ 24u, 28u, 35u, 235u }, 7.0f);
+            Surface.StrokeRectangle(R, Active ? CeramicAccent.WithAlpha(210u) : ColorRgba{ 70u, 80u, 96u, 140u }, 7.0f, 1.0f);
             ConstructCenteredCanvasText(Surface, R,
-                Active ? FontWeightClass::SemiBold : FontWeightClass::Medium, 10.5f,
-                Active ? ColorRgba{ 238u, 246u, 255u, 255u } : ColorRgba{ 172u, 182u, 198u, 255u },
-                Label);
-            if (R.Contains(MouseLogical) && !Active)
-            {
-                Surface.StrokeRectangle(R, CeramicAccent.WithAlpha(130u), 12.0f, 1.0f);
-            }
+                Active ? FontWeightClass::SemiBold : FontWeightClass::Medium, 9.5f,
+                Active ? ColorRgba{ 238u, 246u, 255u, 255u } : ColorRgba{ 172u, 182u, 198u, 255u }, Label);
         };
-        PresentTab(RView3D, "3D Viewport", SheetMode == UvSheetPresentation::Hidden3DOnly);
-        PresentTab(RSplit,  "UV Split",    SheetMode == UvSheetPresentation::SplitSheet);
-        PresentTab(RSheet,  "UV Sheet",    SheetMode == UvSheetPresentation::FullSheet);
+        DrawTab(LastViewTabLogical,  "3D",    SheetMode == UvSheetPresentation::Hidden3DOnly);
+        DrawTab(LastSplitTabLogical, "Split", SheetMode == UvSheetPresentation::SplitSheet);
+        DrawTab(LastSheetTabLogical, "2D",    SheetMode == UvSheetPresentation::FullSheet);
+    };
+
+    OverlayReading.SheetVisible = (SheetMode != UvSheetPresentation::Hidden3DOnly);
+    LeftHeaderLayout  = {};
+    RightHeaderLayout = {};
+    FullHeaderLayout  = {};
+
+    if (SheetMode == UvSheetPresentation::Hidden3DOnly)
+    {
+        LastSheetInnerLogical = {};
+        LastViewTabLogical = {};
+        PresentViewTabs(LogicalCanvas.Right() - 10.0f, LogicalCanvas.Y + 8.0f, false);
+    }
+    else if (SheetMode == UvSheetPresentation::SplitSheet)
+    {
+        const Rectangle2D LeftHdr  { LogicalCanvas.X + 1.0f, LogicalCanvas.Y, HalfW - 4.0f, kUvSplitHeaderHeight };
+        const Rectangle2D RightHdr { LogicalCanvas.X + HalfW + 3.0f, LogicalCanvas.Y, HalfW - 3.0f, kUvSplitHeaderHeight };
+        // Reserve room on the 3D header for [3D][Split][2D] tabs + MatCap/PBR readout tag.
+        constexpr float ViewTabsW = 34.0f + 40.0f + 32.0f + 8.0f + 8.0f;
+        const char* EngineTag = (ObservedEngineOrdinal == 0u) ? "MatCap" : "PBR";
+        const float TagW = WorkspaceAppearance::MeasureWeightedTextWidth(Surface, FontWeightClass::Medium, 9.0f, EngineTag) + 14.0f;
+
+        PresentSplitPaneHeader(Surface, Host, *this, LeftHdr,
+            SplitPaneHeaderSpec{ "UV", "UV Editor (2D)", "LayoutGrid", CeramicAccent, kUv2DHeaderTools, 6.0f },
+            MouseLogical, LeftHeaderLayout);
+        PresentSplitPaneHeader(Surface, Host, *this, RightHdr,
+            SplitPaneHeaderSpec{ "UV", "3D Viewport", "Box", CeramicAccent, kUv3DHeaderTools, ViewTabsW + TagW + 8.0f },
+            MouseLogical, RightHeaderLayout);
+
+        // 3D shading readout tag (engine selection lives in the Render capsule above).
+        const Rectangle2D TagRect { RightHdr.Right() - ViewTabsW - TagW - 2.0f, RightHdr.Y + 7.0f, TagW, 24.0f };
+        Surface.FillRectangle(TagRect, ColorRgba{ 26u, 30u, 38u, 235u }, 7.0f);
+        ConstructCenteredCanvasText(Surface, TagRect, FontWeightClass::Medium, 9.0f, CeramicAccent.WithAlpha(230u), EngineTag);
+        PresentViewTabs(RightHdr.Right() - 6.0f, RightHdr.Y + 7.0f, true);
+
+        // Split divider between 2D editor & 3D viewport.
+        const Rectangle2D Divider { LogicalCanvas.X + HalfW - 2.0f, LogicalCanvas.Y, 4.0f, LogicalCanvas.Height };
+        Surface.FillRectangle(Divider, ColorRgba{ 12u, 14u, 18u, 255u }, 0.0f);
+        Surface.StrokeLine(
+            { LogicalCanvas.X + HalfW, LogicalCanvas.Y }, { LogicalCanvas.X + HalfW, LogicalCanvas.Bottom() },
+            ColorRgba{ 255u, 255u, 255u, 22u }, 1.0f);
+
+        LastSheetInnerLogical = {};
+        PresentUvSheet2D(Surface, Rectangle2D{
+            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + kUvSplitContentInset,
+            HalfW - 4.0f, LogicalCanvas.Height - kUvSplitContentInset - 1.0f });
+    }
+    else // FullSheet
+    {
+        const Rectangle2D FullHdr { LogicalCanvas.X + 1.0f, LogicalCanvas.Y, LogicalCanvas.Width - 2.0f, kUvSplitHeaderHeight };
+        constexpr float ViewTabsW = 34.0f + 40.0f + 32.0f + 8.0f + 8.0f;
+        PresentSplitPaneHeader(Surface, Host, *this, FullHdr,
+            SplitPaneHeaderSpec{ "UV", "UV Editor (2D)", "LayoutGrid", CeramicAccent, kUv2DHeaderTools, ViewTabsW },
+            MouseLogical, FullHeaderLayout);
+        PresentViewTabs(FullHdr.Right() - 6.0f, FullHdr.Y + 7.0f, true);
+        PresentUvSheet2D(Surface, Rectangle2D{
+            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + kUvSplitContentInset,
+            LogicalCanvas.Width - 2.0f, LogicalCanvas.Height - kUvSplitContentInset - 1.0f });
+        return;
     }
 
     const Rectangle2D View3D = QueryViewportRegion(LogicalCanvas);
-    OverlayReading.SheetVisible = (SheetMode != UvSheetPresentation::Hidden3DOnly);
-    if (SheetMode == UvSheetPresentation::SplitSheet)
+    if (View3D.Width < 4.0f || View3D.Height < 4.0f)
     {
-        LastSheetInnerLogical = {};
-        PresentUvSheet2D(Surface, Rectangle2D{
-            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + 46.0f,
-            LogicalCanvas.Width * 0.5f - 4.0f, LogicalCanvas.Height - 47.0f });
-    }
-    else if (SheetMode == UvSheetPresentation::FullSheet)
-    {
-        PresentUvSheet2D(Surface, Rectangle2D{
-            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + 46.0f,
-            LogicalCanvas.Width - 2.0f, LogicalCanvas.Height - 47.0f });
-        PresentCanvasHudPill(Surface, LogicalCanvas, "UV · 2D UV Sheet", "Tab to return to shared 3D viewport", CeramicAccent);
         return;
     }
-    else
-    {
-        LastSheetInnerLogical = {};
-    }
-
     // 3D UV wireframe + seam overlay projected onto shared 3D viewport
-    const auto& Combined = UvHost.InspectSession().Asset.Network;
     Surface.PushClip(View3D);
     for (const UvBoundInstanceSlice& Slice : Slices)
     {
@@ -682,14 +759,6 @@ void UvCanvasAdapter::PresentOverlay(
     }
     Surface.PopClip();
 
-    const std::string ShadingLabel = (ObservedEngineOrdinal == 0u)
-        ? "UV · MatCap Ceramic + UV wireframe"
-        : "UV · OpenPBR Direct + UV wireframe";
-    const std::string Detail =
-        std::to_string(Slices.size()) + " instance" + (Slices.size() == 1u ? "" : "s") + " · " +
-        std::to_string(Combined.Faces.size()) + " UV faces · UDIM 1001" +
-        (UdimTiles.size() > 1u ? (".." + std::to_string(UdimTiles.back())) : "") + " · rev " + std::to_string(LastFlushRevision);
-    PresentCanvasHudPill(Surface, LogicalCanvas, ShadingLabel, Detail, CeramicAccent);
 }
 
 bool UvCanvasAdapter::VerifyToolDeckSupport(const ToolDeckDirective& Directive) const noexcept

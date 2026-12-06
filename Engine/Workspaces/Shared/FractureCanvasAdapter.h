@@ -89,6 +89,8 @@ public:
     [[nodiscard]] std::span<const FractureSourceBinding>    QuerySourceBindings() const noexcept { return SourceBindings; }
     [[nodiscard]] const FractureCommitSummary&              QueryLastCommit() const noexcept { return LastCommit; }
     [[nodiscard]] bool                                      IsAimingImpact() const noexcept { return AimImpactArmed; }
+    void               SetAimingImpact(bool Armed) noexcept { AimImpactArmed = Armed; }
+    void               SetCellOutlines(bool Enabled) noexcept { ShowCellOutlines = Enabled; }
 
 private:
     [[nodiscard]] uint64_t ComputeSourcesSignature() const noexcept;
@@ -106,12 +108,6 @@ private:
     bool                                   ShowWavefronts    = false;
     std::string                            LastDiagnostic    {};
 
-    Rectangle2D LastFractureChipRect {};
-    Rectangle2D LastExplodeChipRect  {};
-    Rectangle2D LastCellsChipRect    {};
-    Rectangle2D LastAimChipRect      {};
-    Rectangle2D LastCommitChipRect   {};
-    Rectangle2D LastPlayChipRect     {};
 };
 
 } // namespace Frontier::Workspaces::Shared

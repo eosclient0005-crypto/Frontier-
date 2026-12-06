@@ -22,6 +22,8 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <vector>
+#include <span>
 #include <string>
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -58,6 +60,9 @@ struct WorkspaceCanvasHostContext
     std::filesystem::path                             ShaderDirectory  {};        // [-] - Compiled Slang shader directory
     std::function<OutlinerSlotToken(World::WorkspaceLayerToken)> LayerSlotResolver {}; // [-] - Layer token -> Outliner folder row
     std::function<void()>                             LayersChangedSink {};         // [-] - Resync Outliner layer rows after nested-layer creation
+    ToolShelf*                                        SharedToolDeck    = nullptr;  // [-] - Shared ToolShelf for split-pane header tool state
+    std::function<void(Mathematics::Axis3D, Mathematics::Axis3D)> CameraPoseSink {};      // [m] - Route adapter fit/view pose through host camera (lag-safe)
+    std::function<void(std::span<const OutlinerSlotToken>)>       DeleteSlotsSink {};     // [-] - World-aware slot teardown (Showcase + Outliner + layers)
 };
 
 struct CanvasPointerSample
@@ -72,6 +77,30 @@ struct CanvasPointerSample
     bool                    ShiftHeld      = false;
     bool                    ControlHeld    = false;
     bool                    AltHeld        = false;
+};
+
+struct SplitPaneToolEntry
+{
+    const char* GroupKey = "";
+    const char* ToolKey  = "";
+};
+
+struct SplitPaneHeaderLayout
+{
+    Rectangle2D                    HeaderBounds {};
+    float                          RightReservePx = 0.0f; // [px] - Trailing width reserved for view tabs
+    std::vector<SplitPaneToolEntry> Tools       {};
+    std::vector<Rectangle2D>       ToolRects    {};
+};
+
+struct SplitPaneHeaderSpec
+{
+    std::string_view                       WorkspaceKey {};
+    std::string_view                       Title        {};
+    std::string_view                       IconSymbol   {};
+    ColorRgba                              Accent       { 120u, 190u, 240u, 255u };
+    std::span<const SplitPaneToolEntry>    Tools        {};
+    float                                  RightReservePx = 0.0f;
 };
 
 struct WorkspaceCanvasOverlayReading
@@ -101,13 +130,29 @@ void PresentEmptyLayerHint(
     PixelSpace& Surface, Rectangle2D LogicalCanvas,
     std::string_view HintText, ColorRgba Accent);
 
+class WorkspaceCanvasAdapter;
+
+// Renders a docked split-pane header (title + verified Lucide tool capsules) whose lit state & dispatch
+// share the exact ToolDeckRepository + ToolShelf memory of the main viewport ToolDeck.
+void PresentSplitPaneHeader(
+    PixelSpace&                     Surface,
+    const WorkspaceCanvasHostContext& Host,
+    const WorkspaceCanvasAdapter&   Adapter,
+    Rectangle2D                     HeaderBounds,
+    const SplitPaneHeaderSpec&      Spec,
+    Point2D                         LogicalCursor,
+    SplitPaneHeaderLayout&          OutLayout);
+
+[[nodiscard]] bool HandleSplitPaneHeaderPointer(
+    const CanvasPointerSample&      Sample,
+    WorkspaceCanvasAdapter&         Adapter,
+    const SplitPaneHeaderLayout&    Layout,
+    std::string_view                WorkspaceKey);
+
 void ConstructCenteredCanvasText(
     PixelSpace& Surface, Rectangle2D Bounds, FontWeightClass Weight,
     float PixelSize, ColorRgba Ink, std::string_view Text);
 
-void PresentCanvasHudPill(
-    PixelSpace& Surface, Rectangle2D LogicalCanvas,
-    std::string_view Title, std::string_view Detail, ColorRgba Accent);
 
 //------------------------------------------------------------------------------------------------------------------------
 //                                                  ADAPTER INTERFACE
@@ -121,6 +166,8 @@ public:
     [[nodiscard]] virtual ToolDeckHostSurface       QueryHostSurface() const noexcept = 0;
     [[nodiscard]] virtual World::WorkspaceAccessBit QueryWorkspaceBit() const noexcept = 0;
     [[nodiscard]] virtual std::string_view          QueryDisplayLabel() const noexcept = 0;
+
+    [[nodiscard]] const WorkspaceCanvasHostContext& InspectHostContext() const noexcept { return Host; }
 
     virtual void Bind(const WorkspaceCanvasHostContext& Context) noexcept
     {

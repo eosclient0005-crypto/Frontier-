@@ -22,6 +22,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -221,6 +222,28 @@ using ViewportPaneInteractionCallback = std::function<void(uint32_t PaneIndex, R
 using ViewportCanvasOverlayCallback   = std::function<void(PixelSpace& Surface, uint32_t PaneIndex, Rectangle2D PaneBounds)>;
 using ViewportWorldRegionQuery        = std::function<Rectangle2D(Rectangle2D LogicalCanvas)>;
 
+// 🧩 Per-workspace chrome override + custom Construct/Document/Presets/Class sheet (unified authoring shell).
+//    When CustomConstructSheet is bound, it fully replaces Scene's 2-step Construct modal for that workspace.
+struct ViewportWorkspaceChromeOverride
+{
+    bool        ConstructEnabled         = true;
+    std::string ConstructLabel           = "Construct";
+    std::string ConstructShortcutLabel   = "Ctrl+A";
+    bool        ShortcutAllOpensSheet    = true;   // [-] - Ctrl+A opens sheet (false when Ctrl+A means Select All)
+    bool        ShowExecutionStrip       = true;   // [-] - Edit/Simulate/Play transport strip
+    bool        ShowPreviewTag           = true;   // [-] - Row-1 tag beside level/document switcher
+    std::string PreviewTagLabel          = "PREVIEW";
+    bool        SplitControlVisible      = true;   // [-] - Dual-3D split button (false when 2D/3D sheet tabs own split)
+};
+
+using ViewportCustomConstructSheetCallback = std::function<void(
+    PixelSpace&             Overlay,
+    Rectangle2D             ConstructAnchor,
+    Rectangle2D             PaneBounds,
+    const PaneInputReading& Input,
+    bool                    OutsideDismissArmed,
+    bool&                   InOutSheetOpen)>;
+
 //------------------------------------------------------------------------------------------------------------------------
 //                                                  FUNCTION PROTOTYPES
 //------------------------------------------------------------------------------------------------------------------------
@@ -281,6 +304,10 @@ public:
     void ConfigureRenderSettingsSheetOpen(bool Open) noexcept;
     void ConfigureSurfelTierDropdownOpen(bool Open) noexcept { SurfelTierDropdownOpen = Open; }
     void ConfigureConstructSheetOpen(bool Open) noexcept;
+    void ConfigureWorkspaceConstructChrome(
+        std::optional<ViewportWorkspaceChromeOverride> Override,
+        ViewportCustomConstructSheetCallback           CustomSheet = {});
+    void ConfigureWorkspaceDebugOptionSink(std::function<bool(uint32_t OptionIndex)> Sink);
     void ConfigureProjectionDropdownOpen(bool Open) noexcept;
     void ConfigurePrimaryProjection(ViewportProjectionPreset Preset) noexcept;
     void ConfigureSecondaryProjection(ViewportProjectionPreset Preset) noexcept;
@@ -402,6 +429,9 @@ private:
     TextEditBuffer             ConstructTitleEditor    {};                                        // [-]   - Construct Step 02 editable title buffer
     std::string                ConstructSelectedKey    {};                                        // [-]   - RegistryKey chosen in Step 01
     std::vector<ConstructRegistryEntry> ConstructRegistry {};                                     // [-]   - Configured Construct modal entries (empty = legacy fallback)
+    std::optional<ViewportWorkspaceChromeOverride> WorkspaceChromeOverride {};                    // [-]   - Active workspace chrome overrides (nullopt = Scene defaults)
+    std::function<bool(uint32_t)>        WorkspaceDebugOptionSink {};                              // [-]   - Workspace-owned shading/debug ordinal sink
+    ViewportCustomConstructSheetCallback CustomConstructSheet {};                                 // [-]   - Workspace-specific Construct/Document/Class popover
     ConstructApplyCallback     OnConstructApply        {};                                        // [-]   - Invoked when Step 02 "Add to scene +" triggers
     float                      ViewportZoomScale       = 1.0f;                                    // [x]   - Interactive canvas zoom multiplier
     Rectangle2D                LastCanvasPaneBounds    {};                                        // [px]  - Last rendered active sub-viewport rect

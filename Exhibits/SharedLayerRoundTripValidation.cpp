@@ -369,6 +369,7 @@ int main()
                 Io.DeltaTime   = 1.0f / 60.0f;
                 ImGui::NewFrame();
                 (void)Editor.ExecuteAuthoringTick(1.0 / 60.0);
+                Editor.PresentPrimaryEditorImGui(1.0 / 60.0);
                 ImGui::Render();
             }
         };
@@ -540,7 +541,27 @@ int main()
         const auto* SpoilerRev0 = Revisions.Find(SpoilerGeomTok0);
         const uint64_t RevBeforeSpoilerExtrude = (SpoilerRev0 != nullptr) ? SpoilerRev0->GeometryContentRevision : 0ull;
         Outliner.SelectSingle(SpoilerSlot);
+        PresentIdleStep(1u);
+        (void)Sketch.SelectCadTopFaceOfSlot(SpoilerSlot);
         Editor.DispatchToolDeckDirective(BuildDirective("Sketcher", "solid", "extrude"));
+        Sketch.AccessCadState().Bevel.Size            = 0.12;
+        Sketch.AccessCadState().Bevel.PinnedCondition = true;
+        Sketch.AccessCadState().Bevel.StagedSize      = -1.0;
+        PresentIdleStep(2u);
+        {
+            Input::InputSignalPacket KeyDown {};
+            KeyDown.TimestampNanoseconds = 1000000ull;
+            KeyDown.Category             = Input::InputSignalCategory::KeyboardKey;
+            KeyDown.ControlCode          = static_cast<uint32_t>(Input::InputLogicalKey::Enter);
+            KeyDown.LogicalKey           = Input::InputLogicalKey::Enter;
+            KeyDown.Transition           = Input::ButtonTransitionCategory::Pressed;
+            (void)Editor.AccessInput().IntakeHardwareSignal(KeyDown);
+            PresentIdleStep(1u);
+            KeyDown.TimestampNanoseconds = 1001000ull;
+            KeyDown.Transition           = Input::ButtonTransitionCategory::Released;
+            (void)Editor.AccessInput().IntakeHardwareSignal(KeyDown);
+            PresentIdleStep(1u);
+        }
         PresentIdleStep(2u);
         const World::GeometryInstanceToken SpoilerGeomTok = Revisions.FindByInstance(LayerAd.QueryInstanceForSlot(SpoilerSlot));
         const auto* SpoilerRev = Revisions.Find(SpoilerGeomTok);
@@ -684,6 +705,9 @@ int main()
         (void)Paint.SelectEntityInActiveLayer(CarSlots[0]);
         Paint.AssignSheetPresentation(Workspaces::Shared::PaintSheetPresentation::SplitSheet);
         PresentIdleStep(2u);
+        (void)VerifyCheck(Editor.AccessDockContainer().InspectPane(Editor.QueryInspectorPaneToken()).TitleText ==
+                          Lifecycle::UnifiedWorkspaceViewportHost::QueryInspectorTitle(EditorAuthoringWorkspace::Paint),
+                          "Gate 5: Right-hand dock routed to Paint Inspector (not Scene)");
         const Exhibits::SoftwareRasterCanvas Png06 = CaptureEditorCanvas(ImageDir / "06-PaintSharedCarLayer.png");
         Paint.AssignSheetPresentation(Workspaces::Shared::PaintSheetPresentation::Hidden3DOnly);
 
@@ -710,6 +734,9 @@ int main()
         (void)VerifyCheck(!Material.VerifyToolDeckSupport(BuildDirective("Material", "preview", "sphere")) &&
                           Material.VerifyToolDeckSupport(BuildDirective("Material", "assign", "next-tab")),
                           "Gate 5: Material specimen sphere honestly disabled on scene entities; active-layer entity cycling supported");
+        (void)VerifyCheck(Editor.AccessDockContainer().InspectPane(Editor.QueryInspectorPaneToken()).TitleText ==
+                          Lifecycle::UnifiedWorkspaceViewportHost::QueryInspectorTitle(EditorAuthoringWorkspace::Material),
+                          "Gate 5: Right-hand dock routed to Material Inspector (not Scene)");
         const Exhibits::SoftwareRasterCanvas Png07 = CaptureEditorCanvas(ImageDir / "07-MaterialSharedCarLayer.png");
 
         // ---- Gate 6: Bake B-rep high cylinder -> live low spoiler foil -> PNG 08 -------------------------------
@@ -793,6 +820,9 @@ int main()
         (void)VerifyCheck(Bake.QueryHighSourceSlot() == HighBrepSlot &&
                           Bake.QueryOverlayReading().StatusLine.find("Spoiler High B-rep Cylinder") != std::string::npos,
                           "Gate 6: Hiding high-poly reference via Outliner eye keeps baked pair bound to Spoiler High B-rep Cylinder");
+        (void)VerifyCheck(Editor.AccessDockContainer().InspectPane(Editor.QueryInspectorPaneToken()).TitleText ==
+                          Lifecycle::UnifiedWorkspaceViewportHost::QueryInspectorTitle(EditorAuthoringWorkspace::Bake),
+                          "Gate 6: Right-hand dock routed to Bake Inspector (not Scene)");
         const Exhibits::SoftwareRasterCanvas Png08 = CaptureEditorCanvas(ImageDir / "08-BakeSharedCarLayer.png");
 
         // ---- Gate 7: Multi-entity Fracture on Wall Assembly -> nested `Fractured` layer -------------------------
@@ -815,6 +845,15 @@ int main()
                           "Gate 7: Multi-entity Fracture bound BOTH Wall Assembly blocks into one shared 3D CSG partition (" +
                           std::to_string(Fracture.AccessSession().PartitionResult.Fragments.size()) + " cells)");
 
+        Fracture.SetExplodeFactor(0.35f);
+        Fracture.SetCellOutlines(true);
+        (void)VerifyCheck(Editor.AccessDockContainer().InspectPane(Editor.QueryInspectorPaneToken()).TitleText ==
+                          Lifecycle::UnifiedWorkspaceViewportHost::QueryInspectorTitle(EditorAuthoringWorkspace::Fracture),
+                          "Gate 7: Right-hand dock routed to Fracture Inspector");
+        Editor.AssignShowcaseCameraPose({ -1.1f, -1.7f, 2.0f }, { -2.7f, 1.2f, 0.45f });
+        PresentIdleStep(2u);
+        (void)CaptureEditorCanvas(ImageDir / "09-FractureSharedWall.png");
+        Fracture.SetExplodeFactor(0.0f);
         const std::size_t WorldObjsBeforeCommit = Bundle->Objects.size();
         const auto Commit = Fracture.CommitFragmentsToNestedLayer(true, false);
         PresentIdleStep(2u);
@@ -860,6 +899,22 @@ int main()
                           (Component.QueryPlacements().InspectOverride(WheelBind->PlacementToken, Component.QuerySelectedComponent()) != nullptr &&
                            Component.QueryPlacements().InspectOverride(WheelBind->PlacementToken, Component.QuerySelectedComponent())->OverrideTransform),
                           "Gate 8: Component Editor added Hinge suspension + collider on live WheelFL, compiled class & stored sparse placement override");
+
+        (void)VerifyCheck(Editor.AccessDockContainer().InspectPane(Editor.QueryInspectorPaneToken()).TitleText ==
+                          Lifecycle::UnifiedWorkspaceViewportHost::QueryInspectorTitle(EditorAuthoringWorkspace::Component),
+                          "Gate 8: Right-hand dock routed to Component Inspector");
+        {
+            const auto D = SceneCamera0.CameraOrigin - SceneCamera0.TargetPoint;
+            Editor.AssignShowcaseCameraPose(
+                { SceneCamera0.TargetPoint.X + 0.85f * D.X,
+                  SceneCamera0.TargetPoint.Y + 0.85f * D.Y,
+                  SceneCamera0.TargetPoint.Z + 0.85f * D.Z },
+                { SceneCamera0.TargetPoint.X, SceneCamera0.TargetPoint.Y, SceneCamera0.TargetPoint.Z - 0.25f });
+            PresentIdleStep(2u);
+        }
+        (void)CaptureEditorCanvas(ImageDir / "10-ComponentWheelRig.png");
+        Editor.AssignShowcaseCameraPose(SceneCamera0.CameraOrigin, SceneCamera0.TargetPoint);
+        PresentIdleStep(1u);
 
         // ---- Gate 9: Return to Scene — unfiltered Surfel GI world, zero camera drift, zero file export ----------
         (void)Editor.ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Scene);

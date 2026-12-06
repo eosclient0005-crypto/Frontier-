@@ -39,6 +39,7 @@ public:
         double                  DeltaSeconds);
 
     void PresentInImGuiPane(double DeltaSeconds, float ScaleFactor = 1.0f);
+    [[nodiscard]] bool QuerySliderCaptured() const noexcept { return ActiveSliderId >= 0; }
 
 public:
     bool    TilingSectionOpen = false;

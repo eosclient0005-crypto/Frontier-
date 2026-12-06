@@ -519,29 +519,7 @@ bool BakeCanvasAdapter::HandleCanvasPointer(const CanvasPointerSample& Sample)
 {
     if (!Sample.PrimaryPressed || Host.Bundle == nullptr) return false;
     const Point2D P = Sample.LogicalCursor;
-    if (LastBakeChipRect.Contains(P))
-    {
-        return RunBakeNow(false, true, true);
-    }
-    if (LastCageChipRect.Contains(P))
-    {
-        if (EnsureSessionPairBound()) Session.AutoFitCageOffsets();
-        SaveActiveRecordBack();
-        return true;
-    }
-    if (LastMapToggleRect.Contains(P))
-    {
-        MapCardVisible = !MapCardVisible;
-        return true;
-    }
-    if (LastNextMapRect.Contains(P))
-    {
-        if      (Session.InspectedTarget == BakerTargetId::TangentNormal)    Session.InspectTarget(BakerTargetId::AmbientOcclusion);
-        else if (Session.InspectedTarget == BakerTargetId::AmbientOcclusion) Session.InspectTarget(BakerTargetId::Curvature);
-        else                                                               Session.InspectTarget(BakerTargetId::TangentNormal);
-        UploadedMapKind = 0u;
-        return true;
-    }
+    if (LastMapCloseRect.Contains(P)) { MapCardVisible = false; return true; }
     if (!Sample.LogicalCanvas.Contains(P) || OverlayReading.EmptyReading) return false;
     const SurfaceRayHitReading Hit = RaycastActiveLayerGeometry(
         Host, World::WorkspaceAccessBit::Bake, Host.Bundle->EditorCamera,
@@ -569,32 +547,12 @@ void BakeCanvasAdapter::PresentOverlay(
         PresentEmptyLayerHint(Surface, LogicalCanvas, ConstructEmptyLayerHint(), kBakeAccent);
         return;
     }
-    PresentCanvasHudPill(Surface, LogicalCanvas, "Bake · Active Layer", OverlayReading.StatusLine, kBakeAccent);
-
-    // Bottom-left action chips
-    const float ChipY = LogicalCanvas.Bottom() - 36.0f;
-    LastBakeChipRect  = { LogicalCanvas.X + 12.0f, ChipY, 96.0f, 24.0f };
-    LastCageChipRect  = { LastBakeChipRect.Right() + 6.0f, ChipY, 82.0f, 24.0f };
-    LastMapToggleRect = { LastCageChipRect.Right() + 6.0f, ChipY, 72.0f, 24.0f };
-    LastNextMapRect   = { LastMapToggleRect.Right() + 6.0f, ChipY, 84.0f, 24.0f };
-
-    auto DrawChip = [&](Rectangle2D R, const char* Label, bool Active)
-    {
-        Surface.FillRectangle(R, Active ? ColorRgba{ 92u, 58u, 24u, 240u } : ColorRgba{ 22u, 26u, 33u, 230u }, 12.0f);
-        Surface.StrokeRectangle(R, Active ? kBakeAccent : ColorRgba{ 70u, 80u, 96u, 160u }, 12.0f, 1.0f);
-        ConstructCenteredCanvasText(Surface, R, FontWeightClass::SemiBold, 10.5f,
-            Active ? ColorRgba{ 255u, 244u, 226u, 255u } : ColorRgba{ 196u, 206u, 222u, 255u }, Label);
-    };
-    DrawChip(LastBakeChipRect,  Session.BakingActive ? "Baking..." : "Bake H->L", !Session.BakingActive);
-    DrawChip(LastCageChipRect,  "Fit Cage", false);
-    DrawChip(LastMapToggleRect, MapCardVisible ? "Hide Map" : "Show Map", MapCardVisible);
     const char* MapName = (Session.InspectedTarget == BakerTargetId::TangentNormal) ? "Map: Normal"
         : (Session.InspectedTarget == BakerTargetId::AmbientOcclusion) ? "Map: AO" : "Map: Curve";
-    DrawChip(LastNextMapRect, MapName, false);
 
     // Bottom-right 2D map inspector card (no viewport split — keeps full shared 3D context)
     const BakeEntityRecord* Rec = QueryActiveRecord();
-    if (!MapCardVisible || Rec == nullptr || !Rec->Transfer.Ready) return;
+    if (!MapCardVisible || Rec == nullptr || !Rec->Transfer.Ready) { LastMapCloseRect = {}; return; }
     const std::vector<uint8_t>* Pixels = nullptr;
     uint32_t Kind = 0u;
     if (Session.InspectedTarget == BakerTargetId::TangentNormal && !Rec->Transfer.TangentNormalRgba8.empty())
@@ -630,6 +588,9 @@ void BakeCanvasAdapter::PresentOverlay(
         Surface, FontWeightClass::SemiBold, { Card.X + 8.0f, Card.Y + 5.0f }, 10.5f,
         ColorRgba{ 240u, 228u, 210u, 255u },
         std::string(MapName + 5u) + " · " + std::to_string(Rec->Transfer.ResolutionPx) + "px");
+    LastMapCloseRect = { Card.Right() - 22.0f, Card.Y + 3.0f, 18.0f, 18.0f };
+    Surface.FillRectangle(LastMapCloseRect, ColorRgba{ 34u, 38u, 46u, 240u }, 4.0f);
+    ConstructCenteredCanvasText(Surface, LastMapCloseRect, FontWeightClass::SemiBold, 10.0f, ColorRgba{ 210u, 216u, 226u, 255u }, "x");
 
     const uint32_t Res = Rec->Transfer.ResolutionPx;
     if (UploadedMapKind != Kind || UploadedMapRev != Rec->CompletedBakeRev ||

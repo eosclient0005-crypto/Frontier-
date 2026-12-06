@@ -1031,6 +1031,7 @@ struct SketcherWorkspaceStatus
     bool WorkspacePanelsRegistered = false;
     // Shared 192 px ViewportChromeHost + ToolDeckViewportFrame integration (M6)
     bool  SharedChromeActive       = false;
+    bool  UnifiedViewportHosted    = false;                                                   // [-]   - Hosted over Frontier's shared Vulkan world viewport
     bool  ToolDeckShortcutConsumed = false;
     bool  ToolDeckOverlayOpen      = false;
     float SharedShellHeightPx      = 0.0f;
@@ -1122,7 +1123,9 @@ struct SketcherWorkspaceStatus
     SketcherWidgetBoard                   Widgets        = {};                               // [px]  - Named widget rectangles of the last frame (scripts)
     uint64_t                              FrameNumber    = 0;                                // [-]   - Frames drawn
     double                                FrameMs        = 0.0;                              // [ms]  - Last frame's CPU + GPU time
-    SketcherRenderProfile                  Profile        = {};                               // [-]   - Phase timing of the current frame
+    SketcherRenderProfile                  Profile        = {};
+    ControlKitTheme                         HostedSavedPalette = {};                           // [-]   - Global ControlKit palette before hosted Begin scope
+    bool                                    HostedPalettePushed = false;                       // [-]   - Restore guard so hosted frames never compound StudioPalette                               // [-]   - Phase timing of the current frame
     std::string                           DeviceLabel    = {};                               // [-]   - Vulkan device description
     // 💡 Flow along curve (Inspector › Curves › Flow): the rail is the first picked sketch (FlowSwapCondition: the last).
     GeometrySpace::Parametric::SketchRailDeformSettings Flow              = {};                           // [-]   - Axis, stretch, reverse
@@ -1185,12 +1188,24 @@ void DrawSketcherInterface(SketcherWorkspaceStatus& State, ImTextureID ViewportT
 void BeginSketcherHostedFrame(SketcherWorkspaceStatus& State);
 void DrawSketcherOutlinerPanel(SketcherWorkspaceStatus& State);
 void DrawSketcherViewportPanel(SketcherWorkspaceStatus& State, ImTextureRef ViewportTexture);
+// Unified Vulkan world viewport hosting: runs native Sketcher picking / gizmo / modal sessions & overlays directly
+// over Frontier's shared world render (no Sketcher viewport texture, floating toolbars or idle HUD pills).
+void DrawSketcherUnifiedViewportInteraction(SketcherWorkspaceStatus& State, ImVec2 ScreenOrigin, ImVec2 ScreenExtent);
+// Opens / presents Sketcher's native 4-section Construct popup (Solids / Sketch / Reference / Tools).
+[[nodiscard]] bool DrawSketcherConstructPopup(SketcherWorkspaceStatus& State, ImVec2 AnchorScreenPos);
+// Commits whichever modal modeling session is active (same kernel entry points as Enter in ApplyShortcuts),
+// without ImGui text-focus gating. Returns true when a session was confirmed.
+[[nodiscard]] bool ConfirmSketcherActiveSession(SketcherWorkspaceStatus& State);
+// Exact CPU ray probe against the displayed scene for hover identity when hosted without Sketcher's GPU id target.
+[[nodiscard]] uint32_t ProbeSketcherHoverIdentity(SketcherWorkspaceStatus& State, ImVec2 LocalPos);
+
 // 🧩 Dispatch a ToolDeck / shared-shell command through Sketcher's exact native session entry points (M6).
 bool ExecuteSketcherCommand(SketcherWorkspaceStatus& State, std::string_view CommandKey);
 void DrawSketcherInspectorPanel(SketcherWorkspaceStatus& State);
 void DrawSketcherConstructPanel(SketcherWorkspaceStatus& State);
 void DrawSketcherDrawingSheetPanel(SketcherWorkspaceStatus& State);
 void EndSketcherHostedFrame(SketcherWorkspaceStatus& State, double DeltaSeconds, bool DrawFloatingOverlays = true, bool HostedOverlayMode = false);
+void RestoreSketcherHostedPalette(SketcherWorkspaceStatus& State) noexcept;
 bool IntakeSketcherDroppedFile(SketcherWorkspaceStatus& State, const std::string& FilePath, std::string* OutDiagnostic = nullptr);
 
 // Reassembles the matcap library when the document's custom pictures changed (or on first use).

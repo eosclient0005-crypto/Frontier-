@@ -82,14 +82,15 @@ public:
     [[nodiscard]] const BakeEntityRecord*  QueryActiveRecord() const noexcept;
     [[nodiscard]] BakingWorkspaceSession&  AccessSession() noexcept { return Session; }
     [[nodiscard]] uint64_t                 QueryLastFlushRevision() const noexcept { return LastFlushRevision; }
+    bool                                   EnsureSessionPairBound();
+    void                                   AdvanceBakeIfActive();
+    void                                   SaveActiveRecordFromInspector() { SaveActiveRecordBack(); }
 
 private:
     void SwitchActiveEntity(OutlinerSlotToken Slot, std::size_t ObjectIndex);
     void SaveActiveRecordBack();
     [[nodiscard]] OutlinerSlotToken ResolveTargetSlot(std::size_t& OutObjectIndex) const noexcept;
     [[nodiscard]] OutlinerSlotToken ResolveHighSourceSlot() const noexcept;
-    bool EnsureSessionPairBound();
-    void AdvanceBakeIfActive();
 
     BakingWorkspaceSession                                       Session           {};
     GeometricRaster::VulkanInterchange*                          AttachedDevice    = nullptr;
@@ -109,13 +110,10 @@ private:
     uint64_t                                                     LastFlushRevision = 0ull;
 
     ImTextureData MapTexture      {};
+    Rectangle2D   LastMapCloseRect   {};
     uint32_t      UploadedMapKind = 0u; // 0=none, 1=normal, 2=AO, 3=curvature
     uint64_t      UploadedMapRev  = 0ull;
 
-    Rectangle2D   LastBakeChipRect   {};
-    Rectangle2D   LastCageChipRect   {};
-    Rectangle2D   LastMapToggleRect  {};
-    Rectangle2D   LastNextMapRect    {};
 };
 
 } // namespace Frontier::Workspaces::Shared

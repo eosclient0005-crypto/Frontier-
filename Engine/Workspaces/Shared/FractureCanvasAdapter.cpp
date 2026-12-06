@@ -430,22 +430,6 @@ bool FractureCanvasAdapter::HandleCanvasPointer(const CanvasPointerSample& Sampl
 {
     if (!Sample.PrimaryPressed || Host.Bundle == nullptr) return false;
     const Point2D P = Sample.LogicalCursor;
-    if (LastFractureChipRect.Contains(P)) { RunPartition(); return true; }
-    if (LastExplodeChipRect.Contains(P))
-    {
-        ExplodeFactor = (ExplodeFactor > 0.01f) ? 0.0f : 0.35f;
-        return true;
-    }
-    if (LastCellsChipRect.Contains(P))
-    {
-        const uint32_t Next = (Session.FragmentCeiling >= 48u) ? 12u : Session.FragmentCeiling * 2u;
-        AssignCellBudget(Next);
-        RunPartition();
-        return true;
-    }
-    if (LastAimChipRect.Contains(P)) { AimImpactArmed = !AimImpactArmed; return true; }
-    if (LastCommitChipRect.Contains(P)) { (void)CommitFragmentsToNestedLayer(true, ExplodeFactor > 0.01f); return true; }
-    if (LastPlayChipRect.Contains(P))  { Session.TogglePlayPause(); return true; }
 
     if (!Sample.LogicalCanvas.Contains(P) || OverlayReading.EmptyReading) return false;
     const SurfaceRayHitReading Hit = RaycastActiveLayerGeometry(
@@ -472,7 +456,6 @@ void FractureCanvasAdapter::PresentOverlay(
         PresentEmptyLayerHint(Surface, LogicalCanvas, ConstructEmptyLayerHint(), kFractureAccent);
         return;
     }
-    PresentCanvasHudPill(Surface, LogicalCanvas, "Fracture · Active Layer", OverlayReading.StatusLine, kFractureAccent);
 
     // Project real partition cell edges into the shared 3D world viewport (with optional explode & Jolt pose).
     if (ShowCellOutlines && !Session.PartitionResult.Fragments.empty())
@@ -586,28 +569,6 @@ void FractureCanvasAdapter::PresentOverlay(
             ColorRgba{ 172u, 182u, 198u, 255u }, "Far                                                Strike");
     }
 
-    // Bottom action chips
-    const float ChipY = LogicalCanvas.Bottom() - 36.0f;
-    LastFractureChipRect = { LogicalCanvas.X + 12.0f, ChipY, 78.0f, 24.0f };
-    LastExplodeChipRect  = { LastFractureChipRect.Right() + 6.0f, ChipY, 86.0f, 24.0f };
-    LastCellsChipRect    = { LastExplodeChipRect.Right() + 6.0f, ChipY, 72.0f, 24.0f };
-    LastAimChipRect      = { LastCellsChipRect.Right() + 6.0f, ChipY, 92.0f, 24.0f };
-    LastPlayChipRect     = { LastAimChipRect.Right() + 6.0f, ChipY, 62.0f, 24.0f };
-    LastCommitChipRect   = { LastPlayChipRect.Right() + 6.0f, ChipY, 148.0f, 24.0f };
-    auto DrawChip = [&](Rectangle2D R, const char* Label, bool Active)
-    {
-        Surface.FillRectangle(R, Active ? ColorRgba{ 102u, 52u, 22u, 242u } : ColorRgba{ 22u, 26u, 33u, 232u }, 12.0f);
-        Surface.StrokeRectangle(R, Active ? kFractureAccent : ColorRgba{ 70u, 80u, 96u, 160u }, 12.0f, 1.0f);
-        ConstructCenteredCanvasText(Surface, R, FontWeightClass::SemiBold, 10.5f,
-            Active ? ColorRgba{ 255u, 240u, 226u, 255u } : ColorRgba{ 196u, 206u, 222u, 255u }, Label);
-    };
-    DrawChip(LastFractureChipRect, "Fracture", false);
-    DrawChip(LastExplodeChipRect,  ExplodeFactor > 0.01f ? "Explode 35%" : "Assembled", ExplodeFactor > 0.01f);
-    const std::string CellsLabel = std::to_string(Session.FragmentCeiling) + " cells";
-    DrawChip(LastCellsChipRect,    CellsLabel.c_str(), false);
-    DrawChip(LastAimChipRect,      AimImpactArmed ? "Aiming..." : "Aim Impact", AimImpactArmed);
-    DrawChip(LastPlayChipRect,     Session.Playing ? "Pause" : "Sim", Session.Playing);
-    DrawChip(LastCommitChipRect,   "Commit -> Fractured", true);
 }
 
 bool FractureCanvasAdapter::VerifyToolDeckSupport(const ToolDeckDirective& Directive) const noexcept

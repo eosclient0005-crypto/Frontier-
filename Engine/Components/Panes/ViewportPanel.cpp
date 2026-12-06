@@ -257,7 +257,10 @@ ViewportPanel::ViewportPanel() noexcept
         {
             if (std::string_view(Workspace.Key) != "Scene")
             {
-                return {};
+                std::vector<std::string> WsLabels{};
+                WsLabels.reserve(Workspace.DebugViews.size());
+                for (const char* Label : Workspace.DebugViews) WsLabels.emplace_back(Label != nullptr ? Label : "");
+                return WsLabels;
             }
             std::vector<std::string> Labels{};
             for (const DebugDropdownEntry* Entry : CollectDebugEntriesForEngine(DisplaySettings.RenderEngineIndex))
@@ -271,6 +274,7 @@ ViewportPanel::ViewportPanel() noexcept
         {
             if (std::string_view(Workspace.Key) != "Scene")
             {
+                if (WorkspaceDebugOptionSink) (void)WorkspaceDebugOptionSink(OptionIndex);
                 return;
             }
             const auto Entries = CollectDebugEntriesForEngine(DisplaySettings.RenderEngineIndex);
@@ -462,6 +466,22 @@ void ViewportPanel::ConfigureRenderSettingsSheetOpen(bool Open) noexcept
     }
 }
 
+void ViewportPanel::ConfigureWorkspaceConstructChrome(
+    std::optional<ViewportWorkspaceChromeOverride> Override,
+    ViewportCustomConstructSheetCallback           CustomSheet)
+{
+    WorkspaceChromeOverride = std::move(Override);
+    CustomConstructSheet    = std::move(CustomSheet);
+    ConstructSheetOpen      = false;
+    ConstructSearchEditor.Active = false;
+    ConstructTitleEditor.Active  = false;
+}
+
+void ViewportPanel::ConfigureWorkspaceDebugOptionSink(std::function<bool(uint32_t OptionIndex)> Sink)
+{
+    WorkspaceDebugOptionSink = std::move(Sink);
+}
+
 void ViewportPanel::ConfigureConstructSheetOpen(bool Open) noexcept
 {
     ConstructSheetOpen = Open;
@@ -472,11 +492,14 @@ void ViewportPanel::ConfigureConstructSheetOpen(bool Open) noexcept
         HeaderDebugDropdownOpen = false;
         Deck.DismissOverlays();
         Chrome.DismissOverlays();
-        ConstructStage          = ConstructModalStage::Entities;
-        ConstructSelectedKey.clear();
-        ConstructGridScrollY    = 0.0f;
-        ConstructSearchEditor.Active = false;
-        ConstructTitleEditor.Active  = false;
+        if (!CustomConstructSheet)
+        {
+            ConstructStage             = ConstructModalStage::Entities;
+            ConstructSelectedKey.clear();
+            ConstructGridScrollY       = 0.0f;
+            ConstructSearchEditor.Active = false;
+            ConstructTitleEditor.Active  = false;
+        }
     }
 }
 
@@ -839,7 +862,7 @@ void ViewportPanel::RenderCanvasPane(
         WorkspaceAppearance::ConstructWeightedText(
             Surface,
             FontWeightClass::Regular,
-            { PaneBounds.X + 12.0f, PaneBounds.Bottom() - 20.0f },
+            { WorldBounds.X + 12.0f, WorldBounds.Bottom() - 20.0f },
             8.5f,
             ColorRgba{ 138, 148, 160, 210 },
             "VULKAN 1.3 (+Z UP)  -  GPU ANALYTICAL RASTER");
@@ -3039,11 +3062,14 @@ void ViewportPanel::Render(
     }
 
     PushDiagnosticsSample(Δt);
-    if (ConstructSheetOpen)
+    if (ConstructSheetOpen && !CustomConstructSheet)
     {
         WorkspaceAppearance::ForwardInputToTextBuffer(ConstructSearchEditor, Input, Δt);
     }
-    if (!DeckSheetsOpenAtEntry && !LevelsOpenAtEntry && !ConstructTitleEditor.Active && Input.ShortcutAll)
+    const bool ShortcutAllOpensConstruct =
+        !WorkspaceChromeOverride.has_value() || WorkspaceChromeOverride->ShortcutAllOpensSheet;
+    if (!DeckSheetsOpenAtEntry && !LevelsOpenAtEntry && !ConstructTitleEditor.Active &&
+        Input.ShortcutAll && ShortcutAllOpensConstruct)
     {
         ConfigureConstructSheetOpen(!ConstructSheetOpen);
     }
@@ -3076,6 +3102,17 @@ void ViewportPanel::Render(
     ChromeCtx.RenderActive        = RenderMenuOpen || RenderSettingsSheetOpen;
     ChromeCtx.OverlayBlocking     = OverlayOpenBefore;
     ChromeCtx.LevelsShielded      = PaneSheetsOpenAtEntry || DeckSheetsOpenAtEntry;
+    if (WorkspaceChromeOverride.has_value())
+    {
+        const auto& Ov = *WorkspaceChromeOverride;
+        ChromeCtx.ConstructEnabled       = Ov.ConstructEnabled;
+        ChromeCtx.ConstructLabel         = Ov.ConstructLabel;
+        ChromeCtx.ConstructShortcutLabel = Ov.ConstructShortcutLabel;
+        ChromeCtx.ShowExecutionStrip     = Ov.ShowExecutionStrip;
+        ChromeCtx.ShowPreviewTag         = Ov.ShowPreviewTag;
+        ChromeCtx.PreviewTagLabel        = Ov.PreviewTagLabel;
+        ChromeCtx.SplitVisible           = Ov.SplitControlVisible;
+    }
     {
         const OutlinerRecordEntry* Selected =
             (AttachedOutliner != nullptr) ? AttachedOutliner->FindEntry(AttachedOutliner->QueryPrimarySelection()) : nullptr;
@@ -3116,7 +3153,7 @@ void ViewportPanel::Render(
     {
         RequestSimulationStep();
     }
-    if (ChromeRes.ConstructClicked)
+    if (ChromeRes.ConstructClicked && ChromeCtx.ConstructEnabled)
     {
         ConfigureConstructSheetOpen(!ConstructSheetOpen);
     }
@@ -3139,7 +3176,7 @@ void ViewportPanel::Render(
         Deck.DismissOverlays();
         Chrome.DismissOverlays();
     }
-    if (ChromeRes.SplitClicked)
+    if (ChromeRes.SplitClicked && ChromeCtx.SplitVisible)
     {
         ConfigureSplitViewport(!SplitViewportEnabled);
     }
@@ -3420,13 +3457,21 @@ void ViewportPanel::Render(
 
     if (ConstructSheetOpen)
     {
-        RenderConstructDialog(ActiveOverlay, Bounds, Input, Δt);
-        if (OverlayOpenBefore && Input.PrimaryPointer.Pressed && !ConstructBtn.Contains(Cursor) && !ConstructDragActive)
+        if (CustomConstructSheet)
         {
-            const Rectangle2D DialogRect = QueryConstructDialogBounds(Bounds);
-            if (!DialogRect.Contains(Cursor))
+            const bool OutsideDismissArmed = OverlayOpenBefore && !ConstructBtn.Contains(Cursor);
+            CustomConstructSheet(ActiveOverlay, ConstructBtn, Bounds, Input, OutsideDismissArmed, ConstructSheetOpen);
+        }
+        else
+        {
+            RenderConstructDialog(ActiveOverlay, Bounds, Input, Δt);
+            if (OverlayOpenBefore && Input.PrimaryPointer.Pressed && !ConstructBtn.Contains(Cursor) && !ConstructDragActive)
             {
-                ConstructSheetOpen = false;
+                const Rectangle2D DialogRect = QueryConstructDialogBounds(Bounds);
+                if (!DialogRect.Contains(Cursor))
+                {
+                    ConstructSheetOpen = false;
+                }
             }
         }
     }

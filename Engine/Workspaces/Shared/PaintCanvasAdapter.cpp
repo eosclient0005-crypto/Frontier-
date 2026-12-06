@@ -21,14 +21,6 @@ namespace
 
 constexpr ColorRgba kPaintAccent { 236u, 118u, 132u, 255u };
 
-constexpr std::array<ColorRgba, 6u> kSharedSwatches {{
-    { 225u,  32u,  36u, 255u }, // Signal Red
-    { 232u, 194u, 122u, 255u }, // Warm Gold
-    {  82u, 148u, 232u, 255u }, // Cobalt Blue
-    {  72u, 178u, 128u, 255u }, // Oxide Mint
-    { 244u, 245u, 248u, 255u }, // Pure White
-    {  24u,  26u,  30u, 255u }, // Carbon Black
-}};
 
 [[nodiscard]] ColorRgba EncodeLinearRgbToSrgba8(Mathematics::LinearRGB C) noexcept
 {
@@ -57,6 +49,37 @@ constexpr std::array<ColorRgba, 6u> kSharedSwatches {{
 }
 
 } // namespace
+
+namespace
+{
+constexpr float kPaintSplitHeaderHeight = 38.0f;
+constexpr float kPaintSplitContentInset = 40.0f;
+
+constexpr std::array<SplitPaneToolEntry, 10u> kPaint2DHeaderTools {{
+    { "paint",   "brush" },
+    { "paint",   "eraser" },
+    { "paint",   "soften" },
+    { "paint",   "fill" },
+    { "retouch", "smudge" },
+    { "retouch", "blur" },
+    { "project", "mirror" },
+    { "layers",  "new-layer" },
+    { "layers",  "undo" },
+    { "layers",  "redo" },
+}};
+
+constexpr std::array<SplitPaneToolEntry, 8u> kPaint3DHeaderTools {{
+    { "paint",    "brush" },
+    { "paint",    "eraser" },
+    { "paint",    "picker" },
+    { "channels", "colour" },
+    { "channels", "roughness" },
+    { "channels", "metallic" },
+    { "project",  "stencil" },
+    { "project",  "decal" },
+}};
+} // namespace
+
 
 void PaintCanvasAdapter::ResetWorldBindings() noexcept
 {
@@ -192,7 +215,7 @@ bool PaintCanvasAdapter::PublishActivePaintToWorld()
     {
         return false;
     }
-    const uint32_t Res = std::clamp(Session.ResolutionPx, 64u, 1024u);
+    const uint32_t Res = std::clamp(Session.ResolutionPx, 64u, 4096u);
     const MaterialSpace::SurfaceMaterial PrevMat = QueryShowcaseObjectMaterial(*Host.Bundle, ActiveObjectIndex);
     const auto& TexTable = Host.Bundle->Scene.SurfaceTextures;
     const uint16_t PrevOrmOrd = PrevMat.Channels.RoughnessChannelOrdinal;
@@ -482,15 +505,15 @@ Rectangle2D PaintCanvasAdapter::QueryWorldViewportRegion(Rectangle2D LogicalCanv
     if (SheetMode == PaintSheetPresentation::SplitSheet)
     {
         return Rectangle2D{
-            LogicalCanvas.X + LogicalCanvas.Width * 0.5f + 2.0f,
-            LogicalCanvas.Y,
-            LogicalCanvas.Width * 0.5f - 2.0f,
-            LogicalCanvas.Height,
+            LogicalCanvas.X + LogicalCanvas.Width * 0.5f + 3.0f,
+            LogicalCanvas.Y + kPaintSplitContentInset,
+            LogicalCanvas.Width * 0.5f - 3.0f,
+            std::max(0.0f, LogicalCanvas.Height - kPaintSplitContentInset),
         };
     }
     if (SheetMode == PaintSheetPresentation::FullSheet)
     {
-        return Rectangle2D{ LogicalCanvas.Right() - 1.0f, LogicalCanvas.Y, 1.0f, LogicalCanvas.Height };
+        return {};
     }
     return LogicalCanvas;
 }
@@ -634,24 +657,19 @@ bool PaintCanvasAdapter::HandleCanvasPointer(const CanvasPointerSample& Sample)
         if (LastViewTabRect.Contains(P))  { SheetMode = PaintSheetPresentation::Hidden3DOnly; return true; }
         if (LastSplitTabRect.Contains(P)) { SheetMode = PaintSheetPresentation::SplitSheet;   return true; }
         if (LastSheetTabRect.Contains(P)) { SheetMode = PaintSheetPresentation::FullSheet;    return true; }
-        if (LastBrushSizeUp.Contains(P))
+    }
+    if (SheetMode == PaintSheetPresentation::SplitSheet)
+    {
+        if (HandleSplitPaneHeaderPointer(Sample, *this, LeftHeaderLayout, "Paint") ||
+            HandleSplitPaneHeaderPointer(Sample, *this, RightHeaderLayout, "Paint"))
         {
-            Session.Brush.PixelRadius = std::min(160, Session.Brush.PixelRadius + 6);
             return true;
         }
-        if (LastBrushSizeDown.Contains(P))
-        {
-            Session.Brush.PixelRadius = std::max(4, Session.Brush.PixelRadius - 6);
-            return true;
-        }
-        for (std::size_t I = 0u; I < LastSwatchRects.size(); ++I)
-        {
-            if (LastSwatchRects[I].Contains(P))
-            {
-                Session.Brush.InkColor = kSharedSwatches[I];
-                return true;
-            }
-        }
+    }
+    else if (SheetMode == PaintSheetPresentation::FullSheet &&
+             HandleSplitPaneHeaderPointer(Sample, *this, FullHeaderLayout, "Paint"))
+    {
+        return true;
     }
     if (OverlayReading.EmptyReading) return false;
 
@@ -689,12 +707,8 @@ void PaintCanvasAdapter::PresentPaintSheet2D(PixelSpace& Surface, Rectangle2D Sh
 {
     Surface.FillRectangle(SheetBounds, ColorRgba{ 16u, 19u, 25u, 255u }, 6.0f);
     Surface.StrokeRectangle(SheetBounds, ColorRgba{ 58u, 66u, 82u, 220u }, 6.0f, 1.0f);
-    WorkspaceAppearance::ConstructWeightedText(
-        Surface, FontWeightClass::SemiBold, { SheetBounds.X + 10.0f, SheetBounds.Y + 8.0f }, 11.0f,
-        ColorRgba{ 226u, 232u, 242u, 255u }, "Entity UV Paint · " + Session.DocumentName);
-
     const float Pad  = 12.0f;
-    const float Top  = SheetBounds.Y + 28.0f;
+    const float Top  = SheetBounds.Y + 10.0f;
     const float Side = std::max(16.0f, std::min(SheetBounds.Width - Pad * 2.0f, SheetBounds.Bottom() - Top - Pad - 40.0f));
     const Rectangle2D Inner {
         SheetBounds.X + (SheetBounds.Width - Side) * 0.5f, Top, Side, Side };
@@ -771,65 +785,79 @@ void PaintCanvasAdapter::PresentOverlay(
         return;
     }
 
-    // Top-right presentation capsules: [3D Viewport] [Paint Split] [2D Sheet]
-    const float TabY = LogicalCanvas.Y + 8.0f;
-    LastSheetTabRect = { LogicalCanvas.Right() - 84.0f - 12.0f, TabY, 84.0f, 24.0f };
-    LastSplitTabRect = { LastSheetTabRect.X - 92.0f - 6.0f, TabY, 92.0f, 24.0f };
-    LastViewTabRect  = { LastSplitTabRect.X - 92.0f - 6.0f, TabY, 92.0f, 24.0f };
-    auto DrawTab = [&](Rectangle2D R, const char* Label, bool Active)
+    const Point2D MouseLogical = (ImGui::GetCurrentContext() != nullptr)
+        ? Surface.QueryMousePosition() : Point2D{ -1.0e9f, -1.0e9f };
+    const float HalfW = LogicalCanvas.Width * 0.5f;
+
+    auto PresentViewTabs = [&](float RightEdge, float TabY, bool Include3D)
     {
-        Surface.FillRectangle(R, Active ? ColorRgba{ 86u, 36u, 48u, 245u } : ColorRgba{ 22u, 26u, 33u, 225u }, 12.0f);
-        Surface.StrokeRectangle(R, Active ? kPaintAccent : ColorRgba{ 70u, 80u, 96u, 160u }, 12.0f, 1.0f);
-        ConstructCenteredCanvasText(
-            Surface, R, Active ? FontWeightClass::SemiBold : FontWeightClass::Medium, 10.5f,
-            Active ? ColorRgba{ 255u, 240u, 244u, 255u } : ColorRgba{ 172u, 182u, 198u, 255u }, Label);
+        const float W3 = Include3D ? 34.0f : 0.0f;
+        const float WS = 40.0f, WF = 32.0f;
+        LastSheetTabRect = { RightEdge - WF, TabY, WF, 24.0f };
+        LastSplitTabRect = { LastSheetTabRect.X - 4.0f - WS, TabY, WS, 24.0f };
+        LastViewTabRect  = Include3D
+            ? Rectangle2D{ LastSplitTabRect.X - 4.0f - W3, TabY, W3, 24.0f }
+            : Rectangle2D{};
+        auto DrawTab = [&](Rectangle2D R, const char* Label, bool Active)
+        {
+            if (R.Width <= 0.0f) return;
+            Surface.FillRectangle(R, Active ? ColorRgba{ 86u, 36u, 48u, 245u } : ColorRgba{ 24u, 28u, 35u, 235u }, 7.0f);
+            Surface.StrokeRectangle(R, Active ? kPaintAccent : ColorRgba{ 70u, 80u, 96u, 140u }, 7.0f, 1.0f);
+            ConstructCenteredCanvasText(Surface, R,
+                Active ? FontWeightClass::SemiBold : FontWeightClass::Medium, 9.5f,
+                Active ? ColorRgba{ 255u, 240u, 244u, 255u } : ColorRgba{ 172u, 182u, 198u, 255u }, Label);
+        };
+        DrawTab(LastViewTabRect,  "3D",    SheetMode == PaintSheetPresentation::Hidden3DOnly);
+        DrawTab(LastSplitTabRect, "Split", SheetMode == PaintSheetPresentation::SplitSheet);
+        DrawTab(LastSheetTabRect, "2D",    SheetMode == PaintSheetPresentation::FullSheet);
     };
-    DrawTab(LastViewTabRect,  "3D Viewport", SheetMode == PaintSheetPresentation::Hidden3DOnly);
-    DrawTab(LastSplitTabRect, "Paint Split", SheetMode == PaintSheetPresentation::SplitSheet);
-    DrawTab(LastSheetTabRect, "2D Sheet",    SheetMode == PaintSheetPresentation::FullSheet);
 
     OverlayReading.SheetVisible = (SheetMode != PaintSheetPresentation::Hidden3DOnly);
-    LastSheetInner = {};
-    if (SheetMode == PaintSheetPresentation::SplitSheet)
+    LastSheetInner   = {};
+    LeftHeaderLayout  = {};
+    RightHeaderLayout = {};
+    FullHeaderLayout  = {};
+
+    if (SheetMode == PaintSheetPresentation::Hidden3DOnly)
     {
+        PresentViewTabs(LogicalCanvas.Right() - 10.0f, LogicalCanvas.Y + 8.0f, false);
+    }
+    else if (SheetMode == PaintSheetPresentation::SplitSheet)
+    {
+        const Rectangle2D LeftHdr  { LogicalCanvas.X + 1.0f, LogicalCanvas.Y, HalfW - 4.0f, kPaintSplitHeaderHeight };
+        const Rectangle2D RightHdr { LogicalCanvas.X + HalfW + 3.0f, LogicalCanvas.Y, HalfW - 3.0f, kPaintSplitHeaderHeight };
+        constexpr float ViewTabsW = 34.0f + 40.0f + 32.0f + 8.0f + 8.0f;
+        PresentSplitPaneHeader(Surface, Host, *this, LeftHdr,
+            SplitPaneHeaderSpec{ "Paint", "Paint Canvas (2D)", "Brush", kPaintAccent, kPaint2DHeaderTools, 6.0f },
+            MouseLogical, LeftHeaderLayout);
+        PresentSplitPaneHeader(Surface, Host, *this, RightHdr,
+            SplitPaneHeaderSpec{ "Paint", "3D Viewport", "Box", kPaintAccent, kPaint3DHeaderTools, ViewTabsW },
+            MouseLogical, RightHeaderLayout);
+        PresentViewTabs(RightHdr.Right() - 6.0f, RightHdr.Y + 7.0f, true);
+
+        const Rectangle2D Divider { LogicalCanvas.X + HalfW - 2.0f, LogicalCanvas.Y, 4.0f, LogicalCanvas.Height };
+        Surface.FillRectangle(Divider, ColorRgba{ 12u, 14u, 18u, 255u }, 0.0f);
+        Surface.StrokeLine(
+            { LogicalCanvas.X + HalfW, LogicalCanvas.Y }, { LogicalCanvas.X + HalfW, LogicalCanvas.Bottom() },
+            ColorRgba{ 255u, 255u, 255u, 22u }, 1.0f);
+
         PresentPaintSheet2D(Surface, Rectangle2D{
-            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + 42.0f,
-            LogicalCanvas.Width * 0.5f - 4.0f, LogicalCanvas.Height - 43.0f });
+            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + kPaintSplitContentInset,
+            HalfW - 4.0f, LogicalCanvas.Height - kPaintSplitContentInset - 1.0f });
     }
-    else if (SheetMode == PaintSheetPresentation::FullSheet)
+    else // FullSheet
     {
+        const Rectangle2D FullHdr { LogicalCanvas.X + 1.0f, LogicalCanvas.Y, LogicalCanvas.Width - 2.0f, kPaintSplitHeaderHeight };
+        constexpr float ViewTabsW = 34.0f + 40.0f + 32.0f + 8.0f + 8.0f;
+        PresentSplitPaneHeader(Surface, Host, *this, FullHdr,
+            SplitPaneHeaderSpec{ "Paint", "Paint Canvas (2D)", "Brush", kPaintAccent, kPaint2DHeaderTools, ViewTabsW },
+            MouseLogical, FullHeaderLayout);
+        PresentViewTabs(FullHdr.Right() - 6.0f, FullHdr.Y + 7.0f, true);
         PresentPaintSheet2D(Surface, Rectangle2D{
-            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + 42.0f,
-            LogicalCanvas.Width - 2.0f, LogicalCanvas.Height - 43.0f });
+            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + kPaintSplitContentInset,
+            LogicalCanvas.Width - 2.0f, LogicalCanvas.Height - kPaintSplitContentInset - 1.0f });
     }
 
-    const Rectangle2D View3D = QueryWorldViewportRegion(LogicalCanvas);
-    PresentCanvasHudPill(Surface, View3D, "Paint · Active Layer", OverlayReading.StatusLine, kPaintAccent);
-
-    // Bottom brush bar on the 3D pane: [-] [px] [+] + 6 ink swatches
-    const float BarY = View3D.Bottom() - 34.0f;
-    LastBrushSizeDown = { View3D.X + 12.0f, BarY, 26.0f, 24.0f };
-    LastBrushSizeUp   = { View3D.X + 74.0f, BarY, 26.0f, 24.0f };
-    const Rectangle2D SizeLabel { View3D.X + 38.0f, BarY, 36.0f, 24.0f };
-    Surface.FillRectangle(LastBrushSizeDown, ColorRgba{ 22u, 26u, 33u, 230u }, 8.0f);
-    Surface.FillRectangle(SizeLabel,         ColorRgba{ 22u, 26u, 33u, 230u }, 4.0f);
-    Surface.FillRectangle(LastBrushSizeUp,   ColorRgba{ 22u, 26u, 33u, 230u }, 8.0f);
-    ConstructCenteredCanvasText(Surface, LastBrushSizeDown, FontWeightClass::SemiBold, 12.0f, ColorRgba{ 235u, 238u, 245u, 255u }, "-");
-    ConstructCenteredCanvasText(Surface, SizeLabel, FontWeightClass::Medium, 10.5f, ColorRgba{ 220u, 226u, 236u, 255u },
-        std::to_string(Session.Brush.PixelRadius) + "px");
-    ConstructCenteredCanvasText(Surface, LastBrushSizeUp, FontWeightClass::SemiBold, 12.0f, ColorRgba{ 235u, 238u, 245u, 255u }, "+");
-
-    for (std::size_t I = 0u; I < LastSwatchRects.size(); ++I)
-    {
-        LastSwatchRects[I] = { View3D.X + 110.0f + static_cast<float>(I) * 28.0f, BarY + 2.0f, 22.0f, 20.0f };
-        const bool Chosen = (Session.Brush.InkColor.Red   == kSharedSwatches[I].Red &&
-                             Session.Brush.InkColor.Green == kSharedSwatches[I].Green &&
-                             Session.Brush.InkColor.Blue  == kSharedSwatches[I].Blue);
-        Surface.FillRectangle(LastSwatchRects[I], kSharedSwatches[I], 5.0f);
-        Surface.StrokeRectangle(
-            LastSwatchRects[I], Chosen ? ColorRgba{ 255u, 255u, 255u, 255u } : ColorRgba{ 90u, 98u, 112u, 180u },
-            5.0f, Chosen ? 2.0f : 1.0f);
-    }
 }
 
 bool PaintCanvasAdapter::VerifyToolDeckSupport(const ToolDeckDirective& Directive) const noexcept
@@ -842,7 +870,7 @@ bool PaintCanvasAdapter::VerifyToolDeckSupport(const ToolDeckDirective& Directiv
     if (OverlayReading.EmptyReading) return false;
     const std::string_view G = Directive.Group->Key;
     const std::string_view T = Directive.Tool->Key;
-    if (G == "tip" && T == "brush-studio") return false; // Brush controls live inline on the unified canvas
+    if (G == "tip" && T == "brush-studio") return false; // Brush Studio lives in the docked Paint Inspector
     const auto* Sel = Session.InspectSelectedLayer();
     if (G == "retouch" || T == "line" || T == "stencil" || T == "move" || T == "curve" || T == "mirror")
     {

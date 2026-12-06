@@ -94,6 +94,8 @@ public:
     [[nodiscard]] ComponentWorkspaceSession&             AccessSession() noexcept { return Session; }
     [[nodiscard]] uint64_t                               QueryLastFlushRevision() const noexcept { return LastFlushRevision; }
 
+    void SyncSelectionFromDocument() noexcept;
+
 private:
     void SwitchActiveEntity(OutlinerSlotToken Slot, std::size_t ObjectIndex);
     [[nodiscard]] OutlinerSlotToken ResolveTargetSlot(std::size_t& OutObjectIndex) const noexcept;
@@ -122,11 +124,6 @@ private:
     Mathematics::Axis3D DragStartWorld {};
     uint64_t    LastFlushRevision = 0ull;
 
-    Rectangle2D LastAddPivotRect   {};
-    Rectangle2D LastAddJointRect   {};
-    Rectangle2D LastAddColliderRect{};
-    Rectangle2D LastCompileRect    {};
-    Rectangle2D LastPlayRect       {};
 };
 
 } // namespace Frontier::Workspaces::Shared

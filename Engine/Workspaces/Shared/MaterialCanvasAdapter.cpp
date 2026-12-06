@@ -560,29 +560,6 @@ bool MaterialCanvasAdapter::HandleCanvasPointer(const CanvasPointerSample& Sampl
         return false;
     }
     const Point2D P = Sample.LogicalCursor;
-    const MaterialSpace::SurfaceMaterial Cur = QueryActiveEntityWorldMaterial();
-    if (LastCoatDownRect.Contains(P))
-    {
-        return AssignClearcoatOnActiveEntity(std::max(0.0f, Cur.Clearcoat.CoatWeight - 0.2f), Cur.Clearcoat.CoatRoughness);
-    }
-    if (LastCoatUpRect.Contains(P))
-    {
-        return AssignClearcoatOnActiveEntity(std::min(1.0f, Cur.Clearcoat.CoatWeight + 0.2f), Cur.Clearcoat.CoatRoughness);
-    }
-    if (LastGlossRect.Contains(P))
-    {
-        return AssignClearcoatOnActiveEntity(std::max(0.4f, Cur.Clearcoat.CoatWeight), 0.04f);
-    }
-    if (LastSatinRect.Contains(P))
-    {
-        return AssignClearcoatOnActiveEntity(std::max(0.4f, Cur.Clearcoat.CoatWeight), 0.28f);
-    }
-    if (LastPresetRect.Contains(P))
-    {
-        Session.SelectNextPreset();
-        RecipeDirty = true;
-        return PublishActiveRecipeToWorld(true);
-    }
     if (!Sample.LogicalCanvas.Contains(P) || OverlayReading.EmptyReading)
     {
         return false;
@@ -612,30 +589,6 @@ void MaterialCanvasAdapter::PresentOverlay(
         PresentEmptyLayerHint(Surface, LogicalCanvas, ConstructEmptyLayerHint(), kMaterialAccent);
         return;
     }
-    PresentCanvasHudPill(Surface, LogicalCanvas, "Material · Live Entity", OverlayReading.StatusLine, kMaterialAccent);
-
-    const MaterialSpace::SurfaceMaterial Cur = QueryActiveEntityWorldMaterial();
-    const float ChipY = LogicalCanvas.Bottom() - 34.0f;
-    const float StartX = LogicalCanvas.X + 12.0f;
-    LastCoatDownRect = { StartX,         ChipY, 64.0f, 24.0f };
-    LastCoatUpRect   = { StartX + 70.0f, ChipY, 64.0f, 24.0f };
-    LastGlossRect    = { StartX + 140.0f,ChipY, 72.0f, 24.0f };
-    LastSatinRect    = { StartX + 218.0f,ChipY, 72.0f, 24.0f };
-    LastPresetRect   = { StartX + 296.0f,ChipY, 96.0f, 24.0f };
-
-    auto DrawChip = [&](Rectangle2D R, std::string_view Label, bool Active)
-    {
-        Surface.FillRectangle(R, Active ? ColorRgba{ 74u, 56u, 32u, 235u } : ColorRgba{ 20u, 24u, 31u, 225u }, 12.0f);
-        Surface.StrokeRectangle(R, Active ? kMaterialAccent : kMaterialAccent.WithAlpha(120u), 12.0f, 1.0f);
-        ConstructCenteredCanvasText(
-            Surface, R, Active ? FontWeightClass::SemiBold : FontWeightClass::Medium, 10.5f,
-            ColorRgba{ 242u, 234u, 220u, 255u }, Label);
-    };
-    DrawChip(LastCoatDownRect, "Coat -",  false);
-    DrawChip(LastCoatUpRect,   "Coat +",  false);
-    DrawChip(LastGlossRect,    "Gloss",   Cur.Clearcoat.CoatRoughness <= 0.08f && Cur.Clearcoat.CoatWeight > 0.2f);
-    DrawChip(LastSatinRect,    "Satin",   Cur.Clearcoat.CoatRoughness > 0.20f && Cur.Clearcoat.CoatWeight > 0.2f);
-    DrawChip(LastPresetRect,   "Next Recipe", false);
 }
 
 bool MaterialCanvasAdapter::VerifyToolDeckSupport(const ToolDeckDirective& Directive) const noexcept

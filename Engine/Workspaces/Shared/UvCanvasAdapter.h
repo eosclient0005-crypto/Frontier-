@@ -119,7 +119,7 @@ private:
     uint64_t                         LastFlushRevision = 0ull;
     uint64_t                         LastFlushedSessionUvRevision = 0ull;
     bool                             UvDragDirty       = false;
-    UvSheetPresentation              SheetMode         = UvSheetPresentation::Hidden3DOnly;
+    UvSheetPresentation              SheetMode         = UvSheetPresentation::SplitSheet;
     Rectangle2D          LastViewportTabPhysical {};
     Rectangle2D          LastSheetTabPhysical {};
     Rectangle2D          LastSheetInnerLogical {};
@@ -129,6 +129,9 @@ private:
     bool                             UvDragging        = false;
     uint32_t                         DraggedFaceIndex  = 0xFFFFFFFFu;
     Point2D              DragLastLogical   {};
+    SplitPaneHeaderLayout LeftHeaderLayout  {};
+    SplitPaneHeaderLayout RightHeaderLayout {};
+    SplitPaneHeaderLayout FullHeaderLayout  {};
 };
 
 } // namespace Frontier::Workspaces::Shared
