@@ -9921,7 +9921,7 @@ bool VulkanWorldRenderSequence::ExecuteWorldRenderDispatch(
     Uniforms.SurfelStepControl[3] = UploadedCwbvhTlasNodeCount;
 
     const uint32_t EngIdxPre             = static_cast<uint32_t>(Config.Engine);
-    const uint32_t DirectPbrOrdinalPre   = static_cast<uint32_t>(WorldRenderEngine::OpenPbrDirect);
+    [[maybe_unused]] const uint32_t DirectPbrOrdinalPre = static_cast<uint32_t>(WorldRenderEngine::OpenPbrDirect);
     const uint32_t SurfelGiOrdinalPre    = static_cast<uint32_t>(WorldRenderEngine::SurfelGi);
     const uint32_t HighEndBvhOrdinalPre  = static_cast<uint32_t>(WorldRenderEngine::RealTimeGiHighEnd);
     const bool     PathTracePre          = (EngIdxPre == 4u || EngIdxPre == 5u) && (Config.DebugChannel == 0u);

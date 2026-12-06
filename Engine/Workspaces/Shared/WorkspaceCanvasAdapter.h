@@ -20,6 +20,7 @@
 #include "Engine/World/WorkspaceLayerRegister.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <string>
 
@@ -31,6 +32,11 @@ namespace Frontier
 {
 class OutlinerPanel;
 class ToolShelf;
+
+namespace GeometricRaster
+{
+class VulkanInterchange;
+}
 }
 
 namespace Frontier::Workspaces::Shared
@@ -48,6 +54,8 @@ struct WorkspaceCanvasHostContext
     GeometricRaster::ShowcaseWorldSceneBundle*      Bundle           = nullptr; // [-] - Single shared world bundle
     std::function<World::InstanceToken(OutlinerSlotToken)> InstanceResolver {}; // [-] - Outliner slot -> world instance
     std::function<void(uint64_t)>                   WorldEditedSink  {};        // [-] - Notify host of geometry/UV edit (safe tick)
+    GeometricRaster::VulkanInterchange*               VulkanDevice     = nullptr; // [-] - Optional shared GPU interchange for Bake
+    std::filesystem::path                             ShaderDirectory  {};        // [-] - Compiled Slang shader directory
 };
 
 struct CanvasPointerSample

@@ -276,6 +276,14 @@ struct BakingWorkspaceSession
         bool                         ImportAsHighPoly,
         std::string*                 OutDiagnostic = nullptr);
 
+    // Phase 0 U4: bind a live low-poly scene entity + high-poly scene entity (rebased into low local space)
+    // directly as the Bake study pair without touching disk or studio teapots.
+    [[nodiscard]] bool AdoptSceneStudyPair(
+        GeometrySpace::PolygonNetwork LowNetwork,
+        GeometrySpace::PolygonNetwork HighNetwork,
+        std::string_view              LowLabel,
+        std::string_view              HighLabel);
+
     [[nodiscard]] bool ExportInspectedTargetPng(const std::filesystem::path& ExplicitOutputPath = {});
     [[nodiscard]] bool ExportVolumeSdfFvol(const std::filesystem::path& ExplicitOutputPath = {});
 

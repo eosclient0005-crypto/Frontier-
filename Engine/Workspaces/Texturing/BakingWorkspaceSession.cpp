@@ -1020,6 +1020,48 @@ bool BakingWorkspaceSession::LoadCustomStudyAsset(
     return EnsureGpuEngineReady();
 }
 
+bool BakingWorkspaceSession::AdoptSceneStudyPair(
+    GeometrySpace::PolygonNetwork LowNetwork,
+    GeometrySpace::PolygonNetwork HighNetwork,
+    std::string_view              LowLabel,
+    std::string_view              HighLabel)
+{
+    if (LowNetwork.Faces.empty() || HighNetwork.Faces.empty())
+    {
+        ProgressStatus = "Scene bake requires non-empty low & high geometry";
+        return false;
+    }
+    if (BakingActive)
+    {
+        RequestBakeCancel();
+        (void)RunBakeToCompletion();
+    }
+    if (!GpuStorage)
+    {
+        GpuStorage = std::make_unique<BakingGpuEngineStorage>();
+    }
+    CustomLowAssetLabel  = std::string(LowLabel);
+    CustomHighAssetLabel = std::string(HighLabel);
+    const std::string CombinedLabel = CustomLowAssetLabel + " <- " + CustomHighAssetLabel;
+
+    GpuStorage->StudyPair          = StudyGeometryBuilder::PrepareFromPolygonNetworks(
+        std::move(LowNetwork), std::move(HighNetwork), CombinedLabel);
+    GpuStorage->HasCustomLow       = true;
+    GpuStorage->HasCustomHigh      = true;
+    GpuStorage->ActiveLowTris      = GpuStorage->StudyPair.LowTriangleCount;
+    GpuStorage->ActiveHighTris     = GpuStorage->StudyPair.HighTriangleCount;
+    GpuStorage->StudyUploadedToGpu = false;
+
+    SurfaceBaked   = false;
+    VolumeSdfBaked = false;
+    BridgedToPaint = false;
+    PaintTransferSnapshot = {};
+    BakedReadyTargets.fill(false);
+    BakeProgress   = 0.0f;
+    ProgressStatus = "Scene pair bound · " + CombinedLabel;
+    return EnsureGpuEngineReady();
+}
+
 bool BakingWorkspaceSession::ExportInspectedTargetPng(const std::filesystem::path& ExplicitOutputPath)
 {
     if (BakingActive) return false;
