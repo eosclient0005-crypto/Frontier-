@@ -14,6 +14,7 @@
 #include "Engine/Workspaces/Shared/WorkspaceCanvasAdapter.h"
 #include "Engine/Workspaces/Shared/SketchCanvasAdapter.h"
 #include "Engine/Workspaces/Shared/UvCanvasAdapter.h"
+#include "Engine/Workspaces/Shared/MaterialCanvasAdapter.h"
 
 #include <array>
 #include <cstdint>
@@ -64,8 +65,9 @@ public:
     [[nodiscard]] const Workspaces::Shared::WorkspaceCanvasAdapter* InspectActiveAdapter() const noexcept { return ActiveAdapter; }
     [[nodiscard]] Workspaces::Shared::WorkspaceCanvasAdapter*       ResolveAdapter(EditorAuthoringWorkspace Workspace) noexcept;
 
-    [[nodiscard]] Workspaces::Shared::SketchCanvasAdapter& AccessSketchAdapter() noexcept { return SketchAdapter; }
-    [[nodiscard]] Workspaces::Shared::UvCanvasAdapter&     AccessUvAdapter() noexcept { return UvAdapter; }
+    [[nodiscard]] Workspaces::Shared::SketchCanvasAdapter&   AccessSketchAdapter() noexcept { return SketchAdapter; }
+    [[nodiscard]] Workspaces::Shared::UvCanvasAdapter&       AccessUvAdapter() noexcept { return UvAdapter; }
+    [[nodiscard]] Workspaces::Shared::MaterialCanvasAdapter& AccessMaterialAdapter() noexcept { return MaterialAdapter; }
 
     [[nodiscard]] bool VerifyToolDeckSupport(const ToolDeckDirective& Directive) const noexcept;
     void               ExecuteToolDeckDirective(const ToolDeckDirective& Directive);
@@ -90,8 +92,7 @@ private:
     Workspaces::Shared::UvCanvasAdapter            UvAdapter {};
     Workspaces::Shared::ShadingPolicyCanvasAdapter PaintAdapter {
         ToolDeckHostSurface::TexturePaint, World::WorkspaceAccessBit::Paint, "Texture Paint", 1u, 0u };
-    Workspaces::Shared::ShadingPolicyCanvasAdapter MaterialAdapter {
-        ToolDeckHostSurface::Material, World::WorkspaceAccessBit::Material, "Material", 1u, 0u };
+    Workspaces::Shared::MaterialCanvasAdapter      MaterialAdapter {};
     Workspaces::Shared::ShadingPolicyCanvasAdapter BakeAdapter {
         ToolDeckHostSurface::Baking, World::WorkspaceAccessBit::Bake, "Bake", 0u, 0u };
     Workspaces::Shared::ShadingPolicyCanvasAdapter ComponentAdapter {
