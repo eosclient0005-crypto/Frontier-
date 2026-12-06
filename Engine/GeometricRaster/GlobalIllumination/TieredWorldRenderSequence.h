@@ -205,10 +205,64 @@ struct CockpitDisplaySurfaceSpec
     uint32_t             TexelOffset      = 0u;                     // [idx] - Starting uint32 RGBA8 offset inside CockpitDisplayAtlasRgba8
 };
 
+//------------------------------------------------------------------------------------------------------------------------
+//                                       SHARED ENTITY SURFACE TEXTURE TABLE (PHASE 0 U4)
+//------------------------------------------------------------------------------------------------------------------------
+// Per-entity Paint / Bake / Material texture slices sampled by SurfaceUV on both GPU (.slang SSBO bindings 53..55)
+// and CPU world renderers. Updating an existing same-size slice overwrites texels in-place (zero atlas realloc).
+
+enum class WorldSurfaceTexelEncoding : uint32_t
+{
+    SrgbColor      = 0u, // [-] - sRGB RGBA8 albedo -> piecewise/2.2 linear RGB on sample
+    LinearOrm      = 1u, // [-] - Linear RGBA8: R = Baked AO, G = Specular Roughness, B = Metalness
+    TangentNormal  = 2u, // [-] - Linear RGBA8: tangent-space normal encoded *0.5 + 0.5
+    CoatParameters = 3u, // [-] - Linear RGBA8: R = Clearcoat Weight, G = Clearcoat Roughness
+};
+
+struct WorldSurfaceTexelSlice
+{
+    uint32_t WidthPx     = 0u;  // [px]  - Slice width
+    uint32_t HeightPx    = 0u;  // [px]  - Slice height
+    uint32_t TexelOffset = 0u;  // [idx] - First uint32 RGBA8 word in WorldSurfaceTextureTable::TexelWords
+    uint32_t Encoding    = 0u;  // [-]   - WorldSurfaceTexelEncoding
+};
+
+struct ResolvedSurfaceTexel
+{
+    float R     = 0.0f;
+    float G     = 0.0f;
+    float B     = 0.0f;
+    float A     = 0.0f;
+    bool  Valid = false;
+};
+
+class WorldSurfaceTextureTable
+{
+public:
+    static constexpr uint16_t InvalidSliceOrdinal = 0xFFFFu;
+
+    [[nodiscard]] uint16_t PublishSlice(
+        uint16_t                 ExistingOrdinal,
+        uint32_t                 WidthPx,
+        uint32_t                 HeightPx,
+        std::span<const uint8_t> Rgba8,
+        WorldSurfaceTexelEncoding Encoding);
+
+    [[nodiscard]] const WorldSurfaceTexelSlice* FindSlice(uint16_t Ordinal) const noexcept;
+    [[nodiscard]] uint32_t QuerySliceCount() const noexcept { return static_cast<uint32_t>(Slices.size()); }
+    [[nodiscard]] ResolvedSurfaceTexel SampleBilinear(uint16_t Ordinal, float U, float V) const noexcept;
+    void Reset() noexcept;
+
+    std::vector<WorldSurfaceTexelSlice> Slices     {};
+    std::vector<uint32_t>               TexelWords {};
+    uint64_t                            Generation = 1ull;
+};
+
 struct WorldSceneSpecification
 {
     std::vector<RigidClusterInstance>                           ClusterInstances    {};
     MaterialSpace::CompactMaterialRegister                      MaterialRegister    {};
+    WorldSurfaceTextureTable                                    SurfaceTextures     {};
     std::vector<MaterialSpace::BounceSlabEntry>                 BounceSummaries     {};
     SpatialAcceleration::WideBoundingTree                       SceneTree           {};
     SpatialAcceleration::CompressedWideTree                     CompressedSceneTree {}; // 64 B quantized 4-wide BVH4 (Order 2 & 3)

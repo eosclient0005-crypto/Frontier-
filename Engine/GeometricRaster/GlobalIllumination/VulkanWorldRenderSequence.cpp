@@ -342,9 +342,9 @@ static_assert(sizeof(GpuDrawIndirectCmd16) == 16u, "GpuDrawIndirectCmd16 must eq
     return Out;
 }
 
-[[nodiscard]] std::array<VkDescriptorType, 53u> MakeWorldComputeSlotTypes(bool UseHwRtSlot40 = false) noexcept
+[[nodiscard]] std::array<VkDescriptorType, 56u> MakeWorldComputeSlotTypes(bool UseHwRtSlot40 = false) noexcept
 {
-    std::array<VkDescriptorType, 53u> SlotTypes {};
+    std::array<VkDescriptorType, 56u> SlotTypes {};
     SlotTypes.fill(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
     SlotTypes[0]  = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     SlotTypes[27] = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;          // PrimaryVisImg2D
@@ -789,6 +789,13 @@ bool VulkanWorldRenderSequence::InitializeSequence(
             sizeof(ZeroAtlasTexel),
             VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
         CachedCockpitDisplayAtlasGen = 0ull;
+        const uint32_t ZeroSlice4[4] = { 0u, 0u, 0u, 0u };
+        UploadHostVisibleBuffer(SurfaceTextureSliceBuffer, ZeroSlice4, sizeof(ZeroSlice4), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        UploadHostVisibleBuffer(SurfaceTextureTexelBuffer, &ZeroAtlasTexel, sizeof(ZeroAtlasTexel), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        const uint32_t ZeroChan4[4] = { 0xFFFFFFFFu, 0xFFFFFFFFu, 0u, 0u };
+        UploadHostVisibleBuffer(MaterialChannelSlotBuffer, ZeroChan4, sizeof(ZeroChan4), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        CachedSurfaceTextureGen        = 0ull;
+        CachedMaterialChannelSignature = 0ull;
         const GpuEmissiveTriangle80 ZeroEmTri {};
         UploadHostVisibleBuffer(EmissiveTriangleBuffer, &ZeroEmTri, sizeof(ZeroEmTri), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
         const GpuEmissiveCluster64 ZeroEmCluster {};
@@ -954,8 +961,8 @@ void VulkanWorldRenderSequence::LaunchBackgroundIsaPrewarm()
             }
 
             const auto SlotTypes = MakeWorldComputeSlotTypes();
-            std::array<VkDescriptorSetLayoutBinding, 53u> LayoutEntries {};
-            for (uint32_t B = 0u; B < 53u; ++B)
+            std::array<VkDescriptorSetLayoutBinding, 56u> LayoutEntries {};
+            for (uint32_t B = 0u; B < static_cast<uint32_t>(LayoutEntries.size()); ++B)
             {
                 LayoutEntries[B].binding         = B;
                 LayoutEntries[B].descriptorType  = SlotTypes[B];
@@ -1137,12 +1144,17 @@ void VulkanWorldRenderSequence::TeardownSequence() noexcept
         }
         InstrumentRasterizerInitAttempted = false;
         BoundDevice->ReleaseBuffer(CockpitDisplayAtlasBuffer);
+        BoundDevice->ReleaseBuffer(SurfaceTextureSliceBuffer);
+        BoundDevice->ReleaseBuffer(SurfaceTextureTexelBuffer);
+        BoundDevice->ReleaseBuffer(MaterialChannelSlotBuffer);
         BoundDevice->ReleaseBuffer(EmissiveTriangleBuffer);
         BoundDevice->ReleaseBuffer(EmissiveClusterBuffer);
         BoundDevice->ReleaseBuffer(SurfelRadiosityBuffer);
         BoundDevice->ReleaseBuffer(PortalPairBuffer);
         BoundDevice->ReleaseBuffer(ClipInstanceRangeBuffer);
-        CachedCockpitDisplayAtlasGen = 0ull;
+        CachedCockpitDisplayAtlasGen    = 0ull;
+        CachedSurfaceTextureGen         = 0ull;
+        CachedMaterialChannelSignature  = 0ull;
         BoundDevice->ReleaseBuffer(GBufPosMaskBuffer);
         BoundDevice->ReleaseBuffer(GBufNormAoBuffer);
         BoundDevice->ReleaseBuffer(GBufDirectBaseBuffer);
@@ -1688,6 +1700,8 @@ void VulkanWorldRenderSequence::PurgeSceneResidencyForLevelSwitch() noexcept
     CachedSurfelLightSignature     = 0ull;
     LastEmissiveInputSignature     = 0ull;
     CachedCockpitDisplayAtlasGen   = 0ull;
+    CachedSurfaceTextureGen        = 0ull;
+    CachedMaterialChannelSignature = 0ull;
 
     UploadedCwbvhNodeCount         = 0u;
     UploadedCwbvhTriCount          = 0u;
@@ -6187,7 +6201,7 @@ bool VulkanWorldRenderSequence::DispatchGpuScenePrecompute(
     uint8_t* UniformHostBytes = reinterpret_cast<uint8_t*>(PrecomputeUniformBuffer.HostAddress);
     EnsureBufferCapacity(ActiveClusterMaskBuffer, MaskSliceOffsetBytes * 2ull, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
 
-    auto ConstructPrecomputeSlots = [&](uint64_t UniOffs, bool UseHwRtSlot40 = false) -> std::array<ComputeSlotDescriptor, 53u>
+    auto ConstructPrecomputeSlots = [&](uint64_t UniOffs, bool UseHwRtSlot40 = false) -> std::array<ComputeSlotDescriptor, 56u>
     {
         ComputeSlotDescriptor Slot40 { 40u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, CwbvhTlasNodeBuffer.BufferHandle, VK_WHOLE_SIZE };
         if (UseHwRtSlot40 && HwRtAccelerator.QueryTlasReady())
@@ -6251,6 +6265,9 @@ bool VulkanWorldRenderSequence::DispatchGpuScenePrecompute(
             { 50u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, TemporalIndirectBufferB.BufferHandle,         VK_WHOLE_SIZE },
             { 51u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, TemporalMomentsBufferA.BufferHandle,          VK_WHOLE_SIZE },
             { 52u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, TemporalMomentsBufferB.BufferHandle,          VK_WHOLE_SIZE },
+            { 53u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, SurfaceTextureSliceBuffer.BufferHandle,       VK_WHOLE_SIZE },
+            { 54u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, SurfaceTextureTexelBuffer.BufferHandle,       VK_WHOLE_SIZE },
+            { 55u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, MaterialChannelSlotBuffer.BufferHandle,       VK_WHOLE_SIZE },
         }};
     };
 
@@ -7287,6 +7304,15 @@ bool VulkanWorldRenderSequence::SynchronizeMaterialEntriesIfChanged(const WorldS
 
     const uint32_t MatCount = std::max(1u, Scene.MaterialRegister.QuerySlotCount());
     std::vector<GpuWorldMaterial80> GpuMats(MatCount);
+    std::vector<uint32_t>           ChannelSlots(static_cast<std::size_t>(MatCount) * 4u, 0xFFFFFFFFu);
+    const uint32_t SurfaceSliceCount = Scene.SurfaceTextures.QuerySliceCount();
+    uint64_t ChannelSig = Frontier::Constants::Fnv1a64OffsetBasis;
+    const auto MixChannelWord = [&ChannelSig](uint32_t W) noexcept
+    {
+        ChannelSig = (ChannelSig ^ static_cast<uint64_t>(W)) * Frontier::Constants::Fnv1a64Prime;
+    };
+    MixChannelWord(MatCount);
+    MixChannelWord(SurfaceSliceCount);
     uint64_t MatSig = Frontier::Constants::Fnv1a64OffsetBasis;
     const auto MixWord = [&MatSig](uint32_t Bits) noexcept
     {
@@ -7327,15 +7353,39 @@ bool VulkanWorldRenderSequence::SynchronizeMaterialEntriesIfChanged(const WorldS
         Dst.EmissiveRadiancePad[3]    = static_cast<float>(Src.PorosityLight.DynamicDisplaySlot);
         GpuMats[Slot]                 = Dst;
 
-        MixFloat(Dst.DiffuseAlbedoRoughness[0]);
-        MixFloat(Dst.DiffuseAlbedoRoughness[1]);
-        MixFloat(Dst.DiffuseAlbedoRoughness[2]);
-        MixFloat(Dst.SpecParams[0]);
-        MixFloat(Dst.SpecParams[1]);
-        MixFloat(Dst.EmissiveRadiancePad[0]);
-        MixFloat(Dst.EmissiveRadiancePad[1]);
-        MixFloat(Dst.EmissiveRadiancePad[2]);
-        MixFloat(Dst.EmissiveRadiancePad[3]);
+        const float* DstFloats = &Dst.DiffuseAlbedoRoughness[0];
+        for (uint32_t F = 0u; F < 20u; ++F)
+        {
+            MixFloat(DstFloats[F]);
+        }
+
+        const uint32_t BaseOrd = (Src.Channels.BaseColorChannelOrdinal < SurfaceSliceCount)
+            ? Src.Channels.BaseColorChannelOrdinal : 0xFFFFu;
+        const uint32_t NormOrd = (Src.Channels.NormalChannelOrdinal < SurfaceSliceCount)
+            ? Src.Channels.NormalChannelOrdinal : 0xFFFFu;
+        const uint32_t OrmOrd  = (Src.Channels.RoughnessChannelOrdinal < SurfaceSliceCount)
+            ? Src.Channels.RoughnessChannelOrdinal : 0xFFFFu;
+        const uint32_t AuxOrd  = (Src.Channels.AuxiliaryChannelOrdinal < SurfaceSliceCount)
+            ? Src.Channels.AuxiliaryChannelOrdinal : 0xFFFFu;
+        ChannelSlots[static_cast<std::size_t>(Slot) * 4u + 0u] = BaseOrd | (NormOrd << 16u);
+        ChannelSlots[static_cast<std::size_t>(Slot) * 4u + 1u] = OrmOrd  | (AuxOrd  << 16u);
+        ChannelSlots[static_cast<std::size_t>(Slot) * 4u + 2u] = SurfaceSliceCount;
+        ChannelSlots[static_cast<std::size_t>(Slot) * 4u + 3u] = 0u;
+        for (uint32_t C = 0u; C < 4u; ++C)
+        {
+            MixChannelWord(ChannelSlots[static_cast<std::size_t>(Slot) * 4u + C]);
+        }
+    }
+
+    if (ChannelSig != CachedMaterialChannelSignature ||
+        MaterialChannelSlotBuffer.BufferHandle == VK_NULL_HANDLE)
+    {
+        UploadHostVisibleBuffer(
+            MaterialChannelSlotBuffer,
+            ChannelSlots.data(),
+            ChannelSlots.size() * sizeof(uint32_t),
+            VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        CachedMaterialChannelSignature = ChannelSig;
     }
 
     if (MatSig == CachedMaterialEntriesSignature &&
@@ -9794,6 +9844,28 @@ bool VulkanWorldRenderSequence::ExecuteWorldRenderDispatch(
         }
         CachedCockpitDisplayAtlasGen = Scene.CockpitDisplayAtlasGeneration;
     }
+
+    // Upload shared per-entity Paint / Bake surface texture slices (Phase 0 U4) — independent of geometry/emissive/surfel rebuilds.
+    if (Scene.SurfaceTextures.Generation != CachedSurfaceTextureGen ||
+        SurfaceTextureSliceBuffer.BufferHandle == VK_NULL_HANDLE ||
+        SurfaceTextureTexelBuffer.BufferHandle == VK_NULL_HANDLE)
+    {
+        if (!Scene.SurfaceTextures.Slices.empty() && !Scene.SurfaceTextures.TexelWords.empty())
+        {
+            UploadHostVisibleBuffer(
+                SurfaceTextureSliceBuffer,
+                Scene.SurfaceTextures.Slices.data(),
+                Scene.SurfaceTextures.Slices.size() * sizeof(WorldSurfaceTexelSlice),
+                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+            UploadHostVisibleBuffer(
+                SurfaceTextureTexelBuffer,
+                Scene.SurfaceTextures.TexelWords.data(),
+                Scene.SurfaceTextures.TexelWords.size() * sizeof(uint32_t),
+                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+        }
+        CachedSurfaceTextureGen = Scene.SurfaceTextures.Generation;
+    }
+
     for (uint32_t DispIdx = 0u; DispIdx < 4u; ++DispIdx)
     {
         const auto& SrcDisp = Scene.CockpitDisplays[DispIdx];
@@ -9854,7 +9926,7 @@ bool VulkanWorldRenderSequence::ExecuteWorldRenderDispatch(
     const uint32_t HighEndBvhOrdinalPre  = static_cast<uint32_t>(WorldRenderEngine::RealTimeGiHighEnd);
     const bool     PathTracePre          = (EngIdxPre == 4u || EngIdxPre == 5u) && (Config.DebugChannel == 0u);
 
-    auto BuildLazyViewportSlots = []() -> std::array<VkDescriptorType, 53u>
+    auto BuildLazyViewportSlots = []() -> std::array<VkDescriptorType, 56u>
     {
         return MakeWorldComputeSlotTypes();
     };
@@ -10145,7 +10217,7 @@ bool VulkanWorldRenderSequence::ExecuteWorldRenderDispatch(
     WriteStamp(1u, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
 
     EnsureBufferCapacity(ActiveClusterMaskBuffer, MaskSliceOffsetBytes * 2ull, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
-    auto ConstructStepSlots = [&](uint64_t UniOffset, bool SwapPingPong, bool UseHwRtSlot40 = false) -> std::array<ComputeSlotDescriptor, 53u>
+    auto ConstructStepSlots = [&](uint64_t UniOffset, bool SwapPingPong, bool UseHwRtSlot40 = false) -> std::array<ComputeSlotDescriptor, 56u>
     {
         const auto& InShadow      = SwapPingPong ? PongShadowAoBuffer : PingShadowAoBuffer;
         const auto& OutShadow     = SwapPingPong ? PingShadowAoBuffer : PongShadowAoBuffer;
@@ -10219,6 +10291,9 @@ bool VulkanWorldRenderSequence::ExecuteWorldRenderDispatch(
             { 50u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, CurrTempInd.BufferHandle,                     VK_WHOLE_SIZE },
             { 51u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, PrevTempMom.BufferHandle,                     VK_WHOLE_SIZE },
             { 52u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, CurrTempMom.BufferHandle,                     VK_WHOLE_SIZE },
+            { 53u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, SurfaceTextureSliceBuffer.BufferHandle,       VK_WHOLE_SIZE },
+            { 54u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, SurfaceTextureTexelBuffer.BufferHandle,       VK_WHOLE_SIZE },
+            { 55u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, MaterialChannelSlotBuffer.BufferHandle,       VK_WHOLE_SIZE },
         }};
     };
 

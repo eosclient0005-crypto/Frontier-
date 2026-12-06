@@ -1569,6 +1569,7 @@ if(FRONTIER_PROFILE STREQUAL "Editor")
         Engine/Editor/OutlinerLayerAdapter.cpp
         Engine/Lifecycle/UnifiedWorkspaceViewportHost.cpp
         Engine/Workspaces/Shared/WorkspaceCanvasAdapter.cpp
+        Engine/Workspaces/Shared/SharedLayerSurfaceOps.cpp
         Engine/Workspaces/Shared/SketchCanvasAdapter.cpp
         Engine/Workspaces/Shared/UvCanvasAdapter.cpp
         Engine/Editor/WorldInstanceEditorBridge.cpp

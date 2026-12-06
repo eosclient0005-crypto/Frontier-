@@ -467,7 +467,200 @@ struct CpuDownsampledCloudField
     return { R, R, R };
 }
 
+[[nodiscard]] MaterialSpace::SurfaceMaterial ResolveCpuTexturedMaterial(
+    const WorldSceneSpecification&            Scene,
+    const MaterialSpace::SurfaceMaterial&     Authored,
+    Mathematics::UVAxes                       Uv,
+    MaterialSpace::Scattering::SurfaceShadingBasis& InOutBasis,
+    float&                                    OutBakedAo) noexcept
+{
+    MaterialSpace::SurfaceMaterial Resolved = Authored;
+    OutBakedAo = 1.0f;
+    const auto& Table = Scene.SurfaceTextures;
+    if (Table.Slices.empty())
+    {
+        return Resolved;
+    }
+
+    if (const ResolvedSurfaceTexel Alb = Table.SampleBilinear(Authored.Channels.BaseColorChannelOrdinal, Uv.U, Uv.V); Alb.Valid)
+    {
+        Resolved.Diffuse.BaseColor = {
+            Authored.Diffuse.BaseColor.R * Alb.R,
+            Authored.Diffuse.BaseColor.G * Alb.G,
+            Authored.Diffuse.BaseColor.B * Alb.B,
+        };
+    }
+    if (const ResolvedSurfaceTexel Orm = Table.SampleBilinear(Authored.Channels.RoughnessChannelOrdinal, Uv.U, Uv.V); Orm.Valid)
+    {
+        OutBakedAo                   = std::clamp(Orm.R, 0.0f, 1.0f);
+        Resolved.Specular.Roughness  = std::clamp(Orm.G, 0.025f, 1.0f);
+        Resolved.Specular.Metalness  = std::clamp(Orm.B, 0.0f, 1.0f);
+    }
+    if (const ResolvedSurfaceTexel Coat = Table.SampleBilinear(Authored.Channels.AuxiliaryChannelOrdinal, Uv.U, Uv.V); Coat.Valid)
+    {
+        Resolved.Clearcoat.CoatWeight    = std::clamp(Coat.R, 0.0f, 1.0f);
+        Resolved.Clearcoat.CoatRoughness = std::clamp(Coat.G, 0.025f, 1.0f);
+    }
+    if (const ResolvedSurfaceTexel Nrm = Table.SampleBilinear(Authored.Channels.NormalChannelOrdinal, Uv.U, Uv.V); Nrm.Valid)
+    {
+        const Mathematics::Axis3D TangentN {
+            Nrm.R * 2.0f - 1.0f,
+            Nrm.G * 2.0f - 1.0f,
+            std::max(0.05f, Nrm.B * 2.0f - 1.0f),
+        };
+        const Mathematics::Axis3D WorldN = Mathematics::NormalizeAxis(
+            InOutBasis.LocalToWorld(TangentN), InOutBasis.NormalZ);
+        InOutBasis.NormalZ = WorldN;
+        InOutBasis.TangentX = Mathematics::NormalizeAxis(
+            InOutBasis.TangentX - WorldN * Mathematics::EvaluateDot(InOutBasis.TangentX, WorldN),
+            Mathematics::NormalizeAxis(Mathematics::EvaluateCross(InOutBasis.BitangentY, WorldN), { 1.0f, 0.0f, 0.0f }));
+        InOutBasis.BitangentY = Mathematics::NormalizeAxis(
+            Mathematics::EvaluateCross(WorldN, InOutBasis.TangentX), { 0.0f, 1.0f, 0.0f });
+    }
+    return Resolved;
+}
+
 } // namespace
+
+uint16_t WorldSurfaceTextureTable::PublishSlice(
+    uint16_t                  ExistingOrdinal,
+    uint32_t                  WidthPx,
+    uint32_t                  HeightPx,
+    std::span<const uint8_t>  Rgba8,
+    WorldSurfaceTexelEncoding Encoding)
+{
+    if (WidthPx == 0u || HeightPx == 0u || WidthPx > 4096u || HeightPx > 4096u ||
+        Rgba8.size() < static_cast<std::size_t>(WidthPx) * HeightPx * 4u)
+    {
+        return InvalidSliceOrdinal;
+    }
+    const std::size_t WordCount = static_cast<std::size_t>(WidthPx) * HeightPx;
+    if (WordCount > (static_cast<std::size_t>(1u) << 28u) ||
+        TexelWords.size() + WordCount > (static_cast<std::size_t>(1u) << 28u))
+    {
+        return InvalidSliceOrdinal;
+    }
+
+    uint16_t TargetOrdinal = ExistingOrdinal;
+    const uint32_t EncWord = static_cast<uint32_t>(Encoding);
+    bool InPlace = false;
+    if (TargetOrdinal < Slices.size())
+    {
+        WorldSurfaceTexelSlice& Prev = Slices[TargetOrdinal];
+        if (Prev.WidthPx == WidthPx && Prev.HeightPx == HeightPx && Prev.Encoding == EncWord &&
+            static_cast<std::size_t>(Prev.TexelOffset) + WordCount <= TexelWords.size())
+        {
+            InPlace = true;
+        }
+    }
+    if (!InPlace)
+    {
+        if (TargetOrdinal < Slices.size())
+        {
+            const WorldSurfaceTexelSlice& Prev = Slices[TargetOrdinal];
+            const std::size_t OldCount = static_cast<std::size_t>(Prev.WidthPx) * Prev.HeightPx;
+            if (static_cast<std::size_t>(Prev.TexelOffset) + OldCount <= TexelWords.size())
+            {
+                std::fill_n(TexelWords.begin() + Prev.TexelOffset, OldCount, 0u);
+            }
+        }
+        else
+        {
+            if (Slices.size() >= 0xFFFEu)
+            {
+                return InvalidSliceOrdinal;
+            }
+            TargetOrdinal = static_cast<uint16_t>(Slices.size());
+            Slices.push_back({});
+        }
+        Slices[TargetOrdinal] = WorldSurfaceTexelSlice{
+            WidthPx, HeightPx, static_cast<uint32_t>(TexelWords.size()), EncWord };
+        TexelWords.resize(TexelWords.size() + WordCount, 0u);
+    }
+
+    const uint32_t Base = Slices[TargetOrdinal].TexelOffset;
+    for (std::size_t I = 0u; I < WordCount; ++I)
+    {
+        const uint8_t* P = Rgba8.data() + I * 4u;
+        TexelWords[static_cast<std::size_t>(Base) + I] =
+            static_cast<uint32_t>(P[0]) |
+            (static_cast<uint32_t>(P[1]) << 8u) |
+            (static_cast<uint32_t>(P[2]) << 16u) |
+            (static_cast<uint32_t>(P[3]) << 24u);
+    }
+    ++Generation;
+    return TargetOrdinal;
+}
+
+const WorldSurfaceTexelSlice* WorldSurfaceTextureTable::FindSlice(uint16_t Ordinal) const noexcept
+{
+    if (Ordinal >= Slices.size())
+    {
+        return nullptr;
+    }
+    const WorldSurfaceTexelSlice& Slice = Slices[Ordinal];
+    const std::size_t Count = static_cast<std::size_t>(Slice.WidthPx) * Slice.HeightPx;
+    if (Slice.WidthPx == 0u || Slice.HeightPx == 0u ||
+        static_cast<std::size_t>(Slice.TexelOffset) + Count > TexelWords.size())
+    {
+        return nullptr;
+    }
+    return &Slice;
+}
+
+ResolvedSurfaceTexel WorldSurfaceTextureTable::SampleBilinear(uint16_t Ordinal, float U, float V) const noexcept
+{
+    const WorldSurfaceTexelSlice* Slice = FindSlice(Ordinal);
+    if (Slice == nullptr)
+    {
+        return {};
+    }
+    const float WrapU = U - std::floor(U);
+    const float WrapV = V - std::floor(V);
+    const float Fx = WrapU * static_cast<float>(Slice->WidthPx - 1u);
+    const float Fy = WrapV * static_cast<float>(Slice->HeightPx - 1u);
+    const uint32_t X0 = static_cast<uint32_t>(Fx);
+    const uint32_t Y0 = static_cast<uint32_t>(Fy);
+    const uint32_t X1 = std::min(X0 + 1u, Slice->WidthPx - 1u);
+    const uint32_t Y1 = std::min(Y0 + 1u, Slice->HeightPx - 1u);
+    const float Tx = Fx - static_cast<float>(X0);
+    const float Ty = Fy - static_cast<float>(Y0);
+
+    const auto Decode = [Slice, this](uint32_t X, uint32_t Y) noexcept
+    {
+        const uint32_t W = TexelWords[static_cast<std::size_t>(Slice->TexelOffset) +
+                                      static_cast<std::size_t>(Y) * Slice->WidthPx + X];
+        const float R = static_cast<float>(W & 0xFFu) * (1.0f / 255.0f);
+        const float G = static_cast<float>((W >> 8u) & 0xFFu) * (1.0f / 255.0f);
+        const float B = static_cast<float>((W >> 16u) & 0xFFu) * (1.0f / 255.0f);
+        const float A = static_cast<float>((W >> 24u) & 0xFFu) * (1.0f / 255.0f);
+        if (Slice->Encoding == static_cast<uint32_t>(WorldSurfaceTexelEncoding::SrgbColor))
+        {
+            return ResolvedSurfaceTexel{
+                std::pow(R, 2.2f), std::pow(G, 2.2f), std::pow(B, 2.2f), A, true };
+        }
+        return ResolvedSurfaceTexel{ R, G, B, A, true };
+    };
+    const ResolvedSurfaceTexel C00 = Decode(X0, Y0);
+    const ResolvedSurfaceTexel C10 = Decode(X1, Y0);
+    const ResolvedSurfaceTexel C01 = Decode(X0, Y1);
+    const ResolvedSurfaceTexel C11 = Decode(X1, Y1);
+    const auto Lerp = [](float A, float B, float T) noexcept { return A + (B - A) * T; };
+    return ResolvedSurfaceTexel{
+        Lerp(Lerp(C00.R, C10.R, Tx), Lerp(C01.R, C11.R, Tx), Ty),
+        Lerp(Lerp(C00.G, C10.G, Tx), Lerp(C01.G, C11.G, Tx), Ty),
+        Lerp(Lerp(C00.B, C10.B, Tx), Lerp(C01.B, C11.B, Tx), Ty),
+        Lerp(Lerp(C00.A, C10.A, Tx), Lerp(C01.A, C11.A, Tx), Ty),
+        true,
+    };
+}
+
+void WorldSurfaceTextureTable::Reset() noexcept
+{
+    Slices.clear();
+    TexelWords.clear();
+    ++Generation;
+}
 
 //------------------------------------------------------------------------------------------------------------------------
 //                                            TIERED WORLD RENDER SEQUENCE
@@ -767,18 +960,23 @@ WorldRenderOutput TieredWorldRenderSequence::RenderWorldFrameWithEngine(
                 Mathematics::LinearRGB OutHdr { 0.05f, 0.07f, 0.12f };
                 if (Hit.ValidHit && Hit.MaterialSlot < MatCount)
                 {
-                    const auto& Mat = PreparedScene.MaterialRegister.InspectAuthoredMaterial(Hit.MaterialSlot);
+                    AnalyticResolvedSurfaceSample ShadedHit = Hit;
+                    float BakedAo = 1.0f;
+                    const auto Mat = ResolveCpuTexturedMaterial(
+                        PreparedScene,
+                        PreparedScene.MaterialRegister.InspectAuthoredMaterial(Hit.MaterialSlot),
+                        Hit.Footprint.SurfaceUV, ShadedHit.TangentFrame, BakedAo);
                     float SunVis = 1.0f;
                     if (ShadowsActive)
                     {
-                        if (Mathematics::EvaluateDot(Hit.TangentFrame.NormalZ, ShadowDir) <= -0.04f)
+                        if (Mathematics::EvaluateDot(ShadedHit.TangentFrame.NormalZ, ShadowDir) <= -0.04f)
                         {
                             SunVis = 0.0f;
                         }
                         else
                         {
                             SpatialAcceleration::RaySegmentQuery ShQ {};
-                            ShQ.Origin          = Hit.WorldPosition + Hit.TangentFrame.NormalZ * 0.006f;
+                            ShQ.Origin          = ShadedHit.WorldPosition + ShadedHit.TangentFrame.NormalZ * 0.006f;
                             ShQ.UnitDirection   = ShadowDir;
                             ShQ.MinimumDistance = 0.004f;
                             ShQ.MaximumDistance = 250.0f;
@@ -831,8 +1029,8 @@ WorldRenderOutput TieredWorldRenderSequence::RenderWorldFrameWithEngine(
                         CavityFactor = std::clamp(1.0f - ConcaveValley * (0.58f * CavS) + ConvexRidge * (0.28f * CavS), 0.28f, 1.32f);
                     }
                     OutHdr = (Config.DebugChannel != 0u)
-                        ? EvaluateDebugChannelColor(Config.DebugChannel, CurBasis.CameraOrigin, Hit, Mat, ResolveHitLodLevel(PreparedScene, Hit), Hit.InstanceOrdinal * 4096u + Hit.ClusterOrdinal)
-                        : (EvaluateMatCapShading(CurBasis, Hit.TangentFrame.NormalZ, Mat, SunVis) * CavityFactor);
+                        ? EvaluateDebugChannelColor(Config.DebugChannel, CurBasis.CameraOrigin, ShadedHit, Mat, ResolveHitLodLevel(PreparedScene, Hit), Hit.InstanceOrdinal * 4096u + Hit.ClusterOrdinal)
+                        : (EvaluateMatCapShading(CurBasis, ShadedHit.TangentFrame.NormalZ, Mat, SunVis) * CavityFactor * (0.35f + 0.65f * BakedAo));
                 }
                 else if (QueryAnyEnvironmentBodyActive(PreparedScene.Atmosphere) && Config.DebugChannel == 0u)
                 {
@@ -1080,9 +1278,29 @@ WorldRenderOutput TieredWorldRenderSequence::RenderWorldFrameWithEngine(
                         PreparedScene.Atmosphere);
                     FinalHdr = FinalHdr * CloudShadowT;
                 }
-                const auto& Mat = PreparedScene.MaterialRegister.InspectAuthoredMaterial(Hit.MaterialSlot);
-                const float DiffAo = Result.DirectLighting.CombinedDiffuseAo[Off];
-                const float SpecAo = Result.DirectLighting.LagardeSpecularAo[Off];
+                const auto& AuthMat = PreparedScene.MaterialRegister.InspectAuthoredMaterial(Hit.MaterialSlot);
+                AnalyticResolvedSurfaceSample ShadedHit = Hit;
+                float BakedAo = 1.0f;
+                const auto Mat = ResolveCpuTexturedMaterial(
+                    PreparedScene, AuthMat, Hit.Footprint.SurfaceUV, ShadedHit.TangentFrame, BakedAo);
+                if (AuthMat.Channels.BaseColorChannelOrdinal < PreparedScene.SurfaceTextures.QuerySliceCount())
+                {
+                    const float AuthDiffK = (1.0f - AuthMat.Specular.Metalness) *
+                                            (1.0f - AuthMat.Transmission.TransmissionWeight) *
+                                            AuthMat.Diffuse.BaseWeight;
+                    const float NextDiffK = (1.0f - Mat.Specular.Metalness) *
+                                            (1.0f - Mat.Transmission.TransmissionWeight) *
+                                            Mat.Diffuse.BaseWeight;
+                    const auto Ratio = [](float NextV, float PrevV) noexcept
+                    {
+                        return (PrevV > 1.0e-3f) ? std::clamp(NextV / PrevV, 0.0f, 8.0f) : 1.0f;
+                    };
+                    FinalHdr.R *= Ratio(Mat.Diffuse.BaseColor.R * NextDiffK, AuthMat.Diffuse.BaseColor.R * AuthDiffK);
+                    FinalHdr.G *= Ratio(Mat.Diffuse.BaseColor.G * NextDiffK, AuthMat.Diffuse.BaseColor.G * AuthDiffK);
+                    FinalHdr.B *= Ratio(Mat.Diffuse.BaseColor.B * NextDiffK, AuthMat.Diffuse.BaseColor.B * AuthDiffK);
+                }
+                const float DiffAo = Result.DirectLighting.CombinedDiffuseAo[Off] * BakedAo;
+                const float SpecAo = Result.DirectLighting.LagardeSpecularAo[Off] * (0.25f + 0.75f * BakedAo);
                 const float DiffFactor = (1.0f - Mat.Specular.Metalness) *
                                          (1.0f - Mat.Transmission.TransmissionWeight) *
                                          Mat.Diffuse.BaseWeight;
@@ -1092,9 +1310,9 @@ WorldRenderOutput TieredWorldRenderSequence::RenderWorldFrameWithEngine(
                     const Mathematics::LinearRGB TotalGiE =
                         (Config.GiCandidate == RealTimeGiCandidate::StokesContour)
                             ? Order2Stokes.EvaluateTotalIrradiance(
-                                  Hit.WorldPosition, Hit.TangentFrame.NormalZ, Order2SceneBvh, StokesSettings)
+                                  ShadedHit.WorldPosition, ShadedHit.TangentFrame.NormalZ, Order2SceneBvh, StokesSettings)
                             : Order2Surfels.EvaluateTotalIrradiance(
-                                  Hit.WorldPosition, Hit.TangentFrame.NormalZ, Order2SceneBvh, SurfelSettings);
+                                  ShadedHit.WorldPosition, ShadedHit.TangentFrame.NormalZ, Order2SceneBvh, SurfelSettings);
 
                     const float AoMod = 0.45f + 0.55f * DiffAo;
                     const Mathematics::LinearRGB IndirectRgb {
@@ -1108,7 +1326,7 @@ WorldRenderOutput TieredWorldRenderSequence::RenderWorldFrameWithEngine(
                 else
                 {
                     // Clean hemispherical ambient sky fill (Order 1: Zero GI)
-                    const auto SkyFill = EvaluateSkyDome(Hit.TangentFrame.NormalZ, PreparedScene.SkyRadiance, &PreparedScene, &SkySequence);
+                    const auto SkyFill = EvaluateSkyDome(ShadedHit.TangentFrame.NormalZ, PreparedScene.SkyRadiance, &PreparedScene, &SkySequence);
                     FinalHdr.R += SkyFill.R * 0.22f * Mat.Diffuse.BaseColor.R * DiffFactor * (0.35f + 0.65f * DiffAo);
                     FinalHdr.G += SkyFill.G * 0.22f * Mat.Diffuse.BaseColor.G * DiffFactor * (0.35f + 0.65f * DiffAo);
                     FinalHdr.B += SkyFill.B * 0.22f * Mat.Diffuse.BaseColor.B * DiffFactor * (0.35f + 0.65f * DiffAo);

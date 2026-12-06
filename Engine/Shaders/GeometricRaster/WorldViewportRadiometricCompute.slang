@@ -279,6 +279,9 @@ struct GpuClusterInstance128
 [[vk::binding(50, 0)]] RWStructuredBuffer<float4>                    CurrTemporalIndirect; // xyz = CurrAccumIndirectRgb, w = CurrHistoryLen
 [[vk::binding(51, 0)]] StructuredBuffer<float4>                      PrevTemporalMoments;  // x = MeanLum, y = MeanLumSq, z = asfloat(PackOctN), w = LinearCamDist
 [[vk::binding(52, 0)]] RWStructuredBuffer<float4>                    CurrTemporalMoments;  // x = MeanLum, y = MeanLumSq, z = asfloat(PackOctN), w = LinearCamDist
+[[vk::binding(53, 0)]] StructuredBuffer<uint4>                       SurfaceTextureSliceTable; // x=W, y=H, z=TexelOffset, w=Encoding (0=sRGB,1=ORM,2=Normal,3=Coat)
+[[vk::binding(54, 0)]] StructuredBuffer<uint>                        SurfaceTextureRgba8;
+[[vk::binding(55, 0)]] StructuredBuffer<uint4>                       MaterialChannelSlots; // x=Base|(Normal<<16), y=Orm|(Aux<<16), z=SliceCount, w=0
 
 float4 UnpackCockpitAtlasTexelLinear(uint PackedRgba8)
 {
@@ -310,6 +313,121 @@ float4 SampleCockpitAtlasBilinear(uint WidthPx, uint HeightPx, uint TexelOffset,
     float4 C01 = UnpackCockpitAtlasTexelLinear(CockpitDisplayAtlasRgba8[TexelOffset + Y1 * WidthPx + X0]);
     float4 C11 = UnpackCockpitAtlasTexelLinear(CockpitDisplayAtlasRgba8[TexelOffset + Y1 * WidthPx + X1]);
     return lerp(lerp(C00, C10, Tx), lerp(C01, C11, Tx), Ty);
+}
+
+float4 SampleSurfaceSliceBilinear(uint SliceOrdinal, uint SliceCount, float2 Uv, out bool Valid)
+{
+    Valid = false;
+    if (SliceOrdinal >= SliceCount)
+    {
+        return float4(0.0, 0.0, 0.0, 0.0);
+    }
+    uint4 Meta = SurfaceTextureSliceTable[SliceOrdinal];
+    uint WidthPx = Meta.x;
+    uint HeightPx = Meta.y;
+    if (WidthPx == 0u || HeightPx == 0u)
+    {
+        return float4(0.0, 0.0, 0.0, 0.0);
+    }
+    float2 Wrapped = frac(Uv);
+    float  Fx = Wrapped.x * float(WidthPx - 1u);
+    float  Fy = Wrapped.y * float(HeightPx - 1u);
+    uint   X0 = uint(floor(Fx));
+    uint   Y0 = uint(floor(Fy));
+    uint   X1 = min(X0 + 1u, WidthPx - 1u);
+    uint   Y1 = min(Y0 + 1u, HeightPx - 1u);
+    float  Tx = Fx - float(X0);
+    float  Ty = Fy - float(Y0);
+    uint   Base = Meta.z;
+    bool   Srgb = (Meta.w == 0u);
+
+    uint W00 = SurfaceTextureRgba8[Base + Y0 * WidthPx + X0];
+    uint W10 = SurfaceTextureRgba8[Base + Y0 * WidthPx + X1];
+    uint W01 = SurfaceTextureRgba8[Base + Y1 * WidthPx + X0];
+    uint W11 = SurfaceTextureRgba8[Base + Y1 * WidthPx + X1];
+    float4 C00, C10, C01, C11;
+    if (Srgb)
+    {
+        C00 = UnpackCockpitAtlasTexelLinear(W00);
+        C10 = UnpackCockpitAtlasTexelLinear(W10);
+        C01 = UnpackCockpitAtlasTexelLinear(W01);
+        C11 = UnpackCockpitAtlasTexelLinear(W11);
+    }
+    else
+    {
+        const float Inv255 = 1.0 / 255.0;
+        C00 = float4(float(W00 & 0xFFu), float((W00 >> 8u) & 0xFFu), float((W00 >> 16u) & 0xFFu), float((W00 >> 24u) & 0xFFu)) * Inv255;
+        C10 = float4(float(W10 & 0xFFu), float((W10 >> 8u) & 0xFFu), float((W10 >> 16u) & 0xFFu), float((W10 >> 24u) & 0xFFu)) * Inv255;
+        C01 = float4(float(W01 & 0xFFu), float((W01 >> 8u) & 0xFFu), float((W01 >> 16u) & 0xFFu), float((W01 >> 24u) & 0xFFu)) * Inv255;
+        C11 = float4(float(W11 & 0xFFu), float((W11 >> 8u) & 0xFFu), float((W11 >> 16u) & 0xFFu), float((W11 >> 24u) & 0xFFu)) * Inv255;
+    }
+    Valid = true;
+    return lerp(lerp(C00, C10, Tx), lerp(C01, C11, Tx), Ty);
+}
+
+// Phase 0 U4: resolve per-entity Paint / Bake surface texture slots onto the OpenPBR material & shading normal.
+void ApplySurfaceTextureSlots(
+    inout GpuWorldMaterial80 Mat,
+    uint                     MatSlot,
+    float2                   SurfaceUv,
+    inout float3             ShadingN,
+    out float                OutBakedAo)
+{
+    OutBakedAo = 1.0;
+    uint4 Slots = MaterialChannelSlots[MatSlot];
+    uint SliceCount = Slots.z;
+    if (SliceCount == 0u)
+    {
+        return;
+    }
+    bool Valid = false;
+    uint BaseOrd = Slots.x & 0xFFFFu;
+    if (BaseOrd < SliceCount)
+    {
+        float4 Alb = SampleSurfaceSliceBilinear(BaseOrd, SliceCount, SurfaceUv, Valid);
+        if (Valid)
+        {
+            Mat.DiffuseAlbedoRoughness.xyz *= Alb.xyz;
+        }
+    }
+    uint OrmOrd = Slots.y & 0xFFFFu;
+    if (OrmOrd < SliceCount)
+    {
+        float4 Orm = SampleSurfaceSliceBilinear(OrmOrd, SliceCount, SurfaceUv, Valid);
+        if (Valid)
+        {
+            OutBakedAo        = saturate(Orm.x);
+            Mat.SpecParams.x  = clamp(Orm.y, 0.025, 1.0);
+            Mat.SpecParams.y  = saturate(Orm.z);
+        }
+    }
+    uint AuxOrd = (Slots.y >> 16u) & 0xFFFFu;
+    if (AuxOrd < SliceCount)
+    {
+        float4 Coat = SampleSurfaceSliceBilinear(AuxOrd, SliceCount, SurfaceUv, Valid);
+        if (Valid)
+        {
+            Mat.EdgeTintCoatWeight.w  = saturate(Coat.x);
+            Mat.CoatRoughnessOptics.x = clamp(Coat.y, 0.025, 1.0);
+        }
+    }
+    uint NormOrd = (Slots.x >> 16u) & 0xFFFFu;
+    if (NormOrd < SliceCount)
+    {
+        float4 Nrm = SampleSurfaceSliceBilinear(NormOrd, SliceCount, SurfaceUv, Valid);
+        if (Valid)
+        {
+            float3 Tn = Nrm.xyz * 2.0 - 1.0;
+            Tn.z = max(0.05, Tn.z);
+            float3 N = normalize(ShadingN);
+            float Sign = (N.z >= 0.0) ? 1.0 : -1.0;
+            float A = -1.0 / (Sign + N.z);
+            float B = N.x * N.y * A;
+            float3 T = normalize(float3(1.0 + Sign * N.x * N.x * A, Sign * B, -Sign * N.x));
+            float3 Bt = cross(N, T);
+            ShadingN = normalize(T * Tn.x + Bt * Tn.y + N * Tn.z);
+        }
+    }
 }
 
 float3 EvaluateCockpitDisplayEmission(uint DisplaySlot, float3 HitPosWorld)
@@ -3249,6 +3367,8 @@ float3 ShadeSecondaryHitNoTrace(RayHitReading Hit, float3 RayDir, bool IncludeDi
     GpuWorldMaterial80 Mat = MaterialEntries[min(Hit.MaterialSlot, MatCount - 1u)];
     float3 V      = -RayDir;
     float3 N      = Hit.ShadingNormal;
+    float BakedAoSec = 1.0;
+    ApplySurfaceTextureSlots(Mat, min(Hit.MaterialSlot, MatCount - 1u), Hit.SurfaceUv, N, BakedAoSec);
     float3 SunDir = WorldUniforms.SunDirConeTan.xyz;
     float3 SunIrr = WorldUniforms.SolarIrradiancePad.xyz;
 
@@ -3282,7 +3402,7 @@ float3 ShadeSecondaryHitNoTrace(RayHitReading Hit, float3 RayDir, bool IncludeDi
 
     float3 Albedo    = Mat.DiffuseAlbedoRoughness.xyz * (1.0 - saturate(Mat.SpecParams.y)) * (1.0 - saturate(Mat.CoatRoughnessOptics.y));
     float3 SkyBounce = EvaluateSkyDome(N) * 0.22;
-    ColorHdr += Albedo * SkyBounce;
+    ColorHdr += Albedo * SkyBounce * (0.18 + 0.82 * BakedAoSec);
     return ColorHdr;
 }
 
@@ -3389,6 +3509,9 @@ void EvaluateMatCapSurfaceSplit(
     OutEmissiveHdr    = Mat.EmissiveRadiancePad.xyz;
 
     float3 N      = Hit.ShadingNormal;
+    float BakedAoMc = 1.0;
+    ApplySurfaceTextureSlots(Mat, min(Hit.MaterialSlot, MatCount - 1u), Hit.SurfaceUv, N, BakedAoMc);
+    float AoMcGain = 0.35 + 0.65 * BakedAoMc;
     float3 CamR   = WorldUniforms.CameraRightTanY.xyz;
     float3 CamU   = WorldUniforms.CameraUpWidth.xyz;
     float3 CamFwd = WorldUniforms.CameraForwardHeight.xyz;
@@ -3438,10 +3561,10 @@ void EvaluateMatCapSurfaceSplit(
     float AmbSpec     = 0.22 * RawKeySpec * SpecGain;
     float KeySpec     = 0.78 * RawKeySpec * SpecGain;
 
-    OutAmbientFillRimHdr = Base * (AmbStudioL * MatteScale + AmbSpec * Metal)
+    OutAmbientFillRimHdr = Base * (AmbStudioL * MatteScale + AmbSpec * Metal) * AoMcGain
                          + float3(AmbSpec * (1.0 - Metal))
                          + float3(0.26, 0.28, 0.32) * RimGlow;
-    OutKeyDirectHdr      = Base * (KeyStudioL * MatteScale + KeySpec * Metal)
+    OutKeyDirectHdr      = Base * (KeyStudioL * MatteScale + KeySpec * Metal) * AoMcGain
                          + float3(KeySpec * (1.0 - Metal));
 }
 
@@ -4184,7 +4307,7 @@ PortalTraceReading TracePrimaryWithPortals(
 
 [noinline]
 void ShadePrimarySurfaceDemod(
-    RayHitReading Hit,
+    inout RayHitReading Hit,
     float3        ViewDir,
     uint2         PixelXY,
     out float3    OutDirectBaseHdr,
@@ -4198,13 +4321,16 @@ void ShadePrimarySurfaceDemod(
     out float     OutBlockerDist,
     out float     OutDiffAo,
     out float     OutSpecRough,
-    out float     OutSpecAo)
+    out float     OutSpecAo,
+    out float     OutBakedAo)
 {
     uint   MatCount     = max(1u, WorldUniforms.LightGlassMaterialDebug.z);
     uint   EngineMode   = WorldUniforms.EngineShadowReflPad.x;
     uint   PenumbraMode = (WorldUniforms.AtmosphereMaskPad.w >> 16u) & 0x7u;
     GpuWorldMaterial80 Mat = MaterialEntries[min(Hit.MaterialSlot, MatCount - 1u)];
     float3 N      = Hit.ShadingNormal;
+    ApplySurfaceTextureSlots(Mat, min(Hit.MaterialSlot, MatCount - 1u), Hit.SurfaceUv, N, OutBakedAo);
+    Hit.ShadingNormal = N;
     float3 SunDir = WorldUniforms.SunDirConeTan.xyz;
     float3 SunIrr = WorldUniforms.SolarIrradiancePad.xyz;
 
@@ -4644,6 +4770,9 @@ float3 EvaluateProgressiveViewportPath(float3 CamOrigin, float3 PrimaryDir, uint
 
         GpuWorldMaterial80 Mat = MaterialEntries[min(CurHit.MaterialSlot, MatCount - 1u)];
         float3 N        = CurHit.ShadingNormal;
+        float BakedAoPt = 1.0;
+        ApplySurfaceTextureSlots(Mat, min(CurHit.MaterialSlot, MatCount - 1u), CurHit.SurfaceUv, N, BakedAoPt);
+        CurHit.ShadingNormal = N;
         float3 V        = -RayD;
         float3 SafePos  = ComputeSmoothSurfaceRayOrigin(CurHit.Position, CurHit.GeomNormal, N, 0.012);
         float3 Emissive = Mat.EmissiveRadiancePad.xyz;
@@ -4715,7 +4844,7 @@ float3 EvaluateProgressiveViewportPath(float3 CamOrigin, float3 PrimaryDir, uint
         {
             Fresnel = max(Fresnel, float3((0.04 + 0.96 * pow(1.0 - NdotV, 5.0)) * CoatW));
         }
-        float3 DiffAlb  = Mat.DiffuseAlbedoRoughness.xyz * (1.0 - Metal) * (1.0 - TransW);
+        float3 DiffAlb  = Mat.DiffuseAlbedoRoughness.xyz * (1.0 - Metal) * (1.0 - TransW) * (0.18 + 0.82 * BakedAoPt);
         float  SpecLuma = dot(Fresnel, float3(0.2126, 0.7152, 0.0722));
         float  DiffLuma = dot(DiffAlb, float3(0.2126, 0.7152, 0.0722));
         float  SpecProb = clamp(SpecLuma / max(1.0e-4, SpecLuma + DiffLuma), 0.10, 0.92);
@@ -5068,9 +5197,12 @@ void ComputeEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
         {
             uint MatCount = max(1u, WorldUniforms.LightGlassMaterialDebug.z);
             GpuWorldMaterial80 Mat = MaterialEntries[min(PrimaryHit.MaterialSlot, MatCount - 1u)];
+            float3 DbgN = PrimaryHit.ShadingNormal;
+            float DbgBakedAo = 1.0;
+            ApplySurfaceTextureSlots(Mat, min(PrimaryHit.MaterialSlot, MatCount - 1u), PrimaryHit.SurfaceUv, DbgN, DbgBakedAo);
             if (DebugMode == 1u)      DbgHdr = float3(pow(saturate(1.0 - PrimaryHit.Distance / 11.0), 1.8));
             else if (DebugMode == 2u) DbgHdr = Mat.DiffuseAlbedoRoughness.xyz;
-            else if (DebugMode == 3u) DbgHdr = PrimaryHit.ShadingNormal * 0.5 + 0.5;
+            else if (DebugMode == 3u) DbgHdr = DbgN * 0.5 + 0.5;
             else if (DebugMode == 4u) DbgHdr = float3(Mat.SpecParams.x);
             else if (DebugMode == 5u) DbgHdr = float3(saturate(Mat.SpecParams.y));
             else if (DebugMode == 6u)
@@ -5255,7 +5387,7 @@ void ComputeEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
     float3 DiffuseAlbedoMatte = float3(0.0);
     float3 IndirectIrradiance = float3(0.0);
     bool   FilterIndirect     = false;
-    float  SunVis = 1.0, BlockerDist = 0.0, DiffAo = 1.0, SpecRough = 0.5, SpecAo = 1.0;
+    float  SunVis = 1.0, BlockerDist = 0.0, DiffAo = 1.0, SpecRough = 0.5, SpecAo = 1.0, BakedAoDemod = 1.0;
     ShadePrimarySurfaceDemod(
         PrimaryHit,
         -RayDir,
@@ -5271,7 +5403,8 @@ void ComputeEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
         BlockerDist,
         DiffAo,
         SpecRough,
-        SpecAo);
+        SpecAo,
+        BakedAoDemod);
     DirectBaseHdr += GlassGlintHdr;
 
     if (QueryNaniteWireframeEnabled())
@@ -5291,7 +5424,7 @@ void ComputeEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
     GBufAlbedo[PixelIdx]             = float4(DiffuseAlbedoMatte, IsTemporalSvgfActive() ? 0.0 : SpecAo);
     PingShadowAo[PixelIdx]           = float4(SunVis, DiffAo, BlockerDist, 1.0);
     PingIndirectIrradiance[PixelIdx] = float4(IndirectIrradiance, FilterIndirect ? 1.0 : 0.0);
-    PingDirectDiffuse[PixelIdx]      = float4(DirectDiffIrrad, 1.0);
+    PingDirectDiffuse[PixelIdx]      = float4(DirectDiffIrrad, BakedAoDemod);
 }
 
 // Dedicated Engine 3 (HighEnd BVH4 GI) compute entry using the Path-Tracer single-loop BVH4 ray march
@@ -5327,6 +5460,8 @@ void HighEndBvhComputeEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
 
     RayHitReading PrimaryHit;
     PrimaryHit.Hit = false;
+    float3 ResolvedNFast = float3(0.0, 0.0, 1.0);
+    float  BakedAoFast   = 1.0;
     bool  PickFirstHitRt  = false;
     uint  PickFirstInstRt = 0xFFFFFFFFu;
     float PickFirstDistRt = 60000.0;
@@ -5487,9 +5622,12 @@ void HighEndBvhComputeEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
                 {
                     uint MatCount = max(1u, WorldUniforms.LightGlassMaterialDebug.z);
                     GpuWorldMaterial80 Mat = MaterialEntries[min(PrimaryHit.MaterialSlot, MatCount - 1u)];
+                    float3 DbgN = PrimaryHit.ShadingNormal;
+                    float DbgBakedAo = 1.0;
+                    ApplySurfaceTextureSlots(Mat, min(PrimaryHit.MaterialSlot, MatCount - 1u), PrimaryHit.SurfaceUv, DbgN, DbgBakedAo);
                     if (DebugMode == 1u)      DbgHdr = float3(pow(saturate(1.0 - PrimaryHit.Distance / 11.0), 1.8));
                     else if (DebugMode == 2u) DbgHdr = Mat.DiffuseAlbedoRoughness.xyz;
-                    else if (DebugMode == 3u) DbgHdr = PrimaryHit.ShadingNormal * 0.5 + 0.5;
+                    else if (DebugMode == 3u) DbgHdr = DbgN * 0.5 + 0.5;
                     else if (DebugMode == 4u) DbgHdr = float3(Mat.SpecParams.x);
                     else if (DebugMode == 5u) DbgHdr = float3(saturate(Mat.SpecParams.y));
                     else if (DebugMode == 6u)
@@ -5593,6 +5731,8 @@ void HighEndBvhComputeEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
             GpuWorldMaterial80 Mat = MaterialEntries[min(PrimaryHit.MaterialSlot, MatCount - 1u)];
             float3 ViewDir        = -RayDir;
             float3 N              = PrimaryHit.ShadingNormal;
+            ApplySurfaceTextureSlots(Mat, min(PrimaryHit.MaterialSlot, MatCount - 1u), PrimaryHit.SurfaceUv, N, BakedAoFast);
+            ResolvedNFast = N;
             float3 SunDir         = WorldUniforms.SunDirConeTan.xyz;
             float3 SunIrr         = WorldUniforms.SolarIrradiancePad.xyz;
             float3 SafePrimaryPos = ComputeSmoothSurfaceRayOrigin(PrimaryHit.Position, PrimaryHit.GeomNormal, N, 0.012);
@@ -5792,13 +5932,13 @@ void HighEndBvhComputeEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
     float HighPackedInstW = EncodePackedInstPlus1(PickFirstHitRt ? PickFirstInstRt : PrimaryHit.InstanceIndex);
     float PackedSpecW     = IsTemporalSvgfActive() ? asfloat(PackSharedExponentRgb9e5(RawAreaEmSpec)) : 0.0;
 
-    GBufNormAo[PixelIdx]             = float4(PrimaryHit.ShadingNormal, HighPackedInstW);
+    GBufNormAo[PixelIdx]             = float4(ResolvedNFast, HighPackedInstW);
     GBufDirectBase[PixelIdx]         = float4(DirectSurfaceHdr, HitDistForClouds);
     GBufSunContrib[PixelIdx]         = float4(UnoccludedSunHdr, HitDistForFog);
     GBufAlbedo[PixelIdx]             = float4(DiffuseAlbedoMatte, PackedSpecW);
     PingShadowAo[PixelIdx]           = float4(SunVis, DiffAo, BlockerDist, AreaEmSpecVis);
     PingIndirectIrradiance[PixelIdx] = float4(IndirectIrradiance, FilterIndirect ? 1.0 : 0.0);
-    PingDirectDiffuse[PixelIdx]      = float4(DirectDiffIrrad, 1.0);
+    PingDirectDiffuse[PixelIdx]      = float4(DirectDiffIrrad, BakedAoFast);
 }
 
 #ifdef FRONTIER_HIGHEND_CWBVH_ONLY
@@ -5887,6 +6027,8 @@ void HighEndFastCwbvhEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
     GpuWorldMaterial80 Mat = MaterialEntries[min(PrimaryHit.MaterialSlot, MatCount - 1u)];
     float3 ViewDir        = -RayDir;
     float3 N              = PrimaryHit.ShadingNormal;
+    float BakedAoPrim = 1.0;
+    ApplySurfaceTextureSlots(Mat, min(PrimaryHit.MaterialSlot, MatCount - 1u), PrimaryHit.SurfaceUv, N, BakedAoPrim);
     float3 SunDir         = WorldUniforms.SunDirConeTan.xyz;
     float3 SunIrr         = WorldUniforms.SolarIrradiancePad.xyz;
     float3 SafePrimaryPos = ComputeSmoothSurfaceRayOrigin(PrimaryHit.Position, PrimaryHit.GeomNormal, N, 0.012);
@@ -6014,7 +6156,7 @@ void HighEndFastCwbvhEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
     GBufAlbedo[PixelIdx]             = float4(DiffuseAlbedoMatte, PackedSpecW);
     PingShadowAo[PixelIdx]           = float4(SunVis, DiffAo, BlockerDist, AreaEmSpecVis);
     PingIndirectIrradiance[PixelIdx] = float4(0.0, 0.0, 0.0, 0.0);
-    PingDirectDiffuse[PixelIdx]      = float4(DirectDiffIrrad, 1.0);
+    PingDirectDiffuse[PixelIdx]      = float4(DirectDiffIrrad, BakedAoPrim);
 }
 #endif
 
@@ -7173,6 +7315,8 @@ void DenoiseCompositeEntry(uint3 DispatchThreadID : SV_DispatchThreadID)
         float  EffectiveAo = PreFilteredStep0Ao
             ? OutDiffAo
             : (IsHiZGtaoEnabled() ? lerp(OutDiffAo, OutDiffAo * ComputedGtaoAo, 0.72) : OutDiffAo);
+        float  BakedSurfaceAo = (InDirectDiff.w > 0.0 && InDirectDiff.w <= 1.0) ? InDirectDiff.w : 1.0;
+        EffectiveAo *= BakedSurfaceAo;
         float  RawSpecAo   = saturate(pow(NdotV + EffectiveAo, exp2(-16.0 * SpecRough - 1.0)) - 1.0 + EffectiveAo);
         bool   TracedSpec  = (SpecRough < 0.18);
         float  SpecAo      = TracedSpec ? lerp(1.0, RawSpecAo, 0.55) : RawSpecAo;

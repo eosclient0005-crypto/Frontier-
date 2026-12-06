@@ -473,6 +473,9 @@ private:
     DeviceBufferResource   PongDirectDiffuseBuffer         {};
     DeviceBufferResource   ActiveClusterMaskBuffer         {};
     DeviceBufferResource   CockpitDisplayAtlasBuffer       {};
+    DeviceBufferResource   SurfaceTextureSliceBuffer       {}; // [bind 53] - uint4 per WorldSurfaceTexelSlice
+    DeviceBufferResource   SurfaceTextureTexelBuffer       {}; // [bind 54] - Packed RGBA8 surface texel words
+    DeviceBufferResource   MaterialChannelSlotBuffer       {}; // [bind 55] - uint4 per material slot (Base|Normal, Orm|Aux, SliceCount, 0)
     std::unique_ptr<Instrumentation::VulkanInstrumentSurfaceRasterizer> InstrumentSurfaceRasterizer {};
     bool                   InstrumentRasterizerInitAttempted = false;
     DeviceBufferResource   EmissiveTriangleBuffer          {};
@@ -522,6 +525,8 @@ private:
     void SynchronizeCompressedBvh8Accelerator(const WorldSceneSpecification& Scene, bool DeferTlasUpload = false);
     void RecordPendingCwbvhTlasUpload(VkCommandBuffer Cmd, uint32_t SlotIdx, bool AppendBarrier = true);
     uint64_t               CachedCockpitDisplayAtlasGen    = 0ull;
+    uint64_t               CachedSurfaceTextureGen         = 0ull;
+    uint64_t               CachedMaterialChannelSignature  = 0ull;
     uint32_t               UploadedEmissiveTriCount        = 0u;
     uint32_t               UploadedEmissiveClusterCount    = 0u;
     uint32_t               UploadedSurfelCount             = 0u;
