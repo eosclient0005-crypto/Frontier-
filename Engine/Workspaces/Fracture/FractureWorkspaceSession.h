@@ -128,6 +128,12 @@ public:
         std::string*                        OutDiagnostic = nullptr,
         Mathematics::Axis3D                 InstanceRotationDegrees = {},
         Mathematics::Axis3D                 InstanceTranslation = {});
+    // Phase 0 U4: attach N live scene convex solids already transformed into world space; all parts share
+    // one world centroid so ExecuteFracturePartitionOnly runs the multi-part 3D CSG Voronoi carver.
+    [[nodiscard]] bool AttachSceneConvexParts(
+        const std::vector<GeometrySpace::Fracture::ConvexPolyhedron>& WorldParts,
+        std::string_view                                              SourceLabel,
+        std::string*                                                  OutDiagnostic = nullptr);
     void ApplySolverMethod(GeometrySpace::Fracture::FractureSolverMethod Method);
     void ApplyCameraView(uint32_t ViewIndex) noexcept;
     void RebuildSourceGeometry();

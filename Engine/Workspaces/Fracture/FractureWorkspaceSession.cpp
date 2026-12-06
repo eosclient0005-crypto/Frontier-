@@ -1180,6 +1180,81 @@ bool FractureWorkspaceSession::AttachPolygonNetwork(
     return true;
 }
 
+bool FractureWorkspaceSession::AttachSceneConvexParts(
+    const std::vector<GeometrySpace::Fracture::ConvexPolyhedron>& WorldParts,
+    std::string_view                                              SourceLabel,
+    std::string*                                                  OutDiagnostic)
+{
+    if (WorldParts.empty())
+    {
+        if (OutDiagnostic) *OutDiagnostic = "No closed scene solids on the active Fracture layer.";
+        return false;
+    }
+    double TotalVol = 0.0;
+    Mathematics::Axis3D WeightedCentroid {};
+    std::vector<GeometrySpace::Fracture::ConvexPolyhedron> ValidParts {};
+    ValidParts.reserve(WorldParts.size());
+    for (auto Part : WorldParts)
+    {
+        if (Part.Vertices.size() < 4u || Part.Faces.size() < 4u) continue;
+        ConvexPartitioning::OrientFacesOutward(Part);
+        const auto M = ConvexPartitioning::ComputePolyhedronMetrics(Part);
+        if (!std::isfinite(M.VolumeM3) || M.VolumeM3 <= 1.0e-12) continue;
+        WeightedCentroid = WeightedCentroid + M.Centroid * static_cast<float>(M.VolumeM3);
+        TotalVol += M.VolumeM3;
+        ValidParts.push_back(std::move(Part));
+    }
+    if (ValidParts.empty() || TotalVol <= 1.0e-12)
+    {
+        if (OutDiagnostic) *OutDiagnostic = "Active Fracture layer entities have no measurable closed volume.";
+        return false;
+    }
+    const Mathematics::Axis3D WorldCentre = WeightedCentroid * static_cast<float>(1.0 / TotalVol);
+    Mathematics::Axis3D BLo {  1.0e30f,  1.0e30f,  1.0e30f };
+    Mathematics::Axis3D BHi { -1.0e30f, -1.0e30f, -1.0e30f };
+    for (auto& Part : ValidParts)
+    {
+        for (auto& V : Part.Vertices)
+        {
+            V = V - WorldCentre;
+            BLo.X = std::min(BLo.X, V.X); BHi.X = std::max(BHi.X, V.X);
+            BLo.Y = std::min(BLo.Y, V.Y); BHi.Y = std::max(BHi.Y, V.Y);
+            BLo.Z = std::min(BLo.Z, V.Z); BHi.Z = std::max(BHi.Z, V.Z);
+        }
+    }
+    SourceParts               = std::move(ValidParts);
+    SourceSolid               = MergePartsPreview(SourceParts);
+    SourceNetwork             = ConvexPartitioning::ConvertPolyhedronToPolygonNetwork(SourceSolid);
+    SourceNetwork.NetworkTitle = std::string(SourceLabel);
+    UsesExternalSourceNetwork = true;
+    SourceGeometryLabel       = std::string(SourceLabel);
+    SourceSceneTranslationM   = WorldCentre;
+    SourceSceneRotationDeg    = {};
+    SourceSceneScale          = { 1.0f, 1.0f, 1.0f };
+    SourceWorldCentroidM      = WorldCentre;
+    ActiveShape               = FractureIcons::PrimitiveShapeId::Box;
+    SolidCategory             = FractureSolidCategory::Monolith;
+    SourceSegmentCount        = static_cast<uint32_t>(SourceParts.size());
+    SourceFaceCount           = static_cast<uint32_t>(SourceSolid.Faces.size());
+    const Mathematics::Axis3D Span = BHi - BLo;
+    DimPrimaryA = std::max(0.02f, Span.X);
+    DimPrimaryB = std::max(0.02f, Span.Z);
+    DimPrimaryC = std::max(0.02f, Span.Y);
+    // Unified world-space frame: cells render directly at SourceWorldCentroidM + cell vertex.
+    RenderOptions.SolidWorldOffsetM   = {};
+    RenderOptions.ExplodeFactor       = 0.0f;
+    RenderOptions.SelectedFragmentIndex = -1;
+    ImpactPointLocal                  = { BHi.X, (BLo.Y + BHi.Y) * 0.5f, (BLo.Z + BHi.Z) * 0.5f };
+    ImpactNormalLocal                 = { -1.0f, 0.0f, 0.0f };
+    ExecutionPhase                    = ExecutionStripPhase::Edit;
+    Playing                           = false;
+    ElapsedSeconds                    = 0.0;
+    RebuildFracturePartition();
+    AppendLog("source", "Attached scene layer solids", SourceGeometryLabel, true);
+    if (OutDiagnostic) OutDiagnostic->clear();
+    return true;
+}
+
 void FractureWorkspaceSession::ApplySolverMethod(FractureSolverMethod Method)
 {
     SolverMethod = Method;
@@ -1225,8 +1300,8 @@ void FractureWorkspaceSession::RebuildSourceGeometry()
 {
     if (UsesExternalSourceNetwork)
     {
-        SourceParts = { SourceSolid };
-        SourceSegmentCount = 1u;
+        if (SourceParts.empty()) SourceParts = { SourceSolid };
+        SourceSegmentCount = static_cast<uint32_t>(SourceParts.size());
         SourceFaceCount = static_cast<uint32_t>(SourceSolid.Faces.size());
         const PolyhedronMetrics Metrics = ConvexPartitioning::ComputePolyhedronMetrics(SourceSolid);
         RenderOptions.SolidWorldOffsetM = { 0.0f, 0.0f, -Metrics.BoundsMin.Z };
@@ -2224,6 +2299,15 @@ double FractureWorkspaceSession::QueryExactVolumeM3() const noexcept
 {
     if (UsesExternalSourceNetwork)
     {
+        if (SourceParts.size() > 1u)
+        {
+            double Sum = 0.0;
+            for (const auto& Part : SourceParts)
+            {
+                Sum += ConvexPartitioning::ComputePolyhedronMetrics(Part).VolumeM3;
+            }
+            return Sum;
+        }
         return ConvexPartitioning::ComputePolyhedronMetrics(SourceSolid).VolumeM3;
     }
     switch (ActiveShape)

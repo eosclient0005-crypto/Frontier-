@@ -127,6 +127,9 @@ void RasterizeUvSurfaceSlice(
 
 // Publishes one RGBA8 slice into WorldSurfaceTextureTable + binds the matching SurfaceMaterial channel ordinal,
 // bumps GeometryRevisionRegister::SurfaceTextureRevision, and notifies WorldEditedSink.
+// Bumps SurfaceTextureRevision (or GeometryContentRevision when GeometryChanged) + fires WorldEditedSink once.
+void NotifySharedWorldMutation(const WorkspaceCanvasHostContext& Host, OutlinerSlotToken Slot, bool GeometryChanged = false);
+
 [[nodiscard]] bool PublishEntitySurfaceSlice(
     const WorkspaceCanvasHostContext&          Host,
     OutlinerSlotToken                          Slot,

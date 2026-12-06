@@ -17,6 +17,8 @@
 #include "Engine/Workspaces/Shared/MaterialCanvasAdapter.h"
 #include "Engine/Workspaces/Shared/PaintCanvasAdapter.h"
 #include "Engine/Workspaces/Shared/BakeCanvasAdapter.h"
+#include "Engine/Workspaces/Shared/FractureCanvasAdapter.h"
+#include "Engine/Workspaces/Shared/ComponentCanvasAdapter.h"
 
 #include <array>
 #include <cstdint>
@@ -72,6 +74,8 @@ public:
     [[nodiscard]] Workspaces::Shared::MaterialCanvasAdapter& AccessMaterialAdapter() noexcept { return MaterialAdapter; }
     [[nodiscard]] Workspaces::Shared::PaintCanvasAdapter&    AccessPaintAdapter() noexcept { return PaintAdapter; }
     [[nodiscard]] Workspaces::Shared::BakeCanvasAdapter&     AccessBakeAdapter() noexcept { return BakeAdapter; }
+    [[nodiscard]] Workspaces::Shared::FractureCanvasAdapter& AccessFractureAdapter() noexcept { return FractureAdapter; }
+    [[nodiscard]] Workspaces::Shared::ComponentCanvasAdapter& AccessComponentAdapter() noexcept { return ComponentAdapter; }
 
     [[nodiscard]] bool VerifyToolDeckSupport(const ToolDeckDirective& Directive) const noexcept;
     void               ExecuteToolDeckDirective(const ToolDeckDirective& Directive);
@@ -97,6 +101,7 @@ private:
     Workspaces::Shared::PaintCanvasAdapter         PaintAdapter {};
     Workspaces::Shared::MaterialCanvasAdapter      MaterialAdapter {};
     Workspaces::Shared::BakeCanvasAdapter          BakeAdapter {};
+    Workspaces::Shared::FractureCanvasAdapter      FractureAdapter {};
     Workspaces::Shared::ShadingPolicyCanvasAdapter ComponentAdapter {
         ToolDeckHostSurface::ComponentEditor, World::WorkspaceAccessBit::Component, "Component Editor", 1u, 0u };
 

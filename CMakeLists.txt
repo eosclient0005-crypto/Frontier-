@@ -1575,6 +1575,8 @@ if(FRONTIER_PROFILE STREQUAL "Editor")
         Engine/Workspaces/Shared/MaterialCanvasAdapter.cpp
         Engine/Workspaces/Shared/PaintCanvasAdapter.cpp
         Engine/Workspaces/Shared/BakeCanvasAdapter.cpp
+        Engine/Workspaces/Shared/FractureCanvasAdapter.cpp
+        Engine/Workspaces/Shared/ComponentCanvasAdapter.cpp
         Engine/Editor/WorldInstanceEditorBridge.cpp
         Engine/Editor/Inspectors/InspectorInstanceRegister.cpp
         Engine/Editor/Inspectors/AtmosphereInspector.cpp

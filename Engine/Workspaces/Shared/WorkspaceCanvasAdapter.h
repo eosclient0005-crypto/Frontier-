@@ -56,6 +56,8 @@ struct WorkspaceCanvasHostContext
     std::function<void(uint64_t)>                   WorldEditedSink  {};        // [-] - Notify host of geometry/UV edit (safe tick)
     GeometricRaster::VulkanInterchange*               VulkanDevice     = nullptr; // [-] - Optional shared GPU interchange for Bake
     std::filesystem::path                             ShaderDirectory  {};        // [-] - Compiled Slang shader directory
+    std::function<OutlinerSlotToken(World::WorkspaceLayerToken)> LayerSlotResolver {}; // [-] - Layer token -> Outliner folder row
+    std::function<void()>                             LayersChangedSink {};         // [-] - Resync Outliner layer rows after nested-layer creation
 };
 
 struct CanvasPointerSample

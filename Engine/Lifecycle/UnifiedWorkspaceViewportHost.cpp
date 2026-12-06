@@ -81,7 +81,8 @@ void UnifiedWorkspaceViewportHost::ApplyContextToAdapters() noexcept
            static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&PaintAdapter),
            static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&MaterialAdapter),
            static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&BakeAdapter),
-           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&ComponentAdapter) })
+           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&ComponentAdapter),
+           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&FractureAdapter) })
     {
         Adapter->Bind(HostContext);
     }
@@ -106,7 +107,8 @@ void UnifiedWorkspaceViewportHost::Bind(const Workspaces::Shared::WorkspaceCanva
            static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&PaintAdapter),
            static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&MaterialAdapter),
            static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&BakeAdapter),
-           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&ComponentAdapter) })
+           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&ComponentAdapter),
+           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&FractureAdapter) })
     {
         Adapter->ResetWorldBindings();
     }
@@ -132,8 +134,8 @@ Workspaces::Shared::WorkspaceCanvasAdapter* UnifiedWorkspaceViewportHost::Resolv
         case EditorAuthoringWorkspace::Material:  return &MaterialAdapter;
         case EditorAuthoringWorkspace::Bake:      return &BakeAdapter;
         case EditorAuthoringWorkspace::Component: return &ComponentAdapter;
-        case EditorAuthoringWorkspace::Scene:
-        case EditorAuthoringWorkspace::Fracture:  return nullptr;
+        case EditorAuthoringWorkspace::Fracture:  return &FractureAdapter;
+        case EditorAuthoringWorkspace::Scene:     return nullptr;
     }
     return nullptr;
 }
@@ -147,12 +149,6 @@ void UnifiedWorkspaceViewportHost::EnterWorkspace(
     ++WorkspaceSwitchCount;
     const World::WorkspaceAccessBit Bit = QueryWorkspaceAccessBit(Workspace);
     LayerAdapter.ConfigureWorkspace(Bit);
-
-    if (Workspace == EditorAuthoringWorkspace::Fracture)
-    {
-        ActiveAdapter = nullptr;
-        return;
-    }
 
     if (Workspace != EditorAuthoringWorkspace::Scene)
     {

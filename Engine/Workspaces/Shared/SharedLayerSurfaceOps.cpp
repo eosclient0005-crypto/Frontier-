@@ -653,19 +653,31 @@ bool PublishEntitySurfaceSlice(
     {
         return false;
     }
-    if (Host.Revisions != nullptr && Host.InstanceResolver)
+    NotifySharedWorldMutation(Host, Slot, false);
+    return true;
+}
+
+void NotifySharedWorldMutation(const WorkspaceCanvasHostContext& Host, OutlinerSlotToken Slot, bool GeometryChanged)
+{
+    if (Host.Revisions != nullptr && Host.InstanceResolver && Slot.Valid())
     {
         const World::GeometryInstanceToken GeomTok = EnsureGeometryRevisionToken(Host, Host.InstanceResolver(Slot));
         if (GeomTok.QueryValid())
         {
-            (void)Host.Revisions->PublishSurfaceTextureEdit(GeomTok);
+            if (GeometryChanged)
+            {
+                (void)Host.Revisions->PublishGeometryEdit(GeomTok, 0u, 0ull, 1ull);
+            }
+            else
+            {
+                (void)Host.Revisions->PublishSurfaceTextureEdit(GeomTok);
+            }
         }
     }
     if (Host.WorldEditedSink)
     {
         Host.WorldEditedSink(1ull);
     }
-    return true;
 }
 
 OutlinerSlotToken ConstructShowcaseNetworkInOutliner(
