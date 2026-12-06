@@ -1120,6 +1120,28 @@ void EditorLifecycle::ExecuteToolDeckDirective(const ToolDeckDirective& Directiv
         {
             return;
         }
+        if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Sketcher && ShowcaseBundle != nullptr &&
+            std::string_view(Directive.Group->Key) == "navigate")
+        {
+            const std::string_view NavTool = Directive.Tool->Key;
+            if (NavTool == "fit")
+            {
+                FrameShowcaseCameraSelection();
+                return;
+            }
+            if (NavTool == "ortho")
+            {
+                const bool NextOrtho = (Panes->Viewport.QueryPrimaryProjection() == ViewportProjectionPreset::Perspective);
+                Panes->Viewport.ConfigurePrimaryProjection(
+                    NextOrtho ? ViewportProjectionPreset::Top : ViewportProjectionPreset::Perspective);
+                const Mathematics::Axis3D Pivot = ShowcaseBundle->EditorCamera.TargetPoint;
+                AssignShowcaseCameraPose(
+                    NextOrtho ? Pivot + Mathematics::Axis3D{ 0.0f, -0.01f, 4.0f }
+                              : Pivot + Mathematics::Axis3D{ 2.2f, -2.6f, 1.9f },
+                    Pivot);
+                return;
+            }
+        }
         UnifiedViewportHost.ExecuteToolDeckDirective(Directive);
         if (UnifiedViewportHost.AccessActiveAdapter() != nullptr)
         {
@@ -3014,6 +3036,28 @@ void EditorLifecycle::FrameShowcaseCameraSelection() noexcept
     PendingInteractionWorldRefresh = true;
 }
 
+void EditorLifecycle::AssignShowcaseCameraPose(Mathematics::Axis3D Origin, Mathematics::Axis3D Target) noexcept
+{
+    if (ShowcaseBundle == nullptr) return;
+    ShowcaseBundle->EditorCamera.CameraOrigin = Origin;
+    ShowcaseBundle->EditorCamera.TargetPoint  = Target;
+    DesiredCameraOrigin = Origin;
+    DesiredCameraTarget = Target;
+    DesiredCameraValid  = true;
+    EditorCameraLag.SnapTo(Origin, Target);
+    if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
+    {
+        if (OutlinerRecordEntry* CamEntry = Panes->Outliner.AccessEntry(ShowcaseBundle->EditorCameraToken))
+        {
+            CamEntry->PositionX = Origin.X;
+            CamEntry->PositionY = Origin.Y;
+            CamEntry->PositionZ = Origin.Z;
+        }
+    }
+    SynchronizeShowcaseGizmoAnchor();
+    PendingInteractionWorldRefresh = true;
+}
+
 void EditorLifecycle::ProcessShowcaseNavigationDirective(ViewportNavigationDirective Directive)
 {
     if (ShowcaseBundle == nullptr)
@@ -3428,8 +3472,10 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
     const bool ExplicitLmbOrbit = (PrimaryDragMode == ScenePrimaryDragMode::Orbit) && LeftHeld && !RightHeld && !MiddleHeld && !AltHeld;
     const bool ExplicitLmbPan   = (PrimaryDragMode == ScenePrimaryDragMode::Pan)   && LeftHeld && !RightHeld && !MiddleHeld && !AltHeld;
     const bool ExplicitLmbFly   = (PrimaryDragMode == ScenePrimaryDragMode::Fly)   && LeftHeld && !RightHeld && !MiddleHeld && !AltHeld;
+    const bool CursorOverLiveWorld = !AdapterActive || (WorldCanvasLive && WorldCanvas.Contains(Cursor));
     const bool WantCursorLock =
-        ((RightHeld && !LeftHeld) || ExplicitLmbFly) && !AltHeld && !MiddleHeld && !WorldTransformGizmo.QueryDragging();
+        ((RightHeld && !LeftHeld && (CursorOverLiveWorld || RightMouseFlyActive)) || ExplicitLmbFly) &&
+        !AltHeld && !MiddleHeld && !WorldTransformGizmo.QueryDragging();
     if (WantCursorLock != RightMouseFlyActive)
     {
         RightMouseFlyActive = WantCursorLock;
@@ -4101,6 +4147,32 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
 
     // 4. Gizmo & Frame-Selection Keyboard Shortcuts (ToolShelf owns W/E/R/T/Q/X/F first when rendered this step)
     const bool DeckConsumedShortcut = Panes->Viewport.InspectToolShelf().InspectReading().ShortcutConsumed;
+    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Sketcher &&
+        !DeckConsumedShortcut && !Io.WantTextInput && !CtrlHeld && !AltHeld && !RightHeld &&
+        ImGui::IsKeyPressed(ImGuiKey_E, false))
+    {
+        auto& Sketch = UnifiedViewportHost.AccessSketchAdapter();
+        OutlinerSlotToken Target = Panes->Outliner.QueryPrimarySelection();
+        if (!Target.Valid() || !Panes->Outliner.QueryWorkspaceRenderVisibility(Target))
+        {
+            for (const auto& Obj : ShowcaseBundle->Objects)
+            {
+                if (Obj.SlotToken.Valid() && Panes->Outliner.QueryWorkspaceRenderVisibility(Obj.SlotToken))
+                {
+                    Target = Obj.SlotToken;
+                    break;
+                }
+            }
+        }
+        if (Target.Valid() && Sketch.ExtrudeTopFace(Target, 0.12f, false))
+        {
+            LastObservedAdapterEdits       = UnifiedViewportHost.QueryAdapterWorldEditCount();
+            AdapterGeometryPrepPending     = true;
+            PendingInteractionWorldRefresh = true;
+            Inspectors.NotifyExternalMutation();
+        }
+        GizmoOverlayOnly = true;
+    }
     if (AdapterActive && !DeckConsumedShortcut && !RightHeld && !LeftHeld && !Io.WantTextInput && !CtrlHeld && !AltHeld &&
         ImGui::IsKeyPressed(ImGuiKey_F, false))
     {
@@ -7179,6 +7251,8 @@ void EditorLifecycle::Finalize() noexcept
     InstanceEditorBridge.Unbind();
     SceneSyncBridge.ClearBindings();
     WorldRegister.ClearAll();
+    UnifiedViewportHost.ClearActiveAdapter();
+    UnifiedViewportHost.Bind({});
     ShowcaseBundle.reset();
     Workspaces.Finalize();
 

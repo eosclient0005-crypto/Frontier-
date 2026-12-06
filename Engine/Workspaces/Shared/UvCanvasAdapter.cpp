@@ -5,6 +5,7 @@
 #include "Engine/Workspaces/Shared/UvCanvasAdapter.h"
 #include "Engine/Components/Overlays/ToolShelf.h"
 #include "Engine/Components/Panes/OutlinerPanel.h"
+#include "Engine/Components/Panes/WorkspaceAppearance.h"
 
 #include <imgui.h>
 
@@ -14,6 +15,22 @@
 
 namespace Frontier::Workspaces::Shared
 {
+
+void UvCanvasAdapter::ResetWorldBindings() noexcept
+{
+    Slices.clear();
+    UdimTiles.clear();
+    LastChosenObjects.clear();
+    ObservedReadingRevision        = 0ull;
+    ObservedContentSignature       = 0ull;
+    LastFlushRevision              = 0ull;
+    LastFlushedSessionUvRevision   = 0ull;
+    UvDragDirty                    = false;
+    UvDragging                     = false;
+    DraggedFaceIndex               = 0xFFFFFFFFu;
+    LastSheetInnerLogical          = {};
+    UvHost.AccessSession().AdoptScenePolygonNetwork({}, "Empty Active Layer", {}, false);
+}
 
 void UvCanvasAdapter::ActivateReading(const World::WorkspaceLayerReading& NextReading)
 {
@@ -435,7 +452,8 @@ void UvCanvasAdapter::PresentUvSheet2D(PixelSpace& Surface, Rectangle2D SheetBou
 {
     Surface.FillRectangle(SheetBounds, ColorRgba{ 17u, 20u, 26u, 255u }, 0.0f);
     Surface.StrokeRectangle(SheetBounds, ColorRgba{ 88u, 110u, 136u, 150u }, 0.0f, 1.0f);
-    LastSheetInnerLogical = SheetBounds.InsetXY(18.0f, 26.0f);
+    LastSheetInnerLogical = Rectangle2D{ SheetBounds.X + 16.0f, SheetBounds.Y + 30.0f,
+                                         SheetBounds.Width - 32.0f, SheetBounds.Height - 44.0f };
     if (LastSheetInnerLogical.Width < 16.0f || LastSheetInnerLogical.Height < 16.0f) return;
 
     const uint32_t TileCount = static_cast<uint32_t>(std::max<std::size_t>(1u, UdimTiles.size()));
@@ -449,8 +467,9 @@ void UvCanvasAdapter::PresentUvSheet2D(PixelSpace& Surface, Rectangle2D SheetBou
     {
         const Rectangle2D TileRect { OriginX + static_cast<float>(T) * TileSize, OriginY, TileSize, TileSize };
         Surface.FillRectangle(TileRect, ColorRgba{ 24u, 29u, 37u, 255u });
-        // 8x8 subtle UV checker grid
-        for (uint32_t Gy = 0u; Gy < 8u; ++Gy)
+        // 8x8 subtle UV checker grid (honours the ToolDeck texel/checker toggle)
+        const bool CheckerOn = UvHost.InspectSession().WorkspaceConfig.InspectUVPreferences().CheckerOverlayEnabled;
+        for (uint32_t Gy = 0u; CheckerOn && Gy < 8u; ++Gy)
         {
             for (uint32_t Gx = 0u; Gx < 8u; ++Gx)
             {
@@ -465,8 +484,12 @@ void UvCanvasAdapter::PresentUvSheet2D(PixelSpace& Surface, Rectangle2D SheetBou
         }
         Surface.StrokeRectangle(TileRect, ColorRgba{ 116u, 152u, 188u, 220u }, 0.0f, 1.2f);
         const std::string TileLabel = "UDIM " + std::to_string(1001u + T);
-        Surface.Text(Point2D{ TileRect.X + 5.0f, TileRect.Y + 4.0f }, 9.5f,
-                     ColorRgba{ 160u, 182u, 210u, 255u }, TileLabel.c_str());
+        const float LabelW = WorkspaceAppearance::MeasureWeightedTextWidth(Surface, FontWeightClass::SemiBold, 9.5f, TileLabel) + 10.0f;
+        const Rectangle2D LabelBg { TileRect.X + 5.0f, TileRect.Bottom() - 18.0f, LabelW, 14.5f };
+        Surface.FillRectangle(LabelBg, ColorRgba{ 14u, 18u, 25u, 215u }, 4.0f);
+        WorkspaceAppearance::ConstructWeightedText(
+            Surface, FontWeightClass::SemiBold, { LabelBg.X + 5.0f, LabelBg.Y + 1.5f }, 9.5f,
+            ColorRgba{ 172u, 196u, 224u, 255u }, TileLabel);
     }
 
     const auto& Session = UvHost.InspectSession();
@@ -515,10 +538,9 @@ void UvCanvasAdapter::PresentUvSheet2D(PixelSpace& Surface, Rectangle2D SheetBou
     }
     Surface.PopClip();
 
-    Surface.Text(
-        Point2D{ SheetBounds.X + 10.0f, SheetBounds.Y + 6.0f }, 10.5f,
-        ColorRgba{ 196u, 212u, 232u, 255u },
-        "UV Sheet · Active Layer UDIMs");
+    WorkspaceAppearance::ConstructWeightedText(
+        Surface, FontWeightClass::SemiBold, { SheetBounds.X + 14.0f, SheetBounds.Y + 7.0f }, 11.0f,
+        ColorRgba{ 200u, 216u, 236u, 255u }, "UV Sheet · Active Layer UDIMs");
 }
 
 void UvCanvasAdapter::PresentOverlay(
@@ -566,7 +588,8 @@ void UvCanvasAdapter::PresentOverlay(
                 R, Active ? ColorRgba{ 48u, 82u, 108u, 245u } : ColorRgba{ 22u, 26u, 33u, 225u }, 12.0f);
             Surface.StrokeRectangle(
                 R, Active ? CeramicAccent.WithAlpha(210u) : ColorRgba{ 70u, 80u, 96u, 160u }, 12.0f, 1.0f);
-            Surface.TextCentered(R, 10.5f,
+            ConstructCenteredCanvasText(Surface, R,
+                Active ? FontWeightClass::SemiBold : FontWeightClass::Medium, 10.5f,
                 Active ? ColorRgba{ 238u, 246u, 255u, 255u } : ColorRgba{ 172u, 182u, 198u, 255u },
                 Label);
             if (R.Contains(MouseLogical) && !Active)
@@ -585,14 +608,14 @@ void UvCanvasAdapter::PresentOverlay(
     {
         LastSheetInnerLogical = {};
         PresentUvSheet2D(Surface, Rectangle2D{
-            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + 38.0f,
-            LogicalCanvas.Width * 0.5f - 4.0f, LogicalCanvas.Height - 39.0f });
+            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + 46.0f,
+            LogicalCanvas.Width * 0.5f - 4.0f, LogicalCanvas.Height - 47.0f });
     }
     else if (SheetMode == UvSheetPresentation::FullSheet)
     {
         PresentUvSheet2D(Surface, Rectangle2D{
-            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + 38.0f,
-            LogicalCanvas.Width - 2.0f, LogicalCanvas.Height - 39.0f });
+            LogicalCanvas.X + 1.0f, LogicalCanvas.Y + 46.0f,
+            LogicalCanvas.Width - 2.0f, LogicalCanvas.Height - 47.0f });
         PresentCanvasHudPill(Surface, LogicalCanvas, "UV · 2D UV Sheet", "Tab to return to shared 3D viewport", CeramicAccent);
         return;
     }
@@ -636,7 +659,7 @@ void UvCanvasAdapter::PresentOverlay(
             const bool Seam = GeometrySpace::QueryEdgeAttributeEnabled(Edge.AttributeMask, GeometrySpace::EdgeAttributeMask::EnableSeamCut);
             Surface.StrokeLine(
                 P0, P1,
-                Seam ? ColorRgba{ 255u, 112u, 96u, 235u } : ColorRgba{ 178u, 222u, 244u, 105u },
+                Seam ? ColorRgba{ 255u, 108u, 92u, 245u } : ColorRgba{ 178u, 222u, 244u, 72u },
                 Seam ? 1.6f : 0.85f);
             ++OverlayReading.ProjectedEdgeCount;
         }

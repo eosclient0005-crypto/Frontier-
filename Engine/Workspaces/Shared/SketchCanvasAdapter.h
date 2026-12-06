@@ -54,6 +54,7 @@ public:
 
     void ActivateReading(const World::WorkspaceLayerReading& NextReading) override;
     void SynchronizeFromWorld() override;
+    void ResetWorldBindings() noexcept override;
     [[nodiscard]] bool HandleCanvasPointer(const CanvasPointerSample& Sample) override;
 
     void PresentOverlay(
@@ -91,6 +92,7 @@ public:
     [[nodiscard]] uint32_t QueryBoundBrepCount() const noexcept;
     [[nodiscard]] SketchProfileShape QueryActiveSketchShape() const noexcept { return ActiveSketchShape; }
     [[nodiscard]] bool QueryEdgesOverlayEnabled() const noexcept { return EdgesOverlayEnabled; }
+    [[nodiscard]] Point2D QueryLastHandleLogical() const noexcept { return LastHandleLogical; }
 
 private:
     [[nodiscard]] OutlinerSlotToken ResolveEditTargetSlot() const noexcept;

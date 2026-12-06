@@ -100,10 +100,24 @@ void UnifiedWorkspaceViewportHost::Bind(const Workspaces::Shared::WorkspaceCanva
         }
     };
     ApplyContextToAdapters();
+    for (Workspaces::Shared::WorkspaceCanvasAdapter* Adapter :
+         { static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&SketchAdapter),
+           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&UvAdapter),
+           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&PaintAdapter),
+           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&MaterialAdapter),
+           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&BakeAdapter),
+           static_cast<Workspaces::Shared::WorkspaceCanvasAdapter*>(&ComponentAdapter) })
+    {
+        Adapter->ResetWorldBindings();
+    }
 }
 
 void UnifiedWorkspaceViewportHost::RebindWorldBundle(GeometricRaster::ShowcaseWorldSceneBundle* Bundle) noexcept
 {
+    if (Bundle == RawHostContext.Bundle)
+    {
+        return;
+    }
     RawHostContext.Bundle = Bundle;
     Bind(RawHostContext);
 }

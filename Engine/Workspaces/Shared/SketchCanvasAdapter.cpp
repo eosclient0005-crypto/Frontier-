@@ -5,6 +5,7 @@
 #include "Engine/Workspaces/Shared/SketchCanvasAdapter.h"
 #include "Engine/Components/Overlays/ToolShelf.h"
 #include "Engine/Components/Panes/OutlinerPanel.h"
+#include "Engine/Components/Panes/WorkspaceAppearance.h"
 #include "Engine/GeometrySpace/Parametric/Boolean/GeneralFuse.h"
 #include "Engine/GeometrySpace/Parametric/Construction/BodyTransform.h"
 #include "Engine/GeometrySpace/Parametric/Construction/PrimitiveConstruction.h"
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace Frontier::Workspaces::Shared
@@ -167,6 +169,14 @@ uint32_t SketchCanvasAdapter::QueryBoundBrepCount() const noexcept
         if (Link.BRepBound) ++Count;
     }
     return Count;
+}
+
+void SketchCanvasAdapter::ResetWorldBindings() noexcept
+{
+    LinksBySlotId.clear();
+    HandleDragging    = false;
+    DraggedSlot       = {};
+    LastHandleLogical = {};
 }
 
 bool SketchCanvasAdapter::EnsureBrepLink(OutlinerSlotToken Slot)
@@ -608,7 +618,8 @@ void SketchCanvasAdapter::PresentOverlay(
                 const Vector3 Centre = Parametric::MeasureFaceBoundaryCentre(Link->Partition, TopFace);
                 const Mathematics::Axis3D BaseLocal {
                     static_cast<float>(Centre.X), static_cast<float>(Centre.Y), static_cast<float>(Centre.Z) };
-                const Mathematics::Axis3D TipLocal = BaseLocal + Mathematics::Axis3D{ 0.0f, 0.0f, 0.28f };
+                const float StemMeters = std::clamp(Inst.LocalHalfExtents.Z * 0.55f, 0.10f, 0.28f);
+                const Mathematics::Axis3D TipLocal = BaseLocal + Mathematics::Axis3D{ 0.0f, 0.0f, StemMeters };
                 Point2D BasePx {}, TipPx {};
                 float Db = 0.0f, Dt = 0.0f;
                 if (ProjectLocalPointToCanvas(Camera, Inst, BaseLocal, LogicalCanvas, BasePx, Db) &&
@@ -621,13 +632,19 @@ void SketchCanvasAdapter::PresentOverlay(
                     Surface.StrokeCircle(TipPx, 8.5f, ColorRgba{ 255u, 236u, 200u, 190u }, 1.2f);
                     LastHandleLogical = TipPx;
                     OverlayReading.HandleCount = 1u;
-                    const std::string Tag = "Extrude +" + std::to_string(Link->LastExtrudeMeters) + " m";
+                    char TagBuf[64] {};
+                    std::snprintf(TagBuf, sizeof(TagBuf), "Extrude %+.2f m", Link->LastExtrudeMeters);
+                    const std::string_view Tag(TagBuf);
+                    const float TagW = WorkspaceAppearance::MeasureWeightedTextWidth(Surface, FontWeightClass::Medium, 10.5f, Tag) + 16.0f;
                     Surface.FillRectangle(
-                        Rectangle2D{ TipPx.X + 12.0f, TipPx.Y - 11.0f, 118.0f, 22.0f },
-                        ColorRgba{ 18u, 21u, 27u, 232u }, 6.0f);
-                    Surface.Text(
-                        Point2D{ TipPx.X + 20.0f, TipPx.Y - 6.0f }, 10.5f,
-                        ColorRgba{ 250u, 226u, 198u, 255u }, Tag.c_str());
+                        Rectangle2D{ TipPx.X + 12.0f, TipPx.Y - 11.0f, TagW, 22.0f },
+                        ColorRgba{ 18u, 21u, 27u, 236u }, 6.0f);
+                    Surface.StrokeRectangle(
+                        Rectangle2D{ TipPx.X + 12.0f, TipPx.Y - 11.0f, TagW, 22.0f },
+                        ClayAccent.WithAlpha(120u), 6.0f, 1.0f);
+                    WorkspaceAppearance::ConstructWeightedText(
+                        Surface, FontWeightClass::Medium, { TipPx.X + 20.0f, TipPx.Y - 5.5f }, 10.5f,
+                        ColorRgba{ 250u, 226u, 198u, 255u }, Tag);
                 }
             }
         }
@@ -637,7 +654,10 @@ void SketchCanvasAdapter::PresentOverlay(
     const std::string Detail =
         std::to_string(OverlayReading.BoundInstanceCount) + " active · " +
         std::to_string(OverlayReading.ProjectedEdgeCount) + " B-rep edges · pull handle / E to extrude";
-    PresentCanvasHudPill(Surface, LogicalCanvas, "Sketcher · MatCap Clay + B-rep edges", Detail, ClayAccent);
+    const std::string HudTitle = (ObservedEngineOrdinal == 0u)
+        ? "Sketcher · MatCap Clay + B-rep edges"
+        : "Sketcher · OpenPBR Direct + B-rep edges";
+    PresentCanvasHudPill(Surface, LogicalCanvas, HudTitle, Detail, ClayAccent);
 }
 
 bool SketchCanvasAdapter::VerifyToolDeckSupport(const ToolDeckDirective& Directive) const noexcept

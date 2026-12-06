@@ -91,6 +91,10 @@ void PresentEmptyLayerHint(
     PixelSpace& Surface, Rectangle2D LogicalCanvas,
     std::string_view HintText, ColorRgba Accent);
 
+void ConstructCenteredCanvasText(
+    PixelSpace& Surface, Rectangle2D Bounds, FontWeightClass Weight,
+    float PixelSize, ColorRgba Ink, std::string_view Text);
+
 void PresentCanvasHudPill(
     PixelSpace& Surface, Rectangle2D LogicalCanvas,
     std::string_view Title, std::string_view Detail, ColorRgba Accent);
@@ -112,6 +116,9 @@ public:
     {
         Host = Context;
     }
+
+    // Drops per-slot world/B-rep/UV bindings when the shared world bundle or revision register is replaced/reset.
+    virtual void ResetWorldBindings() noexcept {}
 
     virtual void ActivateReading(const World::WorkspaceLayerReading& NextReading)
     {
@@ -162,7 +169,7 @@ public:
     {
         const std::string Label(QueryDisplayLabel());
         return "No layer assigned to " + Label +
-               " — select objects in Scene → Assign to Layer → enable " + Label;
+               " — select objects in Scene, assign to a layer with " + Label + " enabled";
     }
 
 protected:

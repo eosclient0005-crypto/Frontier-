@@ -59,6 +59,7 @@ public:
     [[nodiscard]] World::WorkspaceAccessBit QueryWorkspaceBit() const noexcept override { return World::WorkspaceAccessBit::Uv; }
     [[nodiscard]] std::string_view          QueryDisplayLabel() const noexcept override { return "UV"; }
 
+    void ResetWorldBindings() noexcept override;
     void ActivateReading(const World::WorkspaceLayerReading& NextReading) override;
     void SynchronizeFromWorld() override;
     [[nodiscard]] bool FlushToWorld() override;

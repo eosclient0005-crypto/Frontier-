@@ -204,6 +204,7 @@ public:
     [[nodiscard]] std::filesystem::path QueryActiveLevelScreenshotPath() const noexcept { return ActiveLevelScreenshotPath; }
     void               RefreshShowcaseViewportRaster();
     void               FrameShowcaseCameraSelection() noexcept;
+    void               AssignShowcaseCameraPose(Mathematics::Axis3D Origin, Mathematics::Axis3D Target) noexcept;
 
     [[nodiscard]] OutlinerSlotToken SpawnComponentClassPlacement(
         std::string_view             ClassTitle,
@@ -218,6 +219,10 @@ public:
     [[nodiscard]] World::WorldSceneSyncBridge&                           AccessSceneSyncBridge() noexcept { return SceneSyncBridge; }
     [[nodiscard]] World::WorkspaceLayerRegister&                         AccessLayerRegister() noexcept { return LayerRegister; }
     [[nodiscard]] const World::WorkspaceLayerRegister&                   InspectLayerRegister() const noexcept { return LayerRegister; }
+    [[nodiscard]] UnifiedWorkspaceViewportHost&                          AccessUnifiedViewportHost() noexcept { return UnifiedViewportHost; }
+    [[nodiscard]] const UnifiedWorkspaceViewportHost&                    InspectUnifiedViewportHost() const noexcept { return UnifiedViewportHost; }
+    [[nodiscard]] World::GeometryRevisionRegister&                       AccessRevisionRegister() noexcept { return RevisionRegister; }
+    [[nodiscard]] const World::GeometryRevisionRegister&                 InspectRevisionRegister() const noexcept { return RevisionRegister; }
     [[nodiscard]] OutlinerLayerAdapter&                                  AccessLayerAdapter() noexcept { return LayerAdapter; }
     [[nodiscard]] const std::vector<ComponentClass::ComponentClassDefinition>& QueryComponentDefinitions() const noexcept { return ComponentDefinitions; }
     [[nodiscard]] bool BeginWorldSimulationPlay(std::string* OutError = nullptr);
@@ -280,6 +285,8 @@ public:
     [[nodiscard]] double                          EvaluateSceneMeasureReading() const noexcept;
     [[nodiscard]] uint64_t                        QuerySceneToolMutationRevision() const noexcept { return SceneToolMutationRevision; }
     void                                          ClearSceneMeasurements() noexcept;
+    void                                          DispatchToolDeckDirective(const ToolDeckDirective& Directive) { ExecuteToolDeckDirective(Directive); }
+    [[nodiscard]] bool                            QueryToolDeckDirectiveSupported(const ToolDeckDirective& Directive) { return VerifyToolDeckSupport(Directive); }
     void                                          SimulateSceneCanvasPointer(Rectangle2D PaneBounds, const PaneInputReading& Input);
 
 private:
