@@ -117,6 +117,82 @@ void RefreshRecipeBaseFinishFromWorld(
     MaterialSpace::Dynamic::SynchronizeRecipeParameters(Recipe);
 }
 
+// Composites an authored scene entity's PrimaryFinish + visible FinishLayer stack without invoking any
+// procedural preset animation (which hardcodes CoatWeight / Roughness / Metalness per preset identity).
+[[nodiscard]] MaterialSpace::SurfaceMaterial ResolveAuthoredLayerStack(
+    const MaterialSpace::Dynamic::DynamicMaterialRecipe& Recipe) noexcept
+{
+    using namespace MaterialSpace::Dynamic;
+    MaterialSpace::SurfaceMaterial Out = Recipe.PrimaryFinish;
+    const auto LerpF = [](float A, float B, float W) noexcept { return A + (B - A) * W; };
+    const auto LerpC = [&LerpF](Mathematics::LinearRGB A, Mathematics::LinearRGB B, float W) noexcept
+    {
+        return Mathematics::LinearRGB{ LerpF(A.R, B.R, W), LerpF(A.G, B.G, W), LerpF(A.B, B.B, W) };
+    };
+    const auto& Stack = Recipe.LayerStack.Layers;
+    const bool HasBaseFinish = !Stack.empty() && Stack.front().Category == MaterialLayerCategory::FinishLayer;
+    if (HasBaseFinish && !Recipe.LayerStack.QueryLayerEffectiveVisibility(0u))
+    {
+        Out.Diffuse.BaseWeight      = 0.0f;
+        Out.Specular.SpecularWeight = 0.0f;
+        Out.Clearcoat.CoatWeight    = 0.0f;
+    }
+    const std::size_t StartIdx = HasBaseFinish ? 1u : 0u;
+    for (std::size_t I = StartIdx; I < Stack.size(); ++I)
+    {
+        if (!Recipe.LayerStack.QueryLayerEffectiveVisibility(I)) continue;
+        const auto& L = Stack[I];
+        if (L.Category != MaterialLayerCategory::FinishLayer && L.Category != MaterialLayerCategory::SurfaceTransitionLayer)
+        {
+            continue;
+        }
+        const float W = std::clamp(L.LayerOpacity, 0.0f, 1.0f);
+        if (W <= 1.0e-4f) continue;
+        const auto& Src = L.FinishMaterial;
+        const uint32_t M = L.ChannelMask;
+        if ((M & static_cast<uint32_t>(BlendChannelBitmask::ChannelAlbedo)) != 0u)
+        {
+            Out.Diffuse.BaseColor        = LerpC(Out.Diffuse.BaseColor, Src.Diffuse.BaseColor, W);
+            Out.Diffuse.BaseWeight       = LerpF(Out.Diffuse.BaseWeight, Src.Diffuse.BaseWeight, W);
+            Out.Diffuse.DiffuseRoughness = LerpF(Out.Diffuse.DiffuseRoughness, Src.Diffuse.DiffuseRoughness, W);
+        }
+        if ((M & static_cast<uint32_t>(BlendChannelBitmask::ChannelRoughness)) != 0u)
+        {
+            Out.Specular.Roughness     = LerpF(Out.Specular.Roughness, Src.Specular.Roughness, W);
+            Out.Specular.DielectricIOR = LerpF(Out.Specular.DielectricIOR, Src.Specular.DielectricIOR, W);
+            Out.Specular.Anisotropy    = LerpF(Out.Specular.Anisotropy, Src.Specular.Anisotropy, W);
+            Out.Specular.EdgeTintF82   = LerpC(Out.Specular.EdgeTintF82, Src.Specular.EdgeTintF82, W);
+        }
+        if ((M & static_cast<uint32_t>(BlendChannelBitmask::ChannelMetalness)) != 0u)
+        {
+            Out.Specular.Metalness = LerpF(Out.Specular.Metalness, Src.Specular.Metalness, W);
+        }
+        if ((M & static_cast<uint32_t>(BlendChannelBitmask::ChannelClearcoat)) != 0u)
+        {
+            Out.Clearcoat.CoatWeight    = LerpF(Out.Clearcoat.CoatWeight, Src.Clearcoat.CoatWeight, W);
+            Out.Clearcoat.CoatRoughness = LerpF(Out.Clearcoat.CoatRoughness, Src.Clearcoat.CoatRoughness, W);
+            Out.Clearcoat.CoatIOR       = LerpF(Out.Clearcoat.CoatIOR, Src.Clearcoat.CoatIOR, W);
+        }
+        if ((M & static_cast<uint32_t>(BlendChannelBitmask::ChannelThinFilm)) != 0u)
+        {
+            Out.ThinFilm.ThinFilmWeight              = LerpF(Out.ThinFilm.ThinFilmWeight, Src.ThinFilm.ThinFilmWeight, W);
+            Out.ThinFilm.ThinFilmThicknessNanometers = LerpF(Out.ThinFilm.ThinFilmThicknessNanometers, Src.ThinFilm.ThinFilmThicknessNanometers, W);
+            Out.ThinFilm.ThinFilmIOR                 = LerpF(Out.ThinFilm.ThinFilmIOR, Src.ThinFilm.ThinFilmIOR, W);
+        }
+        if ((M & static_cast<uint32_t>(BlendChannelBitmask::ChannelIncandescence)) != 0u)
+        {
+            Out.PorosityLight.EmissionLuminanceNits = LerpF(Out.PorosityLight.EmissionLuminanceNits, Src.PorosityLight.EmissionLuminanceNits, W);
+            Out.PorosityLight.EmissionTint          = LerpC(Out.PorosityLight.EmissionTint, Src.PorosityLight.EmissionTint, W);
+        }
+        if ((M & static_cast<uint32_t>(BlendChannelBitmask::ChannelOpacityCutout)) != 0u)
+        {
+            Out.Transmission.TransmissionWeight = LerpF(Out.Transmission.TransmissionWeight, Src.Transmission.TransmissionWeight, W);
+        }
+    }
+    MaterialSpace::SanitizeSurfaceMaterial(Out);
+    return Out;
+}
+
 } // namespace
 
 void MaterialCanvasAdapter::ResetWorldBindings() noexcept
@@ -255,6 +331,7 @@ void MaterialCanvasAdapter::SynchronizeFromWorld()
     {
         // External Scene edit (Outliner swatch / ContentBrowser material drop) -> reseed base finish without losing stack.
         RefreshRecipeBaseFinishFromWorld(Session.AccessActiveRecipe(), WorldMat);
+        Doc.ProceduralPresetActive = false;
         RecipeDirty = false;
     }
     Doc.LastObservedWorldSignature = WorldSig;
@@ -282,12 +359,21 @@ bool MaterialCanvasAdapter::PublishActiveRecipeToWorld(bool ForcePublish)
     auto& Recipe = Session.AccessActiveRecipe();
     MaterialSpace::Dynamic::SynchronizeRecipeParameters(Recipe);
 
+    if (!ForcePublish && !RecipeDirty)
+    {
+        return false;
+    }
     const MaterialSpace::SurfaceMaterial WorldMat = QueryShowcaseObjectMaterial(*Host.Bundle, ActiveObjectIndex);
-    const MaterialSpace::Dynamic::DynamicSurfaceQuery Query {};
-    const MaterialSpace::Dynamic::ResolvedDynamicSurface Resolved =
-        MaterialSpace::Dynamic::ResolveDynamicSurface(Recipe, Recipe.Parameters, Query);
-
-    MaterialSpace::SurfaceMaterial NextMat = Resolved.Material;
+    MaterialSpace::SurfaceMaterial NextMat {};
+    if (Doc.ProceduralPresetActive)
+    {
+        const MaterialSpace::Dynamic::DynamicSurfaceQuery Query {};
+        NextMat = MaterialSpace::Dynamic::ResolveDynamicSurface(Recipe, Recipe.Parameters, Query).Material;
+    }
+    else
+    {
+        NextMat = ResolveAuthoredLayerStack(Recipe);
+    }
     NextMat.Channels     = WorldMat.Channels; // Preserve Paint/Bake albedo, normal, ORM & coat slices across material edits.
     NextMat.MaterialName = Recipe.DisplayTitle;
 
@@ -350,6 +436,7 @@ bool MaterialCanvasAdapter::AssignClearcoatOnActiveEntity(float CoatWeight, floa
     SynchronizeFromWorld();
     if (!ActiveSlot.Valid()) return false;
 
+    DocumentsBySlotId[ActiveSlot.Identifier].ProceduralPresetActive = false;
     auto& Recipe = Session.AccessActiveRecipe();
     const float SafeWeight = std::clamp(CoatWeight, 0.0f, 1.0f);
     const float SafeRough  = std::clamp(CoatRoughness, 0.025f, 1.0f);
@@ -385,6 +472,7 @@ bool MaterialCanvasAdapter::TintActiveEntityBaseColor(Mathematics::LinearRGB Lin
     if (!ActiveSlot.Valid()) return false;
     SynchronizeFromWorld();
     if (!ActiveSlot.Valid()) return false;
+    DocumentsBySlotId[ActiveSlot.Identifier].ProceduralPresetActive = false;
     auto& Recipe = Session.AccessActiveRecipe();
     Recipe.PrimaryFinish.Diffuse.BaseColor = LinearTint;
     Recipe.Parameters.PrimaryColorRgba = { LinearTint.R, LinearTint.G, LinearTint.B, 1.0f };
@@ -404,6 +492,7 @@ bool MaterialCanvasAdapter::AssignRoughnessMetalnessOnActiveEntity(float Roughne
     if (!ActiveSlot.Valid()) return false;
     SynchronizeFromWorld();
     if (!ActiveSlot.Valid()) return false;
+    DocumentsBySlotId[ActiveSlot.Identifier].ProceduralPresetActive = false;
     auto& Recipe = Session.AccessActiveRecipe();
     const float R = std::clamp(Roughness, 0.025f, 1.0f);
     const float M = std::clamp(Metalness, 0.0f, 1.0f);
@@ -428,6 +517,7 @@ bool MaterialCanvasAdapter::ApplyPresetToActiveEntity(MaterialSpace::Dynamic::Dy
     if (!ActiveSlot.Valid()) return false;
     const MaterialSpace::SurfaceMaterial PrevWorld = QueryShowcaseObjectMaterial(*Host.Bundle, ActiveObjectIndex);
     Session.SelectPresetIdentity(Identity);
+    DocumentsBySlotId[ActiveSlot.Identifier].ProceduralPresetActive = true;
     auto& Recipe = Session.AccessActiveRecipe();
     Recipe.Parameters.AssetBoundsMinPad = {
         -Host.Bundle->Objects[ActiveObjectIndex].DimensionsMeters.X * 0.5f,
@@ -640,6 +730,12 @@ void MaterialCanvasAdapter::ExecuteToolDeckDirective(const ToolDeckDirective& Di
 
     if (Mutated)
     {
+        if (G == "dynamics" || G == "layers" ||
+            (G == "assign" && T == "reset-preset") ||
+            (G == "library" && (T == "next-preset" || T == "load-preset")))
+        {
+            DocumentsBySlotId[ActiveSlot.Identifier].ProceduralPresetActive = true;
+        }
         RecipeDirty = true;
         (void)PublishActiveRecipeToWorld(true);
     }

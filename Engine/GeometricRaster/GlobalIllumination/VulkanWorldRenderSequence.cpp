@@ -558,6 +558,24 @@ constexpr std::array<uint32_t, BilateralDenoiseStepCount> BilateralDenoiseStride
     return true;
 }
 
+// VUID-vkFreeCommandBuffers-pCommandBuffers-00047: a submitted command buffer must NEVER be freed while
+// still pending/executing on the GPU. On timeline timeout or VK_ERROR_DEVICE_LOST, drain the device first;
+// if the device is lost (or drain fails), defer reclamation to vkDestroyCommandPool at teardown rather than
+// freeing command memory that SwiftShader / driver worker threads may still be reading.
+void ReleaseSubmittedCommandBufferSafely(VulkanInterchange& Device, VkCommandBuffer Cmd) noexcept
+{
+    if (Cmd == VK_NULL_HANDLE)
+    {
+        return;
+    }
+    if (Device.AccessDevice() != VK_NULL_HANDLE &&
+        !Device.QueryDeviceLost() &&
+        vkDeviceWaitIdle(Device.AccessDevice()) == VK_SUCCESS)
+    {
+        Device.FreeCommandBuffer(Cmd);
+    }
+}
+
 } // namespace
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -1488,7 +1506,20 @@ void VulkanWorldRenderSequence::RetireLiveFrameSlot(uint32_t SlotIndex, bool Blo
         {
             return;
         }
-        (void)BoundDevice->AwaitTimelineTick(Slot.TimelineSignal, 60000000000ull);
+        if (!BoundDevice->AwaitTimelineTick(Slot.TimelineSignal, 60000000000ull))
+        {
+            for (VkCommandBuffer ExtraCmd : Slot.ExtraChunkCmds)
+            {
+                ReleaseSubmittedCommandBufferSafely(*BoundDevice, ExtraCmd);
+            }
+            Slot.ExtraChunkCmds.clear();
+            ReleaseSubmittedCommandBufferSafely(*BoundDevice, Slot.CommandBuffer);
+            Slot.CommandBuffer    = VK_NULL_HANDLE;
+            Slot.TimelineSignal   = 0ull;
+            Slot.HasGpuTimestamps = false;
+            Slot.UsedSurfelGi     = false;
+            return;
+        }
     }
 
     if (Slot.HasGpuTimestamps && Slot.TimestampQueryPool != VK_NULL_HANDLE)
@@ -10856,7 +10887,7 @@ bool VulkanWorldRenderSequence::ExecuteWorldRenderDispatch(
         {
             std::fprintf(stderr, "[VulkanWorldRenderSequence] AwaitTimelineTick timed out (Engine=%u, %ux%u)\n",
                          static_cast<unsigned>(Config.Engine), WidthPx, HeightPx);
-            BoundDevice->FreeCommandBuffer(Cmd);
+            ReleaseSubmittedCommandBufferSafely(*BoundDevice, Cmd);
             ActiveSlot.CommandBuffer    = VK_NULL_HANDLE;
             ActiveSlot.TimelineSignal   = 0ull;
             ActiveSlot.HasGpuTimestamps = false;
@@ -11419,7 +11450,7 @@ bool VulkanWorldRenderSequence::ExecuteSurfelGiDispatch(
         if (!BoundDevice->AwaitTimelineTick(SyncPoint, ReadbackTimeoutNs))
         {
             std::fprintf(stderr, "[VulkanWorldRenderSequence] SurfelGi AwaitTimelineTick timed out (%ux%u)\n", WidthPx, HeightPx);
-            BoundDevice->FreeCommandBuffer(Cmd);
+            ReleaseSubmittedCommandBufferSafely(*BoundDevice, Cmd);
             ActiveSlot.CommandBuffer    = VK_NULL_HANDLE;
             ActiveSlot.TimelineSignal   = 0ull;
             ActiveSlot.HasGpuTimestamps = false;

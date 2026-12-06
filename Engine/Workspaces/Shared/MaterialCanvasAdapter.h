@@ -32,6 +32,9 @@ struct MaterialEntityDocument
     MaterialDocumentTab          Document                   {};
     uint64_t                     LastPublishedWorldSignature = 0ull;
     uint64_t                     LastObservedWorldSignature  = 0ull;
+    // Authored scene entities start as static OpenPBR surfaces (false): ResolveDynamicSurface's procedural
+    // preset switch would otherwise clobber artist clearcoat/roughness/metalness edits with preset constants.
+    bool                         ProceduralPresetActive        = false;
 };
 
 //------------------------------------------------------------------------------------------------------------------------

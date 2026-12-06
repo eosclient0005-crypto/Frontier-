@@ -79,6 +79,14 @@ public:
     // ---- Direct CAD entry points (shared with keyboard shortcuts & validation) -----------------------------
     [[nodiscard]] bool EnsureBrepLink(OutlinerSlotToken Slot);
     [[nodiscard]] bool ExtrudeTopFace(OutlinerSlotToken Slot, double DistanceMeters, bool InteractiveSag = false);
+    // Phase 0 U4: constructs a fresh B-rep block (e.g. Rear Spoiler) as a NEW live entity inside the active Sketcher
+    // layer, registers it in WorkspaceLayerRegister, and binds its BRepAuthoringLink for immediate top-face extrudes.
+    [[nodiscard]] OutlinerSlotToken ConstructBrepPrismInActiveLayer(
+        std::string_view     Title,
+        Mathematics::Axis3D  WorldBaseCenter,
+        Mathematics::Axis2D  HalfExtentsXY,
+        double               HeightMeters,
+        ColorRgba            PreviewTint = { 214u, 196u, 168u, 255u });
     [[nodiscard]] bool ExtrudeSketchProfile(
         OutlinerSlotToken       Slot,
         SketchProfileShape      Shape,

@@ -144,11 +144,16 @@ OutlinerSlotToken BakeCanvasAdapter::ResolveTargetSlot(std::size_t& OutObjectInd
 
 OutlinerSlotToken BakeCanvasAdapter::ResolveHighSourceSlot() const noexcept
 {
-    if (HighSourceOverride.Valid())
+    if (HighSourceOverride.Valid() && HighSourceOverride != ActiveSlot &&
+        Host.Bundle != nullptr && Host.Layers != nullptr && Host.InstanceResolver)
     {
-        for (const auto& S : Slices)
+        // Hiding the high-poly reference mesh via the Outliner eye after baking must NOT silently swap the
+        // displayed/bound high source to another entity: active-layer membership (not render visibility) governs.
+        const World::InstanceToken Inst = Host.InstanceResolver(HighSourceOverride);
+        if (Inst.QueryValid() && Host.Layers->VerifyInstanceInActiveReading(Inst, World::WorkspaceAccessBit::Bake) &&
+            GeometricRaster::ResolveShowcaseObjectIndexBySlot(*Host.Bundle, HighSourceOverride) < Host.Bundle->Objects.size())
         {
-            if (S.Slot == HighSourceOverride && S.Slot != ActiveSlot) return S.Slot;
+            return HighSourceOverride;
         }
     }
     // Prefer an explicit high-poly / B-rep entity on the active Bake layer other than the low target.
@@ -320,13 +325,8 @@ bool BakeCanvasAdapter::EnsureSessionPairBound()
     GeometrySpace::PolygonNetwork HighInLowSpace {};
     if (ResolvedHighSlot != ActiveSlot)
     {
-        std::size_t HighObjIdx = 0u;
-        bool FoundHigh = false;
-        for (const auto& S : Slices)
-        {
-            if (S.Slot == ResolvedHighSlot) { HighObjIdx = S.ObjectIndex; FoundHigh = true; break; }
-        }
-        if (!FoundHigh) return false;
+        const std::size_t HighObjIdx = GeometricRaster::ResolveShowcaseObjectIndexBySlot(*Host.Bundle, ResolvedHighSlot);
+        if (HighObjIdx >= Host.Bundle->Objects.size()) return false;
         const GeometrySpace::PolygonNetwork* HighNet = ResolveObjectNetwork(Host.Bundle, HighObjIdx);
         if (HighNet == nullptr) return false;
         const auto& HighInst = Host.Bundle->Scene.ClusterInstances[Host.Bundle->Objects[HighObjIdx].ClusterInstanceIndex];
@@ -395,6 +395,11 @@ bool BakeCanvasAdapter::RunBakeNow(bool BakeOnlyInspected, bool WantTangentNorma
         if (!Session.QueryTargetReady(BakerTargetId::AmbientOcclusion)) Rec.Transfer.AmbientOccRgba8.clear();
         if (!Session.QueryTargetReady(BakerTargetId::Curvature)) Rec.Transfer.CurvatureRgba8.clear();
         Session.PaintTransferSnapshot = Rec.Transfer;
+        Rec.HighSourceSlot = ResolvedHighSlot;
+        if (!Rec.Transfer.TangentNormalRgba8.empty())
+        {
+            Session.InspectedTarget = BakerTargetId::TangentNormal;
+        }
         ++Rec.CompletedBakeRev;
     }
     SaveActiveRecordBack();

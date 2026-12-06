@@ -3,6 +3,7 @@
 ============================================================================================================================================*/
 
 #include "Engine/Workspaces/Shared/SketchCanvasAdapter.h"
+#include "Engine/Workspaces/Shared/SharedLayerSurfaceOps.h"
 #include "Engine/Components/Overlays/ToolShelf.h"
 #include "Engine/Components/Panes/OutlinerPanel.h"
 #include "Engine/Components/Panes/WorkspaceAppearance.h"
@@ -399,6 +400,84 @@ bool SketchCanvasAdapter::ExtrudeSketchProfile(
     ++Link.ExtrusionCount;
     Link.LastExtrudeMeters = HeightMeters;
     return RetessellateThenPublish(Slot, false);
+}
+
+OutlinerSlotToken SketchCanvasAdapter::ConstructBrepPrismInActiveLayer(
+    std::string_view    Title,
+    Mathematics::Axis3D WorldBaseCenter,
+    Mathematics::Axis2D HalfExtentsXY,
+    double              HeightMeters,
+    ColorRgba           PreviewTint)
+{
+    if (Host.Bundle == nullptr || Host.Outliner == nullptr || Host.Layers == nullptr ||
+        HeightMeters <= 1.0e-4 || HalfExtentsXY.X <= 0.005f || HalfExtentsXY.Y <= 0.005f)
+    {
+        return {};
+    }
+    const World::WorkspaceLayerToken ActiveLayer =
+        Reading.OrderedActiveLayers.empty() ? World::WorkspaceLayerToken{} : Reading.OrderedActiveLayers.front();
+    OutlinerSlotToken Folder = Host.LayerSlotResolver ? Host.LayerSlotResolver(ActiveLayer) : OutlinerSlotToken{};
+
+    BRepAuthoringLink Link {};
+    const double Rx = static_cast<double>(HalfExtentsXY.X);
+    const double Ry = static_cast<double>(HalfExtentsXY.Y);
+    auto Built = Parametric::ConstructBlock(Link.Partition, { -Rx, -Ry, 0.0 }, { 2.0 * Rx, 2.0 * Ry, HeightMeters });
+    if (!Built.SucceededCondition() || !Link.Partition.Bodies.Authenticate(Built.Value))
+    {
+        return {};
+    }
+    Link.Body            = Built.Value;
+    Link.BRepBound       = true;
+    Link.ExtrusionCount  = 1u;
+    Link.LastExtrudeMeters = HeightMeters;
+
+    Parametric::TessellationSettings TessCfg {};
+    TessCfg.SagRatio = 1.0e-3;
+    const auto Tess = Parametric::TessellateBody(Link.Partition, Link.Body, TessCfg);
+    if (!Tess.Refusal.empty() || Tess.Complex.Triangles.empty())
+    {
+        return {};
+    }
+    GeometrySpace::PolygonNetwork Net = ConvertTessellationToNetwork(Tess, Title);
+    const Mathematics::Axis3D WorldCenter = WorldBaseCenter + Mathematics::Axis3D{ 0.0f, 0.0f, static_cast<float>(HeightMeters * 0.5) };
+    const OutlinerSlotToken Slot = ConstructShowcaseNetworkInOutliner(
+        *Host.Outliner, *Host.Bundle, Title, std::move(Net), WorldCenter, Folder, PreviewTint);
+    if (!Slot.Valid())
+    {
+        return {};
+    }
+    Link.Slot = Slot;
+    if (Host.LayersChangedSink) Host.LayersChangedSink();
+    if (Host.InstanceResolver)
+    {
+        const World::InstanceToken Inst = Host.InstanceResolver(Slot);
+        if (Inst.QueryValid())
+        {
+            if (Host.Layers->FindAssignment(Inst) == nullptr)
+            {
+                (void)Host.Layers->RegisterInstance(Inst, true, false);
+            }
+            if (ActiveLayer.QueryValid())
+            {
+                const World::InstanceToken One[1] = { Inst };
+                (void)Host.Layers->AssignInstancesToLayer(One, ActiveLayer);
+            }
+            if (Host.Revisions != nullptr)
+            {
+                Link.Geometry = Host.Revisions->FindByInstance(Inst);
+                if (!Link.Geometry.QueryValid())
+                {
+                    Link.Geometry = Host.Revisions->RegisterGeometry(Inst, 0u, 0ull);
+                }
+                (void)Host.Revisions->PublishGeometryEdit(Link.Geometry, 0u, 0ull, 1ull);
+            }
+        }
+    }
+    LinksBySlotId[Slot.Identifier] = std::move(Link);
+    if (Host.Outliner != nullptr) Host.Outliner->SelectSingle(Slot);
+    ++MutationRevision;
+    if (Host.WorldEditedSink) Host.WorldEditedSink(1ull);
+    return Slot;
 }
 
 bool SketchCanvasAdapter::RetessellateThenPublish(OutlinerSlotToken Slot, bool InteractiveSag)

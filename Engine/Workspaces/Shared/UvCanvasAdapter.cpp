@@ -286,12 +286,28 @@ bool UvCanvasAdapter::FlushToWorld()
             const GeometrySpace::Face& SrcFace = Combined.Faces[SrcFaceIdx];
             const GeometrySpace::Face& DstFace = UvNet.Faces[LocalFace];
             if (SrcFace.CornerCount != DstFace.CornerCount) continue;
+            // Per-entity networks store single-tile [0,1]^2 UVs. Packing or dragging islands into a different
+            // UDIM tile in the combined session (e.g. "Pack into Active UDIM Tile" -> 1001) moves faces away
+            // from their initial Slice.TileOffsetU; normalize by each face's ACTUAL UDIM tile U so live
+            // per-entity meshes never receive out-of-[0,1] UVs (which GPU Bake/Paint rasterizers clip to 0).
+            double SumU = 0.0;
+            uint32_t CountU = 0u;
+            for (uint32_t E = SrcFace.BoundaryLoopEdgeIndex, K = 0u; K < SrcFace.CornerCount && E < Combined.Edges.size(); ++K)
+            {
+                SumU += static_cast<double>(Combined.Edges[E].ParameterUV.U);
+                ++CountU;
+                E = Combined.Edges[E].NextEdgeIndex;
+            }
+            const double MeanU = (CountU > 0u) ? (SumU / static_cast<double>(CountU)) : static_cast<double>(Slice.TileOffsetU);
+            const float ActualTileU = std::isfinite(MeanU)
+                ? static_cast<float>(std::max(0.0, std::floor(MeanU + 1.0e-5)))
+                : Slice.TileOffsetU;
             uint32_t SrcEdge = SrcFace.BoundaryLoopEdgeIndex;
             uint32_t DstEdge = DstFace.BoundaryLoopEdgeIndex;
             for (uint16_t K = 0u; K < SrcFace.CornerCount && SrcEdge < Combined.Edges.size() && DstEdge < UvNet.Edges.size(); ++K)
             {
                 UvNet.Edges[DstEdge].ParameterUV = Mathematics::UVAxes{
-                    Combined.Edges[SrcEdge].ParameterUV.U - Slice.TileOffsetU,
+                    Combined.Edges[SrcEdge].ParameterUV.U - ActualTileU,
                     Combined.Edges[SrcEdge].ParameterUV.V,
                 };
                 UvNet.AssignEdgeSeam(
