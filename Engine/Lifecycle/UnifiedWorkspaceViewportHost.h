@@ -102,8 +102,7 @@ private:
     Workspaces::Shared::MaterialCanvasAdapter      MaterialAdapter {};
     Workspaces::Shared::BakeCanvasAdapter          BakeAdapter {};
     Workspaces::Shared::FractureCanvasAdapter      FractureAdapter {};
-    Workspaces::Shared::ShadingPolicyCanvasAdapter ComponentAdapter {
-        ToolDeckHostSurface::ComponentEditor, World::WorkspaceAccessBit::Component, "Component Editor", 1u, 0u };
+    Workspaces::Shared::ComponentCanvasAdapter     ComponentAdapter {};
 
     Workspaces::Shared::WorkspaceCanvasAdapter* ActiveAdapter        = nullptr;
     uint64_t                                    WorkspaceSwitchCount = 0ull;

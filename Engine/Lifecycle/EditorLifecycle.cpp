@@ -5551,6 +5551,10 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
     {
         UnifiedViewportHost.AccessFractureAdapter().TickSimulation(SafeStep);
     }
+    else if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Component)
+    {
+        UnifiedViewportHost.AccessComponentAdapter().TickSimulation(SafeStep);
+    }
 
     Workspaces.Tick(SafeStep);
     bool WorldSimStepped = false;
