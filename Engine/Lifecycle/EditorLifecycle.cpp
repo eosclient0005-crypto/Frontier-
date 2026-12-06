@@ -2384,6 +2384,8 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
         HostCtx.Revisions  = &RevisionRegister;
         HostCtx.Outliner   = &Panes->Outliner;
         HostCtx.Bundle     = ShowcaseBundle.get();
+        HostCtx.VulkanDevice    = StartupConfig.VulkanDevice;
+        HostCtx.ShaderDirectory = StartupConfig.CompiledShaderDirectory;
         HostCtx.InstanceResolver = [this](OutlinerSlotToken Slot) { return LayerAdapter.QueryInstanceForSlot(Slot); };
         HostCtx.WorldEditedSink  = [this](uint64_t /*SafeTick*/)
         {
@@ -3533,11 +3535,21 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
     bool AdapterConsumedLmb = false;
     if (AdapterActive)
     {
-        if (!Io.WantTextInput && PaneBounds.Contains(Cursor) && ImGui::IsKeyPressed(ImGuiKey_Tab, false) &&
-            ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Uv)
+        if (!Io.WantTextInput && PaneBounds.Contains(Cursor) && ImGui::IsKeyPressed(ImGuiKey_Tab, false))
         {
-            UnifiedViewportHost.AccessUvAdapter().ToggleSheetPresentation();
-            GizmoOverlayOnly = true;
+            if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Uv)
+            {
+                UnifiedViewportHost.AccessUvAdapter().ToggleSheetPresentation();
+                GizmoOverlayOnly = true;
+            }
+            else if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Paint)
+            {
+                using PaintMode = Workspaces::Shared::PaintSheetPresentation;
+                auto& Paint = UnifiedViewportHost.AccessPaintAdapter();
+                const auto Next = static_cast<PaintMode>((static_cast<uint8_t>(Paint.QuerySheetPresentation()) + 1u) % 3u);
+                Paint.AssignSheetPresentation(Next);
+                GizmoOverlayOnly = true;
+            }
         }
 
         Workspaces::Shared::CanvasPointerSample Sample {};

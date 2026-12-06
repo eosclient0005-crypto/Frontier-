@@ -243,22 +243,7 @@ void InitializeDefaultLayerChannels(PaintLayerEntry& Layer) noexcept
     return std::clamp(0.55f * Wave + 0.45f * Frac, 0.0f, 1.0f);
 }
 
-struct EvaluatedPbrTexel
-{
-    float AlbedoR    = 0.76f;
-    float AlbedoG    = 0.77f;
-    float AlbedoB    = 0.80f;
-    float Roughness  = 0.32f;
-    float Metalness  = 0.04f;
-    float Height     = 0.0f;
-    float Clearcoat  = 0.0f;
-    float Sheen      = 0.0f;
-    float EmissiveR  = 0.0f;
-    float EmissiveG  = 0.0f;
-    float EmissiveB  = 0.0f;
-    float Alpha      = 1.0f;
-    float MaskWeight = 1.0f;
-};
+using EvaluatedPbrTexel = PaintResolvedTexel;
 
 struct ResolvedDabSample
 {
@@ -684,6 +669,11 @@ struct ResolvedDabSample
             const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::Clearcoat)];
             Out.Clearcoat = BlendChannelValue(Out.Clearcoat, Layer.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Clearcoat)], Layer.BlendMethod, ChW);
         }
+        if (Layer.ActiveChannels[static_cast<std::size_t>(PaintSurfaceChannel::CoatRough)])
+        {
+            const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::CoatRough)];
+            Out.CoatRoughness = BlendChannelValue(Out.CoatRoughness, Layer.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::CoatRough)], Layer.BlendMethod, ChW);
+        }
         if (Layer.ActiveChannels[static_cast<std::size_t>(PaintSurfaceChannel::Sheen)])
         {
             const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::Sheen)];
@@ -1044,6 +1034,72 @@ bool TexturePaintSession::ApplyRedo() noexcept
     InspectorStatus = "Redone";
     ++ContentRevision;
     return true;
+}
+
+PaintResolvedTexel TexturePaintSession::EvaluateLayerStackTexel(
+    const std::vector<PaintLayerEntry>& Layers,
+    float U, float V,
+    float LocalX, float LocalY, float LocalZ,
+    float NormalZ,
+    uint32_t PartOrdinal) noexcept
+{
+    return EvaluateLayerStackAtSurfacePoint(Layers, U, V, LocalX, LocalY, LocalZ, NormalZ, PartOrdinal);
+}
+
+PaintDocumentSnapshot TexturePaintSession::CaptureDocumentSnapshot() const
+{
+    return PaintDocumentSnapshot{ Layers, SelectedLayerId, NextLayerId, ResolutionPx };
+}
+
+void TexturePaintSession::RestoreDocumentSnapshot(
+    const PaintDocumentSnapshot& Snapshot, std::string_view NewDocumentName)
+{
+    Layers          = Snapshot.Layers;
+    SelectedLayerId = Snapshot.SelectedLayerId;
+    NextLayerId     = Snapshot.NextLayerId;
+    ResolutionPx    = Snapshot.ResolutionPx;
+    DocumentName    = std::string(NewDocumentName);
+    UndoHistory.clear();
+    RedoHistory.clear();
+    LineAnchorActive = false;
+    ++ContentRevision;
+}
+
+PaintDocumentSnapshot TexturePaintSession::ConstructEntityBaseSnapshot(
+    ColorRgba BaseSrgb, float Roughness, float Metalness, uint32_t ResPx)
+{
+    PaintDocumentSnapshot Doc {};
+    Doc.ResolutionPx = std::clamp(ResPx, 64u, 2048u);
+
+    PaintLayerEntry BaseCoat {};
+    BaseCoat.Id               = 1u;
+    BaseCoat.Category         = PaintLayerCategory::Fill;
+    BaseCoat.Name             = "Entity Base Surface";
+    BaseCoat.PrimerTint       = BaseSrgb;
+    BaseCoat.InspectedChannel = PaintSurfaceChannel::Albedo;
+    EnablePrimaryFourChannels(BaseCoat.ActiveChannels);
+    InitializeDefaultLayerChannels(BaseCoat);
+    BaseCoat.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Roughness)] = std::clamp(Roughness, 0.02f, 1.0f);
+    BaseCoat.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Metalness)] = std::clamp(Metalness, 0.0f, 1.0f);
+    BaseCoat.PatternRepeats = 1;
+    Doc.Layers.push_back(std::move(BaseCoat));
+
+    PaintLayerEntry HandPainted {};
+    HandPainted.Id               = 2u;
+    HandPainted.Category         = PaintLayerCategory::Paint;
+    HandPainted.Name             = "Hand Painted Layer";
+    HandPainted.PrimerTint       = ColorRgba{ 225u, 75u, 75u, 255u };
+    HandPainted.InspectedChannel = PaintSurfaceChannel::Albedo;
+    EnablePrimaryFourChannels(HandPainted.ActiveChannels);
+    InitializeDefaultLayerChannels(HandPainted);
+    HandPainted.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Roughness)] = 0.30f;
+    HandPainted.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Metalness)] = 0.0f;
+    // Scene entities start with a clean paint layer — zero teapot starter strokes.
+    Doc.Layers.push_back(std::move(HandPainted));
+
+    Doc.SelectedLayerId = 2u;
+    Doc.NextLayerId     = 3u;
+    return Doc;
 }
 
 void TexturePaintSession::AddLayer(PaintLayerCategory Category) noexcept

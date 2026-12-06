@@ -15,6 +15,7 @@
 #include "Engine/Workspaces/Shared/SketchCanvasAdapter.h"
 #include "Engine/Workspaces/Shared/UvCanvasAdapter.h"
 #include "Engine/Workspaces/Shared/MaterialCanvasAdapter.h"
+#include "Engine/Workspaces/Shared/PaintCanvasAdapter.h"
 
 #include <array>
 #include <cstdint>
@@ -68,6 +69,7 @@ public:
     [[nodiscard]] Workspaces::Shared::SketchCanvasAdapter&   AccessSketchAdapter() noexcept { return SketchAdapter; }
     [[nodiscard]] Workspaces::Shared::UvCanvasAdapter&       AccessUvAdapter() noexcept { return UvAdapter; }
     [[nodiscard]] Workspaces::Shared::MaterialCanvasAdapter& AccessMaterialAdapter() noexcept { return MaterialAdapter; }
+    [[nodiscard]] Workspaces::Shared::PaintCanvasAdapter&    AccessPaintAdapter() noexcept { return PaintAdapter; }
 
     [[nodiscard]] bool VerifyToolDeckSupport(const ToolDeckDirective& Directive) const noexcept;
     void               ExecuteToolDeckDirective(const ToolDeckDirective& Directive);
@@ -90,8 +92,7 @@ private:
     Workspaces::Shared::WorkspaceCanvasHostContext RawHostContext {};
     Workspaces::Shared::SketchCanvasAdapter        SketchAdapter {};
     Workspaces::Shared::UvCanvasAdapter            UvAdapter {};
-    Workspaces::Shared::ShadingPolicyCanvasAdapter PaintAdapter {
-        ToolDeckHostSurface::TexturePaint, World::WorkspaceAccessBit::Paint, "Texture Paint", 1u, 0u };
+    Workspaces::Shared::PaintCanvasAdapter         PaintAdapter {};
     Workspaces::Shared::MaterialCanvasAdapter      MaterialAdapter {};
     Workspaces::Shared::ShadingPolicyCanvasAdapter BakeAdapter {
         ToolDeckHostSurface::Baking, World::WorkspaceAccessBit::Bake, "Bake", 0u, 0u };

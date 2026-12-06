@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Frontier::Workspaces
@@ -479,6 +480,25 @@ struct PaintDocumentSnapshot
     uint32_t                     ResolutionPx    = 512u;
 };
 
+// CPU layer-stack texel reading shared by the standalone Paint canvas & Phase 0 U4 shared scene-entity surface publish.
+struct PaintResolvedTexel
+{
+    float AlbedoR       = 0.76f; // [0-1] sRGB
+    float AlbedoG       = 0.77f; // [0-1] sRGB
+    float AlbedoB       = 0.80f; // [0-1] sRGB
+    float Roughness     = 0.32f;
+    float Metalness     = 0.04f;
+    float Height        = 0.0f;
+    float Clearcoat     = 0.0f;
+    float CoatRoughness = 0.08f;
+    float Sheen         = 0.0f;
+    float EmissiveR     = 0.0f;
+    float EmissiveG     = 0.0f;
+    float EmissiveB     = 0.0f;
+    float Alpha         = 1.0f;
+    float MaskWeight    = 1.0f;
+};
+
 struct PaintGeometryCacheStorage;
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -615,6 +635,18 @@ public:
     void PushUndoSnapshot() noexcept;
     bool ApplyUndo() noexcept;
     bool ApplyRedo() noexcept;
+
+    // Phase 0 U4 shared scene-entity paint document & surface evaluation
+    [[nodiscard]] static PaintResolvedTexel EvaluateLayerStackTexel(
+        const std::vector<PaintLayerEntry>& Layers,
+        float U, float V,
+        float LocalX, float LocalY, float LocalZ,
+        float NormalZ,
+        uint32_t PartOrdinal = 0u) noexcept;
+    [[nodiscard]] PaintDocumentSnapshot CaptureDocumentSnapshot() const;
+    void RestoreDocumentSnapshot(const PaintDocumentSnapshot& Snapshot, std::string_view NewDocumentName);
+    [[nodiscard]] static PaintDocumentSnapshot ConstructEntityBaseSnapshot(
+        ColorRgba BaseSrgb, float Roughness, float Metalness, uint32_t ResolutionPx = 256u);
 
     [[nodiscard]] PaintLayerEntry*       AccessSelectedLayer() noexcept;
     [[nodiscard]] const PaintLayerEntry* InspectSelectedLayer() const noexcept;
