@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Frontier — WebGL Car HMI Launcher &amp; App Market</title>
+    <link rel="stylesheet" href="Workbench/Vendor/fa/fa-solid-local.min.css">
+    <link rel="stylesheet" href="Workbench/Styles/CarMarketLauncher.css">
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "./Workbench/Vendor/three.module.min.js"
+            }
+        }
+    </script>
+</head>
+<body>
+    <header class="workbench-header">
+        <div class="wb-brand">
+            <div class="wb-mark"><i class="fa-solid fa-car-burst"></i></div>
+            <div>
+                <div class="wb-title">Frontier Car HMI · Launcher &amp; App Market</div>
+                <div class="wb-sub">WebGL2 Center Stack · Real ControlVehicle FCT1 Mesh · Android Automotive Grid</div>
+            </div>
+        </div>
+        <nav class="wb-links">
+            <a href="./index.html"><i class="fa-solid fa-gauge-high"></i> 3D Cockpit</a>
+            <a href="./TabletHmi.html"><i class="fa-solid fa-tablet-screen-button"></i> Tablet HMI</a>
+            <a href="./ClusterEditor.html"><i class="fa-solid fa-compass-drafting"></i> Cluster Editor</a>
+        </nav>
+        <div class="wb-metrics">
+            <span class="wb-chip" id="WbRendererChip">WebGL2</span>
+            <span class="wb-chip accent" id="WbFpsChip">60 FPS</span>
+            <span class="wb-chip" id="WbTriChip">25,068 tris</span>
+        </div>
+    </header>
+
+    <main class="hmi-stage-wrap">
+        <div class="hmi-bezel">
+            <div class="hmi-screen" id="HmiScreen">
+                <!-- Live WebGL2 Vehicle Surface (shared across Home, Vehicle, Cameras, Off-Road, Dashcam, Ambient) -->
+                <canvas id="VehicleWebGLCanvas"></canvas>
+                <div class="screen-vignette"></div>
+
+                <!-- Automotive Top Status Bar -->
+                <div class="hmi-statusbar">
+                    <div class="status-left">
+                        <button class="status-clock" id="StatusClockBtn" title="Open Clock">
+                            <span class="clock-time" id="StatusTime">17:30</span>
+                            <span class="clock-date" id="StatusDate">Sun, 6 Dec</span>
+                        </button>
+                        <span class="status-sep"></span>
+                        <span class="status-weather" id="StatusWeatherBtn" role="button" tabindex="0" title="Weather">
+                            <i class="fa-solid fa-cloud-sun"></i> <span id="OutsideTemp">22°C</span>
+                        </span>
+                    </div>
+                    <div class="status-center" id="StatusBreadcrumb">
+                        <span class="os-dot"></span>
+                        <span id="StatusTitle">FRONTIER OS · HOME</span>
+                    </div>
+                    <div class="status-right">
+                        <button class="status-icon-btn" id="NotificationBtn" title="Notifications">
+                            <i class="fa-solid fa-bell"></i><span class="notif-dot" id="NotifDot">2</span>
+                        </button>
+                        <span class="status-signal"><i class="fa-solid fa-signal"></i> 5G</span>
+                        <i class="fa-solid fa-link status-bt" title="Phone Connected"></i>
+                        <button class="status-range" id="StatusRangeBtn" title="Energy &amp; Range">
+                            <span class="range-km" id="StatusRangeKm">412 km</span>
+                            <span class="battery-shell"><span class="battery-fill" id="StatusBatteryFill" style="width:71%"></span></span>
+                            <span id="StatusBatteryPct">71%</span>
+                        </button>
+                        <button class="profile-avatar" id="ProfileBtn" title="Driver Profile">JD</button>
+                    </div>
+                </div>
+
+                <!-- HOME VIEW: 3D Hero Widgets + Right Widget Rail -->
+                <section class="hmi-view home-view active" id="HomeView">
+                    <div class="hero-widget-layer">
+                        <div class="hero-top-left glass-card compact">
+                            <div class="widget-label"><i class="fa-solid fa-mountain-sun"></i> DRIVE MODE</div>
+                            <div class="drive-seg" id="HomeDriveSeg">
+                                <button class="active" data-mode="auto">AUTO</button>
+                                <button data-mode="sport">SPORT</button>
+                                <button data-mode="offroad">OFF-ROAD</button>
+                                <button data-mode="tow">TOW</button>
+                            </div>
+                        </div>
+
+                        <button class="hero-metric glass-card altimeter-card" data-launch="offroad" title="Open Off-Road Telemetry">
+                            <div class="metric-row"><i class="fa-solid fa-mountain"></i><span class="metric-big" id="HomeAltitude">1,965</span><span class="metric-unit">m</span></div>
+                            <div class="metric-sub">ALTITUDE · <span id="HomeBaro">97.5</span> kPa</div>
+                        </button>
+
+                        <div class="hero-compass glass-card" id="HomeCompassCard">
+                            <div class="compass-dial" id="HomeCompassDial">
+                                <span class="c-n">N</span><span class="c-e">E</span><span class="c-s">S</span><span class="c-w">W</span>
+                                <div class="compass-needle"></div>
+                                <div class="compass-center"></div>
+                            </div>
+                            <div class="compass-read"><strong id="HomeHeading">117° SE</strong><span>HEADING</span></div>
+                        </div>
+
+                        <button class="hero-metric glass-card incline-card" data-launch="vehicle" title="Open Chassis &amp; Steering">
+                            <div class="incline-grid">
+                                <div><span class="mini-lbl">PITCH</span><strong id="HomePitch">+4.2°</strong></div>
+                                <div><span class="mini-lbl">ROLL</span><strong id="HomeRoll">-1.8°</strong></div>
+                                <div><span class="mini-lbl">STEER</span><strong class="accent-text" id="HomeSteer">18°</strong></div>
+                            </div>
+                        </button>
+
+                        <button class="tpms-float glass-card" data-launch="tpms" title="Tire Pressure &amp; Temperature">
+                            <div class="tpms-row"><span>FL <b id="PsiFL">35</b></span><span class="tpms-car-icon"><i class="fa-solid fa-car"></i></span><span><b id="PsiFR">35</b> FR</span></div>
+                            <div class="tpms-row"><span>RL <b id="PsiRL">36</b></span><span class="tpms-unit">PSI</span><span><b id="PsiRR">35</b> RR</span></div>
+                        </button>
+
+                        <div class="hero-bottom-bar">
+                            <div class="render-mode-seg" id="HomeRenderSeg">
+                                <button class="active" data-render="solid"><i class="fa-solid fa-cube"></i> Solid</button>
+                                <button data-render="xray"><i class="fa-solid fa-wand-magic-sparkles"></i> X-Ray</button>
+                                <button data-render="top"><i class="fa-solid fa-arrows-up-to-line"></i> Top View</button>
+                                <button data-render="terrain"><i class="fa-solid fa-mountain"></i> Terrain</button>
+                            </div>
+                            <div class="orbit-hint"><i class="fa-solid fa-rotate"></i> Drag vehicle to orbit · Scroll to zoom</div>
+                        </div>
+                    </div>
+
+                    <aside class="home-rail">
+                        <div class="rail-widget media-widget glass-card" id="HomeMediaWidget">
+                            <div class="widget-head">
+                                <span><i class="fa-solid fa-music"></i> ENTERTAINMENT</span>
+                                <button class="link-btn" data-launch="media">Expand <i class="fa-solid fa-up-right-and-down-left-from-center"></i></button>
+                            </div>
+                            <div class="media-mini-body">
+                                <div class="vinyl-thumb" id="HomeVinyl"><span class="vinyl-label"></span></div>
+                                <div class="media-mini-meta">
+                                    <div class="track-title" id="HomeTrackTitle">Freedom</div>
+                                    <div class="track-artist" id="HomeTrackArtist">Pharrell Williams</div>
+                                    <canvas class="mini-wave" id="HomeMiniWave" width="220" height="34"></canvas>
+                                </div>
+                            </div>
+                            <div class="media-mini-controls">
+                                <button data-media="prev" title="Previous"><i class="fa-solid fa-backward-step"></i></button>
+                                <button class="play-fab" data-media="toggle" title="Play / Pause"><i class="fa-solid fa-pause" id="HomePlayIcon"></i></button>
+                                <button data-media="next" title="Next"><i class="fa-solid fa-forward-step"></i></button>
+                                <div class="media-progress"><span id="HomeMediaProgress"></span></div>
+                                <span class="media-src-tag" id="HomeMediaSource">BT Audio</span>
+                            </div>
+                        </div>
+
+                        <div class="rail-widget nav-widget glass-card" data-launch="navigation">
+                            <div class="widget-head">
+                                <span><i class="fa-solid fa-location-arrow"></i> NAVIGATION</span>
+                                <span class="eta-tag" id="HomeNavEta">1 min</span>
+                            </div>
+                            <canvas class="nav-mini-map" id="HomeNavCanvas" width="360" height="150"></canvas>
+                            <div class="nav-mini-footer">
+                                <div class="turn-arrow"><i class="fa-solid fa-turn-up"></i></div>
+                                <div class="turn-text"><strong id="HomeNavStreet">Beethovenstr. 4</strong><span id="HomeNavTotal">0h : 50min · 42.6 km total</span></div>
+                            </div>
+                        </div>
+
+                        <div class="rail-widget quick-widget glass-card">
+                            <div class="widget-head">
+                                <span><i class="fa-solid fa-grip"></i> QUICK APPS</span>
+                                <button class="link-btn" id="HomeOpenDrawerBtn">All Apps <i class="fa-solid fa-chevron-right"></i></button>
+                            </div>
+                            <div class="quick-icon-row" id="HomeQuickIcons"></div>
+                        </div>
+                    </aside>
+                </section>
+
+                <!-- ANDROID APP DRAWER (paged squircle icon grid) -->
+                <section class="hmi-view drawer-view" id="DrawerView">
+                    <div class="drawer-top">
+                        <div class="drawer-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="DrawerSearchInput" placeholder="Search installed apps…" autocomplete="off">
+                            <kbd>A</kbd>
+                        </div>
+                        <div class="drawer-actions">
+                            <button class="hmi-btn subtle" id="DrawerEditBtn"><i class="fa-solid fa-pen-to-square"></i> Edit Layout</button>
+                            <button class="hmi-btn accent-btn" id="DrawerMarketBtn"><i class="fa-solid fa-bag-shopping"></i> App Market <span class="count-chip" id="DrawerMarketCount">12</span></button>
+                            <button class="icon-close" id="DrawerCloseBtn" title="Close App Grid"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </div>
+                    <div class="drawer-banner" id="DrawerEditBanner">
+                        <i class="fa-solid fa-up-down-left-right"></i> Drag icons to reorder · Tap <b>−</b> to uninstall Market apps · System apps are built into Frontier OS
+                        <button class="hmi-btn small" id="DrawerResetBtn">Reset Default Layout</button>
+                    </div>
+                    <div class="app-grid-viewport" id="AppGridViewport">
+                        <div class="app-grid-track" id="AppGridTrack"></div>
+                    </div>
+                    <div class="drawer-footer">
+                        <div class="page-dots" id="DrawerPageDots"></div>
+                        <div class="drawer-storage" id="DrawerStorageLabel">16 apps installed · 118.4 GB free</div>
+                    </div>
+                </section>
+
+                <!-- APP MARKET (Car HMI App Store) -->
+                <section class="hmi-view market-view" id="MarketView">
+                    <aside class="market-sidebar">
+                        <div class="market-brand">
+                            <div class="market-bag-icon"><i class="fa-solid fa-bag-shopping"></i></div>
+                            <div><strong>Frontier Market</strong><span>Automotive Apps</span></div>
+                        </div>
+                        <nav class="market-cats" id="MarketCategories">
+                            <button class="active" data-cat="discover"><i class="fa-solid fa-compass"></i> Discover</button>
+                            <button data-cat="driving"><i class="fa-solid fa-route"></i> Driving &amp; Nav</button>
+                            <button data-cat="media"><i class="fa-solid fa-headphones"></i> Media &amp; Audio</button>
+                            <button data-cat="vehicle"><i class="fa-solid fa-car-side"></i> Vehicle &amp; EV</button>
+                            <button data-cat="games"><i class="fa-solid fa-gamepad"></i> Parked Games</button>
+                            <button data-cat="installed"><i class="fa-solid fa-circle-check"></i> Installed <span class="cat-count" id="MarketInstalledCount">0</span></button>
+                        </nav>
+                        <div class="market-parked-note">
+                            <i class="fa-solid fa-square-parking"></i>
+                            <div><strong>Parked Mode Verified</strong><span>Video &amp; games unlock only in P · Speed-locked above 8 km/h</span></div>
+                        </div>
+                        <div class="market-auto-update">
+                            <span><i class="fa-solid fa-rotate"></i> Auto-update over Wi-Fi</span>
+                            <button class="toggle-switch active" id="AutoUpdateToggle" aria-label="Auto-update"></button>
+                        </div>
+                    </aside>
+                    <div class="market-content">
+                        <div class="market-topbar">
+                            <div class="market-search">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="MarketSearchInput" placeholder="Search apps, navigation, telemetry, media…" autocomplete="off">
+                            </div>
+                            <button class="hmi-btn subtle" id="MarketUpdateAllBtn"><i class="fa-solid fa-cloud-arrow-down"></i> Updates <span class="count-chip">0</span></button>
+                            <button class="icon-close" id="MarketCloseBtn" title="Close Market"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="market-scroll" id="MarketScroll"></div>
+                    </div>
+                </section>
+
+                <!-- HOSTED APPLICATION SHEET (Vehicle & Cameras keep 3D viewport exposed on the left) -->
+                <section class="hmi-view app-view" id="AppView">
+                    <div class="app-3d-controls-zone" id="App3DZone"></div>
+                    <div class="app-sheet" id="AppSheet">
+                        <header class="app-sheet-header" id="AppSheetHeader"></header>
+                        <div class="app-sheet-body" id="AppSheetBody"></div>
+                    </div>
+                </section>
+
+                <!-- APP DETAIL MODAL (Market listing) -->
+                <div class="modal-backdrop" id="AppDetailModal">
+                    <div class="app-detail-card" id="AppDetailCard"></div>
+                </div>
+
+                <!-- NOTIFICATION SHADE -->
+                <div class="notification-shade" id="NotificationShade">
+                    <div class="shade-head"><strong>Notifications</strong><button class="link-btn" id="ClearNotifsBtn">Clear all</button></div>
+                    <div class="shade-list" id="NotificationList"></div>
+                </div>
+
+                <!-- BOTTOM ANDROID DOCK + DUAL CLIMATE BAR (ref: 26° left / right) -->
+                <footer class="hmi-dock">
+                    <div class="climate-cluster left">
+                        <button class="climate-step" data-climate="left" data-delta="-0.5" title="Driver temp down"><i class="fa-solid fa-minus"></i></button>
+                        <button class="climate-temp" data-launch="climate" title="Open Climate">
+                            <span class="temp-reading" id="TempLeft">26°</span>
+                            <span class="temp-sub">DRIVER</span>
+                        </button>
+                        <button class="climate-step" data-climate="left" data-delta="0.5" title="Driver temp up"><i class="fa-solid fa-plus"></i></button>
+                        <div class="dock-divider"></div>
+                        <button class="dock-tool active" id="DockSeatLeft" title="Driver Heated Seat"><i class="fa-solid fa-chair"></i><span class="heat-bars">3</span></button>
+                        <button class="dock-tool" id="DockFanBtn" title="Fan Speed"><i class="fa-solid fa-fan"></i><span id="DockFanLevel">3</span></button>
+                    </div>
+
+                    <nav class="dock-icons" id="DockIcons"></nav>
+
+                    <div class="climate-cluster right">
+                        <button class="dock-tool" id="DockDefrostBtn" title="Front Defrost"><i class="fa-solid fa-wind"></i></button>
+                        <button class="dock-tool active" id="DockAcBtn" title="A/C Auto">A/C</button>
+                        <div class="dock-divider"></div>
+                        <button class="climate-step" data-climate="right" data-delta="-0.5" title="Passenger temp down"><i class="fa-solid fa-minus"></i></button>
+                        <button class="climate-temp" data-launch="climate" title="Open Climate">
+                            <span class="temp-reading" id="TempRight">26°</span>
+                            <span class="temp-sub" id="TempRightSub">SYNC</span>
+                        </button>
+                        <button class="climate-step" data-climate="right" data-delta="0.5" title="Passenger temp up"><i class="fa-solid fa-plus"></i></button>
+                    </div>
+                </footer>
+
+                <div class="toast-stack" id="ToastStack"></div>
+                <div class="boot-overlay" id="BootOverlay">
+                    <div class="boot-logo">FRONTIER <span>OS</span></div>
+                    <div class="boot-sub">Initializing WebGL2 Vehicle Surface &amp; Market…</div>
+                    <div class="boot-bar"><span></span></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module" src="./Workbench/Runtime/CarMarketLauncherApp.js"></script>
+</body>
+</html>
