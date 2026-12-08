@@ -128,3 +128,11 @@ kbd {
   border: 1px solid rgba(255, 130, 110, .45); border-radius: 10px;
   font-family: ui-monospace, Menlo, Consolas, monospace;
 }
+
+.loader-retry {
+  width: auto; display: inline-block; margin: 1.1rem auto 0; padding: 9px 22px;
+  background: rgba(70, 205, 235, .18); border: 1px solid rgba(130, 225, 250, .5);
+  color: #dcf8ff; border-radius: 8px; font: inherit; font-size: .78rem;
+  letter-spacing: .12em; cursor: pointer;
+}
+.loader-retry:hover { background: rgba(70, 205, 235, .34); }

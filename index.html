@@ -6,6 +6,10 @@
 <title>FRONTIER — The Inverted Sea</title>
 <meta name="description" content="An explorable underwater level where the ocean hangs overhead and the air lies below." />
 <link rel="stylesheet" href="style.css" />
+<link rel="modulepreload" href="./vendor/three/three.module.js" />
+<link rel="modulepreload" href="./js/world.js" />
+<link rel="modulepreload" href="./js/creatures.js" />
+<link rel="modulepreload" href="./js/shaders.js" />
 <script type="importmap">
 {
   "imports": {
@@ -110,10 +114,24 @@
       box.className = 'loader-error';
       box.textContent = String(msg);
       l.querySelector('.loader-inner').appendChild(box);
+      var again = document.createElement('button');
+      again.className = 'btn loader-retry';
+      again.textContent = 'Reload the level';
+      again.onclick = function () { location.reload(); };
+      l.querySelector('.loader-inner').appendChild(again);
     }
     window.addEventListener('error', function (e) { fail(e.message + (e.filename ? '\n' + e.filename + ':' + e.lineno : '')); });
     window.addEventListener('unhandledrejection', function (e) { fail((e.reason && (e.reason.stack || e.reason.message)) || e.reason); });
     window.__frontierFail = fail;
+    // If modules never arrive (proxy hiccup, 502), say so instead of spinning forever.
+    setTimeout(function () {
+      var l = document.getElementById('loader');
+      if (l && !l.classList.contains('done')) {
+        fail('The scene did not start within 20 s.\n' +
+             'Some modules probably failed to load (a 502 from the preview proxy).\n' +
+             'Check the Network tab, then press Reload.');
+      }
+    }, 20000);
     try {
       var c = document.createElement('canvas');
       if (!(c.getContext('webgl2') || c.getContext('webgl'))) {
@@ -122,6 +140,7 @@
     } catch (err) { fail(err.message); }
   })();
 </script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js"
+        onerror="window.__frontierFail && window.__frontierFail('js/main.js or one of its modules failed to load. Reload the preview — the static server may still be warming up.')"></script>
 </body>
 </html>

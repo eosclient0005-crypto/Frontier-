@@ -11,9 +11,13 @@ kelp forests, coral gardens, boid fish, sharks, whales, mantas, turtles, jellyfi
 No build step. Any static file server works:
 
 ```bash
-python3 -m http.server 8080
-# then open http://localhost:8080
+python3 serve.py          # http://localhost:8080
 ```
+
+`serve.py` is a small **threaded** static server: a browser opens ~20 ES modules at once, and a
+single-threaded server keeps its first keep-alive connection open, starving the rest (upstream proxies then
+answer 502). Any threaded static server works just as well — just never use single-threaded
+`python3 -m http.server` behind a proxy.
 
 Three.js r160 is vendored in `vendor/three/` and wired through an import map, so the level runs fully offline.
 
