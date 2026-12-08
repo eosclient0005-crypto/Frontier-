@@ -161,12 +161,6 @@ if (fogRange) fogRange.addEventListener('input', (e) => {
   const out = $('fog-val'); if (out) out.textContent = (k * 1000).toFixed(1) + '‰';
 });
 
-const bloomRange = $('bloom-range');
-if (bloomRange) bloomRange.addEventListener('input', (e) => {
-  bloom.strength = parseFloat(e.target.value);
-  const out = $('bloom-val'); if (out) out.textContent = Math.round(bloom.strength * 100) + '%';
-});
-
 const resetCam = $('reset-cam');
 if (resetCam) resetCam.addEventListener('click', () => goToZone('overview'));
 
