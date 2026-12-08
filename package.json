@@ -1,0 +1,18 @@
+{
+  "name": "frontier-inverted-sea",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Inverted Sea — an ultra-realistic explorable level inside an air pocket beneath the ocean. Water is the ceiling; air is below.",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 5173"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}
