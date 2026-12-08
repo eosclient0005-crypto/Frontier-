@@ -32,12 +32,15 @@
             <span class="wb-chip" id="WbRendererChip">WebGL2</span>
             <span class="wb-chip accent" id="WbFpsChip">60 FPS</span>
             <span class="wb-chip" id="WbTriChip">25,068 tris</span>
+            <span class="wb-chip accent" id="WbWallpaperChip" title="Active XParticle wallpaper (Key: W)">Silk Koi</span>
         </div>
     </header>
 
     <main class="hmi-stage-wrap">
         <div class="hmi-bezel">
             <div class="hmi-screen" id="HmiScreen">
+                <!-- GPU XParticle Advection Wallpaper Layer (behind transparent vehicle surface & glass views) -->
+                <canvas id="HmiWallpaperCanvas"></canvas>
                 <!-- Live WebGL2 Vehicle Surface (shared across Home, Vehicle, Cameras, Off-Road, Dashcam, Ambient) -->
                 <canvas id="VehicleWebGLCanvas"></canvas>
                 <div class="screen-vignette"></div>
@@ -114,11 +117,21 @@
                         </button>
 
                         <div class="hero-bottom-bar">
-                            <div class="render-mode-seg" id="HomeRenderSeg">
-                                <button class="active" data-render="solid"><i class="fa-solid fa-cube"></i> Solid</button>
-                                <button data-render="xray"><i class="fa-solid fa-wand-magic-sparkles"></i> X-Ray</button>
-                                <button data-render="top"><i class="fa-solid fa-arrows-up-to-line"></i> Top View</button>
-                                <button data-render="terrain"><i class="fa-solid fa-mountain"></i> Terrain</button>
+                            <div class="hero-bottom-left">
+                                <div class="render-mode-seg" id="HomeRenderSeg">
+                                    <button class="active" data-render="solid"><i class="fa-solid fa-cube"></i> Solid</button>
+                                    <button data-render="xray"><i class="fa-solid fa-wand-magic-sparkles"></i> X-Ray</button>
+                                    <button data-render="top"><i class="fa-solid fa-arrows-up-to-line"></i> Top View</button>
+                                    <button data-render="terrain"><i class="fa-solid fa-mountain"></i> Terrain</button>
+                                </div>
+                                <button class="wallpaper-chip glass-card" id="HomeWallpaperBtn" title="Open XParticle Wallpapers (Key: W · Next: N)">
+                                    <span class="wp-dot-trio" id="HomeWallpaperDot"><i></i><i></i><i></i></span>
+                                    <span class="wp-chip-copy"><small>WALLPAPER</small><strong id="HomeWallpaperName">Silk Koi</strong></span>
+                                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                </button>
+                                <button class="wallpaper-immersive-btn glass-card" id="HomeImmersiveBtn" title="Immersive wallpaper view (Key: F)">
+                                    <i class="fa-solid fa-expand"></i>
+                                </button>
                             </div>
                             <div class="orbit-hint"><i class="fa-solid fa-rotate"></i> Drag vehicle to orbit · Scroll to zoom</div>
                         </div>
@@ -178,6 +191,7 @@
                             <kbd>A</kbd>
                         </div>
                         <div class="drawer-actions">
+                            <button class="hmi-btn subtle" id="DrawerWallpaperBtn" title="XParticle Wallpapers (W)"><i class="fa-solid fa-wand-magic-sparkles"></i> Wallpapers</button>
                             <button class="hmi-btn subtle" id="DrawerEditBtn"><i class="fa-solid fa-pen-to-square"></i> Edit Layout</button>
                             <button class="hmi-btn accent-btn" id="DrawerMarketBtn"><i class="fa-solid fa-bag-shopping"></i> App Market <span class="count-chip" id="DrawerMarketCount">12</span></button>
                             <button class="icon-close" id="DrawerCloseBtn" title="Close App Grid"><i class="fa-solid fa-xmark"></i></button>
@@ -247,6 +261,76 @@
                     <div class="app-detail-card" id="AppDetailCard"></div>
                 </div>
 
+                <!-- XPARTICLE WALLPAPER STUDIO (live full-screen stage + GPU-rendered previews) -->
+                <div class="wallpaper-studio" id="WallpaperStudio" aria-hidden="true">
+                    <div class="wp-stage-caption glass-card" id="WpStageCaption">
+                        <div class="wp-stage-kicker">
+                            <span class="live-beacon"></span> XPARTICLES · LIVE GPU ADVECTION
+                            <span class="wp-ref-tag" id="WpStageRef"></span>
+                        </div>
+                        <h2 id="WpStageName">Silk Koi</h2>
+                        <p id="WpStageTagline"></p>
+                        <div class="wp-stage-actions">
+                            <button class="hmi-btn small subtle" id="WpPrevBtn" title="Previous wallpaper"><i class="fa-solid fa-backward-fast"></i></button>
+                            <button class="hmi-btn small subtle" id="WpNextBtn" title="Next wallpaper (N)"><i class="fa-solid fa-forward-fast"></i></button>
+                            <button class="hmi-btn small subtle" id="WpShuffleBtn"><i class="fa-solid fa-shuffle"></i> Surprise Me</button>
+                            <button class="hmi-btn small accent-btn" id="WpImmersiveBtn" title="Hide panels for full-screen art (F)"><i class="fa-solid fa-expand"></i> Immersive</button>
+                        </div>
+                    </div>
+                    <button class="wp-immersive-exit glass-card" id="WpImmersiveExitBtn"><i class="fa-solid fa-compress"></i> Exit Immersive <kbd>F</kbd></button>
+
+                    <aside class="wp-panel">
+                        <div class="wp-panel-head">
+                            <div class="wp-panel-title">
+                                <span class="wp-panel-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                                <div><h3>Particle Wallpapers</h3><span>10 XParticle GPU scenes · live behind HMI glass</span></div>
+                            </div>
+                            <button class="icon-close" id="WpCloseBtn" title="Close Wallpaper Studio (Esc)"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="wp-family-chips" id="WpFamilyChips"></div>
+                        <div class="wp-grid" id="WpGrid"></div>
+                        <div class="wp-tuning">
+                            <div class="wp-tuning-grid">
+                                <div class="slider-row">
+                                    <div class="slider-head"><span>Advection Speed</span><strong id="WpSpeedVal">100%</strong></div>
+                                    <input type="range" id="WpSpeedSlider" min="15" max="250" step="5" value="100">
+                                </div>
+                                <div class="slider-row">
+                                    <div class="slider-head"><span>Luminance</span><strong id="WpIntensityVal">95%</strong></div>
+                                    <input type="range" id="WpIntensitySlider" min="20" max="140" step="5" value="95">
+                                </div>
+                                <div class="slider-row">
+                                    <div class="slider-head"><span>Depth Bokeh</span><strong id="WpBokehVal">85%</strong></div>
+                                    <input type="range" id="WpBokehSlider" min="0" max="100" step="5" value="85">
+                                </div>
+                                <div class="slider-row">
+                                    <div class="slider-head"><span>Particle Density</span><strong id="WpDensityVal">100%</strong></div>
+                                    <input type="range" id="WpDensitySlider" min="20" max="100" step="5" value="100">
+                                </div>
+                            </div>
+                            <div class="wp-toggle-row">
+                                <span><i class="fa-solid fa-droplet"></i> Match HMI Accent</span>
+                                <button class="toggle-switch" data-wp-toggle="accentSync" aria-label="Match HMI Accent"></button>
+                            </div>
+                            <div class="wp-toggle-row">
+                                <span><i class="fa-solid fa-music"></i> Media Beat Pulse</span>
+                                <button class="toggle-switch active" data-wp-toggle="beatSync" aria-label="Media Beat Pulse"></button>
+                            </div>
+                            <div class="wp-toggle-row">
+                                <span><i class="fa-solid fa-car-side"></i> Calm Motion in Drive</span>
+                                <button class="toggle-switch active" data-wp-toggle="calmDrive" aria-label="Calm Motion in Drive"></button>
+                            </div>
+                        </div>
+                        <div class="wp-panel-foot">
+                            <span id="WpEngineInfo">WebGL2 · GPU particles</span>
+                            <div style="display:flex; gap:0.45cqw;">
+                                <button class="hmi-btn small subtle" id="WpResetBtn" title="Restore wallpaper defaults"><i class="fa-solid fa-rotate-left"></i></button>
+                                <button class="hmi-btn small accent-btn" id="WpViewHomeBtn"><i class="fa-solid fa-house"></i> View on Home</button>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+
                 <!-- NOTIFICATION SHADE -->
                 <div class="notification-shade" id="NotificationShade">
                     <div class="shade-head"><strong>Notifications</strong><button class="link-btn" id="ClearNotifsBtn">Clear all</button></div>
@@ -282,6 +366,7 @@
                     </div>
                 </footer>
 
+                <button class="home-immersive-exit glass-card" id="HomeImmersiveExitBtn"><i class="fa-solid fa-compress"></i> Exit Wallpaper View <kbd>F</kbd></button>
                 <div class="toast-stack" id="ToastStack"></div>
                 <div class="boot-overlay" id="BootOverlay">
                     <div class="boot-logo">FRONTIER <span>OS</span></div>

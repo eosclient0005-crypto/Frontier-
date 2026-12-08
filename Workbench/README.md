@@ -28,3 +28,12 @@ Root entry `CarMarket.html` (`python3 ServeWorkbench.py 8080 CarMarket.html`) is
 | **Renderer** | `ControlVehicleWebGLRenderer.js`: PMREM softbox reflections, PCF soft shadows, clearcoat paint, rear-wheel steering, 4-corner damper travel bars, smoky NormalBlending X-Ray shader, translucent cabin cutaway, forward dashcam highway |
 
 Keyboard: `H` Home · `A` App Drawer · `M` Market · `Esc` Back/Close · `←/→` Drawer pages · `Space` Play/Pause (or launch ball in Pulse Breaker).
+
+### ✨ XParticle GPU Wallpapers (`Workbench/Runtime/XParticleWallpapers.js`)
+
+`#HmiWallpaperCanvas` renders live XParticles-style advection behind the transparent `ControlVehicle` surface and HMI glass views (Home, Android Drawer, Market, full-sheet apps).
+
+- **Reference recreations:** `Silk Koi` (`2fce` — swimming particle koi: plump marbled amber/periwinkle torso, blunt snout, eye glints, short barbels, dorsal & pectoral veils, feathered butterfly-koi tail), `Fiber Halo` (`f99a` — concentric ice-cyan optical fibers + shallow-focus bokeh), `Abyssal Crest` (`7d01` — combed cobalt currents + curling ice-white lip & spray), `Emerald Bloom` (`ade5` — hex-beaded cyan dome, 44-pearl ring, green-cyan petal fountains).
+- **Additional scenes:** `Solar Vortex`, `Aurora Veil`, `Neon Double Helix`, `Photon Monsoon`, `Spectral Plankton`, `Accent Resonance` (HMI-accent + media-beat reactive), and `Midnight Glass` (particles paused).
+- **Wallpaper Studio:** open from Home chip, dock wand button, App Drawer, Car Theme / Settings quick-select, Ambient, or **`W`**. Includes family filters, GPU-baked `448×252` previews, crossfade morphing, oriented comet-streak sprites, lens-bokeh discs, pointer parallax, and sliders/toggles for advection speed, luminance, depth bokeh, particle density, accent matching, media beat pulse, and Calm Motion in Drive.
+- **Shortcuts & performance:** `W` Studio · `N` / `Shift+N` next/previous · `F` immersive view (Home or Studio) · `←/→` cycle inside Studio · `Esc` exit immersive / close. Up to `72,000` GPU particles on hardware WebGL2 (`15,000` at `0.55×` scale on SwiftShader), adaptive density guard, `20–40 FPS` throttling when occluded by 3D/Market surfaces, persisted under `wallpaper` in `frontier.carhmi.market.v1`.

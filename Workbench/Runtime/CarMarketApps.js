@@ -5,6 +5,7 @@
 //    & full-sheet Android Automotive apps (Media, Radio, Navigation, Climate, Energy, Market-installed apps)
 
 import { ConstructBareSquircleHtml } from "./CarMarketCatalog.js";
+import { GetXParticleWallpaper } from "./XParticleWallpapers.js";
 import {
     drawWaveform, drawNavigationMap, drawInclinometer, drawFrictionCircle,
     drawEnergyChart, drawRadar, drawSpectrum, drawGsensor, drawAnalogClock, PulseBreakerGame
@@ -71,6 +72,47 @@ function sliderFill(input) {
 
 function toggleHtml(id, active) {
     return `<button class="toggle-switch ${active ? "active" : ""}" data-toggle="${id}" aria-label="${id}"></button>`;
+}
+
+function wallpaperInlineCardHtml(actions) {
+    const wp = actions.getWallpaperPrefs ? actions.getWallpaperPrefs() : { id: "koi" };
+    const entry = GetXParticleWallpaper(wp.id);
+    const quick = ["koi", "halo", "crest", "bloom"].map(GetXParticleWallpaper);
+    return `
+        <div class="app-section-lbl" style="margin-top:0;">XPARTICLE WALLPAPERS <span>GPU Flow-Field Scenes</span></div>
+        <div class="wp-inline-card">
+            <div class="wp-inline-thumb" id="InlineWpThumb" style="--wp-fallback:${entry.css}"></div>
+            <div style="flex:1; min-width:0;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5cqw;">
+                    <strong id="InlineWpName" style="font-size:0.95cqw;"><i class="fa-solid ${entry.icon} accent-text"></i> ${entry.name}</strong>
+                    <button class="hmi-btn small accent-btn" id="InlineWpStudioBtn" title="Open Wallpaper Studio (W)"><i class="fa-solid fa-wand-magic-sparkles"></i> Studio</button>
+                </div>
+                <div class="wp-inline-quick" id="InlineWpQuick">
+                    ${quick.map(q => `<button data-wp-quick="${q.id}" class="${q.id === entry.id ? "active" : ""}">${q.name}</button>`).join("")}
+                </div>
+            </div>
+        </div>`;
+}
+
+function bindWallpaperInlineCard(bodyEl, actions) {
+    const studioBtn = bodyEl.querySelector("#InlineWpStudioBtn");
+    if (!studioBtn || !actions.openWallpapers) return;
+    studioBtn.onclick = () => actions.openWallpapers();
+    const refresh = (id) => {
+        const e = GetXParticleWallpaper(id);
+        bodyEl.querySelector("#InlineWpName").innerHTML = `<i class="fa-solid ${e.icon} accent-text"></i> ${e.name}`;
+        bodyEl.querySelector("#InlineWpThumb").style.setProperty("--wp-fallback", e.css);
+        bodyEl.querySelectorAll("[data-wp-quick]").forEach(b => b.classList.toggle("active", b.dataset.wpQuick === id));
+        if (actions.getWallpaperPreview) {
+            const url = actions.getWallpaperPreview(id);
+            bodyEl.querySelector("#InlineWpThumb").style.backgroundImage = url ? `url("${url}")` : "none";
+        }
+    };
+    bodyEl.querySelectorAll("[data-wp-quick]").forEach(b => {
+        b.onclick = () => { actions.setWallpaper(b.dataset.wpQuick); refresh(b.dataset.wpQuick); };
+    });
+    const initial = actions.getWallpaperPrefs?.().id || "koi";
+    setTimeout(() => { if (bodyEl.querySelector("#InlineWpThumb")) refresh(initial); }, 40);
 }
 
 function cameraPresetBar(active) {
@@ -541,6 +583,10 @@ export function MountAppSheet(app, ctx) {
                         <div class="control-row-lbl"><i class="fa-solid fa-car-side"></i><div>Match HMI Accent<small>Link cabin glow to ${AccentThemes[hmi.accentKey].label}</small></div></div>
                         <button class="hmi-btn small subtle" id="AmbMatchAccentBtn">Apply</button>
                     </div>
+                    <div class="control-row">
+                        <div class="control-row-lbl"><i class="fa-solid fa-wand-magic-sparkles"></i><div>XParticle Wallpaper<small>Live particle art behind HMI glass</small></div></div>
+                        <button class="hmi-btn small subtle" id="AmbOpenWallpapersBtn">Open (W)</button>
+                    </div>
                 </div>`;
             bodyEl.querySelectorAll("[data-amb]").forEach(b => {
                 b.onclick = () => {
@@ -573,6 +619,8 @@ export function MountAppSheet(app, ctx) {
                 hmi.ambientBeatSync = !hmi.ambientBeatSync;
                 e.currentTarget.classList.toggle("active", hmi.ambientBeatSync);
             };
+            const ambWpBtn = bodyEl.querySelector("#AmbOpenWallpapersBtn");
+            if (ambWpBtn && actions.openWallpapers) ambWpBtn.onclick = () => actions.openWallpapers();
             bodyEl.querySelector("#AmbMatchAccentBtn").onclick = () => {
                 hmi.ambientColor = hmi.accent;
                 actions.syncVehicleFromHmi();
@@ -1304,7 +1352,8 @@ export function MountAppSheet(app, ctx) {
                         </div>
                     </div>
                     <div>
-                        <div class="app-section-lbl" style="margin-top:0;">VEHICLE &amp; DISPLAY UNITS</div>
+                        ${wallpaperInlineCardHtml(actions)}
+                        <div class="app-section-lbl">VEHICLE &amp; DISPLAY UNITS</div>
                         <div class="control-card">
                             <div class="slider-row" style="padding-top:0;">
                                 <div class="slider-head"><span>Speed &amp; Distance</span><strong>${hmi.units === "metric" ? "km/h · km" : "mph · miles"}</strong></div>
@@ -1359,6 +1408,7 @@ export function MountAppSheet(app, ctx) {
             bodyEl.querySelector('[data-toggle="autoOrbit"]').onclick = (e) => { hmi.autoOrbit = !hmi.autoOrbit; vehicle.autoOrbit = hmi.autoOrbit; e.currentTarget.classList.toggle("active", hmi.autoOrbit); };
             const fr = bodyEl.querySelector("#FactoryResetBtn");
             if (fr) fr.onclick = () => actions.resetAll();
+            bindWallpaperInlineCard(bodyEl, actions);
             break;
         }
 

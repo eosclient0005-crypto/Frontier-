@@ -10,6 +10,10 @@ import {
 } from "./CarMarketCatalog.js";
 import { MountAppSheet, MediaTracks, AccentThemes, PaintFinishes, NavDestinations } from "./CarMarketApps.js";
 import { drawWaveform, drawNavigationMap } from "./CarMarketCanvases.js";
+import {
+    XParticleWallpaperEngine, XParticleWallpaperCatalog, XParticleWallpaperDefaults,
+    GetXParticleWallpaper, SanitizeWallpaperPrefs
+} from "./XParticleWallpapers.js";
 
 const StorageKey = "frontier.carhmi.market.v1";
 
@@ -54,6 +58,7 @@ const hmi = {
     valetArmed: false, carplayConnected: true,
     brightness: 1.0, autoOrbit: true,
     clips: [],
+    wallpaper: SanitizeWallpaperPrefs(persisted.wallpaper),
     stopwatchMs: 0, stopwatchRunning: false,
     psi: [35, 35, 36, 35], tyreTemp: [22, 22, 23, 22],
     headingDeg: 117, pitchDeg: 0, rollDeg: 0, altitudeM: 1965, baroKpa: 97.5
@@ -96,6 +101,11 @@ const notifications = [
 const el = (id) => document.getElementById(id);
 const screenEl = el("HmiScreen");
 const vehicle = new ControlVehicleWebGLRenderer(el("VehicleWebGLCanvas"));
+const wallpapers = new XParticleWallpaperEngine(el("HmiWallpaperCanvas"));
+let wallpaperStudioOpen = false;
+let wallpaperFamilyFilter = "All";
+let homeImmersive = false;
+let previewQueueToken = 0;
 
 function savePreferences() {
     try {
@@ -108,7 +118,8 @@ function savePreferences() {
             paintName: hmi.paintName,
             ambientColor: hmi.ambientColor,
             ambientIntensity: hmi.ambientIntensity,
-            units: hmi.units
+            units: hmi.units,
+            wallpaper: hmi.wallpaper
         }));
     } catch { /* storage may be unavailable in private iframes */ }
 }
@@ -149,6 +160,12 @@ function applyAccentTheme() {
     document.documentElement.style.setProperty("--accent-rgb", t.rgb);
     document.documentElement.style.setProperty("--accent-soft", `rgba(${t.rgb}, 0.16)`);
     vehicle.setAccentColor(t.hex);
+    wallpapers.setAccent(t.hex);
+    if (wallpapers.prefs.accentSync || GetXParticleWallpaper(hmi.wallpaper.id).reactive) {
+        wallpapers.clearPreviewCache();
+        wallpapers.applyPreferences(hmi.wallpaper);
+        if (wallpaperStudioOpen) renderWallpaperStudioGrid();
+    }
     savePreferences();
 }
 
@@ -266,6 +283,8 @@ function setGear(g) {
 
 // ── View Router ──────────────────────────────────────────────────────────────
 function activateView(name) {
+    closeWallpaperStudio();
+    if (name !== "home" && homeImmersive) setHomeImmersive(false);
     currentView = name;
     for (const [id, key] of [["HomeView", "home"], ["DrawerView", "drawer"], ["MarketView", "market"], ["AppView", "app"]]) {
         el(id).classList.toggle("active", key === name);
@@ -787,6 +806,7 @@ function renderDock() {
     el("DockIcons").innerHTML = `
         <button class="dock-home-btn ${isHome ? "active" : ""}" id="DockHomeBtn" title="Home (H)"><i class="fa-solid fa-house"></i></button>
         <button class="dock-home-btn ${currentView === "drawer" ? "active" : ""}" id="DockGridBtn" title="All Apps (A)"><i class="fa-solid fa-grip"></i></button>
+        <button class="dock-home-btn ${wallpaperStudioOpen ? "active" : ""}" id="DockWallpaperBtn" title="Particle Wallpapers (W)"><i class="fa-solid fa-wand-magic-sparkles"></i></button>
         ${dockIds.map(id => {
             const app = AllAppsById.get(id);
             const active = (id === "market" && currentView === "market") || (currentView === "app" && currentApp?.id === id);
@@ -795,6 +815,7 @@ function renderDock() {
         }).join("")}`;
     el("DockHomeBtn").onclick = showHome;
     el("DockGridBtn").onclick = showDrawer;
+    el("DockWallpaperBtn").onclick = toggleWallpaperStudio;
     el("DockIcons").querySelectorAll(".app-icon-wrap").forEach(n => { n.onclick = () => openApp(n.dataset.appId); });
 }
 
@@ -827,19 +848,270 @@ const actions = {
         updateDock();
         savePreferences();
     },
+    openWallpapers: openWallpaperStudio,
+    setWallpaper: (id, opts) => setWallpaper(id, opts),
+    getWallpaperPrefs: () => ({ ...hmi.wallpaper }),
+    getWallpaperPreview: (id) => wallpapers.getPreviewDataUrl(id, { width: 320, height: 180 }),
     resetAll() {
         try { localStorage.removeItem(StorageKey); } catch { /* noop */ }
         installedStore = new Set();
         updatedApps = new Set();
         launcherOrder = [...DefaultLauncherOrder];
         hmi.accentKey = "amber";
+        hmi.wallpaper = { ...XParticleWallpaperDefaults };
+        wallpapers.clearPreviewCache();
         applyAccentTheme();
+        applyWallpaperPreferences({ persist: false });
         renderMarket();
         renderDock();
         showHome();
         toast("Launcher layout & installed Market apps reset to factory defaults", "fa-rotate-left");
     }
 };
+
+// ── XParticle Wallpaper Studio & Persistence ────────────────────────────────
+function fillRangeControl(input) {
+    if (!input) return;
+    const min = parseFloat(input.min || "0"), max = parseFloat(input.max || "100");
+    const v = parseFloat(input.value);
+    input.style.setProperty("--fill", `${((v - min) / (max - min)) * 100}%`);
+}
+
+function applyWallpaperPreferences({ persist = true } = {}) {
+    hmi.wallpaper = SanitizeWallpaperPrefs(hmi.wallpaper);
+    wallpapers.applyPreferences(hmi.wallpaper);
+    wallpapers.setAccent(hmi.accent);
+    const entry = GetXParticleWallpaper(hmi.wallpaper.id);
+    const active = entry.mode > 0;
+    if (!active && homeImmersive) setHomeImmersive(false);
+    screenEl.classList.toggle("has-wallpaper", active);
+    el("HomeWallpaperName").textContent = entry.name;
+    const dot = el("HomeWallpaperDot");
+    dot.style.setProperty("--c1", entry.colors[0]);
+    dot.style.setProperty("--c2", entry.colors[1]);
+    dot.style.setProperty("--c3", entry.colors[2]);
+    el("WbWallpaperChip").textContent = active ? entry.name : "Wallpaper Off";
+    el("WbWallpaperChip").title = active ? `${entry.name} — ${entry.tagline} (Key: W)` : "Particle wallpapers paused (Key: W)";
+    if (wallpaperStudioOpen) {
+        syncWallpaperStudioControls();
+        updateWallpaperStage();
+        markWallpaperCardsActive();
+    }
+    if (persist) savePreferences();
+}
+
+function setWallpaper(id, { announce = true } = {}) {
+    const entry = GetXParticleWallpaper(id);
+    const changed = hmi.wallpaper.id !== entry.id;
+    hmi.wallpaper.id = entry.id;
+    applyWallpaperPreferences();
+    if (changed && announce) {
+        toast(entry.mode > 0 ? `Wallpaper: ${entry.name} · ${wallpapers.activeParticleCount.toLocaleString()} GPU particles` : "Particle wallpaper paused — Midnight Glass", entry.icon);
+    }
+}
+
+function cycleWallpaper(dir = 1, { announce = true } = {}) {
+    const list = XParticleWallpaperCatalog;
+    const idx = Math.max(0, list.findIndex(w => w.id === hmi.wallpaper.id));
+    const next = list[(idx + dir + list.length) % list.length];
+    setWallpaper(next.id, { announce });
+}
+
+function shuffleWallpaper() {
+    const animated = XParticleWallpaperCatalog.filter(w => w.mode > 0 && w.id !== hmi.wallpaper.id);
+    const pick = animated[Math.floor(Math.random() * animated.length)] || XParticleWallpaperCatalog[1];
+    setWallpaper(pick.id);
+}
+
+function setHomeImmersive(on) {
+    if (on && GetXParticleWallpaper(hmi.wallpaper.id).mode === 0) {
+        openWallpaperStudio();
+        toast("Choose an XParticle scene for immersive wallpaper view", "fa-wand-magic-sparkles");
+        return;
+    }
+    homeImmersive = !!on;
+    screenEl.classList.toggle("home-immersive", homeImmersive);
+    el("HomeImmersiveBtn").classList.toggle("active", homeImmersive);
+}
+
+function updateWallpaperStage() {
+    const entry = GetXParticleWallpaper(hmi.wallpaper.id);
+    el("WpStageName").textContent = entry.name;
+    el("WpStageTagline").textContent = entry.tagline;
+    el("WpStageRef").textContent = entry.ref ? `REF ${entry.ref.toUpperCase()}` : entry.mode > 0 ? entry.family.toUpperCase() : "";
+    const kind = wallpapers.software ? "WebGL2 · SW" : "WebGL2 · GPU";
+    el("WpEngineInfo").textContent = `${kind} · ${wallpapers.activeParticleCount.toLocaleString()} / ${wallpapers.maxParticles.toLocaleString()} particles`;
+}
+
+function syncWallpaperStudioControls() {
+    const wp = hmi.wallpaper;
+    const bindings = [
+        ["WpSpeedSlider", "WpSpeedVal", Math.round(wp.speed * 100)],
+        ["WpIntensitySlider", "WpIntensityVal", Math.round(wp.intensity * 100)],
+        ["WpBokehSlider", "WpBokehVal", Math.round(wp.bokeh * 100)],
+        ["WpDensitySlider", "WpDensityVal", Math.round(wp.density * 100)]
+    ];
+    for (const [sliderId, lblId, val] of bindings) {
+        const sl = el(sliderId);
+        sl.value = String(val);
+        fillRangeControl(sl);
+        el(lblId).textContent = `${val}%`;
+    }
+    document.querySelectorAll("[data-wp-toggle]").forEach(btn => {
+        btn.classList.toggle("active", !!wp[btn.dataset.wpToggle]);
+    });
+}
+
+function markWallpaperCardsActive() {
+    document.querySelectorAll("#WpGrid [data-wp-id]").forEach(card => {
+        card.classList.toggle("active", card.dataset.wpId === hmi.wallpaper.id);
+    });
+}
+
+function renderWallpaperStudioGrid() {
+    const families = ["All", "Organic", "Fluid", "Fiber", "Vortex", "Reactive", "Minimal"];
+    el("WpFamilyChips").innerHTML = families.map(f =>
+        `<button class="${wallpaperFamilyFilter === f ? "active" : ""}" data-wp-family="${f}">${f}</button>`).join("");
+    el("WpFamilyChips").querySelectorAll("[data-wp-family]").forEach(b => {
+        b.onclick = () => { wallpaperFamilyFilter = b.dataset.wpFamily; renderWallpaperStudioGrid(); };
+    });
+
+    const list = XParticleWallpaperCatalog.filter(w => wallpaperFamilyFilter === "All" || w.family === wallpaperFamilyFilter);
+    el("WpGrid").innerHTML = list.map(w => `
+        <button class="wp-card ${hmi.wallpaper.id === w.id ? "active" : ""}" data-wp-id="${w.id}" title="${w.tagline}">
+            <div class="wp-thumb" style="--wp-fallback:${w.css}">
+                ${w.mode > 0 ? `<img data-wp-thumb="${w.id}" alt="${w.name} particle preview">` : `<span class="wp-off-glyph"><i class="fa-solid ${w.icon}"></i><small>Paused</small></span>`}
+                <span class="wp-family-tag">${w.family}${w.ref ? ` · ${w.ref}` : ""}</span>
+                <span class="wp-live-tag"><span class="rec-dot" style="background:#090909; width:5px; height:5px;"></span> LIVE</span>
+            </div>
+            <div class="wp-card-meta">
+                <strong><i class="fa-solid ${w.icon}"></i><span>${w.name}</span></strong>
+                <span class="wp-mini-dots">${w.colors.slice(0, 3).map(c => `<i style="background:${c}"></i>`).join("")}</span>
+            </div>
+        </button>`).join("");
+    el("WpGrid").querySelectorAll("[data-wp-id]").forEach(card => {
+        card.onclick = () => setWallpaper(card.dataset.wpId);
+    });
+
+    // Chunked GPU thumbnail bake keeps studio opening instant even on software WebGL
+    const token = ++previewQueueToken;
+    const animated = list.filter(w => w.mode > 0);
+    let cursor = 0;
+    const bakeChunk = () => {
+        if (token !== previewQueueToken || !wallpaperStudioOpen) return;
+        const end = Math.min(animated.length, cursor + 2);
+        for (; cursor < end; cursor++) {
+            const w = animated[cursor];
+            const img = el("WpGrid").querySelector(`[data-wp-thumb="${w.id}"]`);
+            if (!img || img.classList.contains("ready")) continue;
+            const url = wallpapers.getPreviewDataUrl(w.id, { width: 448, height: 252 });
+            if (url) {
+                img.onload = () => img.classList.add("ready");
+                img.src = url;
+            }
+        }
+        if (cursor < animated.length) setTimeout(bakeChunk, 16);
+    };
+    setTimeout(bakeChunk, 0);
+    updateWallpaperStage();
+}
+
+function openWallpaperStudio() {
+    if (wallpaperStudioOpen) return;
+    closeDetailModal();
+    el("NotificationShade").classList.remove("open");
+    setHomeImmersive(false);
+    wallpaperStudioOpen = true;
+    const studio = el("WallpaperStudio");
+    studio.classList.add("open");
+    studio.classList.remove("immersive");
+    studio.setAttribute("aria-hidden", "false");
+    screenEl.classList.add("wallpaper-studio-open");
+    el("DockWallpaperBtn")?.classList.add("active");
+    syncWallpaperStudioControls();
+    updateWallpaperStage();
+    renderWallpaperStudioGrid();
+}
+
+function closeWallpaperStudio() {
+    if (!wallpaperStudioOpen) return;
+    wallpaperStudioOpen = false;
+    ++previewQueueToken;
+    const studio = el("WallpaperStudio");
+    studio.classList.remove("open", "immersive");
+    studio.setAttribute("aria-hidden", "true");
+    screenEl.classList.remove("wallpaper-studio-open");
+    el("DockWallpaperBtn")?.classList.remove("active");
+}
+
+function toggleWallpaperStudio() {
+    if (wallpaperStudioOpen) closeWallpaperStudio();
+    else openWallpaperStudio();
+}
+
+function toggleStudioImmersive() {
+    if (!wallpaperStudioOpen) return;
+    el("WallpaperStudio").classList.toggle("immersive");
+}
+
+function bindWallpaperStudioEvents() {
+    el("HomeWallpaperBtn").onclick = openWallpaperStudio;
+    el("DrawerWallpaperBtn").onclick = openWallpaperStudio;
+    el("WbWallpaperChip").onclick = openWallpaperStudio;
+    el("HomeImmersiveBtn").onclick = () => setHomeImmersive(!homeImmersive);
+    el("HomeImmersiveExitBtn").onclick = () => setHomeImmersive(false);
+    el("WpCloseBtn").onclick = closeWallpaperStudio;
+    el("WpPrevBtn").onclick = () => cycleWallpaper(-1);
+    el("WpNextBtn").onclick = () => cycleWallpaper(1);
+    el("WpShuffleBtn").onclick = shuffleWallpaper;
+    el("WpImmersiveBtn").onclick = toggleStudioImmersive;
+    el("WpImmersiveExitBtn").onclick = toggleStudioImmersive;
+    el("WpViewHomeBtn").onclick = () => { showHome(); if (GetXParticleWallpaper(hmi.wallpaper.id).mode > 0) setHomeImmersive(true); };
+    el("WpResetBtn").onclick = () => {
+        hmi.wallpaper = { ...XParticleWallpaperDefaults };
+        wallpapers.clearPreviewCache();
+        applyWallpaperPreferences();
+        renderWallpaperStudioGrid();
+        toast("XParticle wallpaper tuning restored to defaults", "fa-rotate-left");
+    };
+
+    const sliders = [
+        ["WpSpeedSlider", "WpSpeedVal", "speed"],
+        ["WpIntensitySlider", "WpIntensityVal", "intensity"],
+        ["WpBokehSlider", "WpBokehVal", "bokeh"],
+        ["WpDensitySlider", "WpDensityVal", "density"]
+    ];
+    for (const [sliderId, lblId, key] of sliders) {
+        const sl = el(sliderId);
+        sl.addEventListener("input", () => {
+            const val = +sl.value;
+            hmi.wallpaper[key] = val / 100;
+            el(lblId).textContent = `${val}%`;
+            fillRangeControl(sl);
+            applyWallpaperPreferences();
+        });
+    }
+    document.querySelectorAll("[data-wp-toggle]").forEach(btn => {
+        btn.onclick = () => {
+            const key = btn.dataset.wpToggle;
+            hmi.wallpaper[key] = !hmi.wallpaper[key];
+            if (key === "accentSync") {
+                wallpapers.clearPreviewCache();
+                applyWallpaperPreferences();
+                renderWallpaperStudioGrid();
+            } else {
+                applyWallpaperPreferences();
+            }
+        };
+    });
+
+    screenEl.addEventListener("pointermove", (e) => {
+        const r = screenEl.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        wallpapers.setPointer(((e.clientX - r.left) / r.width) * 2 - 1, -(((e.clientY - r.top) / r.height) * 2 - 1));
+    });
+    screenEl.addEventListener("pointerleave", () => wallpapers.setPointer(0, 0));
+}
 
 // ── Static UI Wiring ─────────────────────────────────────────────────────────
 function bindShellEvents() {
@@ -889,7 +1161,7 @@ function bindShellEvents() {
         refreshUpdateBadges();
         renderDock();
         if (currentView === "market" && marketCategory === "installed") renderMarket();
-        toast(`Updating ${targets.length} installed app(s) over Wi-Fi…`, "fa-cloud-arrow-down");
+        toast(`Updating ${updatable.length} installed app(s) over Wi-Fi…`, "fa-cloud-arrow-down");
     };
     el("AppDetailModal").addEventListener("click", (e) => { if (e.target === el("AppDetailModal")) closeDetailModal(); });
 
@@ -909,6 +1181,12 @@ function bindShellEvents() {
         const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
         if (e.key === "Escape") {
             if (typing) { document.activeElement.blur(); return; }
+            if (wallpaperStudioOpen) {
+                if (el("WallpaperStudio").classList.contains("immersive")) toggleStudioImmersive();
+                else closeWallpaperStudio();
+                return;
+            }
+            if (homeImmersive) { setHomeImmersive(false); return; }
             if (detailAppId) { closeDetailModal(); return; }
             if (el("NotificationShade").classList.contains("open")) { el("NotificationShade").classList.remove("open"); return; }
             if (currentView !== "home") { showHome(); return; }
@@ -919,12 +1197,18 @@ function bindShellEvents() {
         if (k === "a") { e.preventDefault(); showDrawer(); }
         else if (k === "m") { e.preventDefault(); showMarket("discover"); }
         else if (k === "h") { e.preventDefault(); showHome(); }
-        else if (k === " " && currentView === "home") { e.preventDefault(); mediaControl("toggle"); }
+        else if (k === "w") { e.preventDefault(); toggleWallpaperStudio(); }
+        else if (k === "n") { e.preventDefault(); cycleWallpaper(e.shiftKey ? -1 : 1); }
+        else if (k === "f") { e.preventDefault(); if (wallpaperStudioOpen) toggleStudioImmersive(); else if (currentView === "home") setHomeImmersive(!homeImmersive); }
+        else if (wallpaperStudioOpen && e.key === "ArrowRight") { e.preventDefault(); cycleWallpaper(1); }
+        else if (wallpaperStudioOpen && e.key === "ArrowLeft") { e.preventDefault(); cycleWallpaper(-1); }
+        else if (k === " " && currentView === "home" && !wallpaperStudioOpen) { e.preventDefault(); mediaControl("toggle"); }
         else if (currentView === "drawer" && e.key === "ArrowRight") goToDrawerPage(drawerPage + 1);
         else if (currentView === "drawer" && e.key === "ArrowLeft") goToDrawerPage(drawerPage - 1);
     });
 
-    const resizeObserver = new ResizeObserver(() => vehicle.resize());
+    bindWallpaperStudioEvents();
+    const resizeObserver = new ResizeObserver(() => { vehicle.resize(); wallpapers.resize(); });
     resizeObserver.observe(screenEl);
     bindDrawerSwipe();
 }
@@ -974,6 +1258,16 @@ function frameLoop(now) {
         }
     }
 
+    const wpThrottle = wallpaperStudioOpen || currentView === "home" || currentView === "drawer"
+        ? 60
+        : (currentView === "app" && currentApp?.controller?.with3d ? 20 : currentView === "market" ? 30 : 40);
+    wallpapers.update(rawDt, {
+        playing: hmi.media.playing,
+        driving: hmi.gear !== "P",
+        throttleFps: wpThrottle,
+        boost: wallpaperStudioOpen || homeImmersive
+    });
+
     vehicle.update();
     currentApp?.controller?.tick(dt);
 
@@ -1014,6 +1308,7 @@ function frameLoop(now) {
 // ── Boot ─────────────────────────────────────────────────────────────────────
 async function boot() {
     applyAccentTheme();
+    applyWallpaperPreferences({ persist: false });
     renderHomeQuickIcons();
     renderDock();
     renderNotifications();
