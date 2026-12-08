@@ -1208,6 +1208,7 @@ function bindShellEvents() {
     });
 
     bindWallpaperStudioEvents();
+    window.addEventListener("hashchange", () => { if (location.hash === "#wallpapers") openWallpaperStudio(); });
     const resizeObserver = new ResizeObserver(() => { vehicle.resize(); wallpapers.resize(); });
     resizeObserver.observe(screenEl);
     bindDrawerSwipe();
@@ -1317,6 +1318,7 @@ async function boot() {
     syncHomeMedia();
     syncHomeNav();
     bindShellEvents();
+    if (location.hash === "#wallpapers") openWallpaperStudio();
     const bootDate = new Date();
     el("StatusTime").textContent = bootDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
     el("StatusDate").textContent = bootDate.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
