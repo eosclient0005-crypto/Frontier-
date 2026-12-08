@@ -108,6 +108,13 @@ and film grain.
 
 ![The sea above](docs/shots/02-the-sea-above.png)
 
+Looking up from the hollow: the ceiling of light, and schools drifting under it.
+
+![The kelp forest](docs/shots/05-kelp-forest.png)
+
+A forest of giant kelp under the water ceiling, sardine schools threading
+through it, coral gardens on the sand and sea stacks in the haze.
+
 ---
 
 ## Layout
