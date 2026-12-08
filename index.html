@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FRONTIER — The Inverted Sea</title>
+<meta name="description" content="An explorable underwater level where the ocean hangs overhead and the air lies below." />
+<link rel="stylesheet" href="style.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+
+<div id="loader">
+  <div class="loader-inner">
+    <div class="loader-title">FRONTIER</div>
+    <div class="loader-sub">Filling the inverted sea…</div>
+    <div class="loader-bar"><span></span></div>
+  </div>
+</div>
+
+<header id="hud-top">
+  <div class="brand">
+    <h1>FRONTIER <em>· The Inverted Sea</em></h1>
+    <p>Water overhead. Air below. Life everywhere in between.</p>
+    <p id="zone-label" class="zone-label">Overview — the inverted basin</p>
+  </div>
+  <div class="depth-chip">◠ <span id="depth-val">—</span></div>
+</header>
+
+<aside id="panel">
+  <button id="panel-toggle" aria-label="Toggle controls">☰ CONTROLS</button>
+  <div class="panel-body">
+    <section>
+      <h2>Zones</h2>
+      <div class="zone-grid">
+        <button class="zone" data-zone="overview">Overview<small>1</small></button>
+        <button class="zone" data-zone="kelp">Kelp Forest<small>2</small></button>
+        <button class="zone" data-zone="reef">Coral Reef<small>3</small></button>
+        <button class="zone" data-zone="trench">The Trench<small>4</small></button>
+        <button class="zone" data-zone="grotto">Neon Grotto<small>5</small></button>
+        <button class="zone" data-zone="lagoon">Shark Lagoon<small>6</small></button>
+        <button class="zone" data-zone="highway">Whale Highway<small>7</small></button>
+        <button class="zone" data-zone="eels">Eel Field<small>8</small></button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Water &amp; light</h2>
+      <label class="row"><input type="checkbox" id="t-rays" checked><span>God rays</span></label>
+      <label class="row"><input type="checkbox" id="t-caustics" checked><span>Caustics on the seabed</span></label>
+      <label class="row"><input type="checkbox" id="t-bloom" checked><span>Bioluminescent bloom</span></label>
+      <label class="row"><input type="checkbox" id="t-kelp" checked><span>Kelp &amp; seagrass</span></label>
+      <label class="row"><input type="checkbox" id="t-bubbles" checked><span>Bubbles &amp; marine snow</span></label>
+      <div class="slider-row">
+        <label>Sun angle <span id="sun-val">50%</span></label>
+        <input type="range" id="sun-range" min="0" max="1" step="0.01" value="0.5">
+      </div>
+      <div class="slider-row">
+        <label>Water haze <span id="fog-val">8.5‰</span></label>
+        <input type="range" id="fog-range" min="0.002" max="0.025" step="0.0005" value="0.0085">
+      </div>
+    </section>
+
+    <section>
+      <h2>Marine life</h2>
+      <label class="row"><input type="checkbox" id="t-fish" checked><span>Fish boids · 4 schools</span></label>
+      <label class="row"><input type="checkbox" id="t-sharks" checked><span>Sharks</span></label>
+      <label class="row"><input type="checkbox" id="t-whales" checked><span>Whales</span></label>
+      <label class="row"><input type="checkbox" id="t-eels" checked><span>Electric eels ⚡</span></label>
+      <label class="row"><input type="checkbox" id="t-jellies" checked><span>Jellyfish</span></label>
+    </section>
+
+    <section>
+      <h2>Camera</h2>
+      <label class="row"><input type="checkbox" id="t-auto"><span>Auto-orbit</span></label>
+      <label class="row"><input type="checkbox" id="t-cine"><span>Cinematic drift</span></label>
+      <button id="reset-cam" class="btn">Reset view</button>
+      <p class="hint"><kbd>F</kbd> fly · <kbd>WASD</kbd> move · <kbd>Q</kbd>/<kbd>E</kbd> down/up · <kbd>Space</kbd> pause</p>
+    </section>
+  </div>
+</aside>
+
+<footer id="hud-bottom">
+  <span id="fly-hint">Orbit — drag to look · scroll to zoom · press F to fly</span>
+  <span class="diagram">▲ WATER ABOVE · ▼ AIR BELOW · 🐠 boids · 🦈 sharks · 🐋 whales · ⚡ eels · 🪼 jellyfish</span>
+</footer>
+
+<script>
+  // Surface any startup failure instead of leaving a blank screen.
+  (function () {
+    var shown = false;
+    function fail(msg) {
+      if (shown) return;
+      shown = true;
+      var l = document.getElementById('loader');
+      if (!l) return;
+      l.classList.remove('done');
+      l.querySelector('.loader-sub').textContent = 'Could not start the scene';
+      var bar = l.querySelector('.loader-bar');
+      if (bar) bar.style.display = 'none';
+      var box = document.createElement('pre');
+      box.className = 'loader-error';
+      box.textContent = String(msg);
+      l.querySelector('.loader-inner').appendChild(box);
+    }
+    window.addEventListener('error', function (e) { fail(e.message + (e.filename ? '\n' + e.filename + ':' + e.lineno : '')); });
+    window.addEventListener('unhandledrejection', function (e) { fail((e.reason && (e.reason.stack || e.reason.message)) || e.reason); });
+    window.__frontierFail = fail;
+    try {
+      var c = document.createElement('canvas');
+      if (!(c.getContext('webgl2') || c.getContext('webgl'))) {
+        fail('This level needs WebGL. Enable hardware acceleration or try a recent Chrome, Edge, Firefox or Safari.');
+      }
+    } catch (err) { fail(err.message); }
+  })();
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

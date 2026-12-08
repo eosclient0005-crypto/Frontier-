@@ -1,0 +1,130 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #062330; }
+body {
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  color: #e9f8fb;
+  -webkit-font-smoothing: antialiased;
+}
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* ---------------------------------------------------------------- loader */
+#loader {
+  position: fixed; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at 50% 25%, #10586d 0%, #072631 45%, #03121a 100%);
+  transition: opacity .9s ease, visibility .9s;
+}
+#loader.done { opacity: 0; visibility: hidden; }
+.loader-inner { text-align: center; }
+.loader-title {
+  font-size: clamp(2rem, 6vw, 3.4rem); font-weight: 200; letter-spacing: .5em;
+  color: #d6f4fb; text-shadow: 0 0 40px rgba(90, 210, 240, .55);
+}
+.loader-sub { margin-top: .8rem; color: #82c9da; letter-spacing: .28em; font-size: .72rem; text-transform: uppercase; }
+.loader-bar { width: 240px; height: 2px; background: rgba(255, 255, 255, .12); margin: 1.8rem auto 0; overflow: hidden; }
+.loader-bar span {
+  display: block; height: 100%; width: 35%;
+  background: linear-gradient(90deg, transparent, #7ce8fb, transparent);
+  animation: slide 1.3s ease-in-out infinite;
+}
+@keyframes slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(360%); } }
+
+/* ---------------------------------------------------------------- top HUD */
+#hud-top {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 20px 24px; pointer-events: none;
+}
+.brand h1 {
+  font-weight: 200; letter-spacing: .34em; font-size: clamp(1.05rem, 2.2vw, 1.55rem);
+  color: #e4f9fd; text-shadow: 0 2px 22px rgba(0, 0, 0, .55);
+}
+.brand h1 em { font-style: normal; font-size: .62em; letter-spacing: .22em; color: #8fdcf0; }
+.brand p { font-size: .74rem; letter-spacing: .1em; color: rgba(216, 244, 250, .72); margin-top: 5px; }
+.brand p.zone-label { color: #9ff0ff; letter-spacing: .06em; margin-top: 8px; font-size: .78rem; }
+.depth-chip {
+  background: rgba(6, 38, 52, .55); border: 1px solid rgba(140, 220, 240, .32);
+  backdrop-filter: blur(10px); padding: 8px 15px; border-radius: 22px;
+  font-size: .76rem; color: #cbf2fa; white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- panel */
+#panel {
+  position: fixed; left: 18px; top: 108px; width: 252px; z-index: 11;
+  background: rgba(5, 30, 42, .60); border: 1px solid rgba(130, 215, 240, .24);
+  border-radius: 14px; backdrop-filter: blur(14px); overflow: hidden;
+  box-shadow: 0 14px 46px rgba(0, 0, 0, .45);
+}
+#panel-toggle {
+  width: 100%; background: rgba(9, 56, 76, .75); color: #cbf2fa;
+  border: none; padding: 11px; font-size: .68rem; letter-spacing: .26em;
+  cursor: pointer; font-family: inherit;
+}
+#panel-toggle:hover { background: rgba(16, 84, 110, .85); }
+.panel-body { padding: 15px 16px 18px; max-height: calc(100vh - 190px); overflow-y: auto; }
+.panel-body::-webkit-scrollbar { width: 6px; }
+.panel-body::-webkit-scrollbar-thumb { background: rgba(120, 210, 235, .3); border-radius: 3px; }
+body.panel-hidden .panel-body { display: none; }
+
+#panel section { margin-bottom: 16px; }
+#panel section:last-child { margin-bottom: 0; }
+#panel h2 {
+  font-size: .62rem; letter-spacing: .3em; text-transform: uppercase;
+  color: #74cfe6; margin-bottom: 9px; font-weight: 600;
+}
+.row {
+  display: flex; align-items: center; gap: 9px; padding: 4px 0;
+  font-size: .79rem; cursor: pointer; color: #dcf4f9; letter-spacing: .01em;
+}
+.row input { accent-color: #35c5e6; width: 14px; height: 14px; cursor: pointer; }
+.slider-row { margin-top: 11px; font-size: .74rem; color: #bfe8f2; }
+.slider-row label { display: flex; justify-content: space-between; margin-bottom: 5px; letter-spacing: .04em; }
+.slider-row label span { color: #8fe3f6; }
+.slider-row input[type="range"] { width: 100%; accent-color: #35c5e6; height: 3px; }
+
+.zone-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.zone {
+  position: relative; text-align: left; font-family: inherit; font-size: .71rem;
+  padding: 8px 8px; border-radius: 8px; cursor: pointer; color: #d6f3fa;
+  background: rgba(40, 130, 160, .18); border: 1px solid rgba(120, 215, 240, .22);
+  transition: background .18s, border-color .18s, transform .18s;
+}
+.zone:hover { background: rgba(50, 170, 205, .32); border-color: rgba(150, 230, 250, .55); transform: translateY(-1px); }
+.zone small { position: absolute; top: 5px; right: 6px; font-size: .58rem; color: rgba(180, 235, 248, .6); }
+
+.btn {
+  width: 100%; margin-top: 9px; padding: 8px; border-radius: 8px; cursor: pointer;
+  background: rgba(55, 200, 232, .16); border: 1px solid rgba(120, 220, 245, .42);
+  color: #dcf8ff; font-size: .76rem; letter-spacing: .1em; font-family: inherit;
+}
+.btn:hover { background: rgba(55, 200, 232, .3); }
+.hint { font-size: .68rem; line-height: 1.7; color: rgba(200, 235, 245, .60); margin-top: 10px; }
+kbd {
+  background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 4px; padding: 1px 5px; font-size: .64rem; font-family: inherit;
+}
+
+/* ---------------------------------------------------------------- bottom HUD */
+#hud-bottom {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+  display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 12px 22px; font-size: .7rem; letter-spacing: .05em;
+  color: rgba(206, 240, 248, .78); pointer-events: none;
+}
+#fly-hint.active { color: #ffe6a2; }
+.diagram { color: rgba(190, 232, 242, .6); }
+
+@media (max-width: 720px) {
+  #panel { width: 210px; top: 96px; left: 12px; }
+  .brand p { display: none; }
+  .brand p.zone-label { display: block; }
+  .diagram { display: none; }
+}
+
+.loader-error {
+  max-width: min(680px, 82vw); margin: 1.6rem auto 0; padding: 14px 16px;
+  text-align: left; font-size: .72rem; line-height: 1.6; white-space: pre-wrap;
+  color: #ffd9d0; background: rgba(60, 10, 10, .55);
+  border: 1px solid rgba(255, 130, 110, .45); border-radius: 10px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
