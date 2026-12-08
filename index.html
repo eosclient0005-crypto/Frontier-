@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>The Inverted Sea — An Air Pocket Beneath the Ocean</title>
+<meta name="description" content="An explorable ultra-realistic level inside an air pocket under the sea: water is the ceiling, air is below. Kelp forests, coral gardens, sharks, whales and electric eels." />
+<style>
+  :root{
+    --ink:#e8f4f6; --ink-dim:#9fc3cb; --accent:#5fe3ff; --accent2:#ffb3d1;
+    --glass:rgba(6,32,42,.62); --glass-brd:rgba(120,220,255,.22);
+    --serif:Georgia,'Times New Roman',serif;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#06222e;font-family:var(--sans);color:var(--ink)}
+  #app{position:fixed;inset:0}
+  #app canvas{display:block;width:100%;height:100%;touch-action:none}
+
+  /* ── floating 3D labels ─────────────────────────────── */
+  #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+  .lbl{
+    position:absolute;top:0;left:0;white-space:nowrap;
+    font-size:10px;font-weight:700;letter-spacing:.14em;color:#dff6ff;
+    background:rgba(4,28,38,.55);border:1px solid rgba(140,225,255,.35);
+    padding:3px 8px 3px 7px;border-radius:20px;backdrop-filter:blur(3px);
+    transition:opacity .25s;
+  }
+  .lbl::before{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px;box-shadow:0 0 6px var(--accent)}
+  .lbl-water{background:rgba(10,70,100,.6);border-color:rgba(160,240,255,.6);color:#bdf1ff}
+  .lbl-life{border-color:rgba(255,214,140,.5)}
+  .lbl-life::before{background:#ffd68c;box-shadow:0 0 6px #ffd68c}
+  .lbl-eel{border-color:rgba(140,255,230,.55)}
+  .lbl-eel::before{background:#7cffe9;box-shadow:0 0 6px #7cffe9}
+
+  /* ── top HUD bar ─────────────────────────────────────── */
+  #hud{
+    position:fixed;top:0;left:0;right:0;z-index:20;
+    display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+    padding:12px 14px;pointer-events:none;
+  }
+  #brand{pointer-events:none}
+  #brand h1{font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:.06em;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+  #brand p{font-size:10px;letter-spacing:.22em;color:var(--ink-dim);text-transform:uppercase;margin-top:2px;text-shadow:0 1px 8px rgba(0,0,0,.7)}
+  #hudBtns{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto}
+  .hbtn{
+    appearance:none;border:1px solid var(--glass-brd);background:var(--glass);color:var(--ink);
+    font-family:var(--sans);font-size:11px;font-weight:600;letter-spacing:.08em;
+    padding:8px 13px;border-radius:24px;cursor:pointer;backdrop-filter:blur(8px);
+    transition:all .18s;text-transform:uppercase;
+  }
+  .hbtn:hover{border-color:rgba(140,225,255,.7);background:rgba(10,55,72,.75)}
+  .hbtn.active{background:rgba(38,140,170,.75);border-color:#8fe6ff;color:#fff;box-shadow:0 0 14px rgba(80,200,240,.35)}
+
+  /* ── zone story card ─────────────────────────────────── */
+  #zoneCard{
+    position:fixed;left:14px;bottom:14px;z-index:20;max-width:360px;width:min(360px,calc(100vw - 28px));
+    background:var(--glass);border:1px solid var(--glass-brd);border-radius:14px;
+    padding:14px 16px 12px;backdrop-filter:blur(10px);
+    box-shadow:0 12px 40px rgba(0,0,0,.45);
+  }
+  #zoneCard .zk{font-size:9px;letter-spacing:.26em;color:var(--accent);text-transform:uppercase;font-weight:700}
+  #zoneName{font-family:var(--serif);font-size:21px;margin:3px 0 5px;font-weight:600}
+  #zoneDesc{font-size:12.5px;line-height:1.5;color:#cfe8ec}
+  #zoneFact{font-size:11px;line-height:1.45;color:var(--accent2);margin-top:8px;font-style:italic;border-top:1px solid rgba(255,255,255,.1);padding-top:8px}
+  #zoneCard.pop{animation:zonePop .45s ease}
+  @keyframes zonePop{from{opacity:.2;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ── depth / compass HUD ─────────────────────────────── */
+  #depthHud{
+    position:fixed;right:14px;bottom:14px;z-index:20;text-align:right;
+    background:var(--glass);border:1px solid var(--glass-brd);border-radius:14px;
+    padding:10px 14px;backdrop-filter:blur(10px);min-width:168px;
+  }
+  #depthHud .row{display:flex;justify-content:space-between;gap:14px;font-size:11px;padding:2px 0}
+  #depthHud .k{letter-spacing:.14em;color:var(--ink-dim);text-transform:uppercase;font-size:9.5px;padding-top:2px}
+  #depthHud .v{font-weight:700;font-variant-numeric:tabular-nums;color:#bdf1ff}
+  #compassVal{color:#ffd68c}
+
+  #resumeHint{
+    position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:21;
+    background:rgba(6,32,42,.8);border:1px solid var(--glass-brd);border-radius:24px;
+    padding:9px 18px;font-size:12px;letter-spacing:.06em;opacity:0;pointer-events:none;transition:opacity .3s;
+  }
+  #resumeHint.show{opacity:1}
+  #controlsHint{
+    position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:19;
+    font-size:10.5px;letter-spacing:.05em;color:rgba(200,235,242,.75);
+    background:rgba(4,24,32,.45);padding:6px 14px;border-radius:18px;backdrop-filter:blur(6px);
+    white-space:nowrap;
+  }
+  body.touch #controlsHint{display:none}
+
+  /* ── touch controls ──────────────────────────────────── */
+  #touchUI{display:none}
+  body.touch #touchUI{display:block}
+  #joy{
+    position:fixed;left:20px;bottom:150px;width:104px;height:104px;border-radius:50%;z-index:30;
+    border:1.5px solid rgba(140,225,255,.45);background:rgba(6,32,42,.4);touch-action:none;
+  }
+  #joyKnob{
+    position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;
+    background:rgba(120,220,255,.35);border:1.5px solid rgba(180,240,255,.8);
+    transform:translate(-50%,-50%);
+  }
+  .vbtn{
+    position:fixed;right:20px;width:56px;height:56px;border-radius:50%;z-index:30;
+    border:1.5px solid rgba(140,225,255,.5);background:rgba(6,32,42,.5);color:#bdf1ff;
+    font-size:20px;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;
+  }
+  #upBtn{bottom:196px} #downBtn{bottom:126px}
+  body.touch #zoneCard{bottom:248px;max-width:300px}
+  body.touch #depthHud{bottom:auto;top:64px}
+
+  /* ── splash / intro ──────────────────────────────────── */
+  #splash{
+    position:fixed;inset:0;z-index:50;display:flex;align-items:center;
+    background:linear-gradient(90deg, rgba(3,18,26,.88) 0%, rgba(3,18,26,.62) 46%, rgba(3,18,26,.08) 78%, rgba(3,18,26,0) 100%);
+    transition:opacity .8s ease;
+  }
+  #splash.hidden{opacity:0;pointer-events:none}
+  #splashInner{max-width:520px;padding:28px 34px;margin-left:4vw}
+  #splashInner .kicker{font-size:10px;letter-spacing:.34em;color:var(--accent);text-transform:uppercase;font-weight:700}
+  #splashInner h1{font-family:var(--serif);font-size:clamp(38px,6vw,62px);line-height:1.02;margin:10px 0 12px;font-weight:600;text-shadow:0 4px 30px rgba(0,0,0,.5)}
+  #splashInner h1 em{font-style:italic;color:#8fe6ff}
+  #splashInner .lede{font-size:15px;line-height:1.6;color:#cfe8ec;max-width:460px}
+  /* inversion diagram */
+  #diagram{margin:22px 0 6px;max-width:440px;border:1px solid rgba(140,225,255,.3);border-radius:12px;overflow:hidden;background:rgba(4,26,36,.55);backdrop-filter:blur(6px)}
+  #diagram .dwater{background:linear-gradient(180deg,#1a7fa8,#0d4d6e);padding:9px 14px 7px;position:relative}
+  #diagram .dair{background:linear-gradient(180deg,#274b3a,#152e22);padding:7px 14px 10px}
+  #diagram .dlabel{font-size:9px;font-weight:800;letter-spacing:.24em;text-transform:uppercase}
+  #diagram .dwater .dlabel{color:#bdf1ff}
+  #diagram .dair .dlabel{color:#b8e6c9}
+  #diagram .dsub{font-size:11px;color:rgba(235,250,255,.85);margin-top:2px}
+  #diagram .surf{height:7px;background:repeating-linear-gradient(90deg,#8fe6ff 0 14px,transparent 14px 26px);opacity:.75;border-radius:4px;margin:1px 0}
+  #enterBtn{
+    margin-top:22px;appearance:none;border:none;cursor:pointer;
+    background:linear-gradient(135deg,#2fb9e8,#177a9e);color:#fff;
+    font-family:var(--sans);font-size:15px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+    padding:16px 34px;border-radius:34px;box-shadow:0 10px 34px rgba(40,170,220,.45);
+    transition:transform .15s, box-shadow .15s;
+  }
+  #enterBtn:hover{transform:translateY(-2px);box-shadow:0 16px 44px rgba(40,170,220,.6)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px;max-width:460px}
+  .chip{font-size:10.5px;color:#bfe6ef;border:1px solid rgba(140,225,255,.3);border-radius:16px;padding:5px 11px;background:rgba(6,32,42,.5)}
+  .chip b{color:#fff}
+
+  /* ── research drawer ─────────────────────────────────── */
+  #researchPanel{
+    position:fixed;top:0;right:0;height:100%;width:min(440px,94vw);z-index:40;
+    background:rgba(4,22,31,.94);border-left:1px solid var(--glass-brd);
+    transform:translateX(105%);transition:transform .45s cubic-bezier(.22,.9,.3,1);
+    overflow-y:auto;padding:22px 24px 40px;backdrop-filter:blur(14px);
+    box-shadow:-20px 0 60px rgba(0,0,0,.5);
+  }
+  #researchPanel.open{transform:none}
+  #researchPanel h2{font-family:var(--serif);font-size:24px;margin-bottom:4px}
+  #researchPanel .rsub{font-size:11px;color:var(--ink-dim);letter-spacing:.14em;text-transform:uppercase;margin-bottom:18px}
+  #researchPanel h3{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);margin:26px 0 8px;font-weight:800}
+  #researchPanel p{font-size:13px;line-height:1.65;color:#cfe8ec;margin-bottom:9px}
+  #researchPanel p b{color:#fff}
+  #researchPanel .fact{background:rgba(38,140,170,.16);border:1px solid rgba(140,225,255,.25);border-radius:10px;padding:10px 13px;font-size:12px;line-height:1.55;color:#bfe9f5;margin:10px 0}
+  #closeResearch{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;border:1px solid var(--glass-brd);background:rgba(10,50,66,.8);color:#fff;font-size:16px;cursor:pointer}
+  .refgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .refgrid figure{border-radius:10px;overflow:hidden;border:1px solid rgba(140,225,255,.25);background:#08222e}
+  .refgrid img{width:100%;height:104px;object-fit:cover;display:block}
+  .refgrid figcaption{font-size:10.5px;padding:7px 9px;color:#bfe6ef;line-height:1.4}
+  .refgrid figcaption b{color:#fff;display:block;font-size:11px}
+  .teleport{
+    display:block;width:100%;text-align:left;margin:7px 0;cursor:pointer;
+    background:rgba(10,55,72,.65);border:1px solid rgba(140,225,255,.28);color:var(--ink);
+    border-radius:11px;padding:11px 14px;font-family:var(--sans);transition:all .15s;
+  }
+  .teleport:hover{background:rgba(38,140,170,.7);border-color:#8fe6ff}
+  .teleport b{font-family:var(--serif);font-size:15px;display:block}
+  .teleport span{font-size:11px;color:var(--ink-dim)}
+  #researchPanel a{color:var(--accent);text-decoration:none}
+  #researchPanel a:hover{text-decoration:underline}
+  .src{font-size:10.5px;color:var(--ink-dim);line-height:1.7;margin-top:22px;border-top:1px solid rgba(255,255,255,.12);padding-top:12px}
+
+  @media (max-width:760px){
+    #splash{background:linear-gradient(180deg, rgba(3,18,26,.9) 0%, rgba(3,18,26,.55) 60%, rgba(3,18,26,.25) 100%);align-items:flex-start}
+    #splashInner{margin:0;padding:20px 20px}
+    #zoneCard{max-width:calc(100vw - 28px)}
+    #depthHud{display:none}
+    #brand h1{font-size:15px}
+    .hbtn{padding:7px 10px;font-size:10px}
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="labels"></div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="brand">
+    <h1>The Inverted Sea</h1>
+    <p>Air pocket beneath the ocean</p>
+  </div>
+  <div id="hudBtns">
+    <button class="hbtn" id="tourBtn">▶ Cinematic Tour</button>
+    <button class="hbtn" id="labelsBtn">Labels</button>
+    <button class="hbtn" id="raysBtn">God Rays</button>
+    <button class="hbtn" id="lifeBtn">Marine Life</button>
+    <button class="hbtn" id="researchBtn">Research</button>
+  </div>
+</div>
+
+<!-- Zone story card -->
+<div id="zoneCard">
+  <div class="zk">Now entering</div>
+  <div id="zoneName">The Overlook</div>
+  <p id="zoneDesc"></p>
+  <p id="zoneFact"></p>
+</div>
+
+<!-- Depth HUD -->
+<div id="depthHud">
+  <div class="row"><span class="k">Below surface</span><span class="v" id="depthVal">—</span></div>
+  <div class="row"><span class="k">Above seabed</span><span class="v" id="altVal">—</span></div>
+  <div class="row"><span class="k">Heading</span><span class="v" id="compassVal">—</span></div>
+</div>
+
+<div id="resumeHint">Click the scene to look around &nbsp;·&nbsp; WASD fly · Space up · C down · Shift boost</div>
+<div id="controlsHint">Mouse look · <b>WASD</b> fly · <b>Space</b> rise · <b>C</b> sink · <b>Shift</b> boost · look <b>up</b> to see the ocean overhead</div>
+
+<!-- Touch controls -->
+<div id="touchUI">
+  <div id="joy"><div id="joyKnob"></div></div>
+  <div class="vbtn" id="upBtn">▲</div>
+  <div class="vbtn" id="downBtn">▼</div>
+</div>
+
+<!-- Splash -->
+<div id="splash">
+  <div id="splashInner">
+    <div class="kicker">A level turned inside-out</div>
+    <h1>The <em>Inverted</em> Sea</h1>
+    <p class="lede">You are standing on a dry seabed valley — but the ocean is <b>above</b> you. The water forms the ceiling of the world, and everything that lives in it — whale, whale-shark, sharks, mantas, turtles, entire schools of fish — swims overhead, backlit through the surface. Below, in open air: coral gardens, a giant kelp forest, a pink grotto, and electric eels throwing lightning in the tide pools.</p>
+
+    <div id="diagram">
+      <div class="dwater">
+        <div class="dlabel">⬆ Water — the ceiling · all marine life lives here</div>
+        <div class="dsub">🐋 whale · 🦈 sharks · 🐠 boid schools · look up through Snell's window</div>
+      </div>
+      <div class="surf"></div>
+      <div class="dair">
+        <div class="dlabel">⬇ Air — you are here · the dry seabed</div>
+        <div class="dsub">🌿 kelp &amp; coral grow below · ⚡ eels arc in pools · bubbles rise <i>past</i> you to the surface</div>
+      </div>
+    </div>
+
+    <button id="enterBtn">Enter the air pocket</button>
+    <div class="chips">
+      <span class="chip"><b>WASD</b> fly</span><span class="chip"><b>Mouse</b> look</span>
+      <span class="chip"><b>Space / C</b> rise · sink</span><span class="chip"><b>Shift</b> boost</span>
+      <span class="chip"><b>Tour</b> cinematic flight</span><span class="chip">Touch supported</span>
+    </div>
+  </div>
+</div>
+
+<!-- Research drawer -->
+<aside id="researchPanel">
+  <button id="closeResearch" aria-label="Close">✕</button>
+  <h2>Field Research</h2>
+  <div class="rsub">The science inside the level</div>
+
+  <h3>1 · The inversion itself</h3>
+  <p>Normally water sits below air. Here the physics is flipped: you stand in a vast <b>air pocket trapped beneath the ocean surface</b> — the same arrangement as a diver's bell, a cave air chamber, or the air film insects carry underwater. The boundary above you is a real water surface, seen from underneath.</p>
+  <p>Because of refraction, an underwater viewer sees the entire sky compressed into a bright disc overhead — <b>Snell's window</b>, 97° wide, ending at the critical angle of 48.6°. Outside that disc the surface acts as a perfect mirror (total internal reflection). This level's ceiling shader implements both zones, which is why the whale appears as a dark silhouette inside the bright window but vanishes into mirror-darkness at grazing angles.</p>
+  <div class="fact">Wave crests overhead act as moving lenses, focusing sunlight into bright webs on the floor — <b>caustics</b>. Where the caustic sheets pass through drifting particles they become visible <b>god rays</b>. Both are simulated here in real time.</div>
+  <p>Inverted details to hunt for: rain <b>dripping down</b> from the ceiling, bubbles <b>rising</b> from floor vents up to the surface, marine snow falling through the light shafts, and jellyfish drifting in open air.</p>
+
+  <h3>2 · The kelp forest</h3>
+  <p>Modelled on <b>giant kelp (<i>Macrocystis pyrifera</i>)</b>: a root-like <b>holdfast</b> grips rock, a flexible stipe rises, and each blade carries a gas-filled <b>pneumatocyst</b> — a float that lifts the forest toward the light. Real giant kelp reaches <b>45 m</b> and can grow <b>half a metre per day</b>. The blades in this level sway with a shader-driven current.</p>
+  <div class="fact">Kelp forests are among the most productive ecosystems on Earth — and among the most fragile. Sea otters protect them by eating sea urchins; without otters, urchin barrens replace the forest. <i>(NOAA Fisheries; Monterey Bay Aquarium)</i></div>
+
+  <h3>3 · The coral gardens</h3>
+  <p>The reef terraces hold <b>staghorn and finger corals</b> (branching colonies built polyp by polyp), wide <b>plate corals</b> that maximise sunlight capture, <b>brain corals</b> with labyrinthine grooves, tube sponges, anemones and sea fans. In a real ocean these structures would be submerged in sunlit shallows a few metres deep — here they grow in the air pocket, kept wet by drips from above.</p>
+  <div class="fact">Coral reefs cover less than 1% of the ocean floor yet shelter roughly a quarter of all marine species. Warming water causes bleaching — corals expel the algae that feed them and turn white.</div>
+
+  <h3>4 · The overhead giants</h3>
+  <p><b>Whale shark</b> — every individual's spot pattern is unique, like a fingerprint; scientists ID them from photographs. <b>Humpback whale</b> — the "long-winged" whale, with pectorals a third of its body length and knobbly tubercles on its rostrum; its white underside and fluke print are visible from below. <b>Manta rays</b> filter-feed with five gill slits each side. <b>Green turtles</b> navigate thousands of kilometres to nest on the beach where they hatched.</p>
+  <div class="fact">From this air pocket you see every animal from underneath — the exact view a small fish gets. The boid schools overhead follow separation, alignment and cohesion rules, the same three rules that produce real bait-ball behaviour.</div>
+
+  <h3>5 · Electric eels</h3>
+  <p>The eels in the tide pools are modelled on <b><i>Electrophorus voltai</i></b>, described in 2019 as the strongest living bioelectric generator: discharges up to <b>860 volts</b> — enough to power 100 light bulbs. A low-voltage organ (Sachs' organ) is used for electrolocation; the high-voltage organs are the weapon.</p>
+  <div class="fact">In the wild, groups of up to ten eels cooperatively herd tetras into a tight ball, then split off to deliver joint electric attacks that stun the whole school at once. Watch the pool eels here — they discharge at the water, at rocks, and at each other's neighbourhood. <i>(Smithsonian; Nature Communications, 2019)</i></div>
+
+  <h3>6 · Your reference images</h3>
+  <p>The level's five zones were art-directed directly from the references you supplied:</p>
+  <div class="refgrid">
+    <figure><img src="/reference/ref1-coral-reef.jpg" alt="Coral reef reference"><figcaption><b>Coral Gardens</b>Plate shelves, staghorn thickets, yellow tangs in blue water.</figcaption></figure>
+    <figure><img src="/reference/ref2-shark-lagoon.jpg" alt="Shark lagoon reference"><figcaption><b>Shark Lagoon</b>Purple-pink shallows with sharks patrolling overhead.</figcaption></figure>
+    <figure><img src="/reference/ref3-deep-canyon.jpg" alt="Deep canyon reference"><figcaption><b>The Deep Canyon</b>Blue-black trench, god rays, tiny divers in the haze.</figcaption></figure>
+    <figure><img src="/reference/ref4-pink-grotto.jpg" alt="Pink coral reference"><figcaption><b>Pink Grotto</b>Magenta branching coral under a stone arch, caustic sand.</figcaption></figure>
+    <figure><img src="/reference/ref5-kelp-forest.jpg" alt="Kelp forest reference"><figcaption><b>Kelp Forest</b>Golden blades and a shark cruising the canopy.</figcaption></figure>
+    <figure><img src="/reference/ref1-coral-reef.jpg" alt="Reef detail reference"><figcaption><b>Reef Detail</b>Brain corals, anemones and rubble fields at close range.</figcaption></figure>
+  </div>
+
+  <h3>Travel to a zone</h3>
+  <button class="teleport" data-x="-30" data-z="-16" data-lx="-52" data-ly="10" data-lz="-38"><b>Coral Gardens</b><span>Plate corals &amp; staghorn thickets</span></button>
+  <button class="teleport" data-x="34" data-z="-30" data-lx="52" data-ly="16" data-lz="-48"><b>Giant Kelp Forest</b><span>Stand among the golden blades</span></button>
+  <button class="teleport" data-x="-36" data-z="36" data-lx="-52" data-ly="9" data-lz="52"><b>Pink Grotto</b><span>Under the stone arch</span></button>
+  <button class="teleport" data-x="2" data-z="30" data-lx="0" data-ly="4" data-lz="14"><b>Electric Eel Pools</b><span>Watch for the lightning arcs</span></button>
+  <button class="teleport" data-x="36" data-z="38" data-lx="54" data-ly="5" data-lz="52"><b>Seagrass Meadow</b><span>The quiet southern flats</span></button>
+  <button class="teleport" data-x="0" data-z="58" data-lx="0" data-ly="18" data-lz="-20"><b>Look Up</b><span>Face the ceiling — whale &amp; Snell's window</span></button>
+
+  <div class="src">
+    Sources consulted while building this level:<br>
+    · Snell's window &amp; total internal reflection — <a href="https://en.wikipedia.org/wiki/Snell%27s_window" target="_blank" rel="noopener">Wikipedia</a><br>
+    · Giant kelp biology &amp; pneumatocysts — <a href="https://marinespecies.wildlife.ca.gov/kelp/the-species/" target="_blank" rel="noopener">California Dept. of Fish &amp; Wildlife</a>, <a href="https://www.fisheries.noaa.gov/west-coast/habitat-conservation/kelp-forest-habitat-west-coast" target="_blank" rel="noopener">NOAA Fisheries</a>, <a href="https://www.montereybayaquarium.org/animals-the-ocean/ecosystems/kelp-forest" target="_blank" rel="noopener">Monterey Bay Aquarium</a><br>
+    · Electric eel 860 V discharge &amp; cooperative hunting — <a href="https://www.nature.com/articles/s41467-019-11690-z" target="_blank" rel="noopener">Nature Communications (2019)</a>, <a href="https://www.si.edu/newsdesk/releases/scientists-discover-electric-eels-hunting-group" target="_blank" rel="noopener">Smithsonian</a><br>
+    · Everything procedural — terrain, coral, kelp, creatures and shaders generated in code (Three.js), no downloaded models.
+  </div>
+</aside>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
