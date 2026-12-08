@@ -18,12 +18,25 @@ mimetypes.add_type("application/octet-stream", ".face")
 
 class WorkbenchRequestHandler(http.server.SimpleHTTPRequestHandler):
     default_page = "index.html"
+    # Keep-alive avoids reopening a proxied TCP connection per ES module / font / mesh chunk.
+    protocol_version = "HTTP/1.1"
 
-    def do_GET(self) -> None:
+    def _rewrite_root(self) -> None:
         if self.path == "/" or self.path.startswith("/?"):
             query = self.path[1:] if self.path.startswith("/?") else ""
             self.path = "/" + self.default_page + query
+
+    def do_GET(self) -> None:
+        self._rewrite_root()
         super().do_GET()
+
+    def do_HEAD(self) -> None:
+        self._rewrite_root()
+        super().do_HEAD()
+
+    def address_string(self) -> str:
+        # Skip reverse-DNS lookups on preview proxy peers.
+        return self.client_address[0]
 
     def end_headers(self) -> None:
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -38,6 +51,7 @@ class WorkbenchRequestHandler(http.server.SimpleHTTPRequestHandler):
 class ReusableTcpServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
     daemon_threads = True
+    request_queue_size = 128
 
 
 def main() -> None:
