@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>ABYSSAL HOLLOW — a level beneath the sea</title>
+    <meta name="description" content="An explorable inverted-ocean level: dry seabed below, the sea hanging above, lit by god rays through caustics." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.module.js",
+          "three/addons/": "/node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene"></canvas>
+
+      <!-- ================= loading veil ================= -->
+      <div id="loader" class="veil">
+        <div class="veil-inner">
+          <div class="mark">ABYSSAL<span>HOLLOW</span></div>
+          <div class="desc">an inverted ocean · the sea is overhead</div>
+          <div class="bar"><i></i></div>
+          <div class="status" id="loadStatus">draining the basin…</div>
+        </div>
+      </div>
+
+      <!-- ================= HUD ================= -->
+      <div id="hud" class="hud">
+        <header class="hud-top">
+          <div class="brand">
+            <div class="brand-title">ABYSSAL HOLLOW</div>
+            <div class="brand-sub">SECTOR 7 · INVERTED BASIN</div>
+          </div>
+          <div class="readouts">
+            <div class="readout"><label>DEPTH</label><b id="rDepth">—</b></div>
+            <div class="readout"><label>PRESSURE</label><b id="rPressure">—</b></div>
+            <div class="readout"><label>O₂</label><b id="rO2">—</b></div>
+            <div class="readout"><label>LIGHT</label><b id="rLight">—</b></div>
+          </div>
+        </header>
+
+        <div class="crosshair" id="crosshair"></div>
+
+        <aside class="compass">
+          <div class="compass-ring" id="compassRing"></div>
+          <div class="compass-read" id="compassRead">N</div>
+        </aside>
+
+        <div class="discovery" id="discovery">
+          <div class="d-label">DISCOVERED</div>
+          <div class="d-name" id="dName">THE DROWNED GATE</div>
+        </div>
+
+        <footer class="hud-bottom">
+          <div class="keys">
+            <span><kbd>F</kbd> walk / cinematic</span>
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
+            <span><kbd>SHIFT</kbd> sprint</span>
+            <span><kbd>G</kbd> god rays</span>
+            <span><kbd>H</kbd> hide hud</span>
+          </div>
+          <div class="mode-tag" id="modeTag">CINEMATIC</div>
+        </footer>
+
+        <div class="click-hint" id="clickHint">click to look around</div>
+      </div>
+
+      <div id="error" class="error" hidden></div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
