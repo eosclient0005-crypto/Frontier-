@@ -1,13 +1,16 @@
-// KineticHazards.js — kinematic evaluation & layered collision/crush solver for all 8
-// kinetic concrete wall mechanisms:
-//   1. crusher    — horizontal opposing -><- concrete rams (horizontal crush)
-//   2. drop_gate  — vertical guillotine slabs dropping down from overhead (vertical crush)
-//   3. clam_gate  — upper drop slab + lower rising slab meeting mid-air (vertical crush)
-//   4. riser_wall — floor pop-up concrete walls moving straight up/down out of pits
-//   5. door       — horizontal sliding single/double bulkhead doors
-//   6. shifter    — lateral shifting concrete monoliths across junctions
-//   7. wave_wall  — 3-fin staggered hydraulic concrete slalom wave
-//   8. swing_gate — 90-degree rotating concrete blast gates (exact 2D OBB collision)
+// KineticHazards.js — kinematic evaluation & layered collision/crush solver for all 11
+// colossal kinetic concrete wall mechanisms:
+//   1. deadend_trap  — closing-in dead-end chamber (side walls + rear block surge inward!)
+//   2. thin_pincer   — very thin [] concrete walls with BOTH ends slicing inward -> [] <-
+//   3. wide_monolith — very wide [        ] colossal concrete blocks sweeping plazas
+//   4. crusher       — opposing -><- heavy hydraulic rams
+//   5. drop_gate     — overhead closing-down guillotine doors (vertical crush)
+//   6. clam_gate     — dual upper drop-down + lower rise-up vertical jaws (vertical crush)
+//   7. riser_wall    — fast-cycling floor up/down concrete walls
+//   8. door          — fast-cycling horizontal sliding bulkhead doors (never permanently locked)
+//   9. shifter       — tall lateral shifting concrete monoliths
+//  10. wave_wall     — 3-fin staggered hydraulic slalom concrete waves
+//  11. swing_gate    — 90-degree rotating concrete blast gates (exact 2D OBB collision)
 
 import { HALF_CORRIDOR } from './MazeGenerator.js';
 
@@ -18,9 +21,9 @@ const sstep = (t) => {
 };
 
 export function evaluateCrusherCycle(u) {
-  if (u < 0.48) return { gapRatio: 1.0, warning: 0.0, slamming: false, phaseName: 'OPEN' };
-  if (u < 0.65) {
-    const t = (u - 0.48) / 0.17;
+  if (u < 0.50) return { gapRatio: 1.0, warning: 0.0, slamming: false, phaseName: 'OPEN' };
+  if (u < 0.66) {
+    const t = (u - 0.50) / 0.16;
     const shudder = Math.sin(t * Math.PI * 10) * 0.015 * t;
     return {
       gapRatio: clamp(0.96 - t * 0.06 + shudder, 0.85, 1.0),
@@ -29,19 +32,19 @@ export function evaluateCrusherCycle(u) {
       phaseName: 'TELEGRAPH',
     };
   }
-  if (u < 0.74) {
-    const t = (u - 0.65) / 0.09;
-    return { gapRatio: 0.90 + (0.024 - 0.90) * (t * t), warning: 1.0, slamming: true, phaseName: 'SLAMMING' };
+  if (u < 0.75) {
+    const t = (u - 0.66) / 0.09;
+    return { gapRatio: 0.90 + (0.018 - 0.90) * (t * t), warning: 1.0, slamming: true, phaseName: 'SLAMMING' };
   }
-  if (u < 0.84) return { gapRatio: 0.024, warning: 1.0, slamming: false, phaseName: 'CLAMPED' };
+  if (u < 0.84) return { gapRatio: 0.018, warning: 1.0, slamming: false, phaseName: 'CLAMPED' };
   const t = (u - 0.84) / 0.16;
-  return { gapRatio: 0.024 + (1.0 - 0.024) * sstep(t), warning: Math.max(0, 1 - t * 1.4), slamming: false, phaseName: 'RETRACT' };
+  return { gapRatio: 0.018 + (1.0 - 0.018) * sstep(t), warning: Math.max(0, 1 - t * 1.4), slamming: false, phaseName: 'RETRACT' };
 }
 
 export function evaluateDropGateCycle(u) {
-  if (u < 0.44) return { clearRatio: 1.0, warning: 0.0, slamming: false, phaseName: 'OPEN' };
-  if (u < 0.62) {
-    const t = (u - 0.44) / 0.18;
+  if (u < 0.50) return { clearRatio: 1.0, warning: 0.0, slamming: false, phaseName: 'OPEN' };
+  if (u < 0.66) {
+    const t = (u - 0.50) / 0.16;
     const shudder = Math.sin(t * Math.PI * 8) * 0.02 * t;
     return {
       clearRatio: clamp(0.95 - t * 0.08 + shudder, 0.82, 1.0),
@@ -50,8 +53,8 @@ export function evaluateDropGateCycle(u) {
       phaseName: 'TELEGRAPH',
     };
   }
-  if (u < 0.72) {
-    const t = (u - 0.62) / 0.10;
+  if (u < 0.75) {
+    const t = (u - 0.66) / 0.09;
     return { clearRatio: Math.max(0, 0.87 * (1 - t * t)), warning: 1.0, slamming: true, phaseName: 'SLAMMING' };
   }
   if (u < 0.84) return { clearRatio: 0.0, warning: 1.0, slamming: false, phaseName: 'CLAMPED' };
@@ -59,26 +62,28 @@ export function evaluateDropGateCycle(u) {
   return { clearRatio: sstep(t), warning: Math.max(0, 1 - t * 1.3), slamming: false, phaseName: 'RETRACT' };
 }
 
+// Fast-cycling floor riser: stays flush OPEN 58% of cycle, briefly rises, lowers right back down
 export function evaluateRiserCycle(u) {
-  if (u < 0.36) return { riseRatio: 0.0, warning: 0.0 };
-  if (u < 0.45) {
-    const t = (u - 0.36) / 0.09;
+  if (u < 0.56) return { riseRatio: 0.0, warning: 0.0 };
+  if (u < 0.64) {
+    const t = (u - 0.56) / 0.08;
     return { riseRatio: 0.03 * sstep(t), warning: 0.4 + 0.6 * Math.abs(Math.sin(t * Math.PI * 5)) };
   }
-  if (u < 0.56) {
-    const t = (u - 0.45) / 0.11;
+  if (u < 0.72) {
+    const t = (u - 0.64) / 0.08;
     return { riseRatio: 0.03 + 0.97 * sstep(t), warning: 1.0 };
   }
-  if (u < 0.82) return { riseRatio: 1.0, warning: 0.25 };
-  const t = (u - 0.82) / 0.18;
+  if (u < 0.84) return { riseRatio: 1.0, warning: 0.25 };
+  const t = (u - 0.84) / 0.16;
   return { riseRatio: 1.0 - sstep(t), warning: 0.15 };
 }
 
+// Fast-cycling sliding door: wide OPEN 62% of cycle so paths never feel locked!
 export function evaluateDoorCycle(u) {
-  if (u < 0.40) return { openRatio: 1.0, warning: 0.0 };
-  if (u < 0.56) return { openRatio: 1.0 - sstep((u - 0.40) / 0.16), warning: 1.0 };
-  if (u < 0.82) return { openRatio: 0.0, warning: 0.3 };
-  return { openRatio: sstep((u - 0.82) / 0.18), warning: 0.15 };
+  if (u < 0.62) return { openRatio: 1.0, warning: 0.0 };
+  if (u < 0.74) return { openRatio: 1.0 - sstep((u - 0.62) / 0.12), warning: 1.0 };
+  if (u < 0.84) return { openRatio: 0.0, warning: 0.3 };
+  return { openRatio: sstep((u - 0.84) / 0.16), warning: 0.15 };
 }
 
 export class HazardSimulation {
@@ -88,9 +93,10 @@ export class HazardSimulation {
       spec: h,
       boxes: [],
       obbs: [],
+      pincers: [],
       warning: 0,
-      gapMeters: 12,
-      bottomClear: 5,
+      gapMeters: 16,
+      bottomClear: 6,
       riserTopY: h.yBase,
       slamming: false,
       phaseName: 'OPEN',
@@ -99,17 +105,126 @@ export class HazardSimulation {
       velX: 0,
       velZ: 0,
       nearMissTriggered: false,
+      trapTriggered: false,
+      trapTimer: 0,
     }));
   }
 
-  update(time, dt) {
+  update(time, dt, car = null) {
     const safeDt = Math.max(0.0005, dt || 0.016);
     for (const inst of this.instances) {
       const h = inst.spec;
       inst.boxes.length = 0;
       inst.obbs.length = 0;
+      inst.pincers.length = 0;
 
-      if (h.kind === 'crusher') {
+      if (h.kind === 'deadend_trap') {
+        // Trigger closing-in chamber immediately when vehicle enters inside OR run periodic cycle
+        const carNear =
+          car &&
+          Math.abs(car.y - h.yBase) < 3.5 &&
+          Math.hypot(car.x - h.cx, car.z - h.cz) < 15.5;
+        if (carNear && !inst.trapTriggered) {
+          inst.trapTriggered = true;
+          inst.trapTimer = 0.01;
+        }
+        let u;
+        if (inst.trapTriggered) {
+          inst.trapTimer += safeDt;
+          // 0..0.6s telegraph, 0.6..1.65s closing slam, 1.65..2.5s clamped, 2.5..3.5s reopen
+          if (inst.trapTimer >= 3.5) {
+            inst.trapTriggered = false;
+            inst.trapTimer = 0;
+            u = 0;
+          } else {
+            u = 0.50 + (inst.trapTimer / 3.5) * 0.50;
+          }
+        } else {
+          u = (((time / h.period) + h.phase / (Math.PI * 2)) % 1 + 1) % 1;
+        }
+
+        const ev = evaluateCrusherCycle(u);
+        const halfGap = 0.16 + (HALF_CORRIDOR - 0.34) * ev.gapRatio;
+        const prevGap = inst.gapMeters;
+        inst.gapMeters = halfGap * 2;
+        const sideVel = ((prevGap - inst.gapMeters) * 0.5) / safeDt;
+        inst.warning = ev.warning;
+        inst.slamming = ev.slamming;
+        inst.phaseName = ev.phaseName;
+        if (ev.phaseName === 'OPEN') inst.nearMissTriggered = false;
+
+        // Lateral walls slide inward toward centerline; rear block surges forward from closed back!
+        const yMin = h.yBase;
+        const yMax = h.yBase + h.height;
+        const perpAxis = h.openDir.axis === 'z' ? 'x' : 'z';
+        const forwardX = h.openDir.dx;
+        const forwardZ = h.openDir.dz;
+        // Back wall sits in direction -openDir; forward surge travels +openDir up to 7.1m inward!
+        const pistonTravel = (1 - ev.gapRatio) * 6.8 + 0.28;
+        const pistonCenterX = h.cx - forwardX * (HALF_CORRIDOR + h.pistonDepth * 0.5 - pistonTravel);
+        const pistonCenterZ = h.cz - forwardZ * (HALF_CORRIDOR + h.pistonDepth * 0.5 - pistonTravel);
+
+        if (perpAxis === 'x') {
+          const minZ = h.cz - HALF_CORRIDOR;
+          const maxZ = h.cz + HALF_CORRIDOR;
+          inst.boxes.push(
+            { minX: h.cx - halfGap - h.wallThickness, maxX: h.cx - halfGap, minZ, maxZ, yMin, yMax, vx: sideVel, vz: 0, kind: 'deadend_trap' },
+            { minX: h.cx + halfGap, maxX: h.cx + halfGap + h.wallThickness, minZ, maxZ, yMin, yMax, vx: -sideVel, vz: 0, kind: 'deadend_trap' },
+            {
+              minX: h.cx - HALF_CORRIDOR + 0.2,
+              maxX: h.cx + HALF_CORRIDOR - 0.2,
+              minZ: pistonCenterZ - h.pistonDepth * 0.5,
+              maxZ: pistonCenterZ + h.pistonDepth * 0.5,
+              yMin, yMax, vx: 0, vz: forwardZ * 6.8, kind: 'deadend_piston',
+            },
+          );
+        } else {
+          const minX = h.cx - HALF_CORRIDOR;
+          const maxX = h.cx + HALF_CORRIDOR;
+          inst.boxes.push(
+            { minX, maxX, minZ: h.cz - halfGap - h.wallThickness, maxZ: h.cz - halfGap, yMin, yMax, vx: 0, vz: sideVel, kind: 'deadend_trap' },
+            { minX, maxX, minZ: h.cz + halfGap, maxZ: h.cz + halfGap + h.wallThickness, yMin, yMax, vx: 0, vz: -sideVel, kind: 'deadend_trap' },
+            {
+              minX: pistonCenterX - h.pistonDepth * 0.5,
+              maxX: pistonCenterX + h.pistonDepth * 0.5,
+              minZ: h.cz - HALF_CORRIDOR + 0.2,
+              maxZ: h.cz + HALF_CORRIDOR - 0.2,
+              yMin, yMax, vx: forwardX * 6.8, vz: 0, kind: 'deadend_piston',
+            },
+          );
+        }
+      } else if (h.kind === 'thin_pincer') {
+        // 3 razor-thin [] concrete blades whose BOTH ends rapidly slice inward -> [] <-!
+        const yMin = h.yBase - 3.0; // reaches below multi-lane trenches too!
+        const yMax = h.yBase + h.height;
+        for (let f = 0; f < h.bladeCount; f++) {
+          const shift = (f - (h.bladeCount - 1) * 0.5) * h.bladeSpacing;
+          const u = (((time / h.period) + (h.phase + f * 0.72) / (Math.PI * 2)) % 1 + 1) % 1;
+          const ev = evaluateCrusherCycle(u);
+          const halfGap = 0.04 + (HALF_CORRIDOR - 0.12) * ev.gapRatio;
+          const bCx = h.corridorAxis === 'x' ? h.cx + shift : h.cx;
+          const bCz = h.corridorAxis === 'z' ? h.cz + shift : h.cz;
+          inst.pincers.push({ cx: bCx, cz: bCz, halfGap, warning: ev.warning, slamming: ev.slamming, phaseName: ev.phaseName });
+
+          if (h.moveAxis === 'x') {
+            const minZ = bCz - h.bladeThickness * 0.5;
+            const maxZ = bCz + h.bladeThickness * 0.5;
+            inst.boxes.push(
+              { minX: bCx - halfGap - h.bladeSpan, maxX: bCx - halfGap, minZ, maxZ, yMin, yMax, vx: 0, vz: 0, kind: 'thin_pincer' },
+              { minX: bCx + halfGap, maxX: bCx + halfGap + h.bladeSpan, minZ, maxZ, yMin, yMax, vx: 0, vz: 0, kind: 'thin_pincer' },
+            );
+          } else {
+            const minX = bCx - h.bladeThickness * 0.5;
+            const maxX = bCx + h.bladeThickness * 0.5;
+            inst.boxes.push(
+              { minX, maxX, minZ: bCz - halfGap - h.bladeSpan, maxZ: bCz - halfGap, yMin, yMax, vx: 0, vz: 0, kind: 'thin_pincer' },
+              { minX, maxX, minZ: bCz + halfGap, maxZ: bCz + halfGap + h.bladeSpan, yMin, yMax, vx: 0, vz: 0, kind: 'thin_pincer' },
+            );
+          }
+        }
+        inst.gapMeters = Math.min(...inst.pincers.map((p) => p.halfGap * 2));
+        inst.warning = Math.max(...inst.pincers.map((p) => p.warning));
+      } else if (h.kind === 'crusher') {
         const u = (((time / h.period) + h.phase / (Math.PI * 2)) % 1 + 1) % 1;
         const ev = evaluateCrusherCycle(u);
         const halfGap = 0.14 + (HALF_CORRIDOR - 0.35) * ev.gapRatio;
@@ -154,15 +269,9 @@ export class HazardSimulation {
         const w = h.corridorAxis === 'x' ? h.thickness : h.width;
         const d = h.corridorAxis === 'z' ? h.thickness : h.width;
         inst.boxes.push({
-          minX: h.cx - w * 0.5,
-          maxX: h.cx + w * 0.5,
-          minZ: h.cz - d * 0.5,
-          maxZ: h.cz + d * 0.5,
-          yMin,
-          yMax,
-          vx: 0,
-          vz: 0,
-          kind: 'drop_gate',
+          minX: h.cx - w * 0.5, maxX: h.cx + w * 0.5,
+          minZ: h.cz - d * 0.5, maxZ: h.cz + d * 0.5,
+          yMin, yMax, vx: 0, vz: 0, kind: 'drop_gate',
         });
       } else if (h.kind === 'clam_gate') {
         const u = (((time / h.period) + h.phase / (Math.PI * 2)) % 1 + 1) % 1;
@@ -204,16 +313,10 @@ export class HazardSimulation {
         const w = h.corridorAxis === 'x' ? h.thickness : h.width;
         const d = h.corridorAxis === 'z' ? h.thickness : h.width;
         inst.boxes.push({
-          minX: h.cx - w * 0.5,
-          maxX: h.cx + w * 0.5,
-          minZ: h.cz - d * 0.5,
-          maxZ: h.cz + d * 0.5,
-          yMin: h.yBase - h.maxHeight,
-          yMax: inst.riserTopY,
-          vx: 0,
-          vz: 0,
-          kind: 'riser_wall',
-          isRiser: true,
+          minX: h.cx - w * 0.5, maxX: h.cx + w * 0.5,
+          minZ: h.cz - d * 0.5, maxZ: h.cz + d * 0.5,
+          yMin: h.yBase - h.maxHeight, yMax: inst.riserTopY,
+          vx: 0, vz: 0, kind: 'riser_wall', isRiser: true,
         });
       } else if (h.kind === 'door') {
         const u = (((time / h.period) + h.phase / (Math.PI * 2)) % 1 + 1) % 1;
@@ -224,8 +327,8 @@ export class HazardSimulation {
         const thick = h.doorThickness;
 
         if (h.isDouble) {
-          const halfGap = 0.04 + (HALF_CORRIDOR - 0.35) * ev.openRatio;
-          const leafSpan = HALF_CORRIDOR + 0.4;
+          const halfGap = 0.04 + (HALF_CORRIDOR - 0.15) * ev.openRatio;
+          const leafSpan = HALF_CORRIDOR + 0.5;
           inst.gapMeters = halfGap * 2;
           if (h.moveAxis === 'x') {
             const minZ = h.cz - thick * 0.5;
@@ -243,7 +346,7 @@ export class HazardSimulation {
             );
           }
         } else {
-          const slide = ev.openRatio * (HALF_CORRIDOR * 2 - 0.3);
+          const slide = ev.openRatio * (HALF_CORRIDOR * 2);
           const span = HALF_CORRIDOR * 2 + 0.4;
           inst.gapMeters = slide;
           if (h.moveAxis === 'x') {
@@ -260,7 +363,7 @@ export class HazardSimulation {
             });
           }
         }
-      } else if (h.kind === 'shifter') {
+      } else if (h.kind === 'shifter' || h.kind === 'wide_monolith') {
         const omega = (Math.PI * 2) / h.period;
         const raw = Math.sin(time * omega + h.phase);
         const shaped = Math.tanh(raw * 1.9) / Math.tanh(1.9);
@@ -282,11 +385,10 @@ export class HazardSimulation {
           yMax: h.yBase + h.height,
           vx: inst.velX,
           vz: inst.velZ,
-          kind: 'shifter',
+          kind: h.kind,
         });
       } else if (h.kind === 'wave_wall') {
         const omega = (Math.PI * 2) / h.period;
-        const travelAxis = h.moveAxis === 'x' ? 'z' : 'x';
         for (let f = 0; f < h.finCount; f++) {
           const finShiftAlong = (f - (h.finCount - 1) * 0.5) * h.finSpacing;
           const phaseOffset = f * 1.25;
@@ -298,19 +400,14 @@ export class HazardSimulation {
           const halfW = (h.moveAxis === 'x' ? h.finWidth : h.finThickness) * 0.5;
           const halfD = (h.moveAxis === 'z' ? h.finWidth : h.finThickness) * 0.5;
           inst.boxes.push({
-            minX: fx - halfW,
-            maxX: fx + halfW,
-            minZ: fz - halfD,
-            maxZ: fz + halfD,
-            yMin: h.yBase,
-            yMax: h.yBase + h.height,
-            vx: h.moveAxis === 'x' ? vel : 0,
-            vz: h.moveAxis === 'z' ? vel : 0,
+            minX: fx - halfW, maxX: fx + halfW,
+            minZ: fz - halfD, maxZ: fz + halfD,
+            yMin: h.yBase, yMax: h.yBase + h.height,
+            vx: h.moveAxis === 'x' ? vel : 0, vz: h.moveAxis === 'z' ? vel : 0,
             kind: 'wave_wall',
           });
         }
       } else if (h.kind === 'swing_gate') {
-        // Compute pivot corner angle sweeping inward across the 12x12 junction
         const baseToCenter = Math.atan2(-h.cornerSignZ, -h.cornerSignX);
         const angleStart = baseToCenter - Math.PI * 0.25 + 0.14;
         const angleSweep = Math.PI * 0.5 - 0.28;
@@ -322,22 +419,14 @@ export class HazardSimulation {
 
         const dirX = Math.cos(angle);
         const dirZ = Math.sin(angle);
-        const midX = h.pivotX + dirX * (h.armLength * 0.5);
-        const midZ = h.pivotZ + dirZ * (h.armLength * 0.5);
-
         inst.obbs.push({
-          cx: midX,
-          cz: midZ,
-          pivotX: h.pivotX,
-          pivotZ: h.pivotZ,
-          cosA: dirX,
-          sinA: dirZ,
-          halfLen: h.armLength * 0.5,
-          halfThick: h.thickness * 0.5,
-          yMin: h.yBase,
-          yMax: h.yBase + h.height,
-          angVel,
-          kind: 'swing_gate',
+          cx: h.pivotX + dirX * (h.armLength * 0.5),
+          cz: h.pivotZ + dirZ * (h.armLength * 0.5),
+          pivotX: h.pivotX, pivotZ: h.pivotZ,
+          cosA: dirX, sinA: dirZ,
+          halfLen: h.armLength * 0.5, halfThick: h.thickness * 0.5,
+          yMin: h.yBase, yMax: h.yBase + h.height,
+          angVel, kind: 'swing_gate',
         });
       }
     }
@@ -351,7 +440,7 @@ export function resolveMazeCollisions(car, maze, hazardSim) {
   let crushed = null;
   let nearMiss = false;
 
-  // 1) Check horizontal (-><-) AND vertical (drop_gate / clam_gate) crush hazards FIRST
+  // 1) Check crushers, deadend traps, thin pincer blades, & vertical overhead slabs FIRST
   for (const inst of hazardSim.instances) {
     const h = inst.spec;
     if (h.kind === 'crusher') {
@@ -366,33 +455,62 @@ export function resolveMazeCollisions(car, maze, hazardSim) {
           car.vx = 0; car.vz = 0; car.speed = 0; car.syncCircles();
           return { impacts, crushed, nearMiss };
         }
-      } else if (!inst.nearMissTriggered && Math.hypot(car.x - h.cx, car.z - h.cz) < 10.5 && inst.gapMeters < 5.0 && Math.abs(car.speed) > 10) {
+      } else if (!inst.nearMissTriggered && Math.hypot(car.x - h.cx, car.z - h.cz) < 12 && inst.gapMeters < 5.0 && Math.abs(car.speed) > 10) {
         inst.nearMissTriggered = true;
         nearMiss = true;
       }
+    } else if (h.kind === 'deadend_trap') {
+      if (carYMax <= h.yBase + 0.25 || carYMin >= h.yBase + h.height - 0.15) continue;
+      const perpAxis = h.openDir.axis === 'z' ? 'x' : 'z';
+      const alongDist = h.openDir.axis === 'z' ? Math.abs(car.z - h.cz) : Math.abs(car.x - h.cx);
+      const acrossDist = perpAxis === 'x' ? Math.abs(car.x - h.cx) : Math.abs(car.z - h.cz);
+      if (alongDist <= HALF_CORRIDOR && acrossDist <= inst.gapMeters * 0.5 + 0.75) {
+        if (inst.gapMeters < 1.95 && (inst.slamming || inst.phaseName === 'CLAMPED')) {
+          crushed = { id: h.id, kind: 'deadend_trap', axis: perpAxis, cx: h.cx, cz: h.cz };
+          if (perpAxis === 'x') car.x = h.cx;
+          else car.z = h.cz;
+          car.vx = 0; car.vz = 0; car.speed = 0; car.syncCircles();
+          return { impacts, crushed, nearMiss };
+        }
+      }
+    } else if (h.kind === 'thin_pincer') {
+      if (carYMax <= h.yBase - 3.0 || carYMin >= h.yBase + h.height - 0.15) continue;
+      for (const p of inst.pincers) {
+        const along = h.corridorAxis === 'x' ? car.x - p.cx : car.z - p.cz;
+        const across = h.moveAxis === 'x' ? car.x - p.cx : car.z - p.cz;
+        if (Math.abs(along) <= h.bladeThickness * 0.5 + 0.95 && Math.abs(across) <= p.halfGap + 0.65) {
+          if (p.halfGap * 2 < 1.85 && (p.slamming || p.phaseName === 'CLAMPED')) {
+            crushed = { id: h.id, kind: 'thin_pincer', axis: h.moveAxis, cx: p.cx, cz: p.cz };
+            if (h.moveAxis === 'x') car.x = p.cx;
+            else car.z = p.cz;
+            car.vx = 0; car.vz = 0; car.speed = 0; car.syncCircles();
+            return { impacts, crushed, nearMiss };
+          }
+        }
+      }
     } else if (h.kind === 'drop_gate' || h.kind === 'clam_gate') {
-      if (carYMin >= h.yBase + 4.8 || carYMax <= h.yBase - 0.5) continue;
+      if (carYMin >= h.yBase + 6.0 || carYMax <= h.yBase - 0.5) continue;
       const along = h.corridorAxis === 'x' ? car.x - h.cx : car.z - h.cz;
       const across = h.corridorAxis === 'x' ? car.z - h.cz : car.x - h.cx;
-      if (Math.abs(along) <= h.thickness * 0.5 + 0.78 && Math.abs(across) <= h.width * 0.5) {
-        if (inst.gapMeters < 1.32 && (inst.slamming || inst.phaseName === 'CLAMPED')) {
+      if (Math.abs(along) <= h.thickness * 0.5 + 0.85 && Math.abs(across) <= h.width * 0.5) {
+        if (inst.gapMeters < 1.35 && (inst.slamming || inst.phaseName === 'CLAMPED')) {
           crushed = { id: h.id, kind: h.kind, axis: 'y', cx: h.cx, cz: h.cz };
           car.vx = 0; car.vz = 0; car.speed = 0; car.syncCircles();
           return { impacts, crushed, nearMiss };
         }
-      } else if (!inst.nearMissTriggered && Math.hypot(car.x - h.cx, car.z - h.cz) < 10.0 && inst.gapMeters < 2.2 && Math.abs(car.speed) > 10) {
+      } else if (!inst.nearMissTriggered && Math.hypot(car.x - h.cx, car.z - h.cz) < 12 && inst.gapMeters < 2.3 && Math.abs(car.speed) > 10) {
         inst.nearMissTriggered = true;
         nearMiss = true;
       }
     }
   }
 
-  // 2) Lift vehicle gracefully if driving over a rising floor wall just emerging under the tyres
+  // 2) Ride cleanly onto lifting riser slabs
   for (const inst of hazardSim.instances) {
     for (const b of inst.boxes) {
       if (!b.isRiser) continue;
       if (car.x >= b.minX && car.x <= b.maxX && car.z >= b.minZ && car.z <= b.maxZ) {
-        if (b.yMax > car.y && b.yMax <= car.y + 0.52) {
+        if (b.yMax > car.y && b.yMax <= car.y + 0.55) {
           car.y = b.yMax;
           car.vy = Math.max(car.vy, 0);
         }
@@ -461,7 +579,6 @@ export function resolveMazeCollisions(car, maze, hazardSim) {
       for (const c of car.circles) {
         const dx = c.x - o.cx;
         const dz = c.z - o.cz;
-        // Transform circle center into rotated gate local space
         const lx = dx * o.cosA + dz * o.sinA;
         const lz = -dx * o.sinA + dz * o.cosA;
         const cxLoc = clamp(lx, -o.halfLen, o.halfLen);
@@ -481,7 +598,6 @@ export function resolveMazeCollisions(car, maze, hazardSim) {
           lnz /= dist;
         }
 
-        // Rotate normal back to world XZ
         const nx = lnx * o.cosA - lnz * o.sinA;
         const nz = lnx * o.sinA + lnz * o.cosA;
         const pen = c.r - dist;
@@ -489,7 +605,6 @@ export function resolveMazeCollisions(car, maze, hazardSim) {
         car.z += nz * pen;
         car.syncCircles();
 
-        // Linear velocity at contact radius from pivot
         const worldHitX = o.cx + (cxLoc * o.cosA - czLoc * o.sinA);
         const worldHitZ = o.cz + (cxLoc * o.sinA + czLoc * o.cosA);
         const rx = worldHitX - o.pivotX;

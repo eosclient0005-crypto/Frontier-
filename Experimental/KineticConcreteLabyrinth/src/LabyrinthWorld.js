@@ -1,6 +1,9 @@
-// LabyrinthWorld.js — builds and updates the 3D brutalist concrete geometry,
-// ramps, tunnels, entrances, exits, moving doors, shifting walls, -><- crushers,
-// and concrete spark/debris particles.
+// LabyrinthWorld.js — Colossal Maze Runner–scale 3D concrete labyrinth builder & updater:
+//   - Merges thousands of static concrete surfaces, 24m+ canyon towers, multi-lane [up|normal|down]
+//     & [up|down|up|down] undulating road ribbons, ramps, and tunnels into ~6 batched draw calls!
+//   - Renders & animates all 11 kinetic wall mechanisms including Dead-End Closing Traps,
+//     Very Wide [        ] Monoliths, Very Thin [] Dual-End Pincer Blades, Drop/Clam/Riser gates,
+//     Crushers, Doors, 90° Swing Blast Gates, Wave Walls, and Shifters.
 
 import * as THREE from 'three';
 import { buildConcreteTextureSuite } from './ConcreteTextures.js';
@@ -12,8 +15,8 @@ import {
   sectorCenter,
 } from './MazeGenerator.js';
 
-function makeScaledBoxGeometry(w, h, d, tileSize = 6.0) {
-  const geo = new THREE.BoxGeometry(w, h, d);
+function makeScaledBoxGeometry(w, h, d, tileSize = 8.0) {
+  const geo = new THREE.BoxGeometry(w, h, d).toNonIndexed();
   const uv = geo.attributes.uv;
   const norm = geo.attributes.normal;
   for (let i = 0; i < uv.count; i++) {
@@ -34,28 +37,36 @@ function makeScaledBoxGeometry(w, h, d, tileSize = 6.0) {
   return geo;
 }
 
+function bakeTranslatedBox(minX, maxX, yMin, yMax, minZ, maxZ, tileSize = 8.0) {
+  const w = maxX - minX;
+  const h = yMax - yMin;
+  const d = maxZ - minZ;
+  const geo = makeScaledBoxGeometry(w, h, d, tileSize);
+  geo.translate((minX + maxX) * 0.5, (yMin + yMax) * 0.5, (minZ + maxZ) * 0.5);
+  return geo;
+}
+
 function makeRampPrismGeometry(minX, maxX, minZ, maxZ, ha, hb, axis) {
-  const baseY = -1.5;
-  const yX0Z0 = axis === 'x' ? ha : ha;
+  const baseY = Math.min(ha, hb) - 6.5;
+  const yX0Z0 = ha;
   const yX1Z0 = axis === 'x' ? hb : ha;
   const yX0Z1 = axis === 'x' ? ha : hb;
-  const yX1Z1 = axis === 'x' ? hb : hb;
+  const yX1Z1 = hb;
 
-  // Define 8 corners of the sloped ramp monolith
   const pts = [
-    [minX, baseY, minZ], // 0: bottom NW
-    [maxX, baseY, minZ], // 1: bottom NE
-    [maxX, baseY, maxZ], // 2: bottom SE
-    [minX, baseY, maxZ], // 3: bottom SW
-    [minX, yX0Z0, minZ], // 4: top NW
-    [maxX, yX1Z0, minZ], // 5: top NE
-    [maxX, yX1Z1, maxZ], // 6: top SE
-    [minX, yX0Z1, maxZ], // 7: top SW
+    [minX, baseY, minZ],
+    [maxX, baseY, minZ],
+    [maxX, baseY, maxZ],
+    [minX, baseY, maxZ],
+    [minX, yX0Z0, minZ],
+    [maxX, yX1Z0, minZ],
+    [maxX, yX1Z1, maxZ],
+    [minX, yX0Z1, maxZ],
   ];
 
   const positions = [];
   const uvs = [];
-  const flipDir = hb < ha; // orient arrow chevrons toward uphill direction
+  const flipDir = hb < ha;
 
   const pushQuad = (a, b, c, d, uvCoords) => {
     const pA = pts[a], pB = pts[b], pC = pts[c], pD = pts[d];
@@ -66,7 +77,6 @@ function makeRampPrismGeometry(minX, maxX, minZ, maxZ, ha, hb, axis) {
     );
   };
 
-  // Top sloped deck (outward normal +Y)
   if (axis === 'z') {
     const v0 = flipDir ? 1 : 0;
     const v1 = flipDir ? 0 : 1;
@@ -76,7 +86,6 @@ function makeRampPrismGeometry(minX, maxX, minZ, maxZ, ha, hb, axis) {
     const u1 = flipDir ? 0 : 1;
     pushQuad(4, 7, 6, 5, [[0, u0], [1, u0], [1, u1], [0, u1]]);
   }
-  // 4 vertical side faces
   pushQuad(0, 4, 5, 1, [[0, 0], [0, 1], [1, 1], [1, 0]]);
   pushQuad(1, 5, 6, 2, [[0, 0], [0, 1], [1, 1], [1, 0]]);
   pushQuad(2, 6, 7, 3, [[0, 0], [0, 1], [1, 1], [1, 0]]);
@@ -89,6 +98,78 @@ function makeRampPrismGeometry(minX, maxX, minZ, maxZ, ha, hb, axis) {
   return geo;
 }
 
+// Smooth 16-segment curved ribbon matching MazeGenerator.evaluateSurfaceHeight() for [up|normal|down] lanes
+function makeLaneRibbonGeometry(surface) {
+  const segs = 16;
+  const { minX, maxX, minZ, maxZ, ha, axis, laneDelta = 0 } = surface;
+  const baseY = ha - 6.5;
+  const positions = [];
+  const uvs = [];
+  const hAt = (t) => ha + laneDelta * 0.5 * (1 - Math.cos(Math.PI * 2 * t));
+
+  const pushQuad = (pA, pB, pC, pD, uvScale = 0.25) => {
+    positions.push(...pA, ...pB, ...pC, ...pA, ...pC, ...pD);
+    uvs.push(0, 0, uvScale, 0, uvScale, uvScale, 0, 0, uvScale, uvScale, 0, uvScale);
+  };
+
+  for (let i = 0; i < segs; i++) {
+    const t0 = i / segs;
+    const t1 = (i + 1) / segs;
+    const y0 = hAt(t0);
+    const y1 = hAt(t1);
+    if (axis === 'z') {
+      const z0 = minZ + (maxZ - minZ) * t0;
+      const z1 = minZ + (maxZ - minZ) * t1;
+      // Top road surface (+Y)
+      pushQuad([minX, y0, z0], [minX, y1, z1], [maxX, y1, z1], [maxX, y0, z0], 1.0);
+      // Left & right retaining sides (visible between UP vs DOWN lanes!)
+      pushQuad([minX, baseY, z0], [minX, baseY, z1], [minX, y1, z1], [minX, y0, z0], 0.5);
+      pushQuad([maxX, y0, z0], [maxX, y1, z1], [maxX, baseY, z1], [maxX, baseY, z0], 0.5);
+    } else {
+      const x0 = minX + (maxX - minX) * t0;
+      const x1 = minX + (maxX - minX) * t1;
+      pushQuad([x0, y0, minZ], [x0, y0, maxZ], [x1, y1, maxZ], [x1, y1, minZ], 1.0);
+      pushQuad([x0, y0, minZ], [x1, y1, minZ], [x1, baseY, minZ], [x0, baseY, minZ], 0.5);
+      pushQuad([x0, baseY, maxZ], [x1, baseY, maxZ], [x1, y1, maxZ], [x0, y0, maxZ], 0.5);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function mergeGeometryList(geos) {
+  if (!geos.length) return null;
+  let totalVerts = 0;
+  const nonIndexed = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+  for (const g of nonIndexed) totalVerts += g.attributes.position.count;
+
+  const posArr = new Float32Array(totalVerts * 3);
+  const normArr = new Float32Array(totalVerts * 3);
+  const uvArr = new Float32Array(totalVerts * 2);
+
+  let vOffset = 0;
+  for (const g of nonIndexed) {
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    const u = g.attributes.uv;
+    posArr.set(p.array, vOffset * 3);
+    if (n) normArr.set(n.array, vOffset * 3);
+    if (u) uvArr.set(u.array, vOffset * 2);
+    vOffset += p.count;
+    g.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+  merged.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+  return merged;
+}
+
 export class LabyrinthWorld {
   constructor(scene) {
     this.scene = scene;
@@ -98,7 +179,7 @@ export class LabyrinthWorld {
       wall: new THREE.MeshStandardMaterial({
         map: this.textures.wallMap,
         bumpMap: this.textures.wallBump,
-        bumpScale: 0.045,
+        bumpScale: 0.05,
         roughness: 0.88,
         metalness: 0.05,
         color: 0xd0d4d8,
@@ -137,6 +218,11 @@ export class LabyrinthWorld {
         roughness: 0.78,
         metalness: 0.22,
       }),
+      bladeEdge: new THREE.MeshStandardMaterial({
+        color: 0xb8c0c8,
+        roughness: 0.28,
+        metalness: 0.86,
+      }),
     };
 
     this.rootGroup = new THREE.Group();
@@ -147,7 +233,6 @@ export class LabyrinthWorld {
   }
 
   build(maze) {
-    // Clear previous iteration cleanly
     while (this.rootGroup.children.length > 0) {
       const child = this.rootGroup.children.pop();
       this.rootGroup.remove(child);
@@ -156,60 +241,53 @@ export class LabyrinthWorld {
     this.hazardVisuals.length = 0;
     this.exitBeacons.length = 0;
 
-    // 1) Surrounding sub-grade concrete slab foundation
-    const outerSpan = maze.gridN * CELL_SIZE + 140;
+    // 1) Sub-grade concrete foundation slab covering colossal maze span
+    const outerSpan = maze.gridN * CELL_SIZE + 220;
     const baseGeo = new THREE.PlaneGeometry(outerSpan, outerSpan);
     baseGeo.rotateX(-Math.PI / 2);
     const baseFloor = new THREE.Mesh(
       baseGeo,
-      new THREE.MeshStandardMaterial({ color: 0x25282c, roughness: 0.96 }),
+      new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.96 }),
     );
-    baseFloor.position.y = -1.55;
+    baseFloor.position.y = -6.6;
     baseFloor.receiveShadow = true;
     this.rootGroup.add(baseFloor);
 
-    // 2) Drivable surface slabs & solid sloped ramp monoliths
-    for (const s of maze.surfaces) {
-      const w = s.maxX - s.minX;
-      const d = s.maxZ - s.minZ;
-      const cx = (s.minX + s.maxX) * 0.5;
-      const cz = (s.minZ + s.maxZ) * 0.5;
+    // 2) Batch static geometry lists for ultra-fast 60fps rendering across 480m–608m colossus
+    const deckGeos = [];
+    const rampGeos = [];
+    const wallGeos = [];
+    const parapetGeos = [];
+    const steelGeos = [];
+    const stripLightGeos = [];
 
-      if (s.isRamp) {
-        const rampGeo = makeRampPrismGeometry(s.minX, s.maxX, s.minZ, s.maxZ, s.ha, s.hb, s.axis);
-        const rampMesh = new THREE.Mesh(rampGeo, this.materials.ramp);
-        rampMesh.castShadow = true;
-        rampMesh.receiveShadow = true;
-        this.rootGroup.add(rampMesh);
+    for (const s of maze.surfaces) {
+      if (s.laneDelta !== undefined) {
+        if (Math.abs(s.laneDelta) < 0.05) {
+          deckGeos.push(bakeTranslatedBox(s.minX, s.maxX, s.ha - 6.5, s.ha, s.minZ, s.maxZ, 8.0));
+        } else {
+          rampGeos.push(makeLaneRibbonGeometry(s));
+        }
+      } else if (s.isRamp) {
+        rampGeos.push(makeRampPrismGeometry(s.minX, s.maxX, s.minZ, s.maxZ, s.ha, s.hb, s.axis));
       } else {
-        const h = s.ha + 1.5;
-        const deckGeo = makeScaledBoxGeometry(w, h, d, 8.0);
-        const mesh = new THREE.Mesh(deckGeo, this.materials.deck);
-        mesh.position.set(cx, s.ha - h * 0.5, cz);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        this.rootGroup.add(mesh);
+        deckGeos.push(bakeTranslatedBox(s.minX, s.maxX, s.ha - 6.5, s.ha, s.minZ, s.maxZ, 8.0));
       }
     }
 
-    // 3) Static concrete walls, corner towers & overpass parapets
     for (const b of maze.wallBoxes) {
       const w = b.maxX - b.minX;
-      const h = b.maxY ? b.maxY - b.yMin : b.yMax - b.yMin;
+      const h = (b.maxY ? b.maxY : b.yMax) - b.yMin;
       const d = b.maxZ - b.minZ;
       if (w <= 0.05 || h <= 0.05 || d <= 0.05) continue;
-      const geo = makeScaledBoxGeometry(w, h, d, 6.0);
-      const wall = new THREE.Mesh(geo, b.isParapet ? this.materials.crusherFace : this.materials.wall);
-      wall.position.set((b.minX + b.maxX) * 0.5, b.yMin + h * 0.5, (b.minZ + b.maxZ) * 0.5);
-      wall.castShadow = true;
-      wall.receiveShadow = true;
-      this.rootGroup.add(wall);
+      const boxGeo = bakeTranslatedBox(b.minX, b.maxX, b.yMin, b.yMax, b.minZ, b.maxZ, 8.0);
+      if (b.isParapet) parapetGeos.push(boxGeo);
+      else wallGeos.push(boxGeo);
     }
 
-    // 4) Enclosed concrete tunnels (both flat & sloped) + warm sodium interior strip fixtures
-    const stripLightMat = new THREE.MeshBasicMaterial({ color: 0xffb35c });
+    // 3) Concrete tunnels (flat & sloped) baked into static chunks + warm sodium glow strips
     for (const t of maze.tunnels) {
-      if (t.isUnderpass) continue; // Overpass slab already covers underpass ceiling cleanly!
+      if (t.isUnderpass) continue;
       const w = t.maxX - t.minX;
       const d = t.maxZ - t.minZ;
       const cx = (t.minX + t.maxX) * 0.5;
@@ -221,62 +299,88 @@ export class LabyrinthWorld {
       const angle = t.isRamp ? Math.atan2(ceilB - ceilA, spanLen) : 0;
       const lengthAlongSlope = Math.hypot(spanLen, ceilB - ceilA);
 
-      const roofGroup = new THREE.Group();
-      roofGroup.position.set(cx, midCeil + SLAB_THICKNESS * 0.5, cz);
-      if (t.axis === 'x') roofGroup.rotation.z = angle;
-      else roofGroup.rotation.x = -angle;
-
-      const roofSlab = new THREE.Mesh(
-        makeScaledBoxGeometry(
-          t.axis === 'x' ? lengthAlongSlope + 0.35 : w + 0.8,
-          SLAB_THICKNESS,
-          t.axis === 'z' ? lengthAlongSlope + 0.35 : d + 0.8,
-          6.0,
-        ),
-        this.materials.wall,
+      const mat4 = new THREE.Matrix4();
+      const rot = new THREE.Euler(
+        t.axis === 'z' ? -angle : 0,
+        0,
+        t.axis === 'x' ? angle : 0,
       );
-      roofSlab.castShadow = true;
-      roofSlab.receiveShadow = true;
-      roofGroup.add(roofSlab);
+      mat4.compose(
+        new THREE.Vector3(cx, midCeil + SLAB_THICKNESS * 0.5, cz),
+        new THREE.Quaternion().setFromEuler(rot),
+        new THREE.Vector3(1, 1, 1),
+      );
 
-      // Ribbed concrete ceiling beams + warm sodium glow bars inside tunnel roof
-      for (const ribOffset of [-3.6, 0, 3.6]) {
-        const rib = new THREE.Mesh(
-          new THREE.BoxGeometry(
-            t.axis === 'x' ? 0.55 : w - 0.6,
-            0.35,
-            t.axis === 'z' ? 0.55 : d - 0.6,
-          ),
-          this.materials.steel,
+      const roofGeo = makeScaledBoxGeometry(
+        t.axis === 'x' ? lengthAlongSlope + 0.45 : w + 0.8,
+        SLAB_THICKNESS,
+        t.axis === 'z' ? lengthAlongSlope + 0.45 : d + 0.8,
+        8.0,
+      );
+      roofGeo.applyMatrix4(mat4);
+      wallGeos.push(roofGeo);
+
+      for (const ribOffset of [-4.5, 0, 4.5]) {
+        const ribGeo = new THREE.BoxGeometry(
+          t.axis === 'x' ? 0.65 : w - 0.6,
+          0.4,
+          t.axis === 'z' ? 0.65 : d - 0.6,
+        ).toNonIndexed();
+        ribGeo.translate(
+          t.axis === 'x' ? ribOffset : 0,
+          -SLAB_THICKNESS * 0.5 - 0.18,
+          t.axis === 'z' ? ribOffset : 0,
         );
-        if (t.axis === 'x') rib.position.set(ribOffset, -SLAB_THICKNESS * 0.5 - 0.16, 0);
-        else rib.position.set(0, -SLAB_THICKNESS * 0.5 - 0.16, ribOffset);
-        roofGroup.add(rib);
+        ribGeo.applyMatrix4(mat4);
+        steelGeos.push(ribGeo);
       }
-      const glowBar = new THREE.Mesh(
-        new THREE.BoxGeometry(t.axis === 'x' ? 5.5 : 0.45, 0.1, t.axis === 'z' ? 5.5 : 0.45),
-        stripLightMat,
-      );
-      glowBar.position.set(0, -SLAB_THICKNESS * 0.5 - 0.06, 0);
-      roofGroup.add(glowBar);
 
-      this.rootGroup.add(roofGroup);
+      const glowGeo = new THREE.BoxGeometry(
+        t.axis === 'x' ? 7.5 : 0.55,
+        0.12,
+        t.axis === 'z' ? 7.5 : 0.55,
+      ).toNonIndexed();
+      glowGeo.translate(0, -SLAB_THICKNESS * 0.5 - 0.08, 0);
+      glowGeo.applyMatrix4(mat4);
+      stripLightGeos.push(glowGeo);
     }
 
-    // 5) Entrances (amber blast gates) & Exits (emerald extraction portals + beacon shafts)
+    const addBatch = (geos, mat, cast = true, receive = true) => {
+      const merged = mergeGeometryList(geos);
+      if (!merged) return;
+      const mesh = new THREE.Mesh(merged, mat);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = receive;
+      this.rootGroup.add(mesh);
+    };
+
+    addBatch(deckGeos, this.materials.deck, true, true);
+    addBatch(rampGeos, this.materials.ramp, true, true);
+    addBatch(wallGeos, this.materials.wall, true, true);
+    addBatch(parapetGeos, this.materials.crusherFace, true, true);
+    addBatch(steelGeos, this.materials.steel, false, true);
+    addBatch(stripLightGeos, new THREE.MeshBasicMaterial({ color: 0xffb35c }), false, false);
+
+    // 4) Entrances & Colossal Exit Extraction Portals
     const entMat = new THREE.MeshBasicMaterial({ color: 0x45b8ff });
     for (const ent of maze.entrances) {
+      if (ent.isGladeStart) {
+        const gladeRing = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.22, 8, 32), entMat);
+        gladeRing.rotation.x = Math.PI / 2;
+        gladeRing.position.set(ent.spawnX, ent.y + 0.08, ent.spawnZ);
+        this.rootGroup.add(gladeRing);
+        continue;
+      }
       const c = sectorCenter(ent.gx, ent.gz, maze.gridN);
-      const gx = c.x + ent.outDir.dx * 11.5;
-      const gz = c.z + ent.outDir.dz * 11.5;
+      const gx = c.x + ent.outDir.dx * 15.0;
+      const gz = c.z + ent.outDir.dz * 15.0;
       const gateFrame = new THREE.Group();
       gateFrame.position.set(gx, ent.y, gz);
       if (ent.outDir.axis === 'x') gateFrame.rotation.y = Math.PI / 2;
-
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.85, 1.2), this.materials.steel);
-      lintel.position.y = 4.6;
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.22, 1.3), entMat);
-      strip.position.y = 4.6;
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(16.8, 1.1, 1.4), this.materials.steel);
+      lintel.position.y = 6.2;
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(15.0, 0.28, 1.5), entMat);
+      strip.position.y = 6.2;
       gateFrame.add(lintel, strip);
       this.rootGroup.add(gateFrame);
     }
@@ -285,50 +389,190 @@ export class LabyrinthWorld {
     const shaftMat = new THREE.MeshBasicMaterial({
       color: 0x3ef095,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.17,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
     for (const ex of maze.exits) {
       const portal = new THREE.Group();
       portal.position.set(ex.portalX, ex.y, ex.portalZ);
-
-      const padRing = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.25, 8, 28), exitMat);
+      const padRing = new THREE.Mesh(new THREE.TorusGeometry(6.0, 0.3, 8, 32), exitMat);
       padRing.rotation.x = Math.PI / 2;
       padRing.position.y = 0.25;
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 48, 16, 1, true), shaftMat);
-      shaft.position.y = 24;
-
-      // Twin portal pylons
-      const pylonGeo = new THREE.BoxGeometry(0.9, 6.4, 0.9);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.5, 80, 16, 1, true), shaftMat);
+      shaft.position.y = 40;
+      const pylonGeo = new THREE.BoxGeometry(1.1, 9.5, 1.1);
       const pL = new THREE.Mesh(pylonGeo, this.materials.steel);
       const pR = new THREE.Mesh(pylonGeo, this.materials.steel);
       if (ex.outDir.axis === 'z') {
-        pL.position.set(-5.6, 3.2, 0);
-        pR.position.set(5.6, 3.2, 0);
+        pL.position.set(-7.2, 4.75, 0);
+        pR.position.set(7.2, 4.75, 0);
       } else {
-        pL.position.set(0, 3.2, -5.6);
-        pR.position.set(0, 3.2, 5.6);
+        pL.position.set(0, 4.75, -7.2);
+        pR.position.set(0, 4.75, 7.2);
       }
       portal.add(padRing, shaft, pL, pR);
       this.rootGroup.add(portal);
       this.exitBeacons.push(padRing);
     }
 
-    // 6) Dynamic Kinetic Mechanism Meshes (All 8 kinetic concrete wall/door designs)
+    // 5) Dynamic Kinetic Mechanism Meshes (All 11 Colossal Kinetic Designs!)
     for (const h of maze.hazards) {
-      if (h.kind === 'crusher') {
+      if (h.kind === 'deadend_trap') {
+        const group = new THREE.Group();
+        const perpAxis = h.openDir.axis === 'z' ? 'x' : 'z';
+        const sideW = perpAxis === 'x' ? h.wallThickness : CORRIDOR_WIDTH;
+        const sideD = perpAxis === 'z' ? h.wallThickness : CORRIDOR_WIDTH;
+
+        const sideA = new THREE.Group();
+        const slabA = new THREE.Mesh(makeScaledBoxGeometry(sideW, h.height, sideD, 6.0), this.materials.crusherFace);
+        slabA.castShadow = true;
+        const edgeA = new THREE.Mesh(
+          new THREE.BoxGeometry(perpAxis === 'x' ? 0.42 : sideW + 0.04, h.height * 0.94, perpAxis === 'z' ? 0.42 : sideD + 0.04),
+          this.materials.hazard,
+        );
+        if (perpAxis === 'x') edgeA.position.x = sideW * 0.5 - 0.2;
+        else edgeA.position.z = sideD * 0.5 - 0.2;
+        sideA.add(slabA, edgeA);
+
+        const sideB = new THREE.Group();
+        const slabB = new THREE.Mesh(makeScaledBoxGeometry(sideW, h.height, sideD, 6.0), this.materials.crusherFace);
+        slabB.castShadow = true;
+        const edgeB = new THREE.Mesh(
+          new THREE.BoxGeometry(perpAxis === 'x' ? 0.42 : sideW + 0.04, h.height * 0.94, perpAxis === 'z' ? 0.42 : sideD + 0.04),
+          this.materials.hazard,
+        );
+        if (perpAxis === 'x') edgeB.position.x = -(sideW * 0.5 - 0.2);
+        else edgeB.position.z = -(sideD * 0.5 - 0.2);
+        sideB.add(slabB, edgeB);
+
+        // Giant Rear Piston Monolith surging forward from dead-end wall!
+        const pW = h.openDir.axis === 'z' ? CORRIDOR_WIDTH - 0.4 : h.pistonDepth;
+        const pD = h.openDir.axis === 'x' ? CORRIDOR_WIDTH - 0.4 : h.pistonDepth;
+        const piston = new THREE.Group();
+        const pMesh = new THREE.Mesh(makeScaledBoxGeometry(pW, h.height, pD, 6.0), this.materials.wall);
+        pMesh.castShadow = true;
+        const pFace = new THREE.Mesh(
+          new THREE.BoxGeometry(h.openDir.axis === 'x' ? 0.45 : pW + 0.05, h.height * 0.94, h.openDir.axis === 'z' ? 0.45 : pD + 0.05),
+          this.materials.hazard,
+        );
+        pFace.position.set(h.openDir.dx * (h.pistonDepth * 0.5 - 0.2), 0, h.openDir.dz * (h.pistonDepth * 0.5 - 0.2));
+        piston.add(pMesh, pFace);
+
+        // Steel floor rails & crimson strobe warning inside dead-end trap chamber
+        for (const rOff of [-3.5, 3.5]) {
+          const rail = new THREE.Mesh(
+            new THREE.BoxGeometry(perpAxis === 'x' ? CORRIDOR_WIDTH : 0.45, 0.08, perpAxis === 'z' ? CORRIDOR_WIDTH : 0.45),
+            this.materials.steel,
+          );
+          rail.position.set(
+            h.cx + (perpAxis === 'z' ? rOff : 0),
+            h.yBase + 0.04,
+            h.cz + (perpAxis === 'x' ? rOff : 0),
+          );
+          group.add(rail);
+        }
+        const strobeMat = new THREE.MeshBasicMaterial({ color: 0xff4422 });
+        const strobe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 2.2), strobeMat);
+        strobe.position.set(h.cx, h.yBase + h.height + 0.3, h.cz);
+
+        group.add(sideA, sideB, piston, strobe);
+        this.rootGroup.add(group);
+        this.hazardVisuals.push({ id: h.id, kind: 'deadend_trap', spec: h, sideA, sideB, piston, strobeMat });
+      } else if (h.kind === 'thin_pincer') {
+        // 3 razor-thin [] concrete-and-steel guillotine blades slicing inward from BOTH sides -> [] <-!
+        const pairs = [];
+        const bw = h.moveAxis === 'x' ? h.bladeSpan : h.bladeThickness;
+        const bd = h.moveAxis === 'z' ? h.bladeSpan : h.bladeThickness;
+        const bladeGeo = makeScaledBoxGeometry(bw, h.height + 3.0, bd, 5.0);
+
+        for (let f = 0; f < h.bladeCount; f++) {
+          const shift = (f - (h.bladeCount - 1) * 0.5) * h.bladeSpacing;
+          const bCx = h.corridorAxis === 'x' ? h.cx + shift : h.cx;
+          const bCz = h.corridorAxis === 'z' ? h.cz + shift : h.cz;
+
+          const makeBladeHalf = (sign) => {
+            const g = new THREE.Group();
+            const slab = new THREE.Mesh(bladeGeo, this.materials.crusherFace);
+            slab.castShadow = true;
+            const steelTip = new THREE.Mesh(
+              new THREE.BoxGeometry(
+                h.moveAxis === 'x' ? 0.28 : bw + 0.06,
+                h.height + 2.9,
+                h.moveAxis === 'z' ? 0.28 : bd + 0.06,
+              ),
+              this.materials.bladeEdge,
+            );
+            if (h.moveAxis === 'x') steelTip.position.x = -sign * (h.bladeSpan * 0.5 - 0.14);
+            else steelTip.position.z = -sign * (h.bladeSpan * 0.5 - 0.14);
+            const warnBar = new THREE.Mesh(
+              new THREE.BoxGeometry(h.moveAxis === 'x' ? h.bladeSpan : h.bladeThickness + 0.08, 0.38, h.moveAxis === 'z' ? h.bladeSpan : h.bladeThickness + 0.08),
+              this.materials.hazard,
+            );
+            warnBar.position.y = -2.2;
+            g.add(slab, steelTip, warnBar);
+            this.rootGroup.add(g);
+            return g;
+          };
+
+          const leftBlade = makeBladeHalf(-1);
+          const rightBlade = makeBladeHalf(1);
+
+          // Floor slicing slot rail
+          const slot = new THREE.Mesh(
+            new THREE.BoxGeometry(
+              h.moveAxis === 'x' ? CORRIDOR_WIDTH : h.bladeThickness + 0.35,
+              0.08,
+              h.moveAxis === 'z' ? CORRIDOR_WIDTH : h.bladeThickness + 0.35,
+            ),
+            this.materials.steel,
+          );
+          slot.position.set(bCx, h.yBase + 0.03, bCz);
+          this.rootGroup.add(slot);
+
+          pairs.push({ leftBlade, rightBlade });
+        }
+        this.hazardVisuals.push({ id: h.id, kind: 'thin_pincer', spec: h, pairs });
+      } else if (h.kind === 'wide_monolith' || h.kind === 'shifter') {
+        const group = new THREE.Group();
+        const block = new THREE.Mesh(
+          makeScaledBoxGeometry(h.wallWidth, h.height, h.wallDepth, 6.0),
+          h.kind === 'wide_monolith' ? this.materials.crusherFace : this.materials.wall,
+        );
+        block.castShadow = true;
+        block.receiveShadow = true;
+        group.add(block);
+
+        const band = new THREE.Mesh(
+          new THREE.BoxGeometry(h.wallWidth + 0.1, 0.55, h.wallDepth + 0.1),
+          this.materials.hazard,
+        );
+        band.position.y = -h.height * 0.5 + 0.85;
+        group.add(band);
+
+        const railTrack = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            h.moveAxis === 'x' ? h.amplitude * 2 + h.wallWidth : 0.8,
+            0.09,
+            h.moveAxis === 'z' ? h.amplitude * 2 + h.wallDepth : 0.8,
+          ),
+          this.materials.steel,
+        );
+        railTrack.position.set(h.cx, h.yBase + 0.04, h.cz);
+        this.rootGroup.add(railTrack);
+        this.rootGroup.add(group);
+        this.hazardVisuals.push({ id: h.id, kind: h.kind, spec: h, blockGroup: group });
+      } else if (h.kind === 'crusher') {
         const group = new THREE.Group();
         const jawA = this.buildCrusherJawMesh(h, -1);
         const jawB = this.buildCrusherJawMesh(h, 1);
         group.add(jawA, jawB);
-
         const railGeo = new THREE.BoxGeometry(
-          h.moveAxis === 'x' ? CORRIDOR_WIDTH : 0.45,
+          h.moveAxis === 'x' ? CORRIDOR_WIDTH : 0.5,
           0.08,
-          h.moveAxis === 'z' ? CORRIDOR_WIDTH : 0.45,
+          h.moveAxis === 'z' ? CORRIDOR_WIDTH : 0.5,
         );
-        for (const rOff of [-2.2, 2.2]) {
+        for (const rOff of [-2.8, 2.8]) {
           const rail = new THREE.Mesh(railGeo, this.materials.steel);
           rail.position.set(
             h.cx + (h.moveAxis === 'z' ? rOff : 0),
@@ -337,12 +581,10 @@ export class LabyrinthWorld {
           );
           group.add(rail);
         }
-
         const strobeMat = new THREE.MeshBasicMaterial({ color: 0xff4422 });
-        const strobe = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 1.4), strobeMat);
+        const strobe = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.4, 1.8), strobeMat);
         strobe.position.set(h.cx, h.yBase + h.height - 0.1, h.cz);
         group.add(strobe);
-
         this.rootGroup.add(group);
         this.hazardVisuals.push({ id: h.id, kind: 'crusher', spec: h, jawA, jawB, strobeMat });
       } else if (h.kind === 'drop_gate') {
@@ -350,50 +592,29 @@ export class LabyrinthWorld {
         const w = h.corridorAxis === 'x' ? h.thickness : h.width;
         const d = h.corridorAxis === 'z' ? h.thickness : h.width;
         const slabGroup = new THREE.Group();
-        const slab = new THREE.Mesh(makeScaledBoxGeometry(w, h.slabHeight, d, 4.5), this.materials.crusherFace);
+        const slab = new THREE.Mesh(makeScaledBoxGeometry(w, h.slabHeight, d, 5.5), this.materials.crusherFace);
         slab.castShadow = true;
-        slab.receiveShadow = true;
-        slabGroup.add(slab);
-
-        // Hazard bumper lip along the bottom slamming face
-        const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.44, d + 0.06), this.materials.hazard);
-        lip.position.y = -h.slabHeight * 0.5 + 0.22;
-        slabGroup.add(lip);
-
-        // Vertical steel guide pistons atop the slab
-        for (const off of [-3.6, 3.6]) {
-          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, h.openClearance + 1.2, 8), this.materials.steel);
-          rod.position.set(h.corridorAxis === 'z' ? off : 0, h.slabHeight * 0.5 + 2.2, h.corridorAxis === 'x' ? off : 0);
-          slabGroup.add(rod);
-        }
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.5, d + 0.08), this.materials.hazard);
+        lip.position.y = -h.slabHeight * 0.5 + 0.25;
+        slabGroup.add(slab, lip);
         group.add(slabGroup);
 
-        // Overhead concrete/steel gantry arch spanning corridor
-        const gantryH = h.openClearance + h.slabHeight + 0.9;
-        const crossW = h.corridorAxis === 'x' ? h.thickness + 1.2 : h.width + 1.8;
-        const crossD = h.corridorAxis === 'z' ? h.thickness + 1.2 : h.width + 1.8;
-        const gantryBeam = new THREE.Mesh(new THREE.BoxGeometry(crossW, 0.9, crossD), this.materials.steel);
+        const gantryH = h.openClearance + h.slabHeight + 1.2;
+        const gantryBeam = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            h.corridorAxis === 'x' ? h.thickness + 1.4 : h.width + 2.2,
+            1.1,
+            h.corridorAxis === 'z' ? h.thickness + 1.4 : h.width + 2.2,
+          ),
+          this.materials.steel,
+        );
         gantryBeam.position.set(h.cx, h.yBase + gantryH, h.cz);
-        group.add(gantryBeam);
-
-        for (const sideSign of [-1, 1]) {
-          const col = new THREE.Mesh(new THREE.BoxGeometry(0.8, gantryH, 0.8), this.materials.steel);
-          col.position.set(
-            h.cx + (h.corridorAxis === 'z' ? sideSign * (h.width * 0.5 + 0.15) : 0),
-            h.yBase + gantryH * 0.5,
-            h.cz + (h.corridorAxis === 'x' ? sideSign * (h.width * 0.5 + 0.15) : 0),
-          );
-          group.add(col);
-        }
-
-        // Deck impact target strip + overhead strobe
-        const targetStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.25, 0.05, d + 0.25), this.materials.hazard);
-        targetStrip.position.set(h.cx, h.yBase + 0.025, h.cz);
+        const targetStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.06, d + 0.3), this.materials.hazard);
+        targetStrip.position.set(h.cx, h.yBase + 0.03, h.cz);
         const strobeMat = new THREE.MeshBasicMaterial({ color: 0xff4422 });
-        const strobe = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.32, 1.8), strobeMat);
-        strobe.position.set(h.cx, h.yBase + h.openClearance + 0.2, h.cz);
-        group.add(targetStrip, strobe);
-
+        const strobe = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.36, 2.2), strobeMat);
+        strobe.position.set(h.cx, h.yBase + h.openClearance + 0.25, h.cz);
+        group.add(gantryBeam, targetStrip, strobe);
         this.rootGroup.add(group);
         this.hazardVisuals.push({ id: h.id, kind: 'drop_gate', spec: h, slabGroup, strobeMat });
       } else if (h.kind === 'clam_gate') {
@@ -402,39 +623,24 @@ export class LabyrinthWorld {
         const d = h.corridorAxis === 'z' ? h.thickness : h.width;
 
         const lowGroup = new THREE.Group();
-        const lowSlab = new THREE.Mesh(makeScaledBoxGeometry(w, h.halfHeight, d, 4.5), this.materials.crusherFace);
-        lowSlab.castShadow = true;
-        lowSlab.receiveShadow = true;
-        const lowLip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.36, d + 0.06), this.materials.hazard);
-        lowLip.position.y = h.halfHeight * 0.5 - 0.18;
+        const lowSlab = new THREE.Mesh(makeScaledBoxGeometry(w, h.halfHeight, d, 5.0), this.materials.crusherFace);
+        const lowLip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.42, d + 0.08), this.materials.hazard);
+        lowLip.position.y = h.halfHeight * 0.5 - 0.21;
         lowGroup.add(lowSlab, lowLip);
 
         const highGroup = new THREE.Group();
-        const highSlab = new THREE.Mesh(makeScaledBoxGeometry(w, h.halfHeight, d, 4.5), this.materials.crusherFace);
-        highSlab.castShadow = true;
-        highSlab.receiveShadow = true;
-        const highLip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.36, d + 0.06), this.materials.hazard);
-        highLip.position.y = -h.halfHeight * 0.5 + 0.18;
+        const highSlab = new THREE.Mesh(makeScaledBoxGeometry(w, h.halfHeight, d, 5.0), this.materials.crusherFace);
+        const highLip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.42, d + 0.08), this.materials.hazard);
+        highLip.position.y = -h.halfHeight * 0.5 + 0.21;
         highGroup.add(highSlab, highLip);
 
-        // Floor slot collar & overhead gantry frame
-        const slotFrame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.55, 0.07, d + 0.55), this.materials.steel);
-        slotFrame.position.set(h.cx, h.yBase + 0.035, h.cz);
-        const gantryH = h.openHalfGap * 2 + h.halfHeight + 0.6;
-        const gantryBeam = new THREE.Mesh(
-          new THREE.BoxGeometry(
-            h.corridorAxis === 'x' ? h.thickness + 1.1 : h.width + 1.6,
-            0.85,
-            h.corridorAxis === 'z' ? h.thickness + 1.1 : h.width + 1.6,
-          ),
-          this.materials.steel,
-        );
-        gantryBeam.position.set(h.cx, h.yBase + gantryH, h.cz);
+        const slotFrame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.65, 0.08, d + 0.65), this.materials.steel);
+        slotFrame.position.set(h.cx, h.yBase + 0.04, h.cz);
         const strobeMat = new THREE.MeshBasicMaterial({ color: 0xff4422 });
-        const strobe = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 1.6), strobeMat);
-        strobe.position.set(h.cx, h.yBase + h.openHalfGap * 2 + 0.3, h.cz);
+        const strobe = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.32, 1.9), strobeMat);
+        strobe.position.set(h.cx, h.yBase + h.openHalfGap * 2 + 0.4, h.cz);
 
-        group.add(lowGroup, highGroup, slotFrame, gantryBeam, strobe);
+        group.add(lowGroup, highGroup, slotFrame, strobe);
         this.rootGroup.add(group);
         this.hazardVisuals.push({ id: h.id, kind: 'clam_gate', spec: h, lowGroup, highGroup, strobeMat });
       } else if (h.kind === 'riser_wall') {
@@ -442,18 +648,16 @@ export class LabyrinthWorld {
         const w = h.corridorAxis === 'x' ? h.thickness : h.width;
         const d = h.corridorAxis === 'z' ? h.thickness : h.width;
         const riserGroup = new THREE.Group();
-        const block = new THREE.Mesh(makeScaledBoxGeometry(w, h.maxHeight, d, 5.0), this.materials.wall);
+        const block = new THREE.Mesh(makeScaledBoxGeometry(w, h.maxHeight, d, 5.5), this.materials.wall);
         block.castShadow = true;
-        block.receiveShadow = true;
-        const capBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.07, 0.36, d + 0.07), this.materials.hazard);
-        capBand.position.y = h.maxHeight * 0.5 - 0.24;
+        const capBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.42, d + 0.08), this.materials.hazard);
+        capBand.position.y = h.maxHeight * 0.5 - 0.26;
         riserGroup.add(block, capBand);
 
-        // Steel recessed pit collar on deck with status light bar
-        const pitCollar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.65, 0.08, d + 0.65), this.materials.steel);
+        const pitCollar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.08, d + 0.7), this.materials.steel);
         pitCollar.position.set(h.cx, h.yBase + 0.03, h.cz);
-        const riserLampMat = new THREE.MeshBasicMaterial({ color: 0xff9f2e });
-        const pitGlow = new THREE.Mesh(new THREE.BoxGeometry(w + 0.72, 0.04, d + 0.72), riserLampMat);
+        const riserLampMat = new THREE.MeshBasicMaterial({ color: 0x5bd480 });
+        const pitGlow = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.04, d + 0.8), riserLampMat);
         pitGlow.position.set(h.cx, h.yBase + 0.055, h.cz);
 
         group.add(riserGroup, pitCollar, pitGlow);
@@ -461,23 +665,20 @@ export class LabyrinthWorld {
         this.hazardVisuals.push({ id: h.id, kind: 'riser_wall', spec: h, riserGroup, riserLampMat });
       } else if (h.kind === 'door') {
         const group = new THREE.Group();
-        const spanW = h.isDouble ? CORRIDOR_WIDTH * 0.5 + 0.4 : CORRIDOR_WIDTH + 0.4;
+        const spanW = h.isDouble ? CORRIDOR_WIDTH * 0.5 + 0.5 : CORRIDOR_WIDTH + 0.4;
         const boxW = h.moveAxis === 'x' ? spanW : h.doorThickness;
         const boxD = h.moveAxis === 'z' ? spanW : h.doorThickness;
-        const leafGeo = makeScaledBoxGeometry(boxW, h.height, boxD, 5.0);
+        const leafGeo = makeScaledBoxGeometry(boxW, h.height, boxD, 6.0);
 
         const leafA = new THREE.Group();
         const slabA = new THREE.Mesh(leafGeo, this.materials.wall);
         slabA.castShadow = true;
-        slabA.receiveShadow = true;
-        leafA.add(slabA);
-
-        const edgeW = h.moveAxis === 'x' ? 0.36 : boxW + 0.04;
-        const edgeD = h.moveAxis === 'z' ? 0.36 : boxD + 0.04;
+        const edgeW = h.moveAxis === 'x' ? 0.4 : boxW + 0.05;
+        const edgeD = h.moveAxis === 'z' ? 0.4 : boxD + 0.05;
         const edgeA = new THREE.Mesh(new THREE.BoxGeometry(edgeW, h.height * 0.96, edgeD), this.materials.hazard);
-        if (h.moveAxis === 'x') edgeA.position.x = spanW * 0.5 - 0.14;
-        else edgeA.position.z = spanW * 0.5 - 0.14;
-        leafA.add(edgeA);
+        if (h.moveAxis === 'x') edgeA.position.x = spanW * 0.5 - 0.16;
+        else edgeA.position.z = spanW * 0.5 - 0.16;
+        leafA.add(slabA, edgeA);
         group.add(leafA);
 
         let leafB = null;
@@ -485,57 +686,29 @@ export class LabyrinthWorld {
           leafB = new THREE.Group();
           const slabB = new THREE.Mesh(leafGeo, this.materials.wall);
           slabB.castShadow = true;
-          slabB.receiveShadow = true;
-          leafB.add(slabB);
           const edgeB = new THREE.Mesh(new THREE.BoxGeometry(edgeW, h.height * 0.96, edgeD), this.materials.hazard);
-          if (h.moveAxis === 'x') edgeB.position.x = -(spanW * 0.5 - 0.14);
-          else edgeB.position.z = -(spanW * 0.5 - 0.14);
-          leafB.add(edgeB);
+          if (h.moveAxis === 'x') edgeB.position.x = -(spanW * 0.5 - 0.16);
+          else edgeB.position.z = -(spanW * 0.5 - 0.16);
+          leafB.add(slabB, edgeB);
           group.add(leafB);
         }
 
-        const trackGeo = new THREE.BoxGeometry(
-          h.moveAxis === 'x' ? CORRIDOR_WIDTH + 2 : h.doorThickness + 0.5,
-          0.35,
-          h.moveAxis === 'z' ? CORRIDOR_WIDTH + 2 : h.doorThickness + 0.5,
+        const topBeam = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            h.moveAxis === 'x' ? CORRIDOR_WIDTH + 2.5 : h.doorThickness + 0.6,
+            0.45,
+            h.moveAxis === 'z' ? CORRIDOR_WIDTH + 2.5 : h.doorThickness + 0.6,
+          ),
+          this.materials.steel,
         );
-        const topBeam = new THREE.Mesh(trackGeo, this.materials.steel);
-        topBeam.position.set(h.cx, h.yBase + h.height + 0.16, h.cz);
-        const doorStrobeMat = new THREE.MeshBasicMaterial({ color: 0xffaa33 });
-        const doorLamp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.22, 1.1), doorStrobeMat);
+        topBeam.position.set(h.cx, h.yBase + h.height + 0.2, h.cz);
+        const doorStrobeMat = new THREE.MeshBasicMaterial({ color: 0x5bd480 });
+        const doorLamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.26, 1.4), doorStrobeMat);
         doorLamp.position.set(h.cx, h.yBase + h.height + 0.02, h.cz);
         group.add(topBeam, doorLamp);
 
         this.rootGroup.add(group);
         this.hazardVisuals.push({ id: h.id, kind: 'door', spec: h, leafA, leafB, doorStrobeMat });
-      } else if (h.kind === 'shifter') {
-        const group = new THREE.Group();
-        const blockGeo = makeScaledBoxGeometry(h.wallWidth, h.height, h.wallDepth, 5.0);
-        const block = new THREE.Mesh(blockGeo, this.materials.wall);
-        block.castShadow = true;
-        block.receiveShadow = true;
-        group.add(block);
-
-        const band = new THREE.Mesh(
-          new THREE.BoxGeometry(h.wallWidth + 0.08, 0.45, h.wallDepth + 0.08),
-          this.materials.hazard,
-        );
-        band.position.y = -h.height * 0.5 + 0.65;
-        group.add(band);
-
-        const railTrack = new THREE.Mesh(
-          new THREE.BoxGeometry(
-            h.moveAxis === 'x' ? h.amplitude * 2 + h.wallWidth : 0.7,
-            0.09,
-            h.moveAxis === 'z' ? h.amplitude * 2 + h.wallDepth : 0.7,
-          ),
-          this.materials.steel,
-        );
-        railTrack.position.set(h.cx, h.yBase + 0.04, h.cz);
-        this.rootGroup.add(railTrack);
-
-        this.rootGroup.add(group);
-        this.hazardVisuals.push({ id: h.id, kind: 'shifter', spec: h, blockGroup: group });
       } else if (h.kind === 'wave_wall') {
         const fins = [];
         for (let f = 0; f < h.finCount; f++) {
@@ -543,20 +716,19 @@ export class LabyrinthWorld {
           const fw = h.moveAxis === 'x' ? h.finWidth : h.finThickness;
           const fd = h.moveAxis === 'z' ? h.finWidth : h.finThickness;
           const finGroup = new THREE.Group();
-          const mesh = new THREE.Mesh(makeScaledBoxGeometry(fw, h.height, fd, 4.5), this.materials.wall);
+          const mesh = new THREE.Mesh(makeScaledBoxGeometry(fw, h.height, fd, 5.5), this.materials.wall);
           mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          const band = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.06, 0.36, fd + 0.06), this.materials.hazard);
-          band.position.y = -h.height * 0.5 + 0.55;
+          const band = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.07, 0.42, fd + 0.07), this.materials.hazard);
+          band.position.y = -h.height * 0.5 + 0.65;
           finGroup.add(mesh, band);
           this.rootGroup.add(finGroup);
           fins.push(finGroup);
 
           const slot = new THREE.Mesh(
             new THREE.BoxGeometry(
-              h.moveAxis === 'x' ? h.amplitude * 2 + h.finWidth : 0.55,
+              h.moveAxis === 'x' ? h.amplitude * 2 + h.finWidth : 0.6,
               0.08,
-              h.moveAxis === 'z' ? h.amplitude * 2 + h.finWidth : 0.55,
+              h.moveAxis === 'z' ? h.amplitude * 2 + h.finWidth : 0.6,
             ),
             this.materials.steel,
           );
@@ -569,32 +741,28 @@ export class LabyrinthWorld {
         }
         this.hazardVisuals.push({ id: h.id, kind: 'wave_wall', spec: h, fins });
       } else if (h.kind === 'swing_gate') {
-        // Armored pivot column at corner
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.98, h.height + 0.9, 14), this.materials.steel);
-        post.position.set(h.pivotX, h.yBase + (h.height + 0.9) * 0.5, h.pivotZ);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.15, h.height + 1.1, 14), this.materials.steel);
+        post.position.set(h.pivotX, h.yBase + (h.height + 1.1) * 0.5, h.pivotZ);
         post.castShadow = true;
         const postBeacon = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.55, 0.55, 0.28, 12),
+          new THREE.CylinderGeometry(0.68, 0.68, 0.34, 12),
           new THREE.MeshBasicMaterial({ color: 0xffb338 }),
         );
-        postBeacon.position.set(h.pivotX, h.yBase + h.height + 0.98, h.pivotZ);
+        postBeacon.position.set(h.pivotX, h.yBase + h.height + 1.15, h.pivotZ);
         this.rootGroup.add(post, postBeacon);
 
-        // Rotating concrete arm pivoted at corner
         const pivotGroup = new THREE.Group();
         pivotGroup.position.set(h.pivotX, h.yBase + h.height * 0.5, h.pivotZ);
-        const armSlab = new THREE.Mesh(makeScaledBoxGeometry(h.armLength, h.height, h.thickness, 4.5), this.materials.crusherFace);
+        const armSlab = new THREE.Mesh(makeScaledBoxGeometry(h.armLength, h.height, h.thickness, 5.5), this.materials.crusherFace);
         armSlab.position.x = h.armLength * 0.5;
         armSlab.castShadow = true;
-        armSlab.receiveShadow = true;
-        const tipBumper = new THREE.Mesh(new THREE.BoxGeometry(0.65, h.height * 0.96, h.thickness + 0.08), this.materials.hazard);
-        tipBumper.position.x = h.armLength - 0.30;
+        const tipBumper = new THREE.Mesh(new THREE.BoxGeometry(0.75, h.height * 0.96, h.thickness + 0.08), this.materials.hazard);
+        tipBumper.position.x = h.armLength - 0.34;
         pivotGroup.add(armSlab, tipBumper);
         this.rootGroup.add(pivotGroup);
 
-        // Sweeping floor arc track
         const arcRing = new THREE.Mesh(
-          new THREE.RingGeometry(h.armLength - 0.35, h.armLength + 0.15, 24),
+          new THREE.RingGeometry(h.armLength - 0.4, h.armLength + 0.15, 24),
           this.materials.steel,
         );
         arcRing.rotation.x = -Math.PI / 2;
@@ -610,24 +778,23 @@ export class LabyrinthWorld {
     const group = new THREE.Group();
     const w = h.moveAxis === 'x' ? h.jawThickness : h.jawLength;
     const d = h.moveAxis === 'z' ? h.jawThickness : h.jawLength;
-    const body = new THREE.Mesh(makeScaledBoxGeometry(w, h.height, d, 4.5), this.materials.crusherFace);
+    const body = new THREE.Mesh(makeScaledBoxGeometry(w, h.height, d, 5.5), this.materials.crusherFace);
     body.castShadow = true;
-    body.receiveShadow = true;
     group.add(body);
 
-    const plateW = h.moveAxis === 'x' ? 0.32 : h.jawLength * 0.94;
-    const plateD = h.moveAxis === 'z' ? 0.32 : h.jawLength * 0.94;
+    const plateW = h.moveAxis === 'x' ? 0.38 : h.jawLength * 0.94;
+    const plateD = h.moveAxis === 'z' ? 0.38 : h.jawLength * 0.94;
     const plate = new THREE.Mesh(new THREE.BoxGeometry(plateW, h.height * 0.92, plateD), this.materials.hazard);
-    const offsetMag = (h.jawThickness * 0.5 - 0.14) * -side;
+    const offsetMag = (h.jawThickness * 0.5 - 0.16) * -side;
     if (h.moveAxis === 'x') plate.position.x = offsetMag;
     else plate.position.z = offsetMag;
     group.add(plate);
 
-    const ramGeo = new THREE.CylinderGeometry(0.32, 0.32, 4.5, 10);
+    const ramGeo = new THREE.CylinderGeometry(0.4, 0.4, 5.5, 10);
     if (h.moveAxis === 'x') ramGeo.rotateZ(Math.PI / 2);
     else ramGeo.rotateX(Math.PI / 2);
     const ram = new THREE.Mesh(ramGeo, this.materials.steel);
-    const ramShift = (h.jawThickness * 0.5 + 2.1) * side;
+    const ramShift = (h.jawThickness * 0.5 + 2.6) * side;
     if (h.moveAxis === 'x') ram.position.x = ramShift;
     else ram.position.z = ramShift;
     group.add(ram);
@@ -641,7 +808,25 @@ export class LabyrinthWorld {
       if (!inst) continue;
       const h = vis.spec;
 
-      if (vis.kind === 'crusher' && inst.boxes.length === 2) {
+      if (vis.kind === 'deadend_trap' && inst.boxes.length === 3) {
+        const [bA, bB, bPiston] = inst.boxes;
+        vis.sideA.position.set((bA.minX + bA.maxX) * 0.5, h.yBase + h.height * 0.5, (bA.minZ + bA.maxZ) * 0.5);
+        vis.sideB.position.set((bB.minX + bB.maxX) * 0.5, h.yBase + h.height * 0.5, (bB.minZ + bB.maxZ) * 0.5);
+        vis.piston.position.set((bPiston.minX + bPiston.maxX) * 0.5, h.yBase + h.height * 0.5, (bPiston.minZ + bPiston.maxZ) * 0.5);
+        const pulse = inst.warning > 0.1 ? 0.5 + 0.5 * inst.warning : 0.15;
+        vis.strobeMat.color.setRGB(1.0 * pulse, inst.slamming ? 0.05 : 0.25 * pulse, 0.04);
+      } else if (vis.kind === 'thin_pincer' && inst.boxes.length === vis.pairs.length * 2) {
+        for (let i = 0; i < vis.pairs.length; i++) {
+          const bL = inst.boxes[i * 2];
+          const bR = inst.boxes[i * 2 + 1];
+          const midY = (bL.yMin + bL.yMax) * 0.5;
+          vis.pairs[i].leftBlade.position.set((bL.minX + bL.maxX) * 0.5, midY, (bL.minZ + bL.maxZ) * 0.5);
+          vis.pairs[i].rightBlade.position.set((bR.minX + bR.maxX) * 0.5, midY, (bR.minZ + bR.maxZ) * 0.5);
+        }
+      } else if ((vis.kind === 'wide_monolith' || vis.kind === 'shifter') && inst.boxes.length >= 1) {
+        const b = inst.boxes[0];
+        vis.blockGroup.position.set((b.minX + b.maxX) * 0.5, h.yBase + h.height * 0.5, (b.minZ + b.maxZ) * 0.5);
+      } else if (vis.kind === 'crusher' && inst.boxes.length === 2) {
         const [bA, bB] = inst.boxes;
         vis.jawA.position.set((bA.minX + bA.maxX) * 0.5, h.yBase + h.height * 0.5, (bA.minZ + bA.maxZ) * 0.5);
         vis.jawB.position.set((bB.minX + bB.maxX) * 0.5, h.yBase + h.height * 0.5, (bB.minZ + bB.maxZ) * 0.5);
@@ -654,16 +839,8 @@ export class LabyrinthWorld {
         vis.strobeMat.color.setRGB(1.0 * pulse, inst.slamming ? 0.06 : 0.32 * pulse, 0.05);
       } else if (vis.kind === 'clam_gate' && inst.boxes.length === 2) {
         const [bLow, bHigh] = inst.boxes;
-        vis.lowGroup.position.set(
-          (bLow.minX + bLow.maxX) * 0.5,
-          (bLow.yMin + bLow.yMax) * 0.5,
-          (bLow.minZ + bLow.maxZ) * 0.5,
-        );
-        vis.highGroup.position.set(
-          (bHigh.minX + bHigh.maxX) * 0.5,
-          (bHigh.yMin + bHigh.yMax) * 0.5,
-          (bHigh.minZ + bHigh.maxZ) * 0.5,
-        );
+        vis.lowGroup.position.set((bLow.minX + bLow.maxX) * 0.5, (bLow.yMin + bLow.yMax) * 0.5, (bLow.minZ + bLow.maxZ) * 0.5);
+        vis.highGroup.position.set((bHigh.minX + bHigh.maxX) * 0.5, (bHigh.yMin + bHigh.yMax) * 0.5, (bHigh.minZ + bHigh.maxZ) * 0.5);
         const pulse = inst.warning > 0.1 ? 0.45 + 0.55 * inst.warning : 0.18;
         vis.strobeMat.color.setRGB(1.0 * pulse, inst.slamming ? 0.06 : 0.32 * pulse, 0.05);
       } else if (vis.kind === 'riser_wall' && inst.boxes.length >= 1) {
@@ -678,23 +855,17 @@ export class LabyrinthWorld {
           vis.leafB.position.set((bB.minX + bB.maxX) * 0.5, h.yBase + h.height * 0.5, (bB.minZ + bB.maxZ) * 0.5);
         }
         vis.doorStrobeMat.color.setHex(inst.warning > 0.5 ? 0xff4924 : 0x5bd480);
-      } else if (vis.kind === 'shifter' && inst.boxes.length >= 1) {
-        const b = inst.boxes[0];
-        vis.blockGroup.position.set((b.minX + b.maxX) * 0.5, h.yBase + h.height * 0.5, (b.minZ + b.maxZ) * 0.5);
       } else if (vis.kind === 'wave_wall' && inst.boxes.length === vis.fins.length) {
         for (let i = 0; i < vis.fins.length; i++) {
           const b = inst.boxes[i];
           vis.fins[i].position.set((b.minX + b.maxX) * 0.5, h.yBase + h.height * 0.5, (b.minZ + b.maxZ) * 0.5);
         }
       } else if (vis.kind === 'swing_gate') {
-        // Three.js rotation around +Y rotates +X toward -Z, so negate world XZ atan2 angle!
         vis.pivotGroup.rotation.y = -inst.swingAngle;
       }
     }
 
-    for (const ring of this.exitBeacons) {
-      ring.rotation.z = elapsed * 1.1;
-    }
+    for (const ring of this.exitBeacons) ring.rotation.z = elapsed * 1.1;
     this.sparks.update(dt);
   }
 
@@ -704,14 +875,14 @@ export class LabyrinthWorld {
 }
 
 function createSparkPool(scene) {
-  const MAX = 140;
+  const MAX = 160;
   const positions = new Float32Array(MAX * 3);
   const vels = Array.from({ length: MAX }, () => ({ x: 0, y: 0, z: 0, life: 0 }));
   let cursor = 0;
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const mat = new THREE.PointsMaterial({ color: 0xffb84d, size: 0.34, transparent: true, opacity: 0.92 });
+  const mat = new THREE.PointsMaterial({ color: 0xffb84d, size: 0.42, transparent: true, opacity: 0.92 });
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
   scene.add(points);
@@ -722,12 +893,12 @@ function createSparkPool(scene) {
       for (let i = 0; i < count; i++) {
         const idx = cursor % MAX;
         cursor++;
-        positions[idx * 3] = x + (Math.random() - 0.5) * 0.8;
-        positions[idx * 3 + 1] = y + Math.random() * 0.7;
-        positions[idx * 3 + 2] = z + (Math.random() - 0.5) * 0.8;
-        vels[idx].x = (Math.random() - 0.5) * 14;
-        vels[idx].y = 2 + Math.random() * 9;
-        vels[idx].z = (Math.random() - 0.5) * 14;
+        positions[idx * 3] = x + (Math.random() - 0.5) * 0.9;
+        positions[idx * 3 + 1] = y + Math.random() * 0.8;
+        positions[idx * 3 + 2] = z + (Math.random() - 0.5) * 0.9;
+        vels[idx].x = (Math.random() - 0.5) * 16;
+        vels[idx].y = 2.5 + Math.random() * 10;
+        vels[idx].z = (Math.random() - 0.5) * 16;
         vels[idx].life = 0.45 + Math.random() * 0.45;
       }
       geo.attributes.position.needsUpdate = true;

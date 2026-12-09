@@ -32,7 +32,7 @@
     box-shadow: 0 16px 38px rgba(0, 0, 0, 0.52);
   }
 
-  #hud { top: 14px; left: 14px; width: 266px; }
+  #hud { top: 14px; left: 14px; width: 292px; }
   #hud h1 {
     margin: 0 0 2px; font-size: 14px; font-weight: 700;
     letter-spacing: 0.14em; color: #f2f5f8;
@@ -104,7 +104,7 @@
   }
 
   #design {
-    top: 14px; right: 14px; width: 280px; font-size: 11.5px; line-height: 1.5; color: #b9c2ce;
+    top: 14px; right: 14px; width: 316px; font-size: 11.5px; line-height: 1.5; color: #b9c2ce;
   }
   #design h2 {
     margin: 0 0 6px; font-size: 11px; letter-spacing: 0.16em; color: #75cbff;
@@ -166,16 +166,16 @@
   <div class="seed-bar">
     <span class="seed-pill" id="hudSeed">#000000</span>
     <button id="btnNewMaze" class="primary" title="Generate brand new layout (N)">New Maze</button>
-    <button id="btnGridSize" title="Toggle grid dimensions">9×9</button>
+    <button id="btnGridSize" title="Cycle 15x15 (480m), 19x19 (608m), 11x11">15×15 (480m)</button>
   </div>
 
   <div class="entrance-row">
-    <span>Entrance</span>
+    <span>Gate</span>
     <div id="entranceBar"></div>
   </div>
 
-  <div class="row"><span>Level</span><b id="hudDeck">L0 · 0.0 m</b></div>
-  <div class="row"><span>Sector</span><span id="hudStatusTag" class="tag">DECK 0</span></div>
+  <div class="row"><span>Level</span><b id="hudDeck">GLADE · 0.0 m</b></div>
+  <div class="row"><span>Sector</span><span id="hudStatusTag" class="tag">GLADE PLAZA</span></div>
   <div class="row"><span>Speed</span><b id="hudSpeed">0 km/h</b></div>
 
   <div class="boost-wrap">
@@ -184,7 +184,7 @@
   </div>
 
   <div class="row"><span>Run Time</span><b id="hudTime">0:00.0</b></div>
-  <div class="row"><span>Crusher Close Calls</span><b id="hudCloseCalls">0</b></div>
+  <div class="row"><span>Close Calls</span><b id="hudCloseCalls">0</b></div>
   <div class="row"><span>Escapes</span><b id="hudEscapes">0</b></div>
 
   <div class="actions-row">
@@ -194,23 +194,23 @@
 </div>
 
 <div id="design" class="panel">
-  <h2>8 KINETIC CONCRETE DESIGNS (~52/MAP)</h2>
+  <h2>COLOSSAL MAZE RUNNER · 11 KINETIC DESIGNS</h2>
   <ul>
-    <li><b>Overhead Drop Doors:</b> Heavy guillotine concrete slabs slam vertically <b>down</b> from gantry arches — vertical crush!</li>
-    <li><b>Vertical Clam Gates:</b> Upper slabs drop <b>down</b> while lower barriers rise <b>up</b> to clamp shut mid-air.</li>
-    <li><b>Up/Down Floor Risers:</b> Monolith walls lift straight <b>up</b> out of recessed pits and sink flush back down.</li>
-    <li><b>-&gt;&lt;- Horizontal Crushers, Swing Gates &amp; Wave Walls:</b> Side jaws, 90° rotating blast gates, 3-fin slalom waves, sliding doors &amp; shifters.</li>
+    <li><b>Half-Km Towering Canyons:</b> 480m–608m procedural labyrinth with 24m–30m brutalist concrete towers &amp; Central Glade Plaza.</li>
+    <li><b>Multi-Lane Undulating Roads:</b> Corridors split into <b>[UP | NORM | DOWN]</b> &amp; <b>[UP | DOWN | UP | DOWN]</b> concrete wave tracks across 4 tiers.</li>
+    <li><b>Closing-In Dead-End Traps:</b> Dead-ends close inward from both walls &amp; charge rear piston blocks to crush lingering cars!</li>
+    <li><b>Wide [        ] &amp; Thin [] Blades:</b> Colossal sliding monoliths, razor-thin <b>-&gt; [] &lt;-</b> dual-end pincer blades, vertical drop/clam doors, fast risers &amp; swing walls.</li>
   </ul>
 </div>
 
 <div id="minimapWrap" class="panel">
-  <canvas id="minimap" width="216" height="216"></canvas>
-  <div class="cap">L0 SLATE · L1 BLUE · L2 AMBER · EXITS GREEN</div>
+  <canvas id="minimap" width="232" height="232" style="cursor:pointer"></canvas>
+  <div class="cap" id="minimapCap">FULL COLOSSAL BLUEPRINT · CLICK OR Z TO ZOOM</div>
 </div>
 
 <div id="controls" class="panel">
-  <b>W A S D</b> / Arrows — Drive &nbsp; <b>Shift</b> — Boost &nbsp; <b>Space</b> — Handbrake<br>
-  <b>1 2 3</b> — Entrances &nbsp; <b>N</b> — New Procedural Maze &nbsp; <b>R</b> — Reset &nbsp; <b>C / F</b> — Cams &nbsp; <b>M</b> — Guide
+  <b>W A S D</b> / Arrows — Drive &nbsp; <b>Shift</b> — Boost &nbsp; <b>Space</b> — Handbrake &nbsp; <b>Z</b> — Radar Zoom<br>
+  <b>1–4</b> — Gates &nbsp; <b>N</b> — New Maze &nbsp; <b>R</b> — Reset &nbsp; <b>C / F</b> — Cams &nbsp; <b>M</b> — Guide
 </div>
 
 <div id="banner" class="panel">

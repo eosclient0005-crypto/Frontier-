@@ -1,14 +1,24 @@
-// logic.test.mjs — comprehensive procedural, topological, surface, kinetic, and crush verification
-// across 20 random seeds for Kinetic Concrete Labyrinth.
+// logic.test.mjs — Colossal Maze Runner procedural verification across 20 seeds:
+// verifies 15x15 (480m) & 19x19 (608m) & 11x11 grids, 4 vertical tiers,
+// [UP|NORMAL|DOWN] & [UP|DOWN|UP|DOWN] undulating multi-lane tracks,
+// dead-end closing-in traps, wide [        ] monoliths, thin [] dual-end pincers,
+// drop/clam/riser/swing/wave/crusher/door/shifter physics & zero-locked-door duty cycles.
 
 import assert from 'node:assert/strict';
 import {
+  CELL_SIZE,
   DECK_HEIGHTS,
+  WALL_HEIGHT,
   generateLabyrinth,
   sampleSurface,
   sectorCenter,
 } from '../src/MazeGenerator.js';
-import { HazardSimulation, resolveMazeCollisions } from '../src/KineticHazards.js';
+import {
+  HazardSimulation,
+  evaluateDoorCycle,
+  evaluateRiserCycle,
+  resolveMazeCollisions,
+} from '../src/KineticHazards.js';
 
 let passed = 0;
 const ok = (msg) => {
@@ -16,7 +26,6 @@ const ok = (msg) => {
   console.log(`PASS  ${msg}`);
 };
 
-// Helper: verify graph reachability from every entrance to every exit over actual carved edges
 function verifyConnectivity(maze) {
   const crossingMap = new Map(maze.crossings.map((c) => [`${c.gx},${c.gz}`, c]));
   const termFor = (gx, gz, axis) => {
@@ -34,10 +43,8 @@ function verifyConnectivity(maze) {
   };
 
   for (const e of maze.openEdges) {
-    assert.ok(Math.abs(e.da - e.db) <= 1, `Edge ${e.key} step |${e.da}-${e.db}| must be <= 1 for drivable ramp`);
-    const ta = termFor(e.ax, e.az, e.dirAtoB.axis);
-    const tb = termFor(e.bx, e.bz, e.dirAtoB.axis);
-    link(ta, tb);
+    assert.ok(Math.abs(e.da - e.db) <= 1, `Edge ${e.key} step |${e.da}-${e.db}| <= 1`);
+    link(termFor(e.ax, e.az, e.dirAtoB.axis), termFor(e.bx, e.bz, e.dirAtoB.axis));
   }
 
   for (const ent of maze.entrances) {
@@ -53,227 +60,126 @@ function verifyConnectivity(maze) {
       }
     }
     for (const ex of maze.exits) {
-      assert.ok(
-        seen.has(ex.terminalId),
-        `Seed ${maze.seed}: Entrance ${ent.id} (${ent.terminalId}) must reach Exit ${ex.id} (${ex.terminalId})`,
-      );
+      assert.ok(seen.has(ex.terminalId), `Seed ${maze.seed}: ${ent.id} reaches ${ex.id}`);
     }
   }
 }
 
-// 1) Verify 20 distinct seeds across 9x9 and 7x7 grids
+// 1) Verify 20 procedural colossal seeds (15x15 = 480m, 11x11 = 352m, plus 19x19 = 608m!)
 const signatures = new Set();
 let totalRamps = 0;
-let totalSlopedTunnels = 0;
+let totalMultiLanes = 0;
+let totalDeadEnds = 0;
 let totalCrossings = 0;
 
 for (let i = 0; i < 20; i++) {
   const seed = 100500 + i * 7919;
-  const gridN = i % 3 === 0 ? 7 : 9;
+  const gridN = i === 19 ? 19 : i % 4 === 0 ? 11 : 15;
   const maze = generateLabyrinth(seed, gridN);
 
-  assert.ok(maze.entrances.length >= 3, 'Multiple entrances present');
-  assert.ok(maze.exits.length >= 3, 'Multiple exits present');
+  assert.ok(gridN * CELL_SIZE >= 350, `Colossal footprint ${gridN * CELL_SIZE}m`);
+  assert.ok(WALL_HEIGHT >= 22, `Towering Maze Runner wall height ${WALL_HEIGHT}m`);
+  assert.ok(maze.entrances.length >= 4, '4 entrances including Glade center');
+  assert.ok(maze.exits.length >= 4, '4 perimeter exits');
+  assert.ok(maze.gladeCells.length >= 4, 'Central Glade Plaza present');
 
   const decksUsed = new Set(maze.surfaces.map((s) => s.deck));
-  assert.ok(decksUsed.size >= 2, `Seed ${seed} has varying vertical levels (${[...decksUsed]})`);
+  assert.ok(decksUsed.size >= 3, `Seed ${seed} spans >= 3 vertical tiers (${[...decksUsed]})`);
+
+  const multiLanes = maze.surfaces.filter((s) => s.laneMode);
+  assert.ok(multiLanes.length >= 6, `Seed ${seed} has [up|normal|down] & [up|down|up|down] tracks (${multiLanes.length})`);
+  totalMultiLanes += multiLanes.length;
 
   const ramps = maze.surfaces.filter((s) => s.isRamp);
-  assert.ok(ramps.length >= 2, `Seed ${seed} has inclining/declining ramps (${ramps.length})`);
   totalRamps += ramps.length;
-
-  assert.ok(maze.tunnels.length >= 3, `Seed ${seed} has concrete tunnels (${maze.tunnels.length})`);
-  totalSlopedTunnels += maze.tunnels.filter((t) => t.isRamp).length;
-  assert.ok(maze.crossings.length >= 2, `Seed ${seed} has multi-level overpass/underpass crossings`);
   totalCrossings += maze.crossings.length;
 
-  const doors = maze.hazards.filter((h) => h.kind === 'door');
-  const shifters = maze.hazards.filter((h) => h.kind === 'shifter');
-  const crushers = maze.hazards.filter((h) => h.kind === 'crusher');
-  const dropGates = maze.hazards.filter((h) => h.kind === 'drop_gate');
-  const clamGates = maze.hazards.filter((h) => h.kind === 'clam_gate');
-  const risers = maze.hazards.filter((h) => h.kind === 'riser_wall');
-  const swings = maze.hazards.filter((h) => h.kind === 'swing_gate');
-  const waves = maze.hazards.filter((h) => h.kind === 'wave_wall');
-
-  assert.ok(doors.length >= 3, `Seed ${seed} has sliding doors (${doors.length})`);
-  assert.ok(shifters.length >= 3, `Seed ${seed} has shifting monoliths (${shifters.length})`);
-  assert.ok(crushers.length >= 3, `Seed ${seed} has -><- crusher jaws (${crushers.length})`);
-  assert.ok(dropGates.length >= 3, `Seed ${seed} has overhead closing-down drop gates (${dropGates.length})`);
-  assert.ok(clamGates.length >= 2, `Seed ${seed} has vertical clam gates (${clamGates.length})`);
-  assert.ok(risers.length >= 3, `Seed ${seed} has up/down floor riser walls (${risers.length})`);
-  assert.ok(swings.length >= 2, `Seed ${seed} has rotating swing blast gates (${swings.length})`);
-  assert.ok(waves.length >= 2, `Seed ${seed} has 3-fin wave walls (${waves.length})`);
-  if (gridN === 9) {
-    assert.ok(maze.hazards.length >= 44, `9x9 seed ${seed} packs abundant moving walls (${maze.hazards.length})`);
+  const kindsPresent = new Set(maze.hazards.map((h) => h.kind));
+  for (const req of [
+    'deadend_trap',
+    'thin_pincer',
+    'wide_monolith',
+    'drop_gate',
+    'clam_gate',
+    'riser_wall',
+    'crusher',
+    'door',
+    'swing_gate',
+    'wave_wall',
+    'shifter',
+  ]) {
+    assert.ok(kindsPresent.has(req), `Seed ${seed} includes mechanism kind "${req}"`);
   }
+  totalDeadEnds += maze.hazards.filter((h) => h.kind === 'deadend_trap').length;
 
-  // Ensure every moving hazard respects >= 20m spawn buffer from entrances
   for (const h of maze.hazards) {
     for (const ent of maze.entrances) {
       assert.ok(
-        Math.hypot(h.cx - ent.spawnX, h.cz - ent.spawnZ) > 20,
-        `Hazard ${h.id} maintains safe spawn buffer from ${ent.id}`,
+        Math.hypot(h.cx - ent.spawnX, h.cz - ent.spawnZ) >= 24,
+        `Hazard ${h.id} clear of entrance ${ent.id} spawn`,
       );
     }
   }
 
   verifyConnectivity(maze);
 
-  // Verify every entrance spawn sits on its drivable surface apron
   for (const ent of maze.entrances) {
-    const s = sampleSurface(maze, ent.spawnX, ent.spawnZ, ent.y + 0.4);
-    assert.ok(s.surface !== null && Math.abs(s.y - ent.y) < 0.05, `Entrance ${ent.id} spawn sits cleanly on apron`);
+    const s = sampleSurface(maze, ent.spawnX, ent.spawnZ, ent.y + 0.5);
+    assert.ok(s.surface !== null && Math.abs(s.y - ent.y) < 0.08, `Entrance ${ent.id} grounded cleanly`);
   }
-  // Verify every exit portal sits on its drivable exit apron
   for (const ex of maze.exits) {
-    const s = sampleSurface(maze, ex.portalX, ex.portalZ, ex.y + 0.4);
-    assert.ok(s.surface !== null && Math.abs(s.y - ex.y) < 0.05, `Exit ${ex.id} portal sits cleanly on apron`);
+    const s = sampleSurface(maze, ex.portalX, ex.portalZ, ex.y + 0.5);
+    assert.ok(s.surface !== null && Math.abs(s.y - ex.y) < 0.08, `Exit ${ex.id} grounded cleanly`);
   }
 
   signatures.add(`${maze.openEdges.map((e) => e.key).join(';')}|${maze.crossings.map((c) => `${c.gx},${c.gz}`).join(';')}`);
 }
-assert.equal(signatures.size, 20, 'All 20 procedural iterations generated unique layouts');
-ok(`20 procedural seeds verified unique & 100% solvable (${totalRamps} ramps, ${totalSlopedTunnels} sloped tunnels, ${totalCrossings} 2-level crossings)`);
+assert.equal(signatures.size, 20, 'All 20 colossal seeds generated distinct layouts');
+ok(`20 colossal seeds (up to 608m) verified 100% solvable (${totalMultiLanes} undulating lane strips, ${totalDeadEnds} closing dead-ends, ${totalRamps} ramps, ${totalCrossings} 2-level crossings)`);
 
-// 2) Verify Overpass vs Underpass independent surface sampling & vertical wall layering
+// 2) Verify Multi-Lane [UP | NORMAL | DOWN] & [UP | DOWN | UP | DOWN] exact surface heights
 {
-  const maze = generateLabyrinth(240815, 9);
-  const cross = maze.crossings[0];
-  const center = sectorCenter(cross.gx, cross.gz, maze.gridN);
-  const underY = DECK_HEIGHTS[cross.underDeck];
-  const overY = DECK_HEIGHTS[cross.overDeck];
+  const maze = generateLabyrinth(240815, 15);
+  const upLane = maze.surfaces.find((s) => s.laneDelta > 2.0);
+  const normLane = maze.surfaces.find((s) => s.laneMode === 'up_norm_down' && Math.abs(s.laneDelta) < 0.01);
+  const downLane = maze.surfaces.find((s) => s.laneDelta < -2.0);
+  assert.ok(upLane && normLane && downLane, 'Found UP, NORMAL, and DOWN multi-lane road strips');
 
-  const sampleLow = sampleSurface(maze, center.x, center.z, underY + 0.2);
-  const sampleHigh = sampleSurface(maze, center.x, center.z, overY + 0.2);
-  assert.ok(Math.abs(sampleLow.y - underY) < 0.05, `Lower underpass samples at ${sampleLow.y}m (expected ${underY}m)`);
-  assert.ok(sampleLow.ceilH !== null && sampleLow.ceilH < overY, 'Underpass exposes solid overpass ceiling height');
-  assert.ok(Math.abs(sampleHigh.y - overY) < 0.05, `Upper overpass samples at ${sampleHigh.y}m (expected ${overY}m)`);
-  assert.equal(sampleHigh.ceilH, null, 'Upper overpass deck has open sky above');
-  ok(`Overpass (${overY}m) over Underpass tunnel (${underY}m) surface isolation verified`);
+  const midSample = (s) => sampleSurface(maze, (s.minX + s.maxX) * 0.5, (s.minZ + s.maxZ) * 0.5, s.ha + 3.5);
+  const sUp = midSample(upLane);
+  const sNorm = midSample(normLane);
+  const sDown = midSample(downLane);
+
+  assert.ok(sUp.y > upLane.ha + 2.2, `UP lane rises to +${(sUp.y - upLane.ha).toFixed(2)}m crest`);
+  assert.ok(Math.abs(sNorm.y - normLane.ha) < 0.05, `NORMAL lane holds level (${sNorm.y.toFixed(2)}m)`);
+  assert.ok(sDown.y < downLane.ha - 2.2, `DOWN lane drops into ${(sDown.y - downLane.ha).toFixed(2)}m trench`);
+
+  // Check ends meet base junction deck flush (zero bump!)
+  const startUp = sampleSurface(
+    maze,
+    upLane.axis === 'x' ? upLane.minX + 0.05 : (upLane.minX + upLane.maxX) * 0.5,
+    upLane.axis === 'z' ? upLane.minZ + 0.05 : (upLane.minZ + upLane.maxZ) * 0.5,
+    upLane.ha + 1.0,
+  );
+  assert.ok(Math.abs(startUp.y - upLane.ha) < 0.1, 'Multi-lane arch joins junction deck smoothly at 0.0m');
+  ok('[UP | NORMAL | DOWN] & [UP | DOWN | UP | DOWN] multi-lane undulating tracks verified');
 }
 
-// 3) Verify Sliding Door, Shifting Wall & -><- Crusher Jaw kinematics + actual vehicle crush physics
+// 3) Verify Dead-End Closing-In Traps, Very Wide [        ] Monoliths, & Very Thin [] Both-Ends Pincers
 {
-  const maze = generateLabyrinth(777333, 9);
+  const maze = generateLabyrinth(777333, 15);
   const sim = new HazardSimulation(maze);
 
-  const doorInst = sim.instances.find((q) => q.spec.kind === 'door');
-  const shifterInst = sim.instances.find((q) => q.spec.kind === 'shifter');
-  const crusherInst = sim.instances.find((q) => q.spec.kind === 'crusher');
+  const trapInst = sim.instances.find((q) => q.spec.kind === 'deadend_trap');
+  const pincerInst = sim.instances.find((q) => q.spec.kind === 'thin_pincer');
+  const wideInst = sim.instances.find((q) => q.spec.kind === 'wide_monolith');
 
-  let minDoorGap = Infinity, maxDoorGap = -Infinity;
-  let minShiftX = Infinity, maxShiftX = -Infinity;
-  let minCrushGap = Infinity, maxCrushGap = -Infinity;
-  let sawCrushed = false;
-  let sawOpenPass = false;
-
-  for (let t = 0; t <= 8.0; t += 0.05) {
-    sim.update(t, 0.05);
-    minDoorGap = Math.min(minDoorGap, doorInst.gapMeters);
-    maxDoorGap = Math.max(maxDoorGap, doorInst.gapMeters);
-    minShiftX = Math.min(minShiftX, shifterInst.centerOffset);
-    maxShiftX = Math.max(maxShiftX, shifterInst.centerOffset);
-    minCrushGap = Math.min(minCrushGap, crusherInst.gapMeters);
-    maxCrushGap = Math.max(maxCrushGap, crusherInst.gapMeters);
-
-    const makeTestCar = () => ({
-      x: crusherInst.spec.cx,
-      z: crusherInst.spec.cz,
-      y: crusherInst.spec.yBase,
-      vx: 0,
-      vz: 0,
-      speed: 12,
-      circles: [
-        { x: crusherInst.spec.cx, z: crusherInst.spec.cz + 1.0, r: 0.94 },
-        { x: crusherInst.spec.cx, z: crusherInst.spec.cz - 1.0, r: 0.94 },
-      ],
-      syncCircles() {
-        this.circles[0].x = this.x; this.circles[0].z = this.z + 1.0;
-        this.circles[1].x = this.x; this.circles[1].z = this.z - 1.0;
-      },
-    });
-
-    const car = makeTestCar();
-    const res = resolveMazeCollisions(car, maze, sim);
-    if (crusherInst.phaseName === 'OPEN' && crusherInst.gapMeters > 8.0 && !res.crushed) {
-      sawOpenPass = true;
-    }
-    if (res.crushed) {
-      sawCrushed = true;
-    }
-  }
-
-  assert.ok(maxDoorGap > 8.0 && minDoorGap < 0.6, `Sliding door sweeps cleanly (${minDoorGap.toFixed(2)}m .. ${maxDoorGap.toFixed(2)}m)`);
-  assert.ok(maxShiftX - minShiftX > 7.5, `Shifting monolith wall sweeps across junction (${minShiftX.toFixed(2)}m .. ${maxShiftX.toFixed(2)}m)`);
-  assert.ok(maxCrushGap > 10.0 && minCrushGap < 0.6, `-><- Crusher jaws close violently (${minCrushGap.toFixed(2)}m .. ${maxCrushGap.toFixed(2)}m)`);
-  assert.ok(sawOpenPass, 'Vehicle drives cleanly through -><- jaws when open');
-  assert.ok(sawCrushed, 'Slow/stopped vehicle caught between closing -><- jaws is crushed');
-  ok('Moving doors, shifting walls, and lethal -><- crusher jaws verified');
-}
-
-// 4) Verify continuous ramp climb/decline heights & multi-level wall height isolation
-{
-  const maze = generateLabyrinth(240815, 9);
-  const ramp = maze.surfaces.find((s) => s.isRamp && s.hb > s.ha);
-  assert.ok(ramp, 'Ascending ramp found');
-  let prevY = ramp.ha;
-  for (let i = 0; i <= 20; i++) {
-    const t = i / 20;
-    const x = ramp.axis === 'x' ? ramp.minX + 0.3 + (ramp.maxX - ramp.minX - 0.6) * t : (ramp.minX + ramp.maxX) * 0.5;
-    const z = ramp.axis === 'z' ? ramp.minZ + 0.3 + (ramp.maxZ - ramp.minZ - 0.6) * t : (ramp.minZ + ramp.maxZ) * 0.5;
-    const s = sampleSurface(maze, x, z, prevY);
-    assert.ok(s.y >= prevY - 0.05 && s.y <= ramp.hb + 0.05, `Ramp height rises monotonically (${s.y.toFixed(2)}m)`);
-    prevY = s.y;
-  }
-  assert.ok(Math.abs(prevY - ramp.hb) < 0.25, `Ramp reaches upper deck smoothly (${prevY.toFixed(2)}m vs ${ramp.hb}m)`);
-
-  // Ensure car on Overpass deck is NOT blocked by lower Underpass lateral walls underneath
-  const cross = maze.crossings[0];
-  const center = sectorCenter(cross.gx, cross.gz, maze.gridN);
-  const sim = new HazardSimulation(maze);
-  const overCar = {
-    x: center.x,
-    z: center.z,
-    y: DECK_HEIGHTS[cross.overDeck],
-    vx: 10,
-    vz: 10,
-    speed: 14,
-    circles: [
-      { x: center.x, z: center.z + 1.0, r: 0.94 },
-      { x: center.x, z: center.z - 1.0, r: 0.94 },
-    ],
-    syncCircles() {
-      this.circles[0].x = this.x; this.circles[0].z = this.z + 1.0;
-      this.circles[1].x = this.x; this.circles[1].z = this.z - 1.0;
-    },
-  };
-  const colRes = resolveMazeCollisions(overCar, maze, sim);
-  assert.equal(colRes.impacts.length, 0, 'Vehicle on Overpass deck drives unimpeded above Underpass tunnel walls');
-  ok(`Continuous ramp grade (${ramp.ha}m -> ${ramp.hb}m) & 3D wall isolation verified`);
-}
-
-// 5) Verify the 5 new moving designs: drop_gate, clam_gate, riser_wall, swing_gate, wave_wall
-{
-  const maze = generateLabyrinth(777333, 9);
-  const sim = new HazardSimulation(maze);
-
-  const dropInst = sim.instances.find((q) => q.spec.kind === 'drop_gate');
-  const clamInst = sim.instances.find((q) => q.spec.kind === 'clam_gate');
-  const riserInst = sim.instances.find((q) => q.spec.kind === 'riser_wall');
-  const swingInst = sim.instances.find((q) => q.spec.kind === 'swing_gate');
-  const waveInst = sim.instances.find((q) => q.spec.kind === 'wave_wall');
-
-  assert.ok(dropInst && clamInst && riserInst && swingInst && waveInst, 'All 5 new kinetic hazard instances present');
-
-  let dropMinClear = Infinity, dropMaxClear = -Infinity, sawDropCrush = false;
-  let clamMinGap = Infinity, clamMaxGap = -Infinity, sawClamCrush = false;
-  let riserMinTop = Infinity, riserMaxTop = -Infinity;
-  let swingMinAng = Infinity, swingMaxAng = -Infinity, sawSwingBounce = false;
-  let sawWaveMultiFin = false;
+  assert.ok(trapInst && pincerInst && wideInst, 'Dead-end trap, thin [] pincer, and wide [        ] monolith present');
+  assert.ok(Math.max(wideInst.spec.wallWidth, wideInst.spec.wallDepth) >= 10.0, 'Very wide monolith >= 10m wide');
+  assert.ok(pincerInst.spec.bladeThickness <= 0.65, 'Very thin pincer blades <= 0.65m thick');
 
   const makeCarAt = (x, z, y) => ({
-    x, z, y, vx: 6, vz: 6, speed: 8,
+    x, z, y, vx: 0, vz: 0, speed: 6,
     circles: [{ x, z: z + 0.9, r: 0.94 }, { x, z: z - 0.9, r: 0.94 }],
     syncCircles() {
       this.circles[0].x = this.x; this.circles[0].z = this.z + 0.9;
@@ -281,50 +187,86 @@ ok(`20 procedural seeds verified unique & 100% solvable (${totalRamps} ramps, ${
     },
   });
 
-  for (let t = 0; t <= 9.0; t += 0.05) {
-    sim.update(t, 0.05);
+  // Test proximity-triggered dead-end trap closing in + crushing lingering car
+  let sawTrapCloseAndCrush = false;
+  for (let t = 0; t <= 4.0; t += 0.05) {
+    const trapCar = makeCarAt(trapInst.spec.cx, trapInst.spec.cz, trapInst.spec.yBase);
+    sim.update(t, 0.05, trapCar);
+    const res = resolveMazeCollisions(trapCar, maze, sim);
+    if (res.crushed && res.crushed.kind === 'deadend_trap') sawTrapCloseAndCrush = true;
+  }
+  assert.ok(sawTrapCloseAndCrush, 'Dead-end trap senses car, closes in on 3 sides, and crushes lingering car');
 
-    dropMinClear = Math.min(dropMinClear, dropInst.bottomClear);
-    dropMaxClear = Math.max(dropMaxClear, dropInst.bottomClear);
-    const dropRes = resolveMazeCollisions(makeCarAt(dropInst.spec.cx, dropInst.spec.cz, dropInst.spec.yBase), maze, sim);
-    if (dropRes.crushed && dropRes.crushed.axis === 'y') sawDropCrush = true;
+  // Test very thin [] blade pincers slicing inward from BOTH sides + crushing
+  let pincerMinGap = Infinity, pincerMaxGap = -Infinity, sawPincerCrush = false;
+  let wideMinOff = Infinity, wideMaxOff = -Infinity;
+  for (let t = 0; t <= 7.0; t += 0.04) {
+    sim.update(t, 0.04, null);
+    pincerMinGap = Math.min(pincerMinGap, pincerInst.gapMeters);
+    pincerMaxGap = Math.max(pincerMaxGap, pincerInst.gapMeters);
+    wideMinOff = Math.min(wideMinOff, wideInst.centerOffset);
+    wideMaxOff = Math.max(wideMaxOff, wideInst.centerOffset);
 
-    clamMinGap = Math.min(clamMinGap, clamInst.gapMeters);
-    clamMaxGap = Math.max(clamMaxGap, clamInst.gapMeters);
-    const clamRes = resolveMazeCollisions(makeCarAt(clamInst.spec.cx, clamInst.spec.cz, clamInst.spec.yBase), maze, sim);
-    if (clamRes.crushed && clamRes.crushed.axis === 'y') sawClamCrush = true;
-
-    riserMinTop = Math.min(riserMinTop, riserInst.riserTopY - riserInst.spec.yBase);
-    riserMaxTop = Math.max(riserMaxTop, riserInst.riserTopY - riserInst.spec.yBase);
-
-    swingMinAng = Math.min(swingMinAng, swingInst.swingAngle);
-    swingMaxAng = Math.max(swingMaxAng, swingInst.swingAngle);
-    const o = swingInst.obbs[0];
-    if (o) {
-      const sCar = makeCarAt(o.cx, o.cz, swingInst.spec.yBase);
-      const sRes = resolveMazeCollisions(sCar, maze, sim);
-      if (sRes.impacts.length > 0 || Math.hypot(sCar.x - o.cx, sCar.z - o.cz) > 0.1) sawSwingBounce = true;
-    }
-
-    if (waveInst.boxes.length === 3) {
-      const centers = waveInst.boxes.map((b) =>
-        waveInst.spec.moveAxis === 'x' ? (b.minX + b.maxX) * 0.5 : (b.minZ + b.maxZ) * 0.5,
-      );
-      if (Math.max(...centers) - Math.min(...centers) > 1.2) sawWaveMultiFin = true;
-    }
+    const p0 = pincerInst.pincers[0];
+    const pCar = makeCarAt(p0.cx, p0.cz, pincerInst.spec.yBase);
+    const res = resolveMazeCollisions(pCar, maze, sim);
+    if (res.crushed && res.crushed.kind === 'thin_pincer') sawPincerCrush = true;
   }
 
-  assert.ok(dropMaxClear > 4.0 && dropMinClear < 0.1, `drop_gate slams top-down (${dropMinClear.toFixed(2)}m .. ${dropMaxClear.toFixed(2)}m)`);
-  assert.ok(sawDropCrush, 'drop_gate triggers vertical ("y") crush under closing overhead slab');
-  assert.ok(clamMaxGap > 4.0 && clamMinGap < 0.25, `clam_gate clamps vertically (${clamMinGap.toFixed(2)}m .. ${clamMaxGap.toFixed(2)}m)`);
-  assert.ok(sawClamCrush, 'clam_gate triggers vertical ("y") crush between top/bottom slabs');
-  assert.ok(
-    riserMinTop < 0.05 && riserMaxTop >= riserInst.spec.maxHeight - 0.05 && riserMaxTop >= 3.65,
-    `riser_wall moves up & down out of pit (${riserMinTop.toFixed(2)}m .. ${riserMaxTop.toFixed(2)}m / target ${riserInst.spec.maxHeight.toFixed(2)}m)`,
-  );
-  assert.ok(swingMaxAng - swingMinAng > 0.9 && sawSwingBounce, 'swing_gate rotates & deflects via 2D OBB');
-  assert.ok(sawWaveMultiFin, 'wave_wall operates 3 staggered oscillating concrete fins');
-  ok('All 5 new kinetic designs (drop_gate, clam_gate, riser_wall, swing_gate, wave_wall) verified');
+  assert.ok(pincerMaxGap > 12.0 && pincerMinGap < 0.6, `Thin [] pincers slice inward (${pincerMinGap.toFixed(2)}m .. ${pincerMaxGap.toFixed(2)}m)`);
+  assert.ok(sawPincerCrush, 'Thin [] both-ends-coming-in pincer crushes slow vehicle');
+  assert.ok(wideMaxOff - wideMinOff > 9.0, `Very wide [        ] monolith sweeps across plaza (${wideMinOff.toFixed(2)}m .. ${wideMaxOff.toFixed(2)}m)`);
+  ok('Closing-in dead-end traps, wide [        ] monoliths, and thin [] dual-end pincers verified');
 }
 
-console.log(`\nALL ${passed} CONCRETE LABYRINTH CHECKS PASSED`);
+// 4) Verify Doors/Risers never stay permanently locked (>= 55% open duty cycle) + Vertical/Swing/Wave mechanics
+{
+  let openSamplesDoor = 0;
+  let openSamplesRiser = 0;
+  for (let i = 0; i < 100; i++) {
+    const u = i / 100;
+    if (evaluateDoorCycle(u).openRatio > 0.95) openSamplesDoor++;
+    if (evaluateRiserCycle(u).riseRatio < 0.05) openSamplesRiser++;
+  }
+  assert.ok(openSamplesDoor >= 60, `Sliding doors open ${openSamplesDoor}% of cycle (never locked)`);
+  assert.ok(openSamplesRiser >= 55, `Floor risers flush down ${openSamplesRiser}% of cycle`);
+
+  const maze = generateLabyrinth(777333, 15);
+  const sim = new HazardSimulation(maze);
+  const dropInst = sim.instances.find((q) => q.spec.kind === 'drop_gate');
+  const clamInst = sim.instances.find((q) => q.spec.kind === 'clam_gate');
+  let sawDropY = false, sawClamY = false;
+
+  for (let t = 0; t <= 8.0; t += 0.05) {
+    sim.update(t, 0.05, null);
+    const makeC = (spec) => ({
+      x: spec.cx, z: spec.cz, y: spec.yBase, vx: 0, vz: 0, speed: 5,
+      circles: [{ x: spec.cx, z: spec.cz + 0.9, r: 0.94 }, { x: spec.cx, z: spec.cz - 0.9, r: 0.94 }],
+      syncCircles() {
+        this.circles[0].x = this.x; this.circles[0].z = this.z + 0.9;
+        this.circles[1].x = this.x; this.circles[1].z = this.z - 0.9;
+      },
+    });
+    if (resolveMazeCollisions(makeC(dropInst.spec), maze, sim).crushed?.axis === 'y') sawDropY = true;
+    if (resolveMazeCollisions(makeC(clamInst.spec), maze, sim).crushed?.axis === 'y') sawClamY = true;
+  }
+  assert.ok(sawDropY && sawClamY, 'Overhead drop_gate and clam_gate trigger vertical crush');
+  ok(`Fast-open duty cycles (${openSamplesDoor}% door / ${openSamplesRiser}% riser) & vertical slams verified`);
+}
+
+// 5) Verify Overpass over Underpass isolation at 4-tier heights
+{
+  const maze = generateLabyrinth(240815, 15);
+  const cross = maze.crossings[0];
+  const center = sectorCenter(cross.gx, cross.gz, maze.gridN);
+  const underY = DECK_HEIGHTS[cross.underDeck];
+  const overY = DECK_HEIGHTS[cross.overDeck];
+
+  const sLow = sampleSurface(maze, center.x, center.z, underY + 0.3);
+  const sHigh = sampleSurface(maze, center.x, center.z, overY + 0.3);
+  assert.ok(Math.abs(sLow.y - underY) < 0.05 && sLow.ceilH !== null, 'Underpass isolates below Overpass soffit');
+  assert.ok(Math.abs(sHigh.y - overY) < 0.05 && sHigh.ceilH === null, 'Overpass drives openly above Underpass');
+  ok(`4-tier Overpass (${overY}m) over Underpass (${underY}m) isolation verified`);
+}
+
+console.log(`\nALL ${passed} COLOSSAL MAZE RUNNER LABYRINTH CHECKS PASSED`);

@@ -1,11 +1,13 @@
-// main.js — Kinetic Concrete Labyrinth runtime:
-// procedural seed regeneration, multi-entrance spawning, multi-exit detection,
-// 3-tier elevation camera rig, crusher warning HUD, and live blueprint minimap.
+// main.js — Colossal Maze Runner–scale Kinetic Concrete Labyrinth runtime:
+//   - 15x15 (480m) default up to 19x19 (608m) procedural multi-level canyons
+//   - 4 vertical tiers (-4.8m, 0.0m, +5.4m, +10.8m) + [up|normal|down] & [up|down|up|down] tracks
+//   - 11 kinetic hazard mechanisms including proximity-triggered closing-in dead-end traps,
+//     very wide [        ] monoliths, and very thin [] dual-end slicing blade pincers
+//   - Switchable Full Blueprint vs Tactical Zoom radar minimap
 
 import * as THREE from 'three';
 import {
   CELL_SIZE,
-  CORRIDOR_WIDTH,
   DECK_HEIGHTS,
   generateLabyrinth,
   pickRandomSeed,
@@ -22,29 +24,29 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.1;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b2026);
-scene.fog = new THREE.FogExp2(0x1b2026, 0.0046);
+scene.fog = new THREE.FogExp2(0x1b2026, 0.0023);
 
-const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.15, 700);
-camera.position.set(0, 12, 24);
+const camera = new THREE.PerspectiveCamera(66, window.innerWidth / window.innerHeight, 0.2, 1100);
+camera.position.set(0, 14, 28);
 
-// Moody industrial overcast daylight + crisp shadow sun + concrete bounce light
-const sun = new THREE.DirectionalLight(0xf6eedf, 2.55);
+// Dramatic high-angle Maze Runner canyon sunlight casting deep architectural shadows
+const sun = new THREE.DirectionalLight(0xf6eedf, 2.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -95;
-sun.shadow.camera.right = 95;
-sun.shadow.camera.top = 95;
-sun.shadow.camera.bottom = -95;
-sun.shadow.camera.far = 340;
+sun.shadow.camera.left = -140;
+sun.shadow.camera.right = 140;
+sun.shadow.camera.top = 140;
+sun.shadow.camera.bottom = -140;
+sun.shadow.camera.far = 420;
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 
-const hemi = new THREE.HemisphereLight(0xb5c9de, 0x3b4046, 0.85);
+const hemi = new THREE.HemisphereLight(0xb7cbe0, 0x383e45, 0.9);
 scene.add(hemi);
 
 const world = new LabyrinthWorld(scene);
@@ -63,7 +65,9 @@ const hudTime = el('hudTime');
 const hudCloseCalls = el('hudCloseCalls');
 const hudEscapes = el('hudEscapes');
 const jawAlert = el('jawAlert');
-const minimap = el('minimap').getContext('2d');
+const minimapCanvas = el('minimap');
+const minimap = minimapCanvas.getContext('2d');
+const minimapCap = el('minimapCap');
 const banner = el('banner');
 const bannerTitle = el('bannerTitle');
 const bannerText = el('bannerText');
@@ -71,7 +75,7 @@ const flashEl = el('flash');
 const designPanel = el('design');
 
 // ── State ────────────────────────────────────────────────────────────────────
-let gridN = 9;
+let gridN = 15; // Colossal 15x15 = 480m x 480m default!
 let currentSeed = pickRandomSeed();
 let entranceIdx = 0;
 let maze = null;
@@ -81,6 +85,7 @@ let closeCalls = 0;
 let escapes = 0;
 let finished = false;
 let cameraMode = 'chase'; // 'chase' | 'hood' | 'overhead'
+let radarZoomed = false;
 let shake = 0;
 let flashAmt = 0;
 let elapsed = 0;
@@ -95,7 +100,7 @@ function loadMaze(newSeed, resetEntrance = true) {
   spawnAtEntrance(entranceIdx);
   renderEntranceButtons();
   hudSeed.textContent = `#${currentSeed}`;
-  hudSizeBtn.textContent = `${gridN}×${gridN}`;
+  hudSizeBtn.textContent = `${gridN}×${gridN} (${gridN * CELL_SIZE}m)`;
 }
 
 function spawnAtEntrance(idx) {
@@ -139,8 +144,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit1') spawnAtEntrance(0);
   if (e.code === 'Digit2' && maze.entrances.length > 1) spawnAtEntrance(1);
   if (e.code === 'Digit3' && maze.entrances.length > 2) spawnAtEntrance(2);
+  if (e.code === 'Digit4' && maze.entrances.length > 3) spawnAtEntrance(3);
   if (e.code === 'KeyF') cameraMode = cameraMode === 'overhead' ? 'chase' : 'overhead';
   if (e.code === 'KeyC') cameraMode = cameraMode === 'hood' ? 'chase' : 'hood';
+  if (e.code === 'KeyZ') toggleRadarZoom();
   if (e.code === 'KeyM') designPanel.style.display = designPanel.style.display === 'none' ? '' : 'none';
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
 });
@@ -151,13 +158,23 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+function toggleRadarZoom() {
+  radarZoomed = !radarZoomed;
+  if (minimapCap) {
+    minimapCap.textContent = radarZoomed
+      ? 'TACTICAL ZOOM (180m) · CLICK OR Z FOR FULL MAP'
+      : 'FULL COLOSSAL BLUEPRINT · CLICK OR Z TO ZOOM';
+  }
+}
+
+minimapCanvas.addEventListener('click', toggleRadarZoom);
 el('btnNewMaze').addEventListener('click', () => loadMaze(pickRandomSeed(), false));
 el('btnRetry').addEventListener('click', () => spawnAtEntrance(entranceIdx));
 el('btnCamMode').addEventListener('click', () => {
   cameraMode = cameraMode === 'chase' ? 'hood' : cameraMode === 'hood' ? 'overhead' : 'chase';
 });
 hudSizeBtn.addEventListener('click', () => {
-  gridN = gridN === 9 ? 7 : 9;
+  gridN = gridN === 15 ? 19 : gridN === 19 ? 11 : 15;
   loadMaze(pickRandomSeed(), true);
 });
 el('bannerRetry').addEventListener('click', () => spawnAtEntrance(entranceIdx));
@@ -173,44 +190,56 @@ const readInput = () => ({
 
 const fmtTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
-// ── Multi-Level Blueprint Minimap ────────────────────────────────────────────
+// ── Multi-Level Colossal Blueprint / Tactical Radar Minimap ──────────────────
 function drawMinimap() {
-  const S = 216;
-  const worldSpan = maze.gridN * CELL_SIZE + 54;
+  const S = 232;
+  const worldSpan = radarZoomed ? 185 : maze.gridN * CELL_SIZE + 80;
+  const cxWorld = radarZoomed ? car.x : 0;
+  const czWorld = radarZoomed ? car.z : 0;
   const scale = S / worldSpan;
-  const toM = (wx, wz) => [S * 0.5 + wx * scale, S * 0.5 + wz * scale];
+  const toM = (wx, wz) => [S * 0.5 + (wx - cxWorld) * scale, S * 0.5 + (wz - czWorld) * scale];
 
   minimap.clearRect(0, 0, S, S);
-  minimap.fillStyle = '#121519';
+  minimap.fillStyle = '#111418';
   minimap.fillRect(0, 0, S, S);
 
-  const deckColors = ['#3c434d', '#496c8c', '#9c7e47'];
+  // 4-tier color palette (-4.8m Trench, 0.0m Glade, +5.4m Mid, +10.8m Skyway)
+  const deckColors = ['#2b3b4e', '#464e59', '#4a7294', '#a88448'];
 
-  // Surfaces sorted bottom-to-top so overpasses paint visibly over underpasses
   const sorted = [...maze.surfaces].sort((a, b) => Math.max(a.ha, a.hb) - Math.max(b.ha, b.hb));
   for (const s of sorted) {
     const [x0, y0] = toM(s.minX, s.minZ);
     const [x1, y1] = toM(s.maxX, s.maxZ);
     const w = x1 - x0;
     const h = y1 - y0;
-    minimap.fillStyle = s.isRamp ? '#8a6b3e' : deckColors[s.deck] || deckColors[1];
-    minimap.fillRect(x0, y0, w, h);
+    if (x1 < 0 || x0 > S || y1 < 0 || y0 > S) continue;
+
+    if (s.laneDelta !== undefined) {
+      minimap.fillStyle = s.laneDelta > 0.2 ? '#4bb6e8' : s.laneDelta < -0.2 ? '#29496e' : '#576270';
+    } else {
+      minimap.fillStyle = s.isRamp ? '#916e3c' : deckColors[s.deck] || deckColors[1];
+    }
+    minimap.fillRect(x0, y0, Math.max(1, w), Math.max(1, h));
 
     if (s.isTunnel) {
       minimap.strokeStyle = 'rgba(255, 194, 112, 0.52)';
       minimap.lineWidth = 1;
-      minimap.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, h - 1);
+      minimap.strokeRect(x0 + 0.5, y0 + 0.5, Math.max(1, w - 1), Math.max(1, h - 1));
     }
   }
 
-  // Dynamic hazards on minimap (all 8 kinetic designs)
+  // Draw all 11 kinetic hazard mechanisms
   for (const inst of hazardSim.instances) {
     const h = inst.spec;
     for (const b of inst.boxes) {
       const [bx0, by0] = toM(b.minX, b.minZ);
       const [bx1, by1] = toM(b.maxX, b.maxZ);
+      if (bx1 < 0 || bx0 > S || by1 < 0 || by0 > S) continue;
       let col = '#94a7be';
-      if (h.kind === 'crusher' || h.kind === 'drop_gate' || h.kind === 'clam_gate') {
+      if (h.kind === 'deadend_trap') col = inst.warning > 0.25 ? '#ff2424' : '#ff6844';
+      else if (h.kind === 'thin_pincer') col = '#ff4eb8';
+      else if (h.kind === 'wide_monolith') col = '#d2dbe6';
+      else if (h.kind === 'crusher' || h.kind === 'drop_gate' || h.kind === 'clam_gate') {
         col = inst.warning > 0.3 ? '#ff3838' : '#ff8a3d';
       } else if (h.kind === 'riser_wall') {
         col = b.yMax > h.yBase + 0.5 ? '#ff7c3a' : '#4be08a';
@@ -220,22 +249,22 @@ function drawMinimap() {
         col = '#c58eff';
       }
       minimap.fillStyle = col;
-      minimap.fillRect(bx0, by0, Math.max(1.5, bx1 - bx0), Math.max(1.5, by1 - by0));
+      minimap.fillRect(bx0, by0, Math.max(1.4, bx1 - bx0), Math.max(1.4, by1 - by0));
     }
     for (const o of inst.obbs) {
       const [ox, oy] = toM(o.cx, o.cz);
+      if (ox < -20 || ox > S + 20 || oy < -20 || oy > S + 20) continue;
       minimap.save();
       minimap.translate(ox, oy);
       minimap.rotate(Math.atan2(o.sinA, o.cosA));
       minimap.fillStyle = '#ff9c54';
       const w = o.halfLen * 2 * scale;
-      const d = Math.max(1.8, o.halfThick * 2 * scale);
+      const d = Math.max(1.6, o.halfThick * 2 * scale);
       minimap.fillRect(-w * 0.5, -d * 0.5, w, d);
       minimap.restore();
     }
   }
 
-  // Entrances (blue) & Exits (emerald)
   for (let i = 0; i < maze.entrances.length; i++) {
     const ent = maze.entrances[i];
     const [ex, ey] = toM(ent.spawnX, ent.spawnZ);
@@ -250,7 +279,6 @@ function drawMinimap() {
     minimap.fill();
   }
 
-  // Car directional chevron
   const [cx, cy] = toM(car.x, car.z);
   const f = car.forward();
   minimap.save();
@@ -279,10 +307,9 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.04);
   elapsed += dt;
 
-  hazardSim.update(elapsed, dt);
+  hazardSim.update(elapsed, dt, car);
 
   if (!finished && !car.crushed) {
-    // Sub-step high-speed motion twice so thin moving jaws never tunnel
     const input = readInput();
     const subSteps = 2;
     const subDt = dt / subSteps;
@@ -292,28 +319,32 @@ function frame() {
 
       for (const imp of col.impacts) {
         world.emitSparks(imp.x, car.y + 0.65, imp.z, 8, imp.kind === 'crusher' ? 0xff4d2e : 0xffbe59);
-        shake = Math.min(0.8, shake + imp.strength * 0.032);
+        shake = Math.min(0.85, shake + imp.strength * 0.032);
         flashAmt = Math.min(0.45, flashAmt + imp.strength * 0.02);
       }
 
-      if (col.nearMiss) {
-        closeCalls++;
-      }
+      if (col.nearMiss) closeCalls++;
 
       if (col.crushed) {
         car.triggerCrush(col.crushed.axis);
-        world.emitSparks(car.x, car.y + 0.7, car.z, 36, 0xff3b1f);
-        shake = 1.25;
+        world.emitSparks(car.x, car.y + 0.7, car.z, 40, 0xff3b1f);
+        shake = 1.3;
         flashAmt = 0.88;
         banner.className = 'panel crush';
+        const kind = col.crushed.kind;
         const isVert = col.crushed.axis === 'y';
-        bannerTitle.textContent = isVert
-          ? col.crushed.kind === 'clam_gate'
-            ? 'CRUSHED BY VERTICAL CLAM GATE'
-            : 'CRUSHED BY OVERHEAD DROP GATE'
-          : 'CRUSHED BY HYDRAULIC JAWS';
+        bannerTitle.textContent =
+          kind === 'deadend_trap'
+            ? 'CRUSHED IN DEAD-END CHAMBER'
+            : kind === 'thin_pincer'
+              ? 'SLICED BY THIN [] PINCER BLADES'
+              : isVert
+                ? kind === 'clam_gate'
+                  ? 'CRUSHED BY VERTICAL CLAM GATE'
+                  : 'CRUSHED BY OVERHEAD DROP GATE'
+                : 'CRUSHED BY HYDRAULIC JAWS';
         bannerText.innerHTML =
-          `Too slow through <b>${isVert ? 'VERTICAL SLAM' : '-><- JAW'}</b> trap! Survived <b>${fmtTime(runTime)}</b> · Close calls <b>${closeCalls}</b>`;
+          `Trapped inside <b>${kind.toUpperCase()}</b>! Survived <b>${fmtTime(runTime)}</b> · Close calls <b>${closeCalls}</b>`;
         banner.style.display = 'block';
         break;
       }
@@ -325,78 +356,78 @@ function frame() {
 
   world.syncHazards(hazardSim, elapsed, dt);
 
-  // Check extraction across ALL exits
   if (!finished && !car.crushed) {
     for (const ex of maze.exits) {
       const dist = Math.hypot(car.x - ex.portalX, car.z - ex.portalZ);
-      if (dist <= ex.radius && Math.abs(car.y - ex.y) < 3.0) {
+      if (dist <= ex.radius && Math.abs(car.y - ex.y) < 3.5) {
         finished = true;
         escapes++;
         banner.className = 'panel escape';
-        bannerTitle.textContent = `ESCAPED · ${ex.id}`;
+        bannerTitle.textContent = `ESCAPED LABYRINTH · ${ex.id}`;
         bannerText.innerHTML =
-          `Cleared ${ex.label} on seed <b>#${currentSeed}</b> in <b>${fmtTime(runTime)}</b> · Close calls <b>${closeCalls}</b>`;
+          `Cleared ${ex.label} (${gridN * CELL_SIZE}m colossus, seed <b>#${currentSeed}</b>) in <b>${fmtTime(runTime)}</b> · Close calls <b>${closeCalls}</b>`;
         banner.style.display = 'block';
         break;
       }
     }
   }
 
-  // Crusher / Overhead Slam proximity alert HUD
-  let jawWarnDist = Infinity;
-  let jawWarnUrgent = false;
-  let jawWarnKind = 'crusher';
+  // Contextual Proximity Alert HUD
+  let warnDist = Infinity;
+  let warnUrgent = false;
+  let warnKind = 'crusher';
   for (const inst of hazardSim.instances) {
-    if (inst.spec.kind !== 'crusher' && inst.spec.kind !== 'drop_gate' && inst.spec.kind !== 'clam_gate') continue;
-    if (Math.abs(car.y - inst.spec.yBase) > 2.8) continue;
+    const k = inst.spec.kind;
+    if (!['crusher', 'drop_gate', 'clam_gate', 'deadend_trap', 'thin_pincer'].includes(k)) continue;
+    if (Math.abs(car.y - inst.spec.yBase) > 3.5) continue;
     const d = Math.hypot(car.x - inst.spec.cx, car.z - inst.spec.cz);
-    if (d < 18 && d < jawWarnDist) {
-      jawWarnDist = d;
-      jawWarnUrgent = inst.warning > 0.25 || inst.slamming || inst.phaseName === 'CLAMPED';
-      jawWarnKind = inst.spec.kind;
+    if (d < 22 && d < warnDist) {
+      warnDist = d;
+      warnUrgent = inst.warning > 0.22 || inst.slamming || inst.phaseName === 'CLAMPED' || inst.trapTriggered;
+      warnKind = k;
     }
   }
-  if (jawWarnUrgent && !car.crushed && !finished) {
+  if (warnUrgent && !car.crushed && !finished) {
     jawAlert.textContent =
-      jawWarnKind === 'drop_gate'
-        ? 'DROP GATE SLAMMING'
-        : jawWarnKind === 'clam_gate'
-          ? 'CLAM GATE CLOSING'
-          : 'CRUSHER JAWS ACTIVE';
+      warnKind === 'deadend_trap'
+        ? 'DEAD-END CLOSING IN · REVERSE / 180° ESCAPE!'
+        : warnKind === 'thin_pincer'
+          ? 'THIN BLADE PINCERS SLICING IN'
+          : warnKind === 'drop_gate'
+            ? 'DROP GATE SLAMMING DOWN'
+            : warnKind === 'clam_gate'
+              ? 'CLAM GATE CLOSING'
+              : 'CRUSHER JAWS ACTIVE';
     jawAlert.style.display = 'block';
   } else {
     jawAlert.style.display = 'none';
   }
 
-  // Directional Sun tracks vehicle cleanly for crisp shadows everywhere
-  sun.position.set(car.x + 56, car.y + 92, car.z + 42);
+  sun.position.set(car.x + 70, car.y + 115, car.z + 52);
   sun.target.position.set(car.x, car.y, car.z);
 
-  // Camera Rig
   const fwd = car.forward();
   const sampleHere = sampleSurface(maze, car.x, car.z, car.y);
   const inTightCeiling = Boolean(sampleHere.ceilH !== null);
   let targetCam, targetLook;
 
   if (cameraMode === 'overhead') {
-    targetCam = new THREE.Vector3(car.x - fwd.x * 8, car.y + 42, car.z + 28);
+    targetCam = new THREE.Vector3(car.x - fwd.x * 12, car.y + 62, car.z + 36);
     targetLook = new THREE.Vector3(car.x, car.y, car.z);
   } else if (cameraMode === 'hood') {
-    targetCam = new THREE.Vector3(car.x + fwd.x * 0.4, car.y + 1.55, car.z + fwd.z * 0.4);
-    targetLook = new THREE.Vector3(car.x + fwd.x * 16, car.y + 1.25 - Math.sin(car.pitch) * 6, car.z + fwd.z * 16);
+    targetCam = new THREE.Vector3(car.x + fwd.x * 0.4, car.y + 1.58, car.z + fwd.z * 0.4);
+    targetLook = new THREE.Vector3(car.x + fwd.x * 18, car.y + 1.25 - Math.sin(car.pitch) * 6, car.z + fwd.z * 18);
   } else {
-    // Drop camera height automatically inside tunnels so concrete ceiling never occludes view!
-    const distBack = inTightCeiling ? 6.8 : 9.2;
-    const camHeight = inTightCeiling ? 2.55 : 4.25;
+    const distBack = inTightCeiling ? 7.2 : 10.2;
+    const camHeight = inTightCeiling ? 2.65 : 4.6;
     targetCam = new THREE.Vector3(car.x - fwd.x * distBack, car.y + camHeight, car.z - fwd.z * distBack);
-    // Clamp camera under tunnel soffit when inside covered concrete tunnels
     if (sampleHere.ceilH !== null && targetCam.y > sampleHere.ceilH - 0.55) {
       targetCam.y = sampleHere.ceilH - 0.55;
     }
-    targetLook = new THREE.Vector3(car.x + fwd.x * 9.5, car.y + 1.35, car.z + fwd.z * 9.5);
+    targetLook = new THREE.Vector3(car.x + fwd.x * 11, car.y + 1.45, car.z + fwd.z * 11);
   }
 
-  const camStiff = cameraMode === 'hood' ? 28 : inTightCeiling ? 11.5 : 6.2;
+  const camStiff = cameraMode === 'hood' ? 28 : inTightCeiling ? 11.5 : 6.4;
   camPos.lerp(targetCam, 1 - Math.exp(-camStiff * dt));
   lookPos.lerp(targetLook, 1 - Math.exp(-10 * dt));
 
@@ -411,14 +442,19 @@ function frame() {
   );
   camera.lookAt(lookPos);
 
-  const targetFov = 64 + Math.min(12, Math.abs(car.speed) * 0.32) + (car.boosting ? 5 : 0);
+  const targetFov = 66 + Math.min(14, Math.abs(car.speed) * 0.32) + (car.boosting ? 6 : 0);
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4);
   camera.updateProjectionMatrix();
 
   // HUD readouts
-  const lvl = car.currentDeck ?? 0;
-  hudDeck.textContent = `L${lvl} · ${DECK_HEIGHTS[lvl].toFixed(1)} m`;
-  if (car.inTunnel && sampleHere.surface?.isRamp) {
+  const lvl = car.currentDeck ?? 1;
+  const tierNames = ['TRENCH', 'GLADE', 'MID', 'SKYWAY'];
+  hudDeck.textContent = `${tierNames[lvl] || `L${lvl}`} · ${DECK_HEIGHTS[lvl].toFixed(1)} m`;
+  if (sampleHere.surface?.laneMode) {
+    hudStatusTag.textContent =
+      sampleHere.surface.laneMode === 'up_down_up_down' ? '[UP | DN | UP | DN]' : '[UP | NORM | DN]';
+    hudStatusTag.className = 'tag accent';
+  } else if (car.inTunnel && sampleHere.surface?.isRamp) {
     hudStatusTag.textContent = 'SLOPED TUNNEL';
     hudStatusTag.className = 'tag warn';
   } else if (car.inTunnel) {
@@ -427,8 +463,11 @@ function frame() {
   } else if (sampleHere.surface?.isRamp) {
     hudStatusTag.textContent = 'INCLINE / DECLINE';
     hudStatusTag.className = 'tag accent';
+  } else if (sampleHere.surface?.id?.startsWith('glade_')) {
+    hudStatusTag.textContent = 'GLADE PLAZA';
+    hudStatusTag.className = 'tag';
   } else {
-    hudStatusTag.textContent = `DECK ${lvl}`;
+    hudStatusTag.textContent = `TIER ${lvl - 1}`;
     hudStatusTag.className = 'tag';
   }
 

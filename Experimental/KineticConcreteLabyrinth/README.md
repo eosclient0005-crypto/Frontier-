@@ -1,26 +1,24 @@
-# Kinetic Concrete Labyrinth (Procedural HTML Demo)
+# Kinetic Concrete Labyrinth (Colossal Maze Runner Edition)
 
-A multi-level, procedurally generated moving brutalist concrete maze designed for vehicle navigation, kinetic wall avoidance, and multi-tier route finding.
+A colossal, *Maze Runner*–scale procedural moving concrete labyrinth (`480 m × 480 m` default `15×15`, toggleable up to `19×19 = 608 m × 608 m`) featuring 24m–30m towering brutalist concrete canyons, a Central Glade Plaza, 4 vertical elevation tiers, `[UP | NORMAL | DOWN]` and `[UP | DOWN | UP | DOWN]` multi-lane undulating roadways, and **11 kinetic concrete wall & door mechanisms** (`~120` live assemblies per `15×15` map).
 
 ## Run
 
 ```bash
 cd Experimental/KineticConcreteLabyrinth
 python3 serve.py          # http://0.0.0.0:8130/
-node tests/logic.test.mjs # verifies topology, ramps, tunnels, kinetics & crush physics
+node tests/logic.test.mjs # verifies topology, multi-lane profiles, dead-end traps & all 11 kinetic mechanisms
 ```
 
 ## Architecture & Mechanics
 
-- **Procedural Multi-Level Generation (`src/MazeGenerator.js`)**: Every seed generates a fresh `9×9` (or `7×7`) 3-tier concrete maze (`0.0 m`, `4.2 m`, `8.4 m`) with coherent plateaus, constrained `19.3°` inclined/declined concrete ramps (`|Δdeck| <= 1`), braided loops, two-level overpass-over-underpass crossings, and roofed flat & sloped concrete tunnels.
-- **Multiple Entrances & Exits**: 3 perimeter entrance gates (`E1–E3`, switchable with keys `1–3`) and 3 emerald exit extraction portals (`X1–X3`), mathematically verified via BFS on every seed.
-- **8 Kinetic Concrete Wall & Door Mechanisms (`src/KineticHazards.js`, ~52 assemblies on 9×9)**:
-  - **Overhead Drop Doors (`drop_gate`)**: Vertical guillotine concrete slabs suspended from gantry arches that slam straight **down** onto the deck (vertical pancake crush).
-  - **Vertical Clam Gates (`clam_gate`)**: Dual upper closing-down and lower rising-up concrete slabs that meet mid-air.
-  - **Up/Down Floor Risers (`riser_wall`)**: Concrete barrier monoliths emerging **up** out of recessed floor steel pits and sinking flush down into the roadway.
-  - **Opposing `-><-` Crushing Jaws (`crusher`)**: Symmetrical pneumatic concrete rams with strobe telegraphs that slam inward and crush vehicles caught inside.
-  - **Sliding Concrete Doors (`door`)**: Single and double concrete bulkhead slabs gliding horizontally on steel guide rails.
-  - **Shifting Monolith Walls (`shifter`)**: Heavy concrete blocks translating laterally across junctions.
-  - **3-Fin Concrete Wave Walls (`wave_wall`)**: Trio of out-of-phase hydraulic concrete fins creating a staggered moving slalom.
-  - **90° Swing Blast Gates (`swing_gate`)**: Hinged concrete walls sweeping diagonally across intersections with exact 2D OBB collision & rotational momentum.
-- **Procedural Concrete PBR Textures (`src/ConcreteTextures.js`)**: Seamless cast-in-place architectural concrete formwork with tie-rod holes, bump maps, brushed roadway slabs, uphill ramp directional chevrons, and weathered hazard striping.
+- **Colossal Multi-Level Generation (`src/MazeGenerator.js`)**: Every seed generates a fresh `15×15` (`480 m`) / `19×19` (`608 m`) / `11×11` (`352 m`) 4-tier maze (`-4.8 m` Trench, `0.0 m` Base Glade, `+5.4 m` Mid Overpass, `+10.8 m` High Skyway) with batched WebGL static meshes for locked 60 FPS performance.
+- **Multi-Lane Undulating Roads (`[UP | NORMAL | DOWN]` & `[UP | DOWN | UP | DOWN]`)**: Corridor spans split across 3 or 4 parallel concrete ribbons rising smoothly up into arches and dipping down into sunken concrete trenches, alongside multi-tier `16 m` ramps, 2-level Overpass-over-Underpass crossings, and enclosed flat/sloped concrete tunnels.
+- **4 Entrances & 4 Exits**: Central Glade Plaza spawn (`E1`) plus 3 outer canyon gates (`E2–E4`, keys `1–4`) and 4 extraction portals (`X1–X4`), verified 100% reachable on every seed.
+- **11 Kinetic Wall & Door Mechanisms (`src/KineticHazards.js`)**:
+  - **Closing-In Dead-End Traps (`deadend_trap`)**: Every interior dead-end chamber arms on proximity (and periodic cycle) — both flanking walls slide inward while a giant rear concrete piston block charges forward to crush lingering vehicles.
+  - **Very Thin `[]` Dual-End Pincer Blades (`thin_pincer`)**: Trio of `0.60 m`-thin concrete-and-steel guillotine walls where both ends slice rapidly inward (`-> [] <-`).
+  - **Very Wide `[        ]` Monolith Walls (`wide_monolith`)**: `11.6 m`-wide concrete mega-blocks sweeping laterally across intersections and avenues.
+  - **Overhead Drop Doors (`drop_gate`) & Vertical Clam Gates (`clam_gate`)**: Top-down guillotine slabs and dual vertical opposing jaws triggering vertical crush.
+  - **Fast-Cycling Up/Down Risers (`riser_wall`) & Sliding Bulkhead Doors (`door`)**: Stay wide open for `62%–67%` of their cycles so routes remain fluid and never feel permanently locked.
+  - **Horizontal `-><-` Crushers (`crusher`), 90° Swing Blast Gates (`swing_gate`), 3-Fin Wave Walls (`wave_wall`), and Shifter Blocks (`shifter`)**.

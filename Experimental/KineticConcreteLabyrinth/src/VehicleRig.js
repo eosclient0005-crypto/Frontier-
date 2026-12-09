@@ -118,31 +118,31 @@ export class VehicleRig {
       this.boostCharge = Math.min(1, this.boostCharge + dt * 0.22);
     }
 
-    const boostMult = wantsBoost ? 1.58 : 1.0;
-    const climbFactor = this.grounded ? Math.max(0.55, 1 - Math.max(0, slope) * 0.65) : 0.18;
-    const accel = 16.0 * boostMult * climbFactor;
-    const brake = 28.0;
-    const maxF = wantsBoost ? 38.0 : 28.5;
-    const maxR = 10.0;
+    const boostMult = wantsBoost ? 1.62 : 1.0;
+    const climbFactor = this.grounded ? Math.max(0.58, 1 - Math.max(0, slope) * 0.6) : 0.20;
+    const accel = 20.0 * boostMult * climbFactor;
+    const brake = 32.0;
+    const maxF = wantsBoost ? 48.0 : 34.0;
+    const maxR = 16.0;
 
     if (input.throttle > 0) {
-      vF += accel * input.throttle * dt * (vF < 0 ? 2.4 : 1.0);
+      vF += accel * input.throttle * dt * (vF < 0 ? 2.6 : 1.0);
     }
     if (input.brake > 0) {
       if (vF > 0.4) vF -= brake * input.brake * dt;
-      else vF = Math.max(-maxR, vF - 9.0 * input.brake * dt);
+      else vF = Math.max(-maxR, vF - 16.0 * input.brake * dt);
     }
 
-    if (this.grounded) vF -= slope * 7.8 * dt;
-    vF -= vF * 0.19 * dt + Math.sign(vF) * 0.32 * dt;
+    if (this.grounded) vF -= slope * 7.5 * dt;
+    vF -= vF * 0.17 * dt + Math.sign(vF) * 0.30 * dt;
     if (Math.abs(vF) < 0.12 && input.throttle === 0 && input.brake === 0) vF = 0;
     vF = Math.max(-maxR, Math.min(maxF, vF));
 
-    const steerTarget = (input.steer * 0.60) / (1.0 + Math.abs(vF) * 0.042);
-    this.steerVis += (steerTarget - this.steerVis) * Math.min(1, dt * 10.5);
-    const grip = input.handbrake ? 4.4 : 9.2;
+    const steerTarget = (input.steer * 0.62) / (1.0 + Math.abs(vF) * 0.036);
+    this.steerVis += (steerTarget - this.steerVis) * Math.min(1, dt * 11.5);
+    const grip = input.handbrake ? 4.8 : 10.6;
     if (Math.abs(vF) > 0.05 && this.grounded) {
-      const yawRate = (vF / 2.45) * Math.tan(this.steerVis) * (input.handbrake ? 1.28 : 1.0);
+      const yawRate = (vF / 2.45) * Math.tan(this.steerVis) * (input.handbrake ? 1.32 : 1.0);
       this.heading -= yawRate * dt;
     }
 
