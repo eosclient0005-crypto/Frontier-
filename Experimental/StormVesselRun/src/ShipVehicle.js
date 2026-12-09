@@ -202,7 +202,7 @@ export class ShipVehicle {
 
     this.x = 0;
     this.y = DECK_Y;
-    this.z = 86.0;
+    this.z = 138.0;
     this.heading = Math.PI; // Faces forward (-Z toward the bow forecastle)
     this.vx = 0;
     this.vy = 0;
@@ -246,7 +246,7 @@ export class ShipVehicle {
       this.vesselGroup.add(this.truckGroup);
     }
     this.x = 0;
-    this.z = 86.0;
+    this.z = 138.0;
     this.y = evaluateDeckElevation(this.x, this.z);
     this.heading = Math.PI;
     this.vx = 0;
@@ -314,10 +314,10 @@ export class ShipVehicle {
       : Math.min(1, this.boostCharge + dt * 0.25);
 
     const boostMult = wantsBoost ? 1.55 : 1.0;
-    const accel = 24.0 * boostMult;
-    const brake = 34.0;
-    const maxFwd = wantsBoost ? 46.0 : 33.0;
-    const maxRev = 14.0;
+    const accel = 26.0 * boostMult;
+    const brake = 38.0;
+    const maxFwd = wantsBoost ? 54.0 : 38.0;
+    const maxRev = 16.0;
 
     if (input.throttle > 0) {
       vForward += accel * input.throttle * dt * (vForward < 0 ? 2.4 : 1.0);
@@ -341,12 +341,12 @@ export class ShipVehicle {
     let waveHydroplane = 0;
     let washPushX = 0;
     if (washEvent && washEvent.active) {
-      const waveFront = THREE.MathUtils.lerp(-24 * washEvent.dirX, 24 * washEvent.dirX, washEvent.progress);
+      const waveFront = THREE.MathUtils.lerp(-34 * washEvent.dirX, 34 * washEvent.dirX, washEvent.progress);
       const distToFront = (this.x - waveFront) * -washEvent.dirX;
-      const zBand = Math.exp(-Math.pow((this.z - washEvent.localZ) / 26.0, 2));
-      if (distToFront > -3.0 && distToFront < 20.0 && zBand > 0.15) {
-        waveHydroplane = 0.6 * zBand;
-        washPushX = washEvent.dirX * 15.5 * zBand;
+      const zBand = Math.exp(-Math.pow((this.z - washEvent.localZ) / 38.0, 2));
+      if (distToFront > -4.0 && distToFront < 28.0 && zBand > 0.14) {
+        waveHydroplane = 0.62 * zBand;
+        washPushX = washEvent.dirX * 17.5 * zBand;
       }
     }
 
@@ -366,10 +366,10 @@ export class ShipVehicle {
     this.vx = nextFwd.x * vForward + vLatX;
     this.vz = nextFwd.z * vForward + vLatZ;
 
-    // Couple ship roll/pitch lateral gravity onto wet steel deck!
+    // Couple ship roll/pitch/sway gravity onto wet steel deck!
     if (this.grounded) {
-      const tiltAccelX = -11.5 * Math.sin(buoyancy.roll) + washPushX;
-      const tiltAccelZ = 10.5 * Math.sin(buoyancy.pitch);
+      const tiltAccelX = -12.5 * Math.sin(buoyancy.roll) - (buoyancy.swayAccelX || 0) * 0.7 + washPushX;
+      const tiltAccelZ = 11.5 * Math.sin(buoyancy.pitch) - (buoyancy.swayAccelZ || 0) * 0.7;
       this.vx += tiltAccelX * dt;
       this.vz += tiltAccelZ * dt;
     }
@@ -468,11 +468,11 @@ export class ShipVehicle {
     }
 
     // Celebrate reaching the Bow Forecastle Helipad with emerald deck beacon burst (no UI)
-    if (!this.helipadReached && this.z < -108.0 && Math.abs(this.x) < 7.5 && this.y > DECK_Y + 2.5) {
+    if (!this.helipadReached && this.z < -182.0 && Math.abs(this.x) < 10.5 && this.y > DECK_Y + 3.2) {
       this.helipadReached = true;
       this.vesselGroup.updateMatrixWorld();
-      const heliWorld = new THREE.Vector3(0, this.y + 1.2, -114.5).applyMatrix4(this.vesselGroup.matrixWorld);
-      this.spawnSplash(heliWorld.x, heliWorld.y, heliWorld.z, 1.1, 32);
+      const heliWorld = new THREE.Vector3(0, this.y + 1.4, -192.0).applyMatrix4(this.vesselGroup.matrixWorld);
+      this.spawnSplash(heliWorld.x, heliWorld.y, heliWorld.z, 1.35, 36);
     }
 
     this.syncSpheres();

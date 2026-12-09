@@ -144,9 +144,9 @@ function buildWetDeckTextures() {
   }
 
   return {
-    albedo: bindTexture(albedo, 4, 18, true),
-    bump: bindTexture(bump, 4, 18, false),
-    roughness: bindTexture(rough, 4, 18, false),
+    albedo: bindTexture(albedo, 6, 28, true),
+    bump: bindTexture(bump, 6, 28, false),
+    roughness: bindTexture(rough, 6, 28, false),
   };
 }
 
@@ -230,6 +230,28 @@ function buildHullTextures() {
   ctxB.putImageData(imgB, 0, 0);
   ctxR.putImageData(imgR, 0, 0);
 
+  // Stenciled hull markings, draft ladder marks, and Plimsoll ring
+  ctxA.fillStyle = 'rgba(225, 230, 234, 0.72)';
+  ctxA.font = 'bold 34px monospace';
+  ctxA.fillText('MV IRON LEVIATHAN', 72, 220);
+  ctxA.font = 'bold 20px monospace';
+  ctxA.fillStyle = 'rgba(215, 220, 224, 0.55)';
+  ctxA.fillText('IMO 9842710   GROSS 218,000 GT', 74, 250);
+
+  ctxA.strokeStyle = 'rgba(230, 234, 236, 0.72)';
+  ctxA.lineWidth = 4;
+  ctxA.beginPath();
+  ctxA.arc(900, 676, 18, 0, Math.PI * 2);
+  ctxA.stroke();
+  ctxA.fillRect(872, 674, 56, 4);
+
+  ctxA.font = 'bold 14px monospace';
+  for (let m = 0; m < 6; m++) {
+    const dy = 560 + m * 46;
+    ctxA.fillRect(62, dy, 18, 3);
+    ctxA.fillText(`${18 - m * 2}M`, 86, dy + 5);
+  }
+
   return {
     albedo: bindTexture(albedo, 1, 1, true),
     bump: bindTexture(bump, 1, 1, false),
@@ -273,12 +295,14 @@ function buildContainerTextures() {
   ctxR.putImageData(imgR, 0, 0);
 
   const schemes = [
-    { name: 'crimson', primaryRgb: [122, 32, 28], code: 'FTR 409218' },
-    { name: 'maritimeBlue', primaryRgb: [26, 74, 110], code: 'MSK 884120' },
-    { name: 'rescueOrange', primaryRgb: [182, 74, 24], code: 'NTH 617045' },
-    { name: 'freightOlive', primaryRgb: [52, 76, 44], code: 'HPG 339812' },
-    { name: 'slateSteel', primaryRgb: [52, 62, 72], code: 'CMA 902741' },
-    { name: 'ochreGold', primaryRgb: [168, 120, 28], code: 'ONE 551093' },
+    { name: 'crimson', primaryRgb: [122, 32, 28], code: 'FTR 409218', hazardColor: '#d93829' },
+    { name: 'maritimeBlue', primaryRgb: [26, 74, 110], code: 'MSK 884120', hazardColor: '#e0a41c' },
+    { name: 'rescueOrange', primaryRgb: [182, 74, 24], code: 'NTH 617045', hazardColor: '#d93829' },
+    { name: 'freightOlive', primaryRgb: [52, 76, 44], code: 'HPG 339812', hazardColor: '#d4d8df' },
+    { name: 'slateSteel', primaryRgb: [52, 62, 72], code: 'CMA 902741', hazardColor: '#e0a41c' },
+    { name: 'ochreGold', primaryRgb: [168, 120, 28], code: 'ONE 551093', hazardColor: '#d93829' },
+    { name: 'arcticReefer', primaryRgb: [192, 200, 206], code: 'RFR 772104', hazardColor: '#2576b8' },
+    { name: 'deepTeal', primaryRgb: [22, 92, 96], code: 'EVG 641880', hazardColor: '#e0a41c' },
   ];
 
   const liveries = schemes.map((scheme, sIdx) => {
@@ -325,17 +349,28 @@ function buildContainerTextures() {
     ctx.fillRect(size - 30, size - 30, 30, 30);
 
     // Stenciled maritime markings
-    ctx.fillStyle = 'rgba(235, 238, 240, 0.78)';
+    const textCol = scheme.name === 'arcticReefer' ? 'rgba(26, 38, 52, 0.86)' : 'rgba(235, 238, 240, 0.82)';
+    ctx.fillStyle = textCol;
     ctx.font = 'bold 28px monospace';
     ctx.fillText(scheme.code, 48, 126);
     ctx.font = 'bold 18px monospace';
-    ctx.fillStyle = 'rgba(230, 232, 226, 0.58)';
-    ctx.fillText('45G1  MAX GROSS 30,480 KG', 48, 154);
+    ctx.fillText(scheme.name === 'arcticReefer' ? 'REEFER  -18C  ISO 45R1' : '45G1  MAX GROSS 30,480 KG', 48, 154);
+
+    // Diamond IMO Hazard Placard
+    ctx.save();
+    ctx.translate(418, 360);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = scheme.hazardColor;
+    ctx.fillRect(-24, -24, 48, 48);
+    ctx.strokeStyle = '#14171a';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-24, -24, 48, 48);
+    ctx.restore();
 
     // Door locking bars on ends/sides accent
-    ctx.fillStyle = 'rgba(32, 36, 40, 0.45)';
-    ctx.fillRect(size - 56, 32, 6, size - 64);
-    ctx.fillRect(size - 82, 32, 6, size - 64);
+    ctx.fillStyle = 'rgba(32, 36, 40, 0.55)';
+    ctx.fillRect(size - 56, 32, 7, size - 64);
+    ctx.fillRect(size - 82, 32, 7, size - 64);
 
     return bindTexture(canvas, 1, 1, true);
   });

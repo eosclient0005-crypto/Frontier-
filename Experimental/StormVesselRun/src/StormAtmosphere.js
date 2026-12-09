@@ -272,7 +272,7 @@ export class StormAtmosphere {
       uLightningPos: { value: this.lightningPos.clone() },
       uFogColor: { value: new THREE.Color(0x16222a) },
     };
-    const skyGeom = new THREE.SphereGeometry(2250, 32, 20);
+    const skyGeom = new THREE.SphereGeometry(3750, 32, 20);
     const skyMat = new THREE.ShaderMaterial({
       uniforms: this.skyUniforms,
       vertexShader: SKY_VERTEX_SHADER,
@@ -462,27 +462,41 @@ export class StormAtmosphere {
     }
   }
 
-  spawnFunnelSmoke(vesselTransform, funnelPositions) {
+  spawnFunnelSmoke(vesselTransform, funnelPositions, waveParticles = null) {
     const wp = new THREE.Vector3();
     for (let i = 0; i < funnelPositions.length; i++) {
-      if (Math.random() > 0.55) continue;
+      if (Math.random() > 0.6) continue;
       wp.copy(funnelPositions[i]).applyMatrix4(vesselTransform);
-      this.spawnParticle(
-        wp.x,
-        wp.y,
-        wp.z,
-        14.0 + Math.random() * 6.0,
-        4.2 + Math.random() * 2.8,
-        5.5 + Math.random() * 4.0,
-        1.9 + Math.random() * 1.1,
-        0.13,
-        0.15,
-        0.18
-      );
+      if (waveParticles) {
+        waveParticles.spawnDynamicSprite(
+          wp.x,
+          wp.y,
+          wp.z,
+          15.0 + Math.random() * 7.0,
+          4.6 + Math.random() * 3.0,
+          6.0 + Math.random() * 4.5,
+          4.2 + Math.random() * 2.8,
+          2.1 + Math.random() * 1.2,
+          2.0
+        );
+      } else {
+        this.spawnParticle(
+          wp.x,
+          wp.y,
+          wp.z,
+          14.0 + Math.random() * 6.0,
+          4.2 + Math.random() * 2.8,
+          5.5 + Math.random() * 4.0,
+          1.9 + Math.random() * 1.1,
+          0.13,
+          0.15,
+          0.18
+        );
+      }
     }
   }
 
-  update(dt, time, camera, vesselWorld, driveTelemetry = null) {
+  update(dt, time, camera, vesselWorld, driveTelemetry = null, waveParticles = null) {
     // 1) Gusting Gale Wind & Rain Curtain
     const gustX = 21.0 + Math.sin(time * 0.55) * 7.0;
     const gustZ = 9.0 + Math.cos(time * 0.37) * 5.0;
@@ -528,7 +542,7 @@ export class StormAtmosphere {
 
     // 3) Funnel Diesel Smoke & Bow Wave Plumes
     vesselWorld.vesselGroup.updateMatrixWorld();
-    this.spawnFunnelSmoke(vesselWorld.vesselGroup.matrixWorld, vesselWorld.funnelPositions);
+    this.spawnFunnelSmoke(vesselWorld.vesselGroup.matrixWorld, vesselWorld.funnelPositions, waveParticles);
 
     // 4) Update Ballistic Particles
     const posAttr = this.sprayPoints.geometry.attributes.position;

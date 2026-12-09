@@ -1,6 +1,6 @@
-// DeckCargoSimulation.js — Rigid-body deck cargo physics (sliding 20ft/40ft ISO containers,
-// toppling stacked boxes, rolling steel cable spools, timber crates, oil drums), coupled to
-// ship roll/pitch/yaw + rogue-wave wash surges, overboard tumbling, and ocean splash triggers.
+// DeckCargoSimulation.js — High-detail maritime deck cargo rigid-body dynamics across the 306m x 68m deck:
+// 20ft/40ft corrugated ISO containers with locking bars & reefer units, ISO tanktainers, generator skids,
+// steel pipe bundles, rolling cable spools, timber crates, and drums tossing & falling overboard.
 
 import * as THREE from 'three';
 import {
@@ -14,37 +14,165 @@ import {
 } from './CargoVesselWorld.js';
 import { evaluateOceanHeight } from './OceanShader.js';
 
-const GRAVITY = 15.2;
+const GRAVITY = 15.6;
 
-function createContainerVisual(cargoType, liveryTex, containerTexSuite) {
-  const length = cargoType === 'container40' ? 11.4 : 6.0;
-  const width = 2.45;
-  const height = 2.65;
+function createContainerVisual(cargoType, liveryTex, containerTexSuite, reeferDetail) {
+  const length = cargoType === 'container40' ? 11.8 : 6.1;
+  const width = 2.48;
+  const height = 2.68;
 
   const mat = new THREE.MeshStandardMaterial({
     map: liveryTex,
     bumpMap: containerTexSuite.bump,
-    bumpScale: 0.08,
+    bumpScale: 0.09,
     roughnessMap: containerTexSuite.roughness,
     roughness: 0.85,
-    metalness: 0.42,
+    metalness: 0.44,
   });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(width, height, length), mat);
   body.castShadow = true;
   body.receiveShadow = true;
 
-  // Heavy steel top/bottom frame corner trims
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e2328, roughness: 0.5, metalness: 0.72 });
-  const roofRib = new THREE.Mesh(new THREE.BoxGeometry(width + 0.06, 0.14, length + 0.06), trimMat);
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e2328, roughness: 0.48, metalness: 0.76 });
+  const roofRib = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.14, length + 0.08), trimMat);
   roofRib.position.y = height * 0.5 - 0.05;
   body.add(roofRib);
 
-  return { group: body, hx: width * 0.5, hy: height * 0.5, hz: length * 0.5, mass: cargoType === 'container40' ? 9.5 : 5.6 };
+  const bottomRail = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.14, length + 0.08), trimMat);
+  bottomRail.position.y = -height * 0.5 + 0.06;
+  body.add(bottomRail);
+
+  // 3D steel end-door vertical locking rods
+  const rodMat = new THREE.MeshStandardMaterial({ color: 0x76828e, roughness: 0.32, metalness: 0.85 });
+  for (const rx of [-0.62, -0.24, 0.24, 0.62]) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, height - 0.24, 6), rodMat);
+    rod.position.set(rx, 0, length * 0.5 + 0.03);
+    body.add(rod);
+  }
+
+  // Optional Refrigerated Reefer condenser grille on opposite bulkhead
+  if (reeferDetail) {
+    const unitMat = new THREE.MeshStandardMaterial({ color: 0xd0d8de, roughness: 0.35, metalness: 0.65 });
+    const grilleMat = new THREE.MeshStandardMaterial({ color: 0x182026, roughness: 0.6, metalness: 0.4 });
+    const condenser = new THREE.Mesh(new THREE.BoxGeometry(width * 0.82, height * 0.76, 0.28), unitMat);
+    condenser.position.set(0, 0.08, -length * 0.5 - 0.12);
+    const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.12, 12), grilleMat);
+    fan.rotation.x = Math.PI / 2;
+    fan.position.set(-0.45, 0.35, -length * 0.5 - 0.22);
+    body.add(condenser, fan);
+  }
+
+  return { group: body, hx: width * 0.5, hy: height * 0.5, hz: length * 0.5, mass: cargoType === 'container40' ? 9.8 : 5.8 };
+}
+
+function createTanktainerVisual() {
+  const group = new THREE.Group();
+  const width = 2.45;
+  const height = 2.55;
+  const length = 6.0;
+
+  const cageMat = new THREE.MeshStandardMaterial({ color: 0xd28b1a, roughness: 0.42, metalness: 0.62 });
+  const tankMat = new THREE.MeshStandardMaterial({ color: 0xbac4cc, roughness: 0.24, metalness: 0.82 });
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0x242a30, roughness: 0.45, metalness: 0.75 });
+
+  // Cylindrical pressurized stainless tank
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 1.04, length - 0.45, 18), tankMat);
+  tank.rotation.x = Math.PI / 2;
+  tank.castShadow = true;
+  group.add(tank);
+
+  // Top manway dome hatch
+  const hatch = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.22, 12), bandMat);
+  hatch.position.set(0, 1.08, 0.4);
+  group.add(hatch);
+
+  // Structural corner posts & end cages
+  for (const sx of [-width * 0.46, width * 0.46]) {
+    for (const sz of [-length * 0.47, length * 0.47]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, height, 0.18), cageMat);
+      post.position.set(sx, 0, sz);
+      post.castShadow = true;
+      group.add(post);
+    }
+    const topLong = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, length), cageMat);
+    topLong.position.set(sx, height * 0.48, 0);
+    const botLong = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, length), cageMat);
+    botLong.position.set(sx, -height * 0.48, 0);
+    group.add(topLong, botLong);
+  }
+  for (const sz of [-length * 0.47, length * 0.47]) {
+    const topCross = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, 0.18), cageMat);
+    topCross.position.set(0, height * 0.48, sz);
+    const botCross = new THREE.Mesh(new THREE.BoxGeometry(width, 0.18, 0.18), cageMat);
+    botCross.position.set(0, -height * 0.48, sz);
+    group.add(topCross, botCross);
+  }
+
+  return { group, hx: width * 0.5, hy: height * 0.5, hz: length * 0.5, mass: 6.4 };
+}
+
+function createGeneratorSkidVisual() {
+  const group = new THREE.Group();
+  const width = 2.0;
+  const height = 1.95;
+  const length = 3.8;
+
+  const yellowMat = new THREE.MeshStandardMaterial({ color: 0xc28a1d, roughness: 0.42, metalness: 0.52 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1d2329, roughness: 0.52, metalness: 0.72 });
+
+  const skid = new THREE.Mesh(new THREE.BoxGeometry(width + 0.15, 0.25, length + 0.2), darkMat);
+  skid.position.y = -height * 0.5 + 0.125;
+  group.add(skid);
+
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(width, height - 0.35, length), yellowMat);
+  housing.position.y = 0.08;
+  housing.castShadow = true;
+  housing.receiveShadow = true;
+  group.add(housing);
+
+  // Louver vents & exhaust muffler pipe
+  for (const side of [-1, 1]) {
+    const vent = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.85, 2.2), darkMat);
+    vent.position.set(side * (width * 0.5 + 0.02), 0.15, 0);
+    group.add(vent);
+  }
+  const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.7, 8), darkMat);
+  exhaust.position.set(0.35, height * 0.5 + 0.22, -1.1);
+  group.add(exhaust);
+
+  return { group, hx: width * 0.5, hy: height * 0.5, hz: length * 0.5, mass: 3.1 };
+}
+
+function createPipeBundleVisual() {
+  const group = new THREE.Group();
+  const length = 6.2;
+  const radius = 0.28;
+  const pipeMat = new THREE.MeshStandardMaterial({ color: 0x4b5661, roughness: 0.36, metalness: 0.78 });
+  const strapMat = new THREE.MeshStandardMaterial({ color: 0xd99b22, roughness: 0.45, metalness: 0.35 });
+
+  const offsets = [
+    [-0.58, -0.26], [0, -0.26], [0.58, -0.26],
+    [-0.29, 0.24], [0.29, 0.24],
+  ];
+  for (const [ox, oy] of offsets) {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, 10), pipeMat);
+    pipe.rotation.x = Math.PI / 2;
+    pipe.position.set(ox, oy, 0);
+    pipe.castShadow = true;
+    group.add(pipe);
+  }
+  for (const sz of [-1.8, 0, 1.8]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.08, 0.14), strapMat);
+    strap.position.z = sz;
+    group.add(strap);
+  }
+
+  return { group, hx: 0.92, hy: 0.56, hz: length * 0.5, mass: 2.8 };
 }
 
 function createCrateVisual(propsTex) {
-  const size = 2.1;
+  const size = 2.2;
   const mat = new THREE.MeshStandardMaterial({
     map: propsTex.crateAlbedo,
     bumpMap: propsTex.crateBump,
@@ -52,16 +180,16 @@ function createCrateVisual(propsTex) {
     roughness: 0.78,
     metalness: 0.08,
   });
-  const crate = new THREE.Mesh(new THREE.BoxGeometry(size, 1.75, size), mat);
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(size, 1.85, size), mat);
   crate.castShadow = true;
   crate.receiveShadow = true;
-  return { group: crate, hx: size * 0.5, hy: 0.875, hz: size * 0.5, mass: 1.4 };
+  return { group: crate, hx: size * 0.5, hy: 0.925, hz: size * 0.5, mass: 1.5 };
 }
 
 function createSpoolVisual(propsTex) {
   const group = new THREE.Group();
-  const radius = 1.18;
-  const width = 1.55;
+  const radius = 1.28;
+  const width = 1.65;
 
   const flangeMat = new THREE.MeshStandardMaterial({
     map: propsTex.crateAlbedo,
@@ -70,11 +198,7 @@ function createSpoolVisual(propsTex) {
     roughness: 0.65,
     metalness: 0.25,
   });
-  const wireMat = new THREE.MeshStandardMaterial({
-    color: 0x3b444d,
-    roughness: 0.35,
-    metalness: 0.78,
-  });
+  const wireMat = new THREE.MeshStandardMaterial({ color: 0x3b444d, roughness: 0.35, metalness: 0.78 });
 
   const innerDrum = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.74, radius * 0.74, width - 0.22, 16), wireMat);
   innerDrum.rotation.z = Math.PI / 2;
@@ -89,17 +213,13 @@ function createSpoolVisual(propsTex) {
     group.add(flange);
   }
 
-  return { group, hx: width * 0.5, hy: radius, hz: radius, mass: 2.3 };
+  return { group, hx: width * 0.5, hy: radius, hz: radius, mass: 2.4 };
 }
 
 function createDrumVisual(colorHex) {
-  const radius = 0.48;
-  const height = 1.15;
-  const mat = new THREE.MeshStandardMaterial({
-    color: colorHex,
-    roughness: 0.36,
-    metalness: 0.58,
-  });
+  const radius = 0.50;
+  const height = 1.18;
+  const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.36, metalness: 0.58 });
   const bandMat = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.4, metalness: 0.8 });
 
   const drum = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 14), mat);
@@ -111,7 +231,7 @@ function createDrumVisual(colorHex) {
     rib.position.y = yOff;
     drum.add(rib);
   }
-  return { group: drum, hx: radius, hy: height * 0.5, hz: radius, mass: 0.55 };
+  return { group: drum, hx: radius, hy: height * 0.5, hz: radius, mass: 0.58 };
 }
 
 export class DeckCargoSimulation {
@@ -138,15 +258,22 @@ export class DeckCargoSimulation {
   spawnDeckCargoEntry(spec) {
     let visual;
     if (spec.cargoType === 'container20' || spec.cargoType === 'container40') {
-      const livery = this.textures.container.liveries[spec.liveryIdx % this.textures.container.liveries.length];
-      visual = createContainerVisual(spec.cargoType, livery, this.textures.container);
+      const lIdx = (spec.liveryIdx || 0) % this.textures.container.liveries.length;
+      const livery = this.textures.container.liveries[lIdx];
+      visual = createContainerVisual(spec.cargoType, livery, this.textures.container, lIdx === 6);
+    } else if (spec.cargoType === 'tankContainer') {
+      visual = createTanktainerVisual();
+    } else if (spec.cargoType === 'generatorSkid') {
+      visual = createGeneratorSkidVisual();
+    } else if (spec.cargoType === 'pipeBundle') {
+      visual = createPipeBundleVisual();
     } else if (spec.cargoType === 'woodCrate') {
       visual = createCrateVisual(this.textures.props);
     } else if (spec.cargoType === 'cableSpool') {
       visual = createSpoolVisual(this.textures.props);
     } else {
       const colorList = [0xb93124, 0xd49622, 0x265d8c];
-      visual = createDrumVisual(colorList[spec.liveryIdx % colorList.length]);
+      visual = createDrumVisual(colorList[(spec.liveryIdx || 0) % colorList.length]);
     }
 
     const rotatedQuarter = spec.crossDeck ? true : false;
@@ -175,11 +302,9 @@ export class DeckCargoSimulation {
       angYaw: 0,
       rollSpin: 0,
       tiltZ: 0,
-      tiltX: 0,
-      frictionStatic: spec.cargoType === 'cableSpool' ? 0.04 : spec.cargoType === 'steelDrum' ? 0.09 : 0.14,
-      frictionKinetic: spec.cargoType === 'cableSpool' ? 0.025 : spec.cargoType === 'steelDrum' ? 0.06 : 0.09,
+      frictionStatic: spec.cargoType === 'cableSpool' ? 0.04 : spec.cargoType === 'steelDrum' ? 0.08 : 0.13,
+      frictionKinetic: spec.cargoType === 'cableSpool' ? 0.025 : spec.cargoType === 'steelDrum' ? 0.05 : 0.085,
       overboard: false,
-      dropDelay: 0,
     };
 
     body.group.position.set(body.x, body.y, body.z);
@@ -191,76 +316,115 @@ export class DeckCargoSimulation {
   }
 
   populateDeckCargo() {
-    // Bay layout from aft (z=74) to forward (z=-84):
-    // Mix of anchored base stack containers (providing structure + upper sliding boxes),
-    // actively sliding cross-deck & longitudinal containers, rolling spools, crates, and drums!
+    // Rich 306m x 68m cargo manifest across 9 wide bays with multi-tier stacks,
+    // sliding cross-deck containers, tanktainers, reefers, generator skids, and pipe bundles!
     const containerSpecs = [
-      // Bay 1 (z = 68..54) — first visible hazard ahead of player start
-      { cargoType: 'container20', x: -15.5, z: 66, crossDeck: false, anchored: true, liveryIdx: 0 },
-      { cargoType: 'container20', x: -15.5, z: 66, y: DECK_Y + 2.65 + 1.325, crossDeck: false, anchored: false, liveryIdx: 2 },
-      { cargoType: 'container40', x: 14.5, z: 64, crossDeck: false, anchored: true, liveryIdx: 1 },
-      { cargoType: 'container20', x: -2.0, z: 58, crossDeck: true, anchored: false, liveryIdx: 5 },
+      // Bay 1 (z = 128..116)
+      { cargoType: 'container40', x: -24.5, z: 125, crossDeck: false, anchored: true, liveryIdx: 0 },
+      { cargoType: 'container40', x: -24.5, z: 125, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 6 },
+      { cargoType: 'container40', x: 24.5, z: 125, crossDeck: false, anchored: true, liveryIdx: 1 },
+      { cargoType: 'container20', x: 24.5, z: 125, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 2 },
+      { cargoType: 'container20', x: -5.0, z: 118, crossDeck: true, anchored: false, liveryIdx: 5 },
+      { cargoType: 'tankContainer', x: 11.5, z: 122, crossDeck: true, anchored: false, liveryIdx: 0 },
 
-      // Bay 2 (z = 44..30) — near Aft Gantry Crane, breach openings at z=27
-      { cargoType: 'container40', x: -13.0, z: 38, crossDeck: false, anchored: false, liveryIdx: 3 },
-      { cargoType: 'container20', x: 5.5, z: 34, crossDeck: true, anchored: false, liveryIdx: 0 },
-      { cargoType: 'container20', x: 14.5, z: 36, crossDeck: false, anchored: true, liveryIdx: 4 },
-      { cargoType: 'container20', x: 14.5, z: 36, y: DECK_Y + 2.65 + 1.325, crossDeck: false, anchored: false, liveryIdx: 1 },
+      // Bay 2 (z = 104..90) — right by first breached spillway (z=102)
+      { cargoType: 'container40', x: -16.5, z: 100, crossDeck: true, anchored: false, liveryIdx: 7 },
+      { cargoType: 'container20', x: 9.0, z: 96, crossDeck: true, anchored: false, liveryIdx: 3 },
+      { cargoType: 'container20', x: -25.0, z: 94, crossDeck: false, anchored: true, liveryIdx: 4 },
+      { cargoType: 'container20', x: 25.0, z: 94, crossDeck: false, anchored: true, liveryIdx: 0 },
+      { cargoType: 'container20', x: 25.0, z: 94, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 6 },
 
-      // Bay 3 (z = 22..8) — heavy cross-slide corridor
-      { cargoType: 'container40', x: 2.0, z: 19, crossDeck: true, anchored: false, liveryIdx: 2 },
-      { cargoType: 'container20', x: -14.8, z: 14, crossDeck: false, anchored: false, liveryIdx: 5 },
-      { cargoType: 'container20', x: 14.2, z: 12, crossDeck: false, anchored: false, liveryIdx: 3 },
+      // Bay 3 (z = 74..58)
+      { cargoType: 'container40', x: 4.0, z: 70, crossDeck: true, anchored: false, liveryIdx: 2 },
+      { cargoType: 'tankContainer', x: -18.5, z: 66, crossDeck: true, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container20', x: -25.5, z: 62, crossDeck: false, anchored: false, liveryIdx: 5 },
+      { cargoType: 'container40', x: 24.0, z: 62, crossDeck: false, anchored: true, liveryIdx: 3 },
+      { cargoType: 'container20', x: 24.0, z: 62, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 1 },
 
-      // Bay 4 (z = -6..-24) — mid-ship open scupper breach at z=-5
-      { cargoType: 'container20', x: -5.5, z: -10, crossDeck: true, anchored: false, liveryIdx: 4 },
-      { cargoType: 'container40', x: 13.8, z: -18, crossDeck: false, anchored: true, liveryIdx: 0 },
-      { cargoType: 'container20', x: 13.8, z: -18, y: DECK_Y + 2.65 + 1.325, crossDeck: false, anchored: false, liveryIdx: 5 },
-      { cargoType: 'container20', x: -13.5, z: -22, crossDeck: false, anchored: false, liveryIdx: 1 },
+      // Bay 4 (z = 46..28) — second overboard breach at z=46
+      { cargoType: 'container40', x: -12.0, z: 44, crossDeck: true, anchored: false, liveryIdx: 6 },
+      { cargoType: 'container20', x: 14.0, z: 36, crossDeck: true, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container40', x: -24.5, z: 32, crossDeck: false, anchored: true, liveryIdx: 1 },
+      { cargoType: 'container20', x: -24.5, z: 32, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 7 },
+      { cargoType: 'tankContainer', x: 22.0, z: 30, crossDeck: false, anchored: false, liveryIdx: 0 },
 
-      // Bay 5 (z = -30..-48) — second breach & crane alley
-      { cargoType: 'container40', x: 0.0, z: -36, crossDeck: true, anchored: false, liveryIdx: 2 },
-      { cargoType: 'container20', x: -14.5, z: -42, crossDeck: false, anchored: true, liveryIdx: 3 },
-      { cargoType: 'container20', x: 14.0, z: -44, crossDeck: false, anchored: false, liveryIdx: 4 },
+      // Bay 5 (z = 16..-16) — midship cross-slide arena & breach at z=-10
+      { cargoType: 'container40', x: 3.0, z: 12, crossDeck: true, anchored: false, liveryIdx: 4 },
+      { cargoType: 'container20', x: -24.0, z: 6, crossDeck: false, anchored: false, liveryIdx: 2 },
+      { cargoType: 'container20', x: 24.0, z: 6, crossDeck: false, anchored: true, liveryIdx: 5 },
+      { cargoType: 'container20', x: 24.0, z: 6, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container40', x: -8.5, z: -10, crossDeck: true, anchored: false, liveryIdx: 1 },
+      { cargoType: 'tankContainer', x: 16.5, z: -12, crossDeck: true, anchored: false, liveryIdx: 0 },
 
-      // Bay 6 (z = -60..-84) — final sprint before Forecastle Ramp
-      { cargoType: 'container20', x: -6.5, z: -66, crossDeck: true, anchored: false, liveryIdx: 0 },
-      { cargoType: 'container40', x: 13.6, z: -72, crossDeck: false, anchored: false, liveryIdx: 1 },
-      { cargoType: 'container20', x: -13.8, z: -78, crossDeck: false, anchored: false, liveryIdx: 5 },
-      { cargoType: 'container20', x: 4.0, z: -84, crossDeck: true, anchored: false, liveryIdx: 2 },
+      // Bay 6 (z = -24..-52)
+      { cargoType: 'container20', x: -24.8, z: -28, crossDeck: false, anchored: true, liveryIdx: 3 },
+      { cargoType: 'container20', x: -24.8, z: -28, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 6 },
+      { cargoType: 'container40', x: 10.5, z: -32, crossDeck: true, anchored: false, liveryIdx: 7 },
+      { cargoType: 'container20', x: -12.0, z: -46, crossDeck: true, anchored: false, liveryIdx: 2 },
+      { cargoType: 'container40', x: 24.5, z: -48, crossDeck: false, anchored: true, liveryIdx: 0 },
+      { cargoType: 'container20', x: 24.5, z: -48, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 5 },
+
+      // Bay 7 (z = -58..-90) — fourth overboard breach at z=-66
+      { cargoType: 'container40', x: -2.5, z: -64, crossDeck: true, anchored: false, liveryIdx: 1 },
+      { cargoType: 'tankContainer', x: -20.5, z: -68, crossDeck: true, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container20', x: 24.5, z: -78, crossDeck: false, anchored: false, liveryIdx: 4 },
+      { cargoType: 'container20', x: -24.5, z: -82, crossDeck: false, anchored: true, liveryIdx: 6 },
+      { cargoType: 'container20', x: -24.5, z: -82, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 3 },
+      { cargoType: 'container20', x: 8.5, z: -88, crossDeck: true, anchored: false, liveryIdx: 0 },
+
+      // Bay 8 (z = -104..-150) — final gauntlet before Bow Forecastle Ramp
+      { cargoType: 'container40', x: -12.0, z: -116, crossDeck: true, anchored: false, liveryIdx: 2 },
+      { cargoType: 'container20', x: 23.5, z: -120, crossDeck: false, anchored: false, liveryIdx: 7 },
+      { cargoType: 'tankContainer', x: 4.5, z: -124, crossDeck: true, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container40', x: -23.5, z: -136, crossDeck: false, anchored: true, liveryIdx: 5 },
+      { cargoType: 'container20', x: -23.5, z: -136, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 1 },
+      { cargoType: 'container20', x: 14.0, z: -144, crossDeck: true, anchored: false, liveryIdx: 6 },
+      { cargoType: 'container20', x: -7.0, z: -150, crossDeck: true, anchored: false, liveryIdx: 0 },
     ];
 
     for (const spec of containerSpecs) {
       this.spawnDeckCargoEntry(spec);
     }
 
-    // Loose rolling cable spools, wooden crates, and steel drums tossed across the bays
+    // Industrial deck props: generator skids, steel pipe bundles, rolling cable spools, wood crates, oil drums
     const looseSpecs = [
-      { cargoType: 'cableSpool', x: 6.5, z: 71, liveryIdx: 0 },
-      { cargoType: 'cableSpool', x: -7.5, z: 42, liveryIdx: 0 },
-      { cargoType: 'cableSpool', x: 8.5, z: 4, liveryIdx: 0 },
-      { cargoType: 'cableSpool', x: -8.0, z: -30, liveryIdx: 0 },
-      { cargoType: 'cableSpool', x: 6.0, z: -62, liveryIdx: 0 },
+      { cargoType: 'generatorSkid', x: -14.0, z: 132 },
+      { cargoType: 'generatorSkid', x: 16.0, z: 54 },
+      { cargoType: 'generatorSkid', x: -15.5, z: -22 },
+      { cargoType: 'generatorSkid', x: 15.0, z: -104 },
 
-      { cargoType: 'woodCrate', x: -6.0, z: 73, liveryIdx: 0 },
-      { cargoType: 'woodCrate', x: 7.5, z: 51, liveryIdx: 0 },
-      { cargoType: 'woodCrate', x: -9.5, z: 25, liveryIdx: 0 },
-      { cargoType: 'woodCrate', x: 9.0, z: -2, liveryIdx: 0 },
-      { cargoType: 'woodCrate', x: -4.5, z: -48, liveryIdx: 0 },
-      { cargoType: 'woodCrate', x: 8.5, z: -76, liveryIdx: 0 },
-      { cargoType: 'woodCrate', x: -3.5, z: -88, liveryIdx: 0 },
+      { cargoType: 'pipeBundle', x: 12.0, z: 110, crossDeck: true },
+      { cargoType: 'pipeBundle', x: -14.0, z: 22, crossDeck: true },
+      { cargoType: 'pipeBundle', x: 12.5, z: -56, crossDeck: true },
+      { cargoType: 'pipeBundle', x: -11.0, z: -142, crossDeck: true },
 
-      { cargoType: 'steelDrum', x: 4.5, z: 75, liveryIdx: 0 },
-      { cargoType: 'steelDrum', x: 5.8, z: 74, liveryIdx: 1 },
-      { cargoType: 'steelDrum', x: -4.2, z: 54, liveryIdx: 2 },
-      { cargoType: 'steelDrum', x: -5.5, z: 53, liveryIdx: 0 },
-      { cargoType: 'steelDrum', x: 10.5, z: 26, liveryIdx: 1 },
-      { cargoType: 'steelDrum', x: -10.5, z: 16, liveryIdx: 2 },
-      { cargoType: 'steelDrum', x: 2.5, z: -15, liveryIdx: 0 },
-      { cargoType: 'steelDrum', x: 3.8, z: -14, liveryIdx: 1 },
-      { cargoType: 'steelDrum', x: -8.5, z: -56, liveryIdx: 2 },
-      { cargoType: 'steelDrum', x: 7.0, z: -69, liveryIdx: 0 },
-      { cargoType: 'steelDrum', x: -6.0, z: -81, liveryIdx: 1 },
+      { cargoType: 'cableSpool', x: 8.5, z: 128 },
+      { cargoType: 'cableSpool', x: -9.5, z: 86 },
+      { cargoType: 'cableSpool', x: 10.5, z: 26 },
+      { cargoType: 'cableSpool', x: -10.5, z: -38 },
+      { cargoType: 'cableSpool', x: 9.0, z: -96 },
+      { cargoType: 'cableSpool', x: -8.5, z: -134 },
+
+      { cargoType: 'woodCrate', x: -7.5, z: 130 },
+      { cargoType: 'woodCrate', x: 9.5, z: 76 },
+      { cargoType: 'woodCrate', x: -13.0, z: 48 },
+      { cargoType: 'woodCrate', x: 11.5, z: -4 },
+      { cargoType: 'woodCrate', x: -6.5, z: -72 },
+      { cargoType: 'woodCrate', x: 10.5, z: -112 },
+      { cargoType: 'woodCrate', x: -5.5, z: -146 },
+
+      { cargoType: 'steelDrum', x: 5.5, z: 133, liveryIdx: 0 },
+      { cargoType: 'steelDrum', x: 6.9, z: 132, liveryIdx: 1 },
+      { cargoType: 'steelDrum', x: -5.2, z: 106, liveryIdx: 2 },
+      { cargoType: 'steelDrum', x: -6.6, z: 105, liveryIdx: 0 },
+      { cargoType: 'steelDrum', x: 14.5, z: 48, liveryIdx: 1 },
+      { cargoType: 'steelDrum', x: -15.5, z: 16, liveryIdx: 2 },
+      { cargoType: 'steelDrum', x: 3.5, z: -18, liveryIdx: 0 },
+      { cargoType: 'steelDrum', x: 4.9, z: -17, liveryIdx: 1 },
+      { cargoType: 'steelDrum', x: -12.5, z: -66, liveryIdx: 2 },
+      { cargoType: 'steelDrum', x: 9.0, z: -92, liveryIdx: 0 },
+      { cargoType: 'steelDrum', x: -7.0, z: -128, liveryIdx: 1 },
+      { cargoType: 'steelDrum', x: 6.5, z: -148, liveryIdx: 2 },
     ];
 
     for (const spec of looseSpecs) {
@@ -276,14 +440,13 @@ export class DeckCargoSimulation {
     body.group.position.copy(worldPos);
     body.group.quaternion.copy(worldQuat);
 
-    // Transform local sliding velocity into world space + outward spill kick
-    const worldVel = new THREE.Vector3(localVx, -1.2, localVz).applyQuaternion(this.vesselGroup.quaternion);
+    const worldVel = new THREE.Vector3(localVx, -1.4, localVz).applyQuaternion(this.vesselGroup.quaternion);
     body.wPos = worldPos.clone();
     body.wVel = worldVel;
     body.wAng = new THREE.Vector3(
-      (Math.random() - 0.5) * 1.6,
+      (Math.random() - 0.5) * 1.8,
       (Math.random() - 0.5) * 1.4,
-      -Math.sign(body.x || 1) * (1.2 + Math.random() * 1.4)
+      -Math.sign(body.x || 1) * (1.3 + Math.random() * 1.5)
     );
     body.splashed = false;
     body.seaAge = 0;
@@ -293,7 +456,7 @@ export class DeckCargoSimulation {
       cargoType: body.cargoType,
       liveryIdx: body.liveryIdx,
       crossDeck: body.crossDeck,
-      timer: 5.5 + Math.random() * 3.5,
+      timer: 4.5 + Math.random() * 3.5,
     });
   }
 
@@ -301,39 +464,45 @@ export class DeckCargoSimulation {
     for (let i = this.respawnQueue.length - 1; i >= 0; i--) {
       const q = this.respawnQueue[i];
       q.timer -= dt;
-      if (q.timer <= 0 && this.deckBodies.length < 48) {
-        const dropZ = 66 - Math.floor(Math.random() * 6) * 26 + (Math.random() - 0.5) * 8;
-        const dropX = (Math.random() - 0.5) * 14;
+      if (q.timer <= 0 && this.deckBodies.length < 78) {
+        const dropZ = 118 - Math.floor(Math.random() * 8) * 32 + (Math.random() - 0.5) * 10;
+        const dropX = (Math.random() - 0.5) * 24;
         const spawned = this.spawnDeckCargoEntry({
           cargoType: q.cargoType,
           liveryIdx: q.liveryIdx,
           crossDeck: q.crossDeck,
           x: dropX,
-          y: DECK_Y + 9.0,
+          y: DECK_Y + 11.0,
           z: dropZ,
           anchored: false,
         });
-        spawned.vy = -3.0;
+        spawned.vy = -3.5;
         this.respawnQueue.splice(i, 1);
       }
     }
   }
 
   update(dt, time, buoyancy, washEvent, rogue) {
-    // Estimate angular accelerations from ship pitch/roll rates for authentic inertial lurch
     const rollVel = (buoyancy.roll - this.prevRoll) / Math.max(dt, 0.004);
     const pitchVel = (buoyancy.pitch - this.prevPitch) / Math.max(dt, 0.004);
-    const rollAccel = THREE.MathUtils.clamp((rollVel - this.prevRollVel) / Math.max(dt, 0.004), -2.5, 2.5);
-    const pitchAccel = THREE.MathUtils.clamp((pitchVel - this.prevPitchVel) / Math.max(dt, 0.004), -1.8, 1.8);
+    const rollAccel = buoyancy.rollAccel !== undefined && buoyancy.rollAccel !== 0
+      ? buoyancy.rollAccel
+      : THREE.MathUtils.clamp((rollVel - this.prevRollVel) / Math.max(dt, 0.004), -2.5, 2.5);
+    const pitchAccel = buoyancy.pitchAccel !== undefined && buoyancy.pitchAccel !== 0
+      ? buoyancy.pitchAccel
+      : THREE.MathUtils.clamp((pitchVel - this.prevPitchVel) / Math.max(dt, 0.004), -1.8, 1.8);
+
     this.prevRoll = buoyancy.roll;
     this.prevPitch = buoyancy.pitch;
     this.prevRollVel = rollVel;
     this.prevPitchVel = pitchVel;
 
-    // Gravity components projected into the vessel's tilted deck plane
-    // +Z roll rotates +Y toward -X, so gravity pulls in -sin(roll) along local X!
-    const deckGravX = -GRAVITY * Math.sin(buoyancy.roll) - rollAccel * 2.2;
-    const deckGravZ = GRAVITY * Math.sin(buoyancy.pitch) + pitchAccel * 1.4;
+    const swayAccelX = buoyancy.swayAccelX || 0;
+    const swayAccelZ = buoyancy.swayAccelZ || 0;
+
+    // Coupled inertial gravity + ship sway + angular acceleration in deck frame
+    const deckGravX = -GRAVITY * Math.sin(buoyancy.roll) - rollAccel * 2.8 - swayAccelX * 0.85;
+    const deckGravZ = GRAVITY * Math.sin(buoyancy.pitch) + pitchAccel * 1.8 - swayAccelZ * 0.85;
 
     this.vesselGroup.updateMatrixWorld();
 
@@ -344,7 +513,6 @@ export class DeckCargoSimulation {
         continue;
       }
 
-      // Check support height (either deck below or another container underneath!)
       let supportY = evaluateDeckElevation(b.x, b.z) + b.hy;
       for (let j = 0; j < this.deckBodies.length; j++) {
         if (i === j) continue;
@@ -358,7 +526,7 @@ export class DeckCargoSimulation {
 
       const grounded = b.y <= supportY + 0.08;
       if (!grounded) {
-        b.vy -= 18.0 * dt;
+        b.vy -= 18.5 * dt;
         b.y += b.vy * dt;
         if (b.y <= supportY) {
           if (b.vy < -3.5) {
@@ -372,17 +540,16 @@ export class DeckCargoSimulation {
         b.vy = 0;
       }
 
-      // Hydrodynamic rogue-wave wash force sweeping across deck
       let washAccelX = 0;
       let washAccelZ = 0;
       if (washEvent && washEvent.active) {
-        const waveFront = THREE.MathUtils.lerp(-24 * washEvent.dirX, 24 * washEvent.dirX, washEvent.progress);
+        const waveFront = THREE.MathUtils.lerp(-34 * washEvent.dirX, 34 * washEvent.dirX, washEvent.progress);
         const distToFront = (b.x - waveFront) * -washEvent.dirX;
-        const zBand = Math.exp(-Math.pow((b.z - washEvent.localZ) / 26.0, 2));
-        if (distToFront > -4.0 && distToFront < 22.0 && zBand > 0.15) {
-          const massEase = 1.0 / (0.6 + b.mass * 0.18);
-          washAccelX = washEvent.dirX * 26.0 * zBand * massEase;
-          washAccelZ = (Math.random() - 0.5) * 4.5 * zBand;
+        const zBand = Math.exp(-Math.pow((b.z - washEvent.localZ) / 38.0, 2));
+        if (distToFront > -5.0 && distToFront < 30.0 && zBand > 0.14) {
+          const massEase = 1.0 / (0.6 + b.mass * 0.16);
+          washAccelX = washEvent.dirX * 30.0 * zBand * massEase;
+          washAccelZ = (Math.random() - 0.5) * 5.0 * zBand;
         }
       }
 
@@ -395,8 +562,8 @@ export class DeckCargoSimulation {
           const forceMag = Math.hypot(forceX, forceZ);
           const staticThreshold = GRAVITY * b.frictionStatic;
           if (forceMag > staticThreshold) {
-            b.vx += (forceX / forceMag) * (forceMag - staticThreshold) * dt * 1.4;
-            b.vz += (forceZ / forceMag) * (forceMag - staticThreshold) * dt * 1.4;
+            b.vx += (forceX / forceMag) * (forceMag - staticThreshold) * dt * 1.45;
+            b.vz += (forceZ / forceMag) * (forceMag - staticThreshold) * dt * 1.45;
           }
         } else {
           b.vx += forceX * dt;
@@ -410,8 +577,7 @@ export class DeckCargoSimulation {
         }
       }
 
-      // Velocity cap for stability
-      const maxVel = b.cargoType === 'cableSpool' ? 16.0 : 12.5;
+      const maxVel = b.cargoType === 'cableSpool' ? 18.0 : 14.5;
       const curSpd = Math.hypot(b.vx, b.vz);
       if (curSpd > maxVel) {
         b.vx = (b.vx / curSpd) * maxVel;
@@ -423,17 +589,15 @@ export class DeckCargoSimulation {
       b.yaw += b.angYaw * dt;
       b.angYaw *= Math.exp(-3.2 * dt);
 
-      // Keep inside main cargo deck longitudinal limits
-      if (b.z - b.hz < DECK_MIN_Z + 2.0) {
-        b.z = DECK_MIN_Z + 2.0 + b.hz;
+      if (b.z - b.hz < DECK_MIN_Z + 2.5) {
+        b.z = DECK_MIN_Z + 2.5 + b.hz;
         b.vz = Math.abs(b.vz) * 0.35;
       }
-      if (b.z + b.hz > DECK_MAX_Z - 2.0) {
-        b.z = DECK_MAX_Z - 2.0 - b.hz;
+      if (b.z + b.hz > DECK_MAX_Z - 2.5) {
+        b.z = DECK_MAX_Z - 2.5 - b.hz;
         b.vz = -Math.abs(b.vz) * 0.35;
       }
 
-      // Collide against crane stanchions & static deck obstacles
       for (const obs of DECK_OBSTACLES) {
         const cx = THREE.MathUtils.clamp(b.x, obs.x0, obs.x1);
         const cz = THREE.MathUtils.clamp(b.z, obs.z0, obs.z1);
@@ -454,21 +618,18 @@ export class DeckCargoSimulation {
         }
       }
 
-      // Check outer gunwale bulwark walls vs open spill gaps!
       const deckHalf = evaluateDeckLocalBounds(b.z);
-      if (Math.abs(b.x) + b.hx > deckHalf - 0.35) {
+      if (Math.abs(b.x) + b.hx > deckHalf - 0.4) {
         const side = Math.sign(b.x);
-        const lowCenter = b.y - b.hy < DECK_Y + 1.35;
+        const lowCenter = b.y - b.hy < DECK_Y + 1.55;
         if (queryBulwarkAt(b.z) && lowCenter) {
-          // Slam against intact steel bulwark wall!
           const impactVel = Math.abs(b.vx);
-          b.x = side * (deckHalf - 0.35 - b.hx);
-          b.vx = -b.vx * 0.36;
+          b.x = side * (deckHalf - 0.4 - b.hx);
+          b.vx = -b.vx * 0.38;
           if (impactVel > 3.2) {
             this.playImpactSound(b.mass, impactVel);
           }
-        } else if (Math.abs(b.x) > deckHalf + 0.45) {
-          // Plunge overboard through breached gap or over rail!
+        } else if (Math.abs(b.x) > deckHalf + 0.5) {
           const worldPos = new THREE.Vector3(b.x, b.y, b.z).applyMatrix4(this.vesselGroup.matrixWorld);
           const worldQuat = new THREE.Quaternion().setFromEuler(b.group.rotation);
           worldQuat.premultiply(this.vesselGroup.quaternion);
@@ -478,19 +639,18 @@ export class DeckCargoSimulation {
         }
       }
 
-      // Visual rolling for cable spools / tilting wobble for tall boxes
       if (b.cargoType === 'cableSpool') {
         b.rollSpin -= (b.vx / b.hy) * dt;
         b.group.rotation.set(0, 0, b.rollSpin);
       } else {
-        const targetTilt = THREE.MathUtils.clamp(-b.vx * 0.014, -0.09, 0.09);
+        const targetTilt = THREE.MathUtils.clamp(-b.vx * 0.015, -0.09, 0.09);
         b.tiltZ += (targetTilt - b.tiltZ) * Math.min(1, dt * 8);
         b.group.rotation.set(0, b.yaw, b.tiltZ);
       }
       b.group.position.set(b.x, b.y, b.z);
     }
 
-    // Dynamic cargo-to-cargo collisions (AABB impulse push + rotation torque)
+    // Dynamic cargo-to-cargo impacts across the 68m deck
     for (let i = 0; i < this.deckBodies.length; i++) {
       const a = this.deckBodies[i];
       for (let j = i + 1; j < this.deckBodies.length; j++) {
@@ -515,7 +675,7 @@ export class DeckCargoSimulation {
             b.x += nx * sep * invMassB;
             const relVx = b.vx - a.vx;
             if (relVx * nx < 0) {
-              const jImp = (-(1 + 0.28) * (relVx * nx)) / invSum;
+              const jImp = (-(1 + 0.30) * (relVx * nx)) / invSum;
               a.vx -= nx * jImp * invMassA;
               b.vx += nx * jImp * invMassB;
               if (Math.abs(relVx) > 2.5) this.playImpactSound(Math.min(a.mass, b.mass), Math.abs(relVx));
@@ -527,18 +687,18 @@ export class DeckCargoSimulation {
             b.z += nz * sep * invMassB;
             const relVz = b.vz - a.vz;
             if (relVz * nz < 0) {
-              const jImp = (-(1 + 0.28) * (relVz * nz)) / invSum;
+              const jImp = (-(1 + 0.30) * (relVz * nz)) / invSum;
               a.vz -= nz * jImp * invMassA;
               b.vz += nz * jImp * invMassB;
-              if (!a.anchored) a.angYaw += (Math.random() - 0.5) * 0.22;
-              if (!b.anchored) b.angYaw += (Math.random() - 0.5) * 0.22;
+              if (!a.anchored) a.angYaw += (Math.random() - 0.5) * 0.24;
+              if (!b.anchored) b.angYaw += (Math.random() - 0.5) * 0.24;
             }
           }
         }
       }
     }
 
-    // Update overboard tumbling bodies in world space -> ocean impact splash -> sinking!
+    // Overboard tumbling -> sea impact 2.5D splash geyser -> sinking
     for (let i = this.overboardBodies.length - 1; i >= 0; i--) {
       const ob = this.overboardBodies[i];
       ob.wVel.y -= 16.5 * dt;
@@ -552,9 +712,9 @@ export class DeckCargoSimulation {
       const seaY = evaluateOceanHeight(ob.wPos.x, ob.wPos.z, time, rogue);
       if (!ob.splashed && ob.wPos.y <= seaY + ob.hy * 0.5) {
         ob.splashed = true;
-        this.spawnSplash(ob.wPos.x, seaY, ob.wPos.z, Math.min(2.2, 0.7 + ob.mass * 0.16), 34);
-        this.triggerOceanRing(ob.wPos.x, ob.wPos.z, Math.min(1.6, 0.75 + ob.mass * 0.1));
-        this.playImpactSound(ob.mass * 1.4, 8.0);
+        this.spawnSplash(ob.wPos.x, seaY, ob.wPos.z, Math.min(2.5, 0.8 + ob.mass * 0.16), 36);
+        this.triggerOceanRing(ob.wPos.x, ob.wPos.z, Math.min(1.7, 0.8 + ob.mass * 0.1));
+        this.playImpactSound(ob.mass * 1.4, 8.5);
         ob.wVel.y *= -0.15;
         ob.wVel.x *= 0.35;
         ob.wVel.z *= 0.35;
@@ -563,7 +723,6 @@ export class DeckCargoSimulation {
 
       if (ob.splashed) {
         ob.seaAge += dt;
-        // Bob briefly then sink under the swells
         const targetFloat = seaY - Math.max(0, ob.seaAge - 1.4) * 2.4;
         ob.wVel.y += (targetFloat - ob.wPos.y) * 5.2 * dt;
         ob.wVel.multiplyScalar(Math.exp(-2.4 * dt));
@@ -582,7 +741,6 @@ export class DeckCargoSimulation {
   }
 
   resolveVehicleCollisions(vehicle) {
-    // 1) Resolve static deck obstacles (crane bases, wheelhouse bulkhead, ramp flank walls)
     for (const obs of DECK_OBSTACLES) {
       if (vehicle.y > obs.topY - 0.15) continue;
       for (const sphere of vehicle.spheres) {
@@ -608,7 +766,6 @@ export class DeckCargoSimulation {
       }
     }
 
-    // 2) Resolve dynamic cargo bodies (sliding containers can bump/shove the 4x4!)
     for (const b of this.deckBodies) {
       if (vehicle.y > b.y + b.hy + 0.25 || vehicle.y + 1.8 < b.y - b.hy) continue;
       for (const sphere of vehicle.spheres) {
@@ -623,7 +780,7 @@ export class DeckCargoSimulation {
           const nz = dist > 0.001 ? dz / dist : 0;
           const push = sphere.r - dist;
 
-          const vehMass = 2.0;
+          const vehMass = 2.1;
           const invB = b.anchored ? 0 : 1 / b.mass;
           const invV = 1 / vehMass;
           const ratioV = invV / (invV + invB);
