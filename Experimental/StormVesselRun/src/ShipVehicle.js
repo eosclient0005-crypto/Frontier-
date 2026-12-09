@@ -5,10 +5,12 @@
 import * as THREE from 'three';
 import {
   DECK_Y,
+  UPPER_DECK_Y,
   DECK_MAX_Z,
   FORECASTLE_MIN_Z,
   evaluateDeckElevation,
   evaluateDeckLocalBounds,
+  queryMainDeckY,
   queryBulwarkAt,
 } from './CargoVesselWorld.js';
 import { evaluateOceanHeight } from './OceanShader.js';
@@ -247,7 +249,7 @@ export class ShipVehicle {
     }
     this.x = 0;
     this.z = 138.0;
-    this.y = evaluateDeckElevation(this.x, this.z);
+    this.y = evaluateDeckElevation(this.x, this.z, DECK_Y + 0.5);
     this.heading = Math.PI;
     this.vx = 0;
     this.vy = 0;
@@ -301,10 +303,10 @@ export class ShipVehicle {
     let vLatX = this.vx - vForward * fwd.x;
     let vLatZ = this.vz - vForward * fwd.z;
 
-    // Sample ship deck slope (e.g., Bow Forecastle Ramp!)
-    const hAhead = evaluateDeckElevation(this.x + fwd.x * 2.0, this.z + fwd.z * 2.0);
-    const hBehind = evaluateDeckElevation(this.x - fwd.x * 2.0, this.z - fwd.z * 2.0);
-    const slope = (hAhead - hBehind) / 4.0;
+    // Sample ship deck slope (Below Deck Hold ramps, Above Deck Skyway ramps, & Bow Forecastle Ramp!)
+    const hAhead = evaluateDeckElevation(this.x + fwd.x * 2.0, this.z + fwd.z * 2.0, this.y);
+    const hBehind = evaluateDeckElevation(this.x - fwd.x * 2.0, this.z - fwd.z * 2.0, this.y);
+    const slope = THREE.MathUtils.clamp((hAhead - hBehind) / 4.0, -0.5, 0.5);
 
     // Overdrive turbo boost
     const wantsBoost = Boolean(input.boost && input.throttle > 0 && this.boostCharge > 0.04);
@@ -340,7 +342,7 @@ export class ShipVehicle {
 
     let waveHydroplane = 0;
     let washPushX = 0;
-    if (washEvent && washEvent.active) {
+    if (washEvent && washEvent.active && this.y >= DECK_Y - 1.5 && this.y < UPPER_DECK_Y - 1.5) {
       const waveFront = THREE.MathUtils.lerp(-34 * washEvent.dirX, 34 * washEvent.dirX, washEvent.progress);
       const distToFront = (this.x - waveFront) * -washEvent.dirX;
       const zBand = Math.exp(-Math.pow((this.z - washEvent.localZ) / 38.0, 2));
@@ -378,9 +380,9 @@ export class ShipVehicle {
     this.z += this.vz * dt;
     this.speed = vForward;
 
-    // Elevation tracking (supports driving onto Bow Forecastle Ramp!)
-    const groundY = evaluateDeckElevation(this.x, this.z);
-    if (this.y <= groundY + 0.1 && this.vy <= 0.2) {
+    // Multi-level elevation tracking (Below Deck 6.2m <-> Main Deck 14.2m <-> Above Deck 21.8m <-> Forecastle 18.8m)
+    const groundY = evaluateDeckElevation(this.x, this.z, this.y);
+    if (this.y <= groundY + 0.15 && this.vy <= 0.25) {
       this.y = groundY;
       this.vy = 0;
       this.grounded = true;
@@ -395,6 +397,15 @@ export class ShipVehicle {
       }
     }
 
+    // Below-Deck Hold ceiling clearance check
+    if (this.y < DECK_Y - 1.2) {
+      const roofY = queryMainDeckY(this.x, this.z);
+      if (roofY !== null && this.y > roofY - 2.3) {
+        this.y = roofY - 2.3;
+        this.vy = Math.min(0, this.vy);
+      }
+    }
+
     // Stern & Bow longitudinal deck clamping
     if (this.z > DECK_MAX_Z - 1.5) {
       this.z = DECK_MAX_Z - 1.5;
@@ -405,9 +416,9 @@ export class ShipVehicle {
       this.vz = Math.max(0, this.vz);
     }
 
-    // Check lateral bulwark collision vs breached overboard spillways!
+    // Check lateral bulwark collision vs breached overboard spillways (Main Deck outer edge)
     const halfW = evaluateDeckLocalBounds(this.z);
-    if (Math.abs(this.x) + 1.05 > halfW) {
+    if (this.y >= DECK_Y - 1.8 && Math.abs(this.x) + 1.05 > halfW) {
       const side = Math.sign(this.x);
       if (queryBulwarkAt(this.z) && this.y < DECK_Y + 1.45) {
         this.x = side * (halfW - 1.05);
@@ -433,13 +444,13 @@ export class ShipVehicle {
       }
     }
 
-    // 4-point ramp pitch & roll alignment
+    // 4-point ramp pitch & roll alignment across all 3 deck levels
     const rx = -nextFwd.z;
     const rz = nextFwd.x;
-    const hF = evaluateDeckElevation(this.x + nextFwd.x * 1.4, this.z + nextFwd.z * 1.4);
-    const hR = evaluateDeckElevation(this.x - nextFwd.x * 1.4, this.z - nextFwd.z * 1.4);
-    const hL = evaluateDeckElevation(this.x - rx * 0.9, this.z - rz * 0.9);
-    const hRt = evaluateDeckElevation(this.x + rx * 0.9, this.z + rz * 0.9);
+    const hF = evaluateDeckElevation(this.x + nextFwd.x * 1.4, this.z + nextFwd.z * 1.4, this.y);
+    const hR = evaluateDeckElevation(this.x - nextFwd.x * 1.4, this.z - nextFwd.z * 1.4, this.y);
+    const hL = evaluateDeckElevation(this.x - rx * 0.9, this.z - rz * 0.9, this.y);
+    const hRt = evaluateDeckElevation(this.x + rx * 0.9, this.z + rz * 0.9, this.y);
     const k = Math.min(1, dt * (this.grounded ? 12 : 3));
     this.pitch += (THREE.MathUtils.clamp(Math.atan2(hR - hF, 2.8), -0.55, 0.55) - this.pitch) * k;
     this.roll += (THREE.MathUtils.clamp(Math.atan2(hRt - hL, 1.8), -0.45, 0.45) - this.roll) * k;

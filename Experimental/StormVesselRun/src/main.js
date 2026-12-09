@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { constructMaritimeTextures, buildStormEnvironmentTexture } from './MaritimeTextures.js';
 import { OceanSurface, VesselDynamics, evaluateOceanHeight } from './OceanShader.js';
-import { CargoVesselWorld } from './CargoVesselWorld.js';
+import { CargoVesselWorld, DECK_Y, queryMainDeckY } from './CargoVesselWorld.js';
 import { DeckCargoSimulation } from './DeckCargoSimulation.js';
 import { StormAtmosphere } from './StormAtmosphere.js';
 import { WaveParticles25D } from './WaveParticles25D.js';
@@ -52,17 +52,15 @@ const ocean = new OceanSurface(scene);
 const vesselDynamics = new VesselDynamics();
 const vesselWorld = new CargoVesselWorld(scene, textures);
 const atmosphere = new StormAtmosphere(scene);
-const waveParticles = new WaveParticles25D(scene, 2400);
+const waveParticles = new WaveParticles25D(scene, 4000);
 
 const effectCallbacks = {
   spawnSplash: (wx, wy, wz, scale, count) => {
-    waveParticles.spawnSplashPlume(wx, wy, wz, scale, Math.max(12, Math.round(count * 0.8)));
-    atmosphere.spawnSplash(wx, wy, wz, scale, Math.max(8, Math.round(count * 0.5)));
+    waveParticles.spawnSplashPlume(wx, wy, wz, scale, Math.max(18, Math.round(count)));
   },
   triggerOceanRing: (wx, wz, strength) => ocean.triggerSplashRing(wx, wz, strength),
-  spawnSprayParticle: (wx, wy, wz, vx, vy, vz, life, r, g, b) => {
-    waveParticles.spawnDynamicSprite(wx, wy, wz, vx, vy, vz, 1.4 + Math.random() * 1.4, life * 1.3, 1.0);
-    atmosphere.spawnParticle(wx, wy, wz, vx, vy, vz, life, r, g, b);
+  spawnSprayParticle: (wx, wy, wz, vx, vy, vz, life) => {
+    waveParticles.spawnDynamicSprite(wx, wy, wz, vx, vy, vz, 1.8 + Math.random() * 1.6, life * 1.35, 1.0);
   },
   playImpactSound: (mass, vel) => atmosphere.audio.playImpact(mass, vel),
 };
@@ -210,6 +208,24 @@ const washEvent = {
 };
 
 function stepRogueWaveCycle(dt, buoyancy) {
+  vesselWorld.vesselGroup.updateMatrixWorld();
+
+  // Natural 2.5D gunwale breach water surges onto Main Deck during deep lateral rolls
+  if (Math.random() < 0.72) {
+    waveParticles.spawnGunwaleBreachSurge(vesselWorld.vesselGroup.matrixWorld, buoyancy.roll);
+  }
+
+  // Dramatic 2.5D green-water bow overtopping surges during occasional pitch-down slams
+  const pitchSlam = Math.max(buoyancy.bowOvertopStrength || 0, buoyancy.pitch < -0.07 ? (-buoyancy.pitch - 0.06) * 8.0 : 0);
+  if (pitchSlam > 0.25 && Math.random() < 0.85) {
+    waveParticles.spawnBowOvertopWave(vesselWorld.vesselGroup.matrixWorld, Math.min(1.4, pitchSlam));
+    const bowWorld = new THREE.Vector3((Math.random() - 0.5) * 20, 15.2, -206).applyMatrix4(
+      vesselWorld.vesselGroup.matrixWorld
+    );
+    const seaBow = evaluateOceanHeight(bowWorld.x, bowWorld.z, simTime, rogueWave);
+    waveParticles.spawnSplashPlume(bowWorld.x, Math.max(seaBow, bowWorld.y - 2.0), bowWorld.z, 1.45, 16);
+  }
+
   if (!rogueWave.active && !washEvent.active) {
     rogueWave.timer -= dt;
     if (rogueWave.timer <= 0) {
@@ -231,20 +247,20 @@ function stepRogueWaveCycle(dt, buoyancy) {
     rogueWave.worldX = THREE.MathUtils.lerp(-rogueWave.dirX * 112.0, -rogueWave.dirX * 26.0, t);
     rogueWave.amplitude = Math.sin(t * Math.PI * 0.72) * 17.5;
 
-    // 2.5D breaking crest sprites riding the approaching giant rogue wave face!
-    if (rogueWave.amplitude > 4.0 && Math.random() < 0.85) {
-      const rx = rogueWave.worldX + (Math.random() - 0.5) * 18.0;
-      const rz = rogueWave.worldZ + (Math.random() - 0.5) * 84.0;
+    // 2.5D breaking crest sprites riding the approaching giant rogue wave face
+    if (rogueWave.amplitude > 4.0 && Math.random() < 0.90) {
+      const rx = rogueWave.worldX + (Math.random() - 0.5) * 20.0;
+      const rz = rogueWave.worldZ + (Math.random() - 0.5) * 86.0;
       const ry = evaluateOceanHeight(rx, rz, simTime, rogueWave);
       waveParticles.spawnDynamicSprite(
         rx,
         ry + 1.0,
         rz,
-        rogueWave.dirX * 14.0,
+        rogueWave.dirX * 15.0,
         3.5 + Math.random() * 6.5,
         (Math.random() - 0.5) * 4.0,
-        9.0 + Math.random() * 8.0,
-        1.1,
+        9.5 + Math.random() * 8.5,
+        1.15,
         0.0
       );
     }
@@ -265,15 +281,8 @@ function stepRogueWaveCycle(dt, buoyancy) {
 
   if (washEvent.active) {
     washEvent.progress += dt * 0.36;
-    if (washEvent.progress < 0.78) {
-      vesselWorld.vesselGroup.updateMatrixWorld();
+    if (washEvent.progress < 0.85) {
       waveParticles.spawnRogueDeckWall(
-        vesselWorld.vesselGroup.matrixWorld,
-        washEvent.dirX,
-        washEvent.localZ,
-        washEvent.progress
-      );
-      atmosphere.spawnDeckWaveSpray(
         vesselWorld.vesselGroup.matrixWorld,
         washEvent.dirX,
         washEvent.localZ,
@@ -283,19 +292,7 @@ function stepRogueWaveCycle(dt, buoyancy) {
     if (washEvent.progress >= 1.0) {
       washEvent.active = false;
       washEvent.progress = 0;
-      rogueWave.timer = 4.8 + Math.random() * 4.2;
-    }
-  }
-
-  // Natural bow-plunge 2.5D sea spray when the 420m flared bow slams into swells
-  if (buoyancy.pitch < -0.04 && Math.random() < 0.72) {
-    vesselWorld.vesselGroup.updateMatrixWorld();
-    const bowWorld = new THREE.Vector3((Math.random() - 0.5) * 20, 15.2, -206).applyMatrix4(
-      vesselWorld.vesselGroup.matrixWorld
-    );
-    const seaBow = evaluateOceanHeight(bowWorld.x, bowWorld.z, simTime, rogueWave);
-    if (bowWorld.y - seaBow < 12.0) {
-      waveParticles.spawnSplashPlume(bowWorld.x, Math.max(seaBow, bowWorld.y - 2.5), bowWorld.z, 1.35, 12);
+      rogueWave.timer = 4.4 + Math.random() * 4.0;
     }
   }
 }
@@ -350,16 +347,27 @@ function updateCamera(dt) {
     const fwd = truck.forward();
     const truckHeading = Math.atan2(fwd.x, fwd.z);
     const yaw = truckHeading + chaseOrbitYaw;
-    const dist = cameraPreset === 2 ? chaseDist * 2.2 : chaseDist;
-    const horiz = Math.cos(chaseOrbitPitch) * dist;
-    const vert = Math.sin(chaseOrbitPitch) * dist + 2.6;
+    const belowDeck = truck.y < DECK_Y - 1.5;
+    const nominalDist = cameraPreset === 2 ? chaseDist * 2.2 : chaseDist;
+    const dist = belowDeck ? Math.min(nominalDist, 10.5) : nominalDist;
+    const pitchClamped = belowDeck ? Math.min(chaseOrbitPitch, 0.14) : chaseOrbitPitch;
+    const horiz = Math.cos(pitchClamped) * dist;
+    const vert = Math.sin(pitchClamped) * dist + (belowDeck ? 2.1 : 2.6);
 
-    desiredPos
-      .set(truck.x - Math.sin(yaw) * horiz, truck.y + vert, truck.z - Math.cos(yaw) * horiz)
-      .applyMatrix4(vesselWorld.vesselGroup.matrixWorld);
+    let localCamX = truck.x - Math.sin(yaw) * horiz;
+    let localCamY = truck.y + vert;
+    let localCamZ = truck.z - Math.cos(yaw) * horiz;
 
+    if (belowDeck) {
+      const roofAtCam = queryMainDeckY(localCamX, localCamZ);
+      if (roofAtCam !== null) {
+        localCamY = THREE.MathUtils.clamp(localCamY, truck.y + 1.8, roofAtCam - 1.45);
+      }
+    }
+
+    desiredPos.set(localCamX, localCamY, localCamZ).applyMatrix4(vesselWorld.vesselGroup.matrixWorld);
     desiredLook
-      .set(truck.x + fwd.x * 8.0, truck.y + 1.9, truck.z + fwd.z * 8.0)
+      .set(truck.x + fwd.x * 8.0, truck.y + 1.8, truck.z + fwd.z * 8.0)
       .applyMatrix4(vesselWorld.vesselGroup.matrixWorld);
   }
 

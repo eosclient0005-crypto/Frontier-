@@ -8,8 +8,8 @@ export const STORM_WAVES = [
   { dx: 0.91, dz: 0.41, amp: 4.15, len: 148.0, steep: 0.60, speed: 1.15 },
   // Cross-sea diagonal heavy swell (unstable wave interference & yaw twist)
   { dx: -0.76, dz: 0.65, amp: 3.25, len: 108.0, steep: 0.56, speed: 1.28 },
-  // Long oceanic bow roller (drives colossal pitching & bow slam)
-  { dx: 0.25, dz: 0.97, amp: 3.65, len: 184.0, steep: 0.50, speed: 1.04 },
+  // Colossal long-period Atlantic bow roller (drives strong hull pitching & bow slams)
+  { dx: 0.16, dz: 0.99, amp: 4.25, len: 320.0, steep: 0.48, speed: 1.08 },
   // Mid-frequency steep storm chop
   { dx: 0.64, dz: -0.77, amp: 1.55, len: 54.0, steep: 0.64, speed: 1.52 },
   { dx: -0.95, dz: -0.31, amp: 1.15, len: 38.0, steep: 0.62, speed: 1.72 },
@@ -84,7 +84,7 @@ export function evaluateVesselBuoyancy(time, rogue = null) {
   const count = zStations.length;
   const heave = (sumHeave / count) * 0.72;
   const roll = THREE.MathUtils.clamp(Math.atan(sumRollTorque / count) * 2.45, -0.36, 0.36);
-  const pitch = THREE.MathUtils.clamp((sumPitchTorque / count) * 0.048, -0.18, 0.18);
+  const pitch = THREE.MathUtils.clamp((sumPitchTorque / count) * 0.088, -0.22, 0.22);
   const yaw = THREE.MathUtils.clamp(
     (sumYawTorque / count) * 2.2 + Math.sin(time * 0.24) * 0.055 + Math.cos(time * 0.15) * 0.04,
     -0.24,
@@ -103,6 +103,7 @@ export function evaluateVesselBuoyancy(time, rogue = null) {
     pitchAccel: 0,
     swayAccelX: 0,
     swayAccelZ: 0,
+    bowOvertopStrength: 0,
   };
 }
 
@@ -124,24 +125,67 @@ export class VesselDynamics {
     this.swayZ = 0;
     this.swayVelZ = 0;
     this.swayAccelZ = 0;
+
+    // Occasional deep-swell longitudinal pitch & bow-slam cycle
+    this.pitchBurstActive = false;
+    this.pitchBurstTimer = 3.2;
+    this.pitchBurstElapsed = 0;
+    this.pitchBurstDuration = 4.4;
+    this.pitchBurstPeak = 0.155;
   }
 
   step(dt, time, rogue = null) {
     const target = evaluateVesselBuoyancy(time, rogue);
 
+    // Occasional dramatic bow-up climb followed by heavy bow-down pitch slam
+    let pitchKick = 0;
+    let heaveKick = 0;
+    let bowOvertopStrength = 0;
+
+    if (!this.pitchBurstActive) {
+      this.pitchBurstTimer -= dt;
+      if (this.pitchBurstTimer <= 0) {
+        this.pitchBurstActive = true;
+        this.pitchBurstElapsed = 0;
+        this.pitchBurstDuration = 4.1 + (Math.sin(time * 1.7) * 0.5 + 0.5) * 0.9;
+        this.pitchBurstPeak = 0.145 + (Math.cos(time * 2.3) * 0.5 + 0.5) * 0.045;
+      }
+    } else {
+      this.pitchBurstElapsed += dt;
+      const u = Math.min(1, this.pitchBurstElapsed / this.pitchBurstDuration);
+      if (u < 0.44) {
+        // Bow rides steep crest skyward (+X rotation raises -Z bow)
+        const rise = Math.sin((u / 0.44) * Math.PI);
+        pitchKick = this.pitchBurstPeak * rise;
+        heaveKick = 2.6 * rise;
+      } else if (u < 0.84) {
+        // Bow pitches sharply nose-down into steep trough & slams oncoming wave
+        const drop = Math.sin(((u - 0.44) / 0.40) * Math.PI);
+        pitchKick = -this.pitchBurstPeak * 0.95 * drop;
+        heaveKick = -2.2 * drop;
+        if (drop > 0.35) {
+          bowOvertopStrength = drop;
+        }
+      }
+      if (this.pitchBurstElapsed >= this.pitchBurstDuration) {
+        this.pitchBurstActive = false;
+        this.pitchBurstTimer = 6.5 + (Math.sin(time * 0.91) * 0.5 + 0.5) * 4.5;
+      }
+    }
+
     // Coupled hydrostatic restoring stiffness + viscous sea damping
-    // Roll has natural heavy-ship sway period with energetic rogue wave kick
     const rollStiff = 2.65;
     const rollDamp = 0.72;
     this.rollAccel = (target.roll - this.roll) * rollStiff - this.rollVel * rollDamp;
     this.rollVel += this.rollAccel * dt;
     this.roll = THREE.MathUtils.clamp(this.roll + this.rollVel * dt, -0.38, 0.38);
 
-    const pitchStiff = 3.2;
-    const pitchDamp = 0.95;
-    this.pitchAccel = (target.pitch - this.pitch) * pitchStiff - this.pitchVel * pitchDamp;
+    const pitchStiff = 3.6;
+    const pitchDamp = 0.88;
+    const desiredPitch = THREE.MathUtils.clamp(target.pitch + pitchKick, -0.24, 0.24);
+    this.pitchAccel = (desiredPitch - this.pitch) * pitchStiff - this.pitchVel * pitchDamp;
     this.pitchVel += this.pitchAccel * dt;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + this.pitchVel * dt, -0.20, 0.20);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + this.pitchVel * dt, -0.24, 0.24);
 
     const yawStiff = 1.45;
     const yawDamp = 0.85;
@@ -151,7 +195,7 @@ export class VesselDynamics {
 
     const heaveStiff = 3.6;
     const heaveDamp = 1.15;
-    const heaveAcc = (target.heave - this.heave) * heaveStiff - this.heaveVel * heaveDamp;
+    const heaveAcc = (target.heave + heaveKick - this.heave) * heaveStiff - this.heaveVel * heaveDamp;
     this.heaveVel += heaveAcc * dt;
     this.heave += this.heaveVel * dt;
 
@@ -177,6 +221,7 @@ export class VesselDynamics {
       pitchAccel: this.pitchAccel,
       swayAccelX: this.swayAccelX,
       swayAccelZ: this.swayAccelZ,
+      bowOvertopStrength,
     };
   }
 }
@@ -273,14 +318,14 @@ const OCEAN_VERTEX_SHADER = /* glsl */ `
       binormal.y += dHz;
     }
 
-    // Vessel-local cavity suppression ONLY deep inside 420m x 68m hull interior
+    // Vessel-local cavity suppression keeps the Below Deck cargo hold clear of raw ocean triangles
     vec3 vesselLocal = (uVesselInvTransform * vec4(displaced, 1.0)).xyz;
     float bowTaper = smoothstep(115.0, 218.0, abs(vesselLocal.z));
     float hullShapeX = 33.4 * pow(max(0.03, 1.0 - bowTaper * 0.94), 0.72);
-    float insideHull = (1.0 - smoothstep(hullShapeX - 4.0, hullShapeX + 0.8, abs(vesselLocal.x)))
-      * (1.0 - smoothstep(188.0, 212.0, abs(vesselLocal.z)))
-      * (1.0 - smoothstep(8.0, 12.6, vesselLocal.y));
-    displaced.y -= insideHull * 16.0;
+    float insideHull = (1.0 - smoothstep(hullShapeX - 3.5, hullShapeX + 0.8, abs(vesselLocal.x)))
+      * (1.0 - smoothstep(190.0, 212.0, abs(vesselLocal.z)))
+      * (1.0 - smoothstep(13.5, 16.5, vesselLocal.y));
+    displaced.y -= insideHull * 24.0;
 
     float hullEdge = max(abs(vesselLocal.x) - hullShapeX, abs(vesselLocal.z) - 210.0);
     vHullDist = hullEdge;

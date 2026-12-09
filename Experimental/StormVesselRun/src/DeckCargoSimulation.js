@@ -4,7 +4,9 @@
 
 import * as THREE from 'three';
 import {
+  LOWER_DECK_Y,
   DECK_Y,
+  UPPER_DECK_Y,
   DECK_MIN_Z,
   DECK_MAX_Z,
   DECK_OBSTACLES,
@@ -280,7 +282,10 @@ export class DeckCargoSimulation {
     const effHx = rotatedQuarter ? visual.hz : visual.hx;
     const effHz = rotatedQuarter ? visual.hx : visual.hz;
 
-    const deckLevel = evaluateDeckElevation(spec.x, spec.z);
+    const deckLevel =
+      spec.levelY !== undefined
+        ? spec.levelY
+        : evaluateDeckElevation(spec.x, spec.z, spec.y !== undefined ? spec.y : null);
     const body = {
       id: this.deckBodies.length + 1,
       cargoType: spec.cargoType,
@@ -316,68 +321,68 @@ export class DeckCargoSimulation {
   }
 
   populateDeckCargo() {
-    // Rich 306m x 68m cargo manifest across 9 wide bays with multi-tier stacks,
-    // sliding cross-deck containers, tanktainers, reefers, generator skids, and pipe bundles!
+    // Rich 306m x 68m cargo manifest across Main Deck (keeping ramp shafts clear!),
+    // Below Deck Cargo Hold (y=6.2), and Above Deck Twin Skyways & Crosswalks (y=21.8).
     const containerSpecs = [
       // Bay 1 (z = 128..116)
       { cargoType: 'container40', x: -24.5, z: 125, crossDeck: false, anchored: true, liveryIdx: 0 },
       { cargoType: 'container40', x: -24.5, z: 125, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 6 },
       { cargoType: 'container40', x: 24.5, z: 125, crossDeck: false, anchored: true, liveryIdx: 1 },
       { cargoType: 'container20', x: 24.5, z: 125, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 2 },
-      { cargoType: 'container20', x: -5.0, z: 118, crossDeck: true, anchored: false, liveryIdx: 5 },
-      { cargoType: 'tankContainer', x: 11.5, z: 122, crossDeck: true, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container20', x: -5.0, z: 122, crossDeck: true, anchored: false, liveryIdx: 5 },
+      { cargoType: 'tankContainer', x: 11.5, z: 124, crossDeck: true, anchored: false, liveryIdx: 0 },
 
-      // Bay 2 (z = 104..90) — right by first breached spillway (z=102)
-      { cargoType: 'container40', x: -16.5, z: 100, crossDeck: true, anchored: false, liveryIdx: 7 },
-      { cargoType: 'container20', x: 9.0, z: 96, crossDeck: true, anchored: false, liveryIdx: 3 },
-      { cargoType: 'container20', x: -25.0, z: 94, crossDeck: false, anchored: true, liveryIdx: 4 },
-      { cargoType: 'container20', x: 25.0, z: 94, crossDeck: false, anchored: true, liveryIdx: 0 },
-      { cargoType: 'container20', x: 25.0, z: 94, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 6 },
+      // Bay 2 (z = 104..90) — outer wings clear of center Aft Down-Ramp (|x|<7.5)
+      { cargoType: 'container40', x: -16.5, z: 98, crossDeck: true, anchored: false, liveryIdx: 7 },
+      { cargoType: 'container20', x: 16.5, z: 94, crossDeck: true, anchored: false, liveryIdx: 3 },
+      { cargoType: 'container20', x: -25.5, z: 94, crossDeck: false, anchored: true, liveryIdx: 4 },
+      { cargoType: 'container20', x: 25.5, z: 94, crossDeck: false, anchored: true, liveryIdx: 0 },
+      { cargoType: 'container20', x: 25.5, z: 94, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 6 },
 
       // Bay 3 (z = 74..58)
-      { cargoType: 'container40', x: 4.0, z: 70, crossDeck: true, anchored: false, liveryIdx: 2 },
-      { cargoType: 'tankContainer', x: -18.5, z: 66, crossDeck: true, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container40', x: 4.0, z: 58, crossDeck: true, anchored: false, liveryIdx: 2 },
+      { cargoType: 'tankContainer', x: -18.5, z: 62, crossDeck: true, anchored: false, liveryIdx: 0 },
       { cargoType: 'container20', x: -25.5, z: 62, crossDeck: false, anchored: false, liveryIdx: 5 },
-      { cargoType: 'container40', x: 24.0, z: 62, crossDeck: false, anchored: true, liveryIdx: 3 },
-      { cargoType: 'container20', x: 24.0, z: 62, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 1 },
+      { cargoType: 'container40', x: 25.0, z: 62, crossDeck: false, anchored: true, liveryIdx: 3 },
+      { cargoType: 'container20', x: 25.0, z: 62, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 1 },
 
       // Bay 4 (z = 46..28) — second overboard breach at z=46
       { cargoType: 'container40', x: -12.0, z: 44, crossDeck: true, anchored: false, liveryIdx: 6 },
       { cargoType: 'container20', x: 14.0, z: 36, crossDeck: true, anchored: false, liveryIdx: 0 },
-      { cargoType: 'container40', x: -24.5, z: 32, crossDeck: false, anchored: true, liveryIdx: 1 },
-      { cargoType: 'container20', x: -24.5, z: 32, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 7 },
-      { cargoType: 'tankContainer', x: 22.0, z: 30, crossDeck: false, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container40', x: -25.5, z: 32, crossDeck: false, anchored: true, liveryIdx: 1 },
+      { cargoType: 'container20', x: -25.5, z: 32, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 7 },
+      { cargoType: 'tankContainer', x: 24.5, z: 30, crossDeck: false, anchored: false, liveryIdx: 0 },
 
       // Bay 5 (z = 16..-16) — midship cross-slide arena & breach at z=-10
       { cargoType: 'container40', x: 3.0, z: 12, crossDeck: true, anchored: false, liveryIdx: 4 },
-      { cargoType: 'container20', x: -24.0, z: 6, crossDeck: false, anchored: false, liveryIdx: 2 },
-      { cargoType: 'container20', x: 24.0, z: 6, crossDeck: false, anchored: true, liveryIdx: 5 },
-      { cargoType: 'container20', x: 24.0, z: 6, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 0 },
-      { cargoType: 'container40', x: -8.5, z: -10, crossDeck: true, anchored: false, liveryIdx: 1 },
+      { cargoType: 'container20', x: -25.5, z: 6, crossDeck: false, anchored: false, liveryIdx: 2 },
+      { cargoType: 'container20', x: 25.5, z: 6, crossDeck: false, anchored: true, liveryIdx: 5 },
+      { cargoType: 'container20', x: 25.5, z: 6, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container40', x: -4.5, z: -10, crossDeck: true, anchored: false, liveryIdx: 1 },
       { cargoType: 'tankContainer', x: 16.5, z: -12, crossDeck: true, anchored: false, liveryIdx: 0 },
 
       // Bay 6 (z = -24..-52)
-      { cargoType: 'container20', x: -24.8, z: -28, crossDeck: false, anchored: true, liveryIdx: 3 },
-      { cargoType: 'container20', x: -24.8, z: -28, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 6 },
-      { cargoType: 'container40', x: 10.5, z: -32, crossDeck: true, anchored: false, liveryIdx: 7 },
-      { cargoType: 'container20', x: -12.0, z: -46, crossDeck: true, anchored: false, liveryIdx: 2 },
-      { cargoType: 'container40', x: 24.5, z: -48, crossDeck: false, anchored: true, liveryIdx: 0 },
-      { cargoType: 'container20', x: 24.5, z: -48, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 5 },
+      { cargoType: 'container20', x: -25.5, z: -28, crossDeck: false, anchored: true, liveryIdx: 3 },
+      { cargoType: 'container20', x: -25.5, z: -28, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 6 },
+      { cargoType: 'container40', x: 14.5, z: -32, crossDeck: true, anchored: false, liveryIdx: 7 },
+      { cargoType: 'container20', x: -16.0, z: -46, crossDeck: true, anchored: false, liveryIdx: 2 },
+      { cargoType: 'container40', x: 25.5, z: -48, crossDeck: false, anchored: true, liveryIdx: 0 },
+      { cargoType: 'container20', x: 25.5, z: -48, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 5 },
 
       // Bay 7 (z = -58..-90) — fourth overboard breach at z=-66
-      { cargoType: 'container40', x: -2.5, z: -64, crossDeck: true, anchored: false, liveryIdx: 1 },
-      { cargoType: 'tankContainer', x: -20.5, z: -68, crossDeck: true, anchored: false, liveryIdx: 0 },
-      { cargoType: 'container20', x: 24.5, z: -78, crossDeck: false, anchored: false, liveryIdx: 4 },
-      { cargoType: 'container20', x: -24.5, z: -82, crossDeck: false, anchored: true, liveryIdx: 6 },
-      { cargoType: 'container20', x: -24.5, z: -82, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 3 },
+      { cargoType: 'container40', x: -2.5, z: -80, crossDeck: true, anchored: false, liveryIdx: 1 },
+      { cargoType: 'tankContainer', x: -18.5, z: -64, crossDeck: true, anchored: false, liveryIdx: 0 },
+      { cargoType: 'container20', x: 25.5, z: -78, crossDeck: false, anchored: false, liveryIdx: 4 },
+      { cargoType: 'container20', x: -25.5, z: -82, crossDeck: false, anchored: true, liveryIdx: 6 },
+      { cargoType: 'container20', x: -25.5, z: -82, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 3 },
       { cargoType: 'container20', x: 8.5, z: -88, crossDeck: true, anchored: false, liveryIdx: 0 },
 
       // Bay 8 (z = -104..-150) — final gauntlet before Bow Forecastle Ramp
       { cargoType: 'container40', x: -12.0, z: -116, crossDeck: true, anchored: false, liveryIdx: 2 },
-      { cargoType: 'container20', x: 23.5, z: -120, crossDeck: false, anchored: false, liveryIdx: 7 },
+      { cargoType: 'container20', x: 24.5, z: -120, crossDeck: false, anchored: false, liveryIdx: 7 },
       { cargoType: 'tankContainer', x: 4.5, z: -124, crossDeck: true, anchored: false, liveryIdx: 0 },
-      { cargoType: 'container40', x: -23.5, z: -136, crossDeck: false, anchored: true, liveryIdx: 5 },
-      { cargoType: 'container20', x: -23.5, z: -136, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 1 },
+      { cargoType: 'container40', x: -24.5, z: -136, crossDeck: false, anchored: true, liveryIdx: 5 },
+      { cargoType: 'container20', x: -24.5, z: -136, y: DECK_Y + 2.68 + 1.34, crossDeck: false, anchored: false, liveryIdx: 1 },
       { cargoType: 'container20', x: 14.0, z: -144, crossDeck: true, anchored: false, liveryIdx: 6 },
       { cargoType: 'container20', x: -7.0, z: -150, crossDeck: true, anchored: false, liveryIdx: 0 },
     ];
@@ -386,45 +391,72 @@ export class DeckCargoSimulation {
       this.spawnDeckCargoEntry(spec);
     }
 
-    // Industrial deck props: generator skids, steel pipe bundles, rolling cable spools, wood crates, oil drums
+    // Industrial deck props across Main Deck, Below Deck Cargo Hold, & Above Deck Skyways
     const looseSpecs = [
+      // Main Deck industrial props
       { cargoType: 'generatorSkid', x: -14.0, z: 132 },
       { cargoType: 'generatorSkid', x: 16.0, z: 54 },
       { cargoType: 'generatorSkid', x: -15.5, z: -22 },
       { cargoType: 'generatorSkid', x: 15.0, z: -104 },
 
-      { cargoType: 'pipeBundle', x: 12.0, z: 110, crossDeck: true },
+      { cargoType: 'pipeBundle', x: 12.0, z: 112, crossDeck: true },
       { cargoType: 'pipeBundle', x: -14.0, z: 22, crossDeck: true },
-      { cargoType: 'pipeBundle', x: 12.5, z: -56, crossDeck: true },
+      { cargoType: 'pipeBundle', x: 16.5, z: -56, crossDeck: true },
       { cargoType: 'pipeBundle', x: -11.0, z: -142, crossDeck: true },
 
       { cargoType: 'cableSpool', x: 8.5, z: 128 },
-      { cargoType: 'cableSpool', x: -9.5, z: 86 },
+      { cargoType: 'cableSpool', x: -14.5, z: 86 },
       { cargoType: 'cableSpool', x: 10.5, z: 26 },
       { cargoType: 'cableSpool', x: -10.5, z: -38 },
       { cargoType: 'cableSpool', x: 9.0, z: -96 },
       { cargoType: 'cableSpool', x: -8.5, z: -134 },
 
       { cargoType: 'woodCrate', x: -7.5, z: 130 },
-      { cargoType: 'woodCrate', x: 9.5, z: 76 },
+      { cargoType: 'woodCrate', x: 15.5, z: 76 },
       { cargoType: 'woodCrate', x: -13.0, z: 48 },
       { cargoType: 'woodCrate', x: 11.5, z: -4 },
-      { cargoType: 'woodCrate', x: -6.5, z: -72 },
+      { cargoType: 'woodCrate', x: -15.5, z: -68 },
       { cargoType: 'woodCrate', x: 10.5, z: -112 },
       { cargoType: 'woodCrate', x: -5.5, z: -146 },
 
       { cargoType: 'steelDrum', x: 5.5, z: 133, liveryIdx: 0 },
       { cargoType: 'steelDrum', x: 6.9, z: 132, liveryIdx: 1 },
-      { cargoType: 'steelDrum', x: -5.2, z: 106, liveryIdx: 2 },
-      { cargoType: 'steelDrum', x: -6.6, z: 105, liveryIdx: 0 },
+      { cargoType: 'steelDrum', x: -15.2, z: 96, liveryIdx: 2 },
+      { cargoType: 'steelDrum', x: -16.6, z: 95, liveryIdx: 0 },
       { cargoType: 'steelDrum', x: 14.5, z: 48, liveryIdx: 1 },
       { cargoType: 'steelDrum', x: -15.5, z: 16, liveryIdx: 2 },
       { cargoType: 'steelDrum', x: 3.5, z: -18, liveryIdx: 0 },
       { cargoType: 'steelDrum', x: 4.9, z: -17, liveryIdx: 1 },
-      { cargoType: 'steelDrum', x: -12.5, z: -66, liveryIdx: 2 },
+      { cargoType: 'steelDrum', x: -14.5, z: -66, liveryIdx: 2 },
       { cargoType: 'steelDrum', x: 9.0, z: -92, liveryIdx: 0 },
       { cargoType: 'steelDrum', x: -7.0, z: -128, liveryIdx: 1 },
       { cargoType: 'steelDrum', x: 6.5, z: -148, liveryIdx: 2 },
+
+      // Below Deck Hold Cargo (y = 6.2)
+      { cargoType: 'container20', x: -16.5, z: 42, levelY: LOWER_DECK_Y, anchored: true, liveryIdx: 0 },
+      { cargoType: 'container20', x: 16.5, z: 42, levelY: LOWER_DECK_Y, anchored: true, liveryIdx: 3 },
+      { cargoType: 'container20', x: -16.5, z: -14, levelY: LOWER_DECK_Y, anchored: true, liveryIdx: 6 },
+      { cargoType: 'container20', x: 16.5, z: -14, levelY: LOWER_DECK_Y, anchored: true, liveryIdx: 1 },
+      { cargoType: 'generatorSkid', x: -11.5, z: 16, levelY: LOWER_DECK_Y },
+      { cargoType: 'pipeBundle', x: 11.0, z: 14, levelY: LOWER_DECK_Y, crossDeck: true },
+      { cargoType: 'cableSpool', x: -4.5, z: 28, levelY: LOWER_DECK_Y },
+      { cargoType: 'cableSpool', x: 5.5, z: -4, levelY: LOWER_DECK_Y },
+      { cargoType: 'woodCrate', x: -9.5, z: -26, levelY: LOWER_DECK_Y },
+      { cargoType: 'woodCrate', x: 10.5, z: 48, levelY: LOWER_DECK_Y },
+      { cargoType: 'steelDrum', x: -7.5, z: 34, levelY: LOWER_DECK_Y, liveryIdx: 0 },
+      { cargoType: 'steelDrum', x: 7.5, z: -24, levelY: LOWER_DECK_Y, liveryIdx: 1 },
+
+      // Above Deck Twin Skyways & Crosswalks Cargo (y = 21.8)
+      { cargoType: 'generatorSkid', x: -16.5, z: 62, levelY: UPPER_DECK_Y },
+      { cargoType: 'generatorSkid', x: 16.5, z: -54, levelY: UPPER_DECK_Y },
+      { cargoType: 'woodCrate', x: -4.5, z: 36, levelY: UPPER_DECK_Y },
+      { cargoType: 'woodCrate', x: 5.5, z: -18, levelY: UPPER_DECK_Y },
+      { cargoType: 'cableSpool', x: 16.5, z: 12, levelY: UPPER_DECK_Y },
+      { cargoType: 'cableSpool', x: -16.5, z: -76, levelY: UPPER_DECK_Y },
+      { cargoType: 'steelDrum', x: 14.5, z: 68, levelY: UPPER_DECK_Y, liveryIdx: 2 },
+      { cargoType: 'steelDrum', x: -14.5, z: 18, levelY: UPPER_DECK_Y, liveryIdx: 0 },
+      { cargoType: 'steelDrum', x: 3.5, z: 38, levelY: UPPER_DECK_Y, liveryIdx: 1 },
+      { cargoType: 'steelDrum', x: -4.0, z: -16, levelY: UPPER_DECK_Y, liveryIdx: 2 },
     ];
 
     for (const spec of looseSpecs) {
@@ -464,9 +496,12 @@ export class DeckCargoSimulation {
     for (let i = this.respawnQueue.length - 1; i >= 0; i--) {
       const q = this.respawnQueue[i];
       q.timer -= dt;
-      if (q.timer <= 0 && this.deckBodies.length < 78) {
+      if (q.timer <= 0 && this.deckBodies.length < 96) {
         const dropZ = 118 - Math.floor(Math.random() * 8) * 32 + (Math.random() - 0.5) * 10;
-        const dropX = (Math.random() - 0.5) * 24;
+        let dropX = (Math.random() - 0.5) * 24;
+        if (Math.abs(dropX) < 9.0 && ((dropZ > 62 && dropZ < 106) || (dropZ > -80 && dropZ < -36))) {
+          dropX = (dropX >= 0 ? 1 : -1) * 18.0;
+        }
         const spawned = this.spawnDeckCargoEntry({
           cargoType: q.cargoType,
           liveryIdx: q.liveryIdx,
@@ -513,11 +548,11 @@ export class DeckCargoSimulation {
         continue;
       }
 
-      let supportY = evaluateDeckElevation(b.x, b.z) + b.hy;
+      let supportY = evaluateDeckElevation(b.x, b.z, b.y - b.hy) + b.hy;
       for (let j = 0; j < this.deckBodies.length; j++) {
         if (i === j) continue;
         const other = this.deckBodies[j];
-        if (other.y < b.y - 0.5) {
+        if (other.y < b.y - 0.5 && Math.abs(b.y - other.y) < 4.5) {
           if (Math.abs(b.x - other.x) < b.hx + other.hx - 0.35 && Math.abs(b.z - other.z) < b.hz + other.hz - 0.35) {
             supportY = Math.max(supportY, other.y + other.hy + b.hy);
           }
@@ -542,7 +577,7 @@ export class DeckCargoSimulation {
 
       let washAccelX = 0;
       let washAccelZ = 0;
-      if (washEvent && washEvent.active) {
+      if (washEvent && washEvent.active && b.y - b.hy > DECK_Y - 1.5 && b.y - b.hy < UPPER_DECK_Y - 1.5) {
         const waveFront = THREE.MathUtils.lerp(-34 * washEvent.dirX, 34 * washEvent.dirX, washEvent.progress);
         const distToFront = (b.x - waveFront) * -washEvent.dirX;
         const zBand = Math.exp(-Math.pow((b.z - washEvent.localZ) / 38.0, 2));
@@ -599,13 +634,14 @@ export class DeckCargoSimulation {
       }
 
       for (const obs of DECK_OBSTACLES) {
+        if (b.y - b.hy >= obs.topY || b.y + b.hy <= (obs.minY ?? -99)) continue;
         const cx = THREE.MathUtils.clamp(b.x, obs.x0, obs.x1);
         const cz = THREE.MathUtils.clamp(b.z, obs.z0, obs.z1);
         const dx = b.x - cx;
         const dz = b.z - cz;
         const penX = b.hx - Math.abs(dx);
         const penZ = b.hz - Math.abs(dz);
-        if (penX > 0 && penZ > 0 && b.y - b.hy < obs.topY) {
+        if (penX > 0 && penZ > 0) {
           if (penX < penZ) {
             const sgn = dx >= 0 ? 1 : -1;
             b.x += sgn * penX;
@@ -619,7 +655,7 @@ export class DeckCargoSimulation {
       }
 
       const deckHalf = evaluateDeckLocalBounds(b.z);
-      if (Math.abs(b.x) + b.hx > deckHalf - 0.4) {
+      if (b.y - b.hy >= DECK_Y - 1.5 && Math.abs(b.x) + b.hx > deckHalf - 0.4) {
         const side = Math.sign(b.x);
         const lowCenter = b.y - b.hy < DECK_Y + 1.55;
         if (queryBulwarkAt(b.z) && lowCenter) {
@@ -742,7 +778,7 @@ export class DeckCargoSimulation {
 
   resolveVehicleCollisions(vehicle) {
     for (const obs of DECK_OBSTACLES) {
-      if (vehicle.y > obs.topY - 0.15) continue;
+      if (vehicle.y > obs.topY - 0.15 || vehicle.y + 1.9 < (obs.minY ?? -99)) continue;
       for (const sphere of vehicle.spheres) {
         const cx = THREE.MathUtils.clamp(sphere.x, obs.x0, obs.x1);
         const cz = THREE.MathUtils.clamp(sphere.z, obs.z0, obs.z1);

@@ -1,8 +1,16 @@
 // WaveParticles25D.js — GPU-instanced 2.5D volumetric-shaded wave-crest, breaking-surf,
-// rogue-spray, and storm-mist billboard cards with 3D normal perturbation and dynamic lighting.
+// on-deck overtopping green-water surge, and storm-mist billboard sprites with 3D normal lighting.
 
 import * as THREE from 'three';
 import { STORM_WAVES, evaluateOceanHeight } from './OceanShader.js';
+import {
+  DECK_Y,
+  BELOW_AFT_RAMP_Z_START,
+  BELOW_AFT_RAMP_Z_END,
+  BELOW_FWD_RAMP_Z_START,
+  BELOW_FWD_RAMP_Z_END,
+  BELOW_RAMP_HALF_W,
+} from './CargoVesselWorld.js';
 
 const WAVE_25D_VERTEX_SHADER = /* glsl */ `
   attribute vec3 aWorldPos;
@@ -28,7 +36,6 @@ const WAVE_25D_VERTEX_SHADER = /* glsl */ `
     vMode = aMode;
     vSeed = aSeed;
 
-    // Centered quad coordinates [-0.5, 0.5]
     vec2 localQuad = position.xy;
     float c = cos(aAngle);
     float s = sin(aAngle);
@@ -37,9 +44,9 @@ const WAVE_25D_VERTEX_SHADER = /* glsl */ `
       localQuad.x * s + localQuad.y * c
     );
 
-    // Wave crest cards stretch wider horizontally than vertically for curling wave-lip volume
-    float aspectX = aMode < 0.5 ? 1.85 : (aMode < 1.5 ? 1.15 : 1.45);
-    float aspectY = aMode < 0.5 ? 0.72 : (aMode < 1.5 ? 1.12 : 1.05);
+    // Mode 0: ocean crests | Mode 1: splash spray | Mode 2: soot clouds | Mode 3: deck surge water
+    float aspectX = aMode < 0.5 ? 1.85 : (aMode < 1.5 ? 1.15 : (aMode < 2.5 ? 1.45 : 1.65));
+    float aspectY = aMode < 0.5 ? 0.72 : (aMode < 1.5 ? 1.12 : (aMode < 2.5 ? 1.05 : 0.94));
 
     vec3 worldVertex = aWorldPos
       + uCameraRight * (rotated.x * aSize * aspectX)
@@ -98,85 +105,91 @@ const WAVE_25D_FRAGMENT_SHADER = /* glsl */ `
     float radial = length(centered);
     if (radial > 1.0) discard;
 
-    // Animated turbulent foam & shredded spray silhouette inside the 2.5D sprite
-    vec2 driftUv = vUv * (vMode < 0.5 ? 3.2 : 2.6) + vec2(vSeed * 11.3, uTime * 0.42 + vSeed * 5.7);
+    vec2 driftUv = vUv * (vMode < 0.5 || vMode > 2.5 ? 3.2 : 2.6) + vec2(vSeed * 11.3, uTime * 0.54 + vSeed * 5.7);
     float turb = fbmBillboard(driftUv);
-    float fineSpray = fbmBillboard(driftUv * 2.4 - vec2(uTime * 0.7, 0.0));
+    float fineSpray = fbmBillboard(driftUv * 2.5 - vec2(uTime * 0.85, 0.0));
 
-    float domeMask = smoothstep(1.0, 0.12, radial + (turb - 0.5) * 0.58);
+    float domeMask = smoothstep(1.0, 0.10, radial + (turb - 0.5) * 0.58);
     if (domeMask < 0.03) discard;
 
-    // Reconstruct 2.5D curved hemispherical surface normal perturbed by wave foam turbulence
+    // 2.5D curved hemispherical normal perturbed by swirling foam ridges
     float nz = sqrt(max(0.02, 1.0 - dot(centered, centered)));
     vec3 localN = normalize(vec3(
-      centered.x + (turb - 0.5) * 0.85,
-      centered.y + 0.35 + (fineSpray - 0.5) * 0.75,
+      centered.x + (turb - 0.5) * 0.90,
+      centered.y + 0.36 + (fineSpray - 0.5) * 0.78,
       nz
     ));
 
-    // Directional lighting (storm moonlight + overhead sky scatter + lightning)
+    vec3 viewDir = normalize(uCameraPos - vFragWorldPos);
     vec3 moonDir = normalize(vec3(-0.35, 0.65, -0.65));
     float wrapMoon = clamp(dot(localN, moonDir) * 0.6 + 0.45, 0.0, 1.0);
-    float topRim = smoothstep(0.15, 0.95, localN.y);
+    float topRim = smoothstep(0.12, 0.94, localN.y);
+    float waterSpec = pow(max(0.0, dot(localN, normalize(moonDir + viewDir))), 24.0) * 0.55;
 
     vec3 bodyShade;
     vec3 litShade;
     float lifeFade;
 
     if (vMode < 0.5) {
-      // Mode 0: Ocean crest breaking curl (deep jade-teal body + bright aerated whitecap lip)
+      // Mode 0: Ocean crest breaking curl
       bodyShade = vec3(0.05, 0.19, 0.21);
       litShade = vec3(0.74, 0.84, 0.88);
       float whitecap = smoothstep(0.38, 0.82, turb * 0.7 + topRim * 0.52);
       bodyShade = mix(bodyShade, litShade, whitecap);
-      lifeFade = sin(vLifeRatio * 3.14159265) * 0.78;
+      lifeFade = sin(vLifeRatio * 3.14159265) * 0.80;
     } else if (vMode < 1.5) {
-      // Mode 1: Crashing wave splash & deck surge spray (thick aerated sea foam)
+      // Mode 1: Crashing splash plume & ballistic spray
       bodyShade = vec3(0.14, 0.30, 0.34);
       litShade = vec3(0.84, 0.91, 0.95);
       bodyShade = mix(bodyShade, litShade, clamp(wrapMoon * 0.65 + fineSpray * 0.45, 0.0, 1.0));
-      lifeFade = pow(1.0 - vLifeRatio, 0.72) * smoothstep(0.0, 0.12, vLifeRatio) * 0.86;
-    } else {
+      lifeFade = pow(1.0 - vLifeRatio, 0.72) * smoothstep(0.0, 0.12, vLifeRatio) * 0.88;
+    } else if (vMode < 2.5) {
       // Mode 2: Diesel funnel soot & storm mist clouds
       bodyShade = vec3(0.06, 0.08, 0.10);
       litShade = vec3(0.18, 0.22, 0.26);
       bodyShade = mix(bodyShade, litShade, wrapMoon * 0.55);
       lifeFade = sin(vLifeRatio * 3.14159265) * 0.64;
+    } else {
+      // Mode 3: Thick 2.5D green-water wave wall & foaming deck surge
+      bodyShade = vec3(0.04, 0.22, 0.25);
+      litShade = vec3(0.78, 0.88, 0.93);
+      float churnFoam = smoothstep(0.28, 0.78, turb * 0.55 + fineSpray * 0.45 + topRim * 0.42);
+      bodyShade = mix(bodyShade, litShade, churnFoam) + vec3(0.32, 0.46, 0.54) * waterSpec;
+      lifeFade = smoothstep(0.0, 0.09, vLifeRatio) * pow(1.0 - vLifeRatio, 0.55) * 0.92;
     }
 
-    // Ship sodium floodlight illumination on nearby breaking spray & wave sprites
     vec3 shipLightAccum = vec3(0.0);
     for (int i = 0; i < 4; i++) {
       vec3 toLight = uDeckLights[i] - vFragWorldPos;
       float d = length(toLight);
-      if (d < 130.0) {
-        float atten = 1.0 / (1.0 + 0.0028 * d * d);
-        float diff = clamp(dot(localN, normalize(toLight)) * 0.5 + 0.5, 0.0, 1.0);
-        shipLightAccum += vec3(1.0, 0.70, 0.34) * diff * atten * 1.1;
+      if (d < 135.0) {
+        float atten = 1.0 / (1.0 + 0.0024 * d * d);
+        vec3 lightDir = normalize(toLight);
+        float diff = clamp(dot(localN, lightDir) * 0.5 + 0.5, 0.0, 1.0);
+        float spec = vMode > 2.5 ? pow(max(0.0, dot(localN, normalize(lightDir + viewDir))), 18.0) * 0.85 : 0.0;
+        shipLightAccum += vec3(1.0, 0.72, 0.36) * (diff + spec) * atten * 1.25;
       }
     }
 
-    // Lightning illumination pulse
     float boltWrap = clamp(dot(localN, normalize(uLightningDir)) * 0.5 + 0.5, 0.0, 1.0);
-    vec3 boltGlow = vec3(0.58, 0.74, 0.96) * uLightning * boltWrap * 0.95;
+    vec3 boltGlow = vec3(0.58, 0.74, 0.96) * uLightning * boltWrap * 1.05;
 
-    vec3 color = bodyShade * (0.58 + 0.55 * wrapMoon) + shipLightAccum + boltGlow;
+    vec3 color = bodyShade * (0.60 + 0.55 * wrapMoon) + shipLightAccum + boltGlow;
 
-    // Distance fog matching ocean and sky
     float viewDist = length(uCameraPos - vFragWorldPos);
     float fogFactor = 1.0 - exp(-pow(viewDist * uFogDensity, 2.0));
     vec3 fogTint = uFogColor + vec3(0.28, 0.36, 0.45) * uLightning;
     color = mix(color, fogTint, clamp(fogFactor, 0.0, 1.0));
 
-    float alpha = domeMask * lifeFade * (0.55 + 0.45 * turb);
-    gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.92));
+    float alpha = domeMask * lifeFade * (0.58 + 0.42 * turb);
+    gl_FragColor = vec4(color, clamp(alpha, 0.0, 0.94));
   }
 `;
 
 export class WaveParticles25D {
-  constructor(scene, maxCount = 2400) {
+  constructor(scene, maxCount = 4000) {
     this.maxCount = maxCount;
-    this.oceanSpriteCount = 860; // Reserved slots [0 .. 859] continuously track ocean wave crests!
+    this.oceanSpriteCount = 860;
     this.dynamicStart = this.oceanSpriteCount;
     this.dynamicCursor = this.dynamicStart;
 
@@ -191,7 +204,6 @@ export class WaveParticles25D {
     this.modeArr = new Float32Array(maxCount);
     this.seedArr = new Float32Array(maxCount);
 
-    // Initialize ocean crest 2.5D wave sprites spread across the stormy sea around the 420m vessel
     for (let i = 0; i < this.oceanSpriteCount; i++) {
       this.respawnOceanWaveSprite(i, Math.random());
     }
@@ -252,10 +264,13 @@ export class WaveParticles25D {
     this.billboardCloud = new THREE.Mesh(instGeom, mat);
     this.billboardCloud.frustumCulled = false;
     scene.add(this.billboardCloud);
+
+    this._localVec = new THREE.Vector3();
+    this._worldVec = new THREE.Vector3();
+    this._invVessel = new THREE.Matrix4();
   }
 
   respawnOceanWaveSprite(slot, phaseOffset = 0) {
-    // Concentrate wave-crest 2.5D particles around the vessel & out to ~340m radius
     const ringBias = Math.pow(Math.random(), 0.75);
     const angle = Math.random() * Math.PI * 2;
     const rx = Math.cos(angle) * (36 + ringBias * 290);
@@ -322,22 +337,94 @@ export class WaveParticles25D {
   }
 
   spawnRogueDeckWall(vesselTransform, dirX, localZ, progress) {
-    const edgeX = -dirX * (33.5 - progress * 26.0);
     const localPt = new THREE.Vector3();
-    for (let i = 0; i < 16; i++) {
-      const lz = localZ + (Math.random() - 0.5) * 62;
-      localPt.set(edgeX + (Math.random() - 0.5) * 8.0, 15.0 + Math.random() * 4.8, lz);
-      localPt.applyMatrix4(vesselTransform);
+    const localVel = new THREE.Vector3();
+    const rotOnly = new THREE.Matrix4().extractRotation(vesselTransform);
+
+    // Towering curling 2.5D wave wall sweeping completely across the 68m deck beam
+    const frontX = -dirX * (35.0 - progress * 64.0);
+    for (let i = 0; i < 48; i++) {
+      const layer = i < 24 ? 0 : 1;
+      const lz = localZ + (Math.random() - 0.5) * 76.0;
+      const lx = frontX - dirX * (layer === 0 ? Math.random() * 11.0 : Math.random() * 24.0);
+      const ly =
+        layer === 0
+          ? DECK_Y + 1.2 + Math.pow(Math.random(), 0.7) * 10.5 * Math.sin(Math.min(1, progress * 1.45) * Math.PI)
+          : DECK_Y + 0.5 + Math.random() * 3.2;
+
+      localPt.set(lx, ly, lz).applyMatrix4(vesselTransform);
+      localVel
+        .set(dirX * (16.0 + Math.random() * 16.0), layer === 0 ? 3.5 + Math.random() * 7.5 : 0.8 + Math.random() * 2.5, (Math.random() - 0.5) * 7.0)
+        .applyMatrix4(rotOnly);
+
       this.spawnDynamicSprite(
         localPt.x,
         localPt.y,
         localPt.z,
-        dirX * (13.0 + Math.random() * 14.0),
-        4.2 + Math.random() * 9.5,
-        (Math.random() - 0.5) * 6.5,
-        4.8 + Math.random() * 5.2,
-        0.85 + Math.random() * 0.75,
-        1.0
+        localVel.x,
+        localVel.y,
+        localVel.z,
+        layer === 0 ? 6.2 + Math.random() * 5.6 : 4.8 + Math.random() * 4.4,
+        1.25 + Math.random() * 0.95,
+        3.0
+      );
+    }
+  }
+
+  spawnBowOvertopWave(vesselTransform, intensity = 1.0) {
+    const localPt = new THREE.Vector3();
+    const localVel = new THREE.Vector3();
+    const rotOnly = new THREE.Matrix4().extractRotation(vesselTransform);
+    const count = Math.round(14 + intensity * 16);
+
+    for (let i = 0; i < count; i++) {
+      const lx = (Math.random() - 0.5) * 26.0;
+      const lz = -205.0 + Math.random() * 36.0;
+      const ly = DECK_Y + 4.8 + Math.random() * 6.5 * intensity;
+      localPt.set(lx, ly, lz).applyMatrix4(vesselTransform);
+      localVel
+        .set((Math.random() - 0.5) * 9.0, 4.0 + Math.random() * 8.5 * intensity, 15.0 + Math.random() * 14.0)
+        .applyMatrix4(rotOnly);
+
+      this.spawnDynamicSprite(
+        localPt.x,
+        localPt.y,
+        localPt.z,
+        localVel.x,
+        localVel.y,
+        localVel.z,
+        5.5 + Math.random() * 5.2,
+        1.3 + Math.random() * 0.8,
+        3.0
+      );
+    }
+  }
+
+  spawnGunwaleBreachSurge(vesselTransform, rollAngle) {
+    if (Math.abs(rollAngle) < 0.12) return;
+    // Negative roll dips starboard (+X) toward the ocean; positive roll dips port (-X)
+    const dippedSide = rollAngle < 0 ? 1 : -1;
+    const breachZones = [102, 46, -10, -66, -121];
+    const localPt = new THREE.Vector3();
+    const localVel = new THREE.Vector3();
+    const rotOnly = new THREE.Matrix4().extractRotation(vesselTransform);
+
+    for (let i = 0; i < 10; i++) {
+      const gz = breachZones[Math.floor(Math.random() * breachZones.length)] + (Math.random() - 0.5) * 14.0;
+      localPt.set(dippedSide * 33.4, DECK_Y + 0.8 + Math.random() * 2.4, gz).applyMatrix4(vesselTransform);
+      localVel
+        .set(-dippedSide * (9.0 + Math.random() * 11.0), 1.8 + Math.random() * 4.2, (Math.random() - 0.5) * 5.0)
+        .applyMatrix4(rotOnly);
+      this.spawnDynamicSprite(
+        localPt.x,
+        localPt.y,
+        localPt.z,
+        localVel.x,
+        localVel.y,
+        localVel.z,
+        4.4 + Math.random() * 4.2,
+        1.15 + Math.random() * 0.75,
+        3.0
       );
     }
   }
@@ -367,7 +454,6 @@ export class WaveParticles25D {
   }
 
   update(dt, time, camera, vesselGroup, rogue, lightningPower, lightningDir) {
-    // Billboard basis vectors directly from camera orientation
     this.uniforms.uCameraRight.value.set(1, 0, 0).applyQuaternion(camera.quaternion);
     this.uniforms.uCameraUp.value.set(0, 1, 0).applyQuaternion(camera.quaternion);
     this.uniforms.uCameraPos.value.copy(camera.position);
@@ -387,9 +473,11 @@ export class WaveParticles25D {
     const gustX = 18.0 + Math.sin(time * 0.52) * 6.0;
     const gustZ = 7.5 + Math.cos(time * 0.38) * 4.5;
 
-    // 1) Update ocean wave-crest 2.5D sprites riding live Gerstner swells + rogue wave bulge
-    const localTest = new THREE.Vector3();
-    const invVessel = new THREE.Matrix4().copy(vesselGroup.matrixWorld).invert();
+    this._invVessel.copy(vesselGroup.matrixWorld).invert();
+    const localTest = this._localVec;
+    const worldSnap = this._worldVec;
+
+    // 1) Update ocean wave-crest 2.5D sprites riding live Gerstner swells
     for (let i = 0; i < this.oceanSpriteCount; i++) {
       this.lifeArr[i] -= dt;
       if (this.lifeArr[i] <= 0) {
@@ -403,13 +491,11 @@ export class WaveParticles25D {
       const wz = this.posArr[i3 + 2];
       const seaY = evaluateOceanHeight(wx, wz, time, rogue);
 
-      // Keep ocean crest sprites outside the 420m hull interior!
-      localTest.set(wx, seaY, wz).applyMatrix4(invVessel);
-      const hullHalf = 34.5 * (1 - Math.max(0, Math.abs(localTest.z) - 135) / 95 * 0.8);
+      localTest.set(wx, seaY, wz).applyMatrix4(this._invVessel);
+      const hullHalf = 34.5 * (1 - (Math.max(0, Math.abs(localTest.z) - 135) / 95) * 0.8);
       if (Math.abs(localTest.x) < hullHalf && Math.abs(localTest.z) < 212) {
         this.posArr[i3 + 1] = -999;
       } else {
-        // Ride high on crests (disappear below surface in calm troughs so whitecaps burst on peaks!)
         const crestBoost = Math.max(0, seaY - 1.4);
         this.posArr[i3 + 1] = crestBoost > 0.1 ? seaY + 0.65 + crestBoost * 0.12 : -999;
         this.sizeArr[i] = 6.5 + crestBoost * 2.1 + wave0.amp * 0.75;
@@ -422,7 +508,7 @@ export class WaveParticles25D {
     // 2) Continuous hull waterline churn & spray
     this.spawnHullWaterlineChurn(vesselGroup.matrixWorld, time, rogue);
 
-    // 3) Update ballistic spray, overtopping rogue wall, and funnel soot 2.5D sprites
+    // 3) Update ballistic spray, 2.5D deck-surge water walls (sliding on deck!), and funnel soot
     for (let i = this.dynamicStart; i < this.maxCount; i++) {
       const life = this.lifeArr[i];
       if (life <= 0) continue;
@@ -436,16 +522,48 @@ export class WaveParticles25D {
       }
 
       const mode = this.modeArr[i];
-      const sootSprite = mode > 1.5;
-      this.velArr[i3] += (gustX * (sootSprite ? 0.85 : 0.45) - this.velArr[i3]) * dt * 1.1;
-      this.velArr[i3 + 2] += (gustZ * (sootSprite ? 0.85 : 0.45) - this.velArr[i3 + 2]) * dt * 1.1;
-      this.velArr[i3 + 1] += (sootSprite ? 2.6 : -15.8) * dt;
+      const sootSprite = mode > 1.5 && mode < 2.5;
+      const deckSurge = mode > 2.5;
+
+      if (deckSurge) {
+        this.velArr[i3 + 1] -= 13.5 * dt;
+        this.velArr[i3] *= Math.exp(-0.55 * dt);
+        this.velArr[i3 + 2] *= Math.exp(-0.55 * dt);
+      } else {
+        this.velArr[i3] += (gustX * (sootSprite ? 0.85 : 0.45) - this.velArr[i3]) * dt * 1.1;
+        this.velArr[i3 + 2] += (gustZ * (sootSprite ? 0.85 : 0.45) - this.velArr[i3 + 2]) * dt * 1.1;
+        this.velArr[i3 + 1] += (sootSprite ? 2.6 : -15.8) * dt;
+      }
 
       this.posArr[i3] += this.velArr[i3] * dt;
       this.posArr[i3 + 1] += this.velArr[i3 + 1] * dt;
       this.posArr[i3 + 2] += this.velArr[i3 + 2] * dt;
 
-      this.sizeArr[i] += dt * (sootSprite ? 4.2 : 2.1);
+      // Deck collision for Mode 3 2.5D water surges: roll & skim across the steel deck instead of falling through!
+      if (deckSurge) {
+        localTest.set(this.posArr[i3], this.posArr[i3 + 1], this.posArr[i3 + 2]).applyMatrix4(this._invVessel);
+        const insideShaft =
+          Math.abs(localTest.x) < BELOW_RAMP_HALF_W &&
+          ((localTest.z < BELOW_AFT_RAMP_Z_START && localTest.z > BELOW_AFT_RAMP_Z_END) ||
+            (localTest.z < BELOW_FWD_RAMP_Z_START && localTest.z > BELOW_FWD_RAMP_Z_END));
+        if (
+          !insideShaft &&
+          Math.abs(localTest.x) < 33.8 &&
+          localTest.z > -158.0 &&
+          localTest.z < 148.0 &&
+          localTest.y < DECK_Y + 0.75 &&
+          localTest.y > DECK_Y - 3.2
+        ) {
+          localTest.y = DECK_Y + 0.72;
+          worldSnap.copy(localTest).applyMatrix4(vesselGroup.matrixWorld);
+          this.posArr[i3] = worldSnap.x;
+          this.posArr[i3 + 1] = worldSnap.y;
+          this.posArr[i3 + 2] = worldSnap.z;
+          this.velArr[i3 + 1] = Math.max(0.5, Math.abs(this.velArr[i3 + 1]) * 0.22);
+        }
+      }
+
+      this.sizeArr[i] += dt * (sootSprite ? 4.2 : deckSurge ? 1.8 : 2.1);
       this.angleArr[i] += this.angVelArr[i] * dt;
       this.lifeRatioArr[i] = 1 - nextLife / this.maxLifeArr[i];
     }

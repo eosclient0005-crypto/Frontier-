@@ -440,28 +440,6 @@ export class StormAtmosphere {
     }
   }
 
-  spawnDeckWaveSpray(vesselTransform, dirX, localZ, progress) {
-    const edgeX = -dirX * (23.0 - progress * 20.0);
-    const localPt = new THREE.Vector3();
-    for (let i = 0; i < 18; i++) {
-      const lz = localZ + (Math.random() - 0.5) * 42;
-      localPt.set(edgeX + (Math.random() - 0.5) * 6.0, 12.2 + Math.random() * 3.5, lz);
-      localPt.applyMatrix4(vesselTransform);
-      this.spawnParticle(
-        localPt.x,
-        localPt.y,
-        localPt.z,
-        dirX * (11.0 + Math.random() * 12.0),
-        4.5 + Math.random() * 9.5,
-        (Math.random() - 0.5) * 6.0,
-        0.7 + Math.random() * 0.65,
-        0.82,
-        0.92,
-        0.96
-      );
-    }
-  }
-
   spawnFunnelSmoke(vesselTransform, funnelPositions, waveParticles = null) {
     const wp = new THREE.Vector3();
     for (let i = 0; i < funnelPositions.length; i++) {

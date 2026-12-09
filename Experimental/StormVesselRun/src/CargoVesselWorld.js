@@ -1,11 +1,14 @@
-// CargoVesselWorld.js — Colossal 420m x 68m container vessel: lofted naval hull with bulbous bow,
-// twin bronze propellers, recessed steel anchors, 7-tier wheelhouse with exterior stairs & radomes,
-// 5 beam-spanning gantry cranes, overhead pipe lashing bridges, breached gunwales, and bow helipad.
+// CargoVesselWorld.js — Colossal 420m x 68m multi-deck container vessel:
+// Below Deck Cargo Hold (6.2m), Main Cargo Deck (14.2m), Above Deck Skyways & Crosswalks (21.8m),
+// Forecastle Helipad (18.8m), lofted bulbous hull, twin propellers, 7-tier wheelhouse, 5 cranes, & pipe arches.
 
 import * as THREE from 'three';
 
+export const LOWER_DECK_Y = 6.2;
 export const DECK_Y = 14.2;
 export const FORECASTLE_Y = 18.8;
+export const UPPER_DECK_Y = 21.8;
+
 export const DECK_HALF_WIDTH = 34.0;
 export const DECK_MIN_Z = -158.0;
 export const DECK_MAX_Z = 148.0;
@@ -13,7 +16,25 @@ export const FORECASTLE_MIN_Z = -208.0;
 export const FORECASTLE_RAMP_Z_START = -158.0;
 export const FORECASTLE_RAMP_Z_END = -174.0;
 
-// Bulwark rail intervals along X = +-34.0 (20m wide breached openings let containers fall overboard!)
+// Below Deck Hold & Ramp Bounds
+export const BELOW_HOLD_HALF_W = 24.0;
+export const BELOW_HOLD_Z_MIN = -40.0;
+export const BELOW_HOLD_Z_MAX = 66.0;
+export const BELOW_AFT_RAMP_Z_START = 102.0;
+export const BELOW_AFT_RAMP_Z_END = 66.0;
+export const BELOW_FWD_RAMP_Z_START = -40.0;
+export const BELOW_FWD_RAMP_Z_END = -76.0;
+export const BELOW_RAMP_HALF_W = 7.5;
+
+// Above Deck Twin Skyways & Ramp Bounds
+export const UPPER_LANE_INNER_X = 10.5;
+export const UPPER_LANE_OUTER_X = 22.5;
+export const UPPER_AFT_RAMP_Z_START = 114.0;
+export const UPPER_AFT_RAMP_Z_END = 82.0;
+export const UPPER_FWD_RAMP_Z_START = -104.0;
+export const UPPER_FWD_RAMP_Z_END = -136.0;
+
+// Bulwark rail intervals along X = +-34.0 (20m wide breached openings let containers & water pour overboard)
 export const BULWARK_WALLS = [
   { z0: 112, z1: 148 },
   { z0: 56, z1: 92 },
@@ -23,35 +44,78 @@ export const BULWARK_WALLS = [
   { z0: -158, z1: -130 },
 ];
 
-// Crane stanchions, pipe-bridge towers, wheelhouse bulkhead, and forecastle flanking walls
-export const DECK_OBSTACLES = [
-  // Aft Wheelhouse front bulkhead
-  { x0: -31.5, x1: 31.5, z0: 149.0, z1: 192.0, topY: 48.0, category: 'bulkhead' },
-  // 5 Gantry Crane outer leg pedestals
-  { x0: -34.0, x1: -29.6, z0: 108.0, z1: 116.0, topY: 42.0, category: 'crane' },
-  { x0: 29.6, x1: 34.0, z0: 108.0, z1: 116.0, topY: 42.0, category: 'crane' },
-  { x0: -34.0, x1: -29.6, z0: 48.0, z1: 56.0, topY: 42.0, category: 'crane' },
-  { x0: 29.6, x1: 34.0, z0: 48.0, z1: 56.0, topY: 42.0, category: 'crane' },
-  { x0: -34.0, x1: -29.6, z0: -12.0, z1: -4.0, topY: 42.0, category: 'crane' },
-  { x0: 29.6, x1: 34.0, z0: -12.0, z1: -4.0, topY: 42.0, category: 'crane' },
-  { x0: -34.0, x1: -29.6, z0: -72.0, z1: -64.0, topY: 42.0, category: 'crane' },
-  { x0: 29.6, x1: 34.0, z0: -72.0, z1: -64.0, topY: 42.0, category: 'crane' },
-  { x0: -34.0, x1: -29.6, z0: -132.0, z1: -124.0, topY: 42.0, category: 'crane' },
-  { x0: 29.6, x1: 34.0, z0: -132.0, z1: -124.0, topY: 42.0, category: 'crane' },
-  // 3 Overhead Pipe-Catwalk Arch Towers on outer wings
-  { x0: -33.2, x1: -30.0, z0: 78.2, z1: 81.8, topY: 28.0, category: 'archLeg' },
-  { x0: 30.0, x1: 33.2, z0: 78.2, z1: 81.8, topY: 28.0, category: 'archLeg' },
-  { x0: -33.2, x1: -30.0, z0: -39.8, z1: -36.2, topY: 28.0, category: 'archLeg' },
-  { x0: 30.0, x1: 33.2, z0: -39.8, z1: -36.2, topY: 28.0, category: 'archLeg' },
-  { x0: -33.2, x1: -30.0, z0: -99.8, z1: -96.2, topY: 28.0, category: 'archLeg' },
-  { x0: 30.0, x1: 33.2, z0: -99.8, z1: -96.2, topY: 28.0, category: 'archLeg' },
-  // Bow Forecastle left/right flanking bulkheads (leaving center ramp x in [-10.5, 10.5] open!)
-  { x0: -31.5, x1: -10.5, z0: -174.5, z1: -158.0, topY: FORECASTLE_Y + 0.8, category: 'rampWall' },
-  { x0: 10.5, x1: 31.5, z0: -174.5, z1: -158.0, topY: FORECASTLE_Y + 0.8, category: 'rampWall' },
-  // Forecastle side heavy anchor windlasses
-  { x0: -21.0, x1: -14.5, z0: -198.0, z1: -188.0, topY: FORECASTLE_Y + 3.2, category: 'winch' },
-  { x0: 14.5, x1: 21.0, z0: -198.0, z1: -188.0, topY: FORECASTLE_Y + 3.2, category: 'winch' },
-];
+function buildDeckObstacles() {
+  const list = [
+    // Aft Wheelhouse front bulkhead
+    { x0: -31.5, x1: 31.5, z0: 149.0, z1: 192.0, minY: 0, topY: 48.0, category: 'bulkhead' },
+    // 5 Gantry Crane outer leg pedestals
+    { x0: -34.0, x1: -29.6, z0: 108.0, z1: 116.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    { x0: 29.6, x1: 34.0, z0: 108.0, z1: 116.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    { x0: -34.0, x1: -29.6, z0: 48.0, z1: 56.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    { x0: 29.6, x1: 34.0, z0: 48.0, z1: 56.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    { x0: -34.0, x1: -29.6, z0: -12.0, z1: -4.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    { x0: 29.6, x1: 34.0, z0: -12.0, z1: -4.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    { x0: -34.0, x1: -29.6, z0: -72.0, z1: -64.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    { x0: 29.6, x1: 34.0, z0: -72.0, z1: -64.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    { x0: -34.0, x1: -29.6, z0: -132.0, z1: -124.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    { x0: 29.6, x1: 34.0, z0: -132.0, z1: -124.0, minY: DECK_Y - 0.5, topY: 44.0, category: 'crane' },
+    // 3 Overhead Pipe-Catwalk Arch Towers on outer wings
+    { x0: -33.2, x1: -30.0, z0: 78.2, z1: 81.8, minY: DECK_Y - 0.5, topY: 30.0, category: 'archLeg' },
+    { x0: 30.0, x1: 33.2, z0: 78.2, z1: 81.8, minY: DECK_Y - 0.5, topY: 30.0, category: 'archLeg' },
+    { x0: -33.2, x1: -30.0, z0: -39.8, z1: -36.2, minY: DECK_Y - 0.5, topY: 30.0, category: 'archLeg' },
+    { x0: 30.0, x1: 33.2, z0: -39.8, z1: -36.2, minY: DECK_Y - 0.5, topY: 30.0, category: 'archLeg' },
+    { x0: -33.2, x1: -30.0, z0: -99.8, z1: -96.2, minY: DECK_Y - 0.5, topY: 30.0, category: 'archLeg' },
+    { x0: 30.0, x1: 33.2, z0: -99.8, z1: -96.2, minY: DECK_Y - 0.5, topY: 30.0, category: 'archLeg' },
+    // Bow Forecastle left/right flanking bulkheads (leaving center ramp x in [-10.5, 10.5] open)
+    { x0: -31.5, x1: -10.5, z0: -174.5, z1: -158.0, minY: DECK_Y - 0.5, topY: FORECASTLE_Y + 0.8, category: 'rampWall' },
+    { x0: 10.5, x1: 31.5, z0: -174.5, z1: -158.0, minY: DECK_Y - 0.5, topY: FORECASTLE_Y + 0.8, category: 'rampWall' },
+    // Forecastle heavy anchor windlasses
+    { x0: -21.0, x1: -14.5, z0: -198.0, z1: -188.0, minY: FORECASTLE_Y - 0.5, topY: FORECASTLE_Y + 3.2, category: 'winch' },
+    { x0: 14.5, x1: 21.0, z0: -198.0, z1: -188.0, minY: FORECASTLE_Y - 0.5, topY: FORECASTLE_Y + 3.2, category: 'winch' },
+
+    // Below Deck Cargo Hold perimeter walls (y = 6.2..13.5)
+    { x0: -25.2, x1: -24.0, z0: -40.5, z1: 66.5, minY: LOWER_DECK_Y - 0.5, topY: DECK_Y - 0.45, category: 'holdWall' },
+    { x0: 24.0, x1: 25.2, z0: -40.5, z1: 66.5, minY: LOWER_DECK_Y - 0.5, topY: DECK_Y - 0.45, category: 'holdWall' },
+    { x0: -24.5, x1: -7.5, z0: 65.5, z1: 67.0, minY: LOWER_DECK_Y - 0.5, topY: DECK_Y - 0.45, category: 'holdWall' },
+    { x0: 7.5, x1: 24.5, z0: 65.5, z1: 67.0, minY: LOWER_DECK_Y - 0.5, topY: DECK_Y - 0.45, category: 'holdWall' },
+    { x0: -24.5, x1: -7.5, z0: -41.0, z1: -39.5, minY: LOWER_DECK_Y - 0.5, topY: DECK_Y - 0.45, category: 'holdWall' },
+    { x0: 7.5, x1: 24.5, z0: -41.0, z1: -39.5, minY: LOWER_DECK_Y - 0.5, topY: DECK_Y - 0.45, category: 'holdWall' },
+
+    // Main Deck Ramp-Well Hazard Curbs flanking Below-Deck ramp openings
+    { x0: -8.3, x1: -7.5, z0: 66.0, z1: 102.0, minY: DECK_Y - 0.2, topY: DECK_Y + 1.25, category: 'rampCurb' },
+    { x0: 7.5, x1: 8.3, z0: 66.0, z1: 102.0, minY: DECK_Y - 0.2, topY: DECK_Y + 1.25, category: 'rampCurb' },
+    { x0: -8.3, x1: -7.5, z0: -76.0, z1: -40.0, minY: DECK_Y - 0.2, topY: DECK_Y + 1.25, category: 'rampCurb' },
+    { x0: 7.5, x1: 8.3, z0: -76.0, z1: -40.0, minY: DECK_Y - 0.2, topY: DECK_Y + 1.25, category: 'rampCurb' },
+  ];
+
+  // Above Deck steel support columns on Main Deck (between DECK_Y and UPPER_DECK_Y)
+  const upperColumnZ = [78, 48, 24, -6, -30, -62, -98];
+  for (const cz of upperColumnZ) {
+    for (const side of [-1, 1]) {
+      list.push({
+        x0: side > 0 ? 10.4 : -11.5,
+        x1: side > 0 ? 11.5 : -10.4,
+        z0: cz - 0.65,
+        z1: cz + 0.65,
+        minY: DECK_Y - 0.4,
+        topY: UPPER_DECK_Y - 0.55,
+        category: 'upperPillar',
+      });
+      list.push({
+        x0: side > 0 ? 21.5 : -22.6,
+        x1: side > 0 ? 22.6 : -21.5,
+        z0: cz - 0.65,
+        z1: cz + 0.65,
+        minY: DECK_Y - 0.4,
+        topY: UPPER_DECK_Y - 0.55,
+        category: 'upperPillar',
+      });
+    }
+  }
+  return list;
+}
+
+export const DECK_OBSTACLES = buildDeckObstacles();
 
 export function evaluateDeckLocalBounds(z) {
   if (z >= -126) return DECK_HALF_WIDTH;
@@ -63,18 +127,90 @@ export function evaluateDeckLocalBounds(z) {
   return DECK_HALF_WIDTH * 0.75 * (1 - t * 0.76);
 }
 
-export function evaluateDeckElevation(x, z) {
+export function queryUpperDeckY(x, z) {
+  const ax = Math.abs(x);
+  // Twin longitudinal Above-Deck skyways + ramps
+  if (ax >= UPPER_LANE_INNER_X && ax <= UPPER_LANE_OUTER_X) {
+    if (z <= UPPER_AFT_RAMP_Z_START && z >= UPPER_AFT_RAMP_Z_END) {
+      const t = (UPPER_AFT_RAMP_Z_START - z) / (UPPER_AFT_RAMP_Z_START - UPPER_AFT_RAMP_Z_END);
+      return DECK_Y + t * (UPPER_DECK_Y - DECK_Y);
+    }
+    if (z < UPPER_AFT_RAMP_Z_END && z >= UPPER_FWD_RAMP_Z_START) {
+      return UPPER_DECK_Y;
+    }
+    if (z < UPPER_FWD_RAMP_Z_START && z >= UPPER_FWD_RAMP_Z_END) {
+      const t = (UPPER_FWD_RAMP_Z_START - z) / (UPPER_FWD_RAMP_Z_START - UPPER_FWD_RAMP_Z_END);
+      return UPPER_DECK_Y - t * (UPPER_DECK_Y - DECK_Y);
+    }
+  }
+  // Two wide Upper Crosswalks spanning across the center gap
+  if (ax < UPPER_LANE_INNER_X) {
+    if ((z >= 24.0 && z <= 48.0) || (z >= -30.0 && z <= -6.0)) {
+      return UPPER_DECK_Y;
+    }
+  }
+  return null;
+}
+
+export function queryMainDeckY(x, z) {
+  const ax = Math.abs(x);
+  // Open rectangular shafts for Below-Deck Entry & Exit Ramps
+  if (ax < BELOW_RAMP_HALF_W) {
+    if (z > BELOW_AFT_RAMP_Z_END && z < BELOW_AFT_RAMP_Z_START) return null;
+    if (z > BELOW_FWD_RAMP_Z_END && z < BELOW_FWD_RAMP_Z_START) return null;
+  }
   if (z >= FORECASTLE_RAMP_Z_START) {
     return DECK_Y;
   }
   if (z >= FORECASTLE_RAMP_Z_END) {
-    if (Math.abs(x) <= 10.5) {
+    if (ax <= 10.5) {
       const t = (FORECASTLE_RAMP_Z_START - z) / (FORECASTLE_RAMP_Z_START - FORECASTLE_RAMP_Z_END);
       return DECK_Y + t * (FORECASTLE_Y - DECK_Y);
     }
     return DECK_Y;
   }
   return FORECASTLE_Y;
+}
+
+export function queryLowerDeckY(x, z) {
+  const ax = Math.abs(x);
+  if (ax <= BELOW_RAMP_HALF_W) {
+    if (z <= BELOW_AFT_RAMP_Z_START && z >= BELOW_AFT_RAMP_Z_END) {
+      const t = (BELOW_AFT_RAMP_Z_START - z) / (BELOW_AFT_RAMP_Z_START - BELOW_AFT_RAMP_Z_END);
+      return DECK_Y - t * (DECK_Y - LOWER_DECK_Y);
+    }
+    if (z < BELOW_FWD_RAMP_Z_START && z >= BELOW_FWD_RAMP_Z_END) {
+      const t = (BELOW_FWD_RAMP_Z_START - z) / (BELOW_FWD_RAMP_Z_START - BELOW_FWD_RAMP_Z_END);
+      return LOWER_DECK_Y + t * (DECK_Y - LOWER_DECK_Y);
+    }
+  }
+  if (ax <= BELOW_HOLD_HALF_W && z <= BELOW_HOLD_Z_MAX && z >= BELOW_HOLD_Z_MIN) {
+    return LOWER_DECK_Y;
+  }
+  return null;
+}
+
+export function evaluateDeckElevation(x, z, currentY = null) {
+  const upperY = queryUpperDeckY(x, z);
+  const mainY = queryMainDeckY(x, z);
+  const lowerY = queryLowerDeckY(x, z);
+
+  if (currentY === null) {
+    return mainY !== null ? mainY : (lowerY !== null ? lowerY : DECK_Y);
+  }
+
+  const candidates = [];
+  if (upperY !== null) candidates.push(upperY);
+  if (mainY !== null) candidates.push(mainY);
+  if (lowerY !== null) candidates.push(lowerY);
+  candidates.sort((a, b) => b - a);
+
+  for (let i = 0; i < candidates.length; i++) {
+    if (candidates[i] <= currentY + 1.45) {
+      return candidates[i];
+    }
+  }
+  return candidates.length > 0 ? candidates[candidates.length - 1] : DECK_Y;
 }
 
 export function queryBulwarkAt(z) {
@@ -86,7 +222,6 @@ export function queryBulwarkAt(z) {
 }
 
 function buildLoftedHullGeometry() {
-  // 58 longitudinal stations from stern transom (z=+202) to flared bow tip (z=-218) -> 420m overall!
   const zStations = [];
   for (let i = 0; i <= 56; i++) {
     const t = i / 56;
@@ -165,7 +300,7 @@ function buildLoftedHullGeometry() {
 }
 
 function attachWetDeckRainShader(material, stormUniforms) {
-  material.customProgramCacheKey = () => 'wet-deck-rain-v2';
+  material.customProgramCacheKey = () => 'wet-deck-rain-v3';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uStormTime = stormUniforms.uTime;
     shader.uniforms.uWashProgress = stormUniforms.uWashProgress;
@@ -218,7 +353,7 @@ function attachWetDeckRainShader(material, stormUniforms) {
         float ripA = rainRippleRing(vDeckLocalPos.xz * 0.85, uStormTime);
         float ripB = rainRippleRing(vDeckLocalPos.xz * 1.35 + vec2(3.7, 1.9), uStormTime * 1.15);
         float wetWash = 0.0;
-        if (uWashProgress > 0.001 && uWashProgress < 1.0) {
+        if (uWashProgress > 0.001 && uWashProgress < 1.0 && vDeckLocalPos.y > 12.0 && vDeckLocalPos.y < 16.5) {
           float waveFront = mix(-34.0 * uWashDir, 38.0 * uWashDir, uWashProgress);
           float behindFront = (vDeckLocalPos.x - waveFront) * -uWashDir;
           float bandZ = exp(-pow((vDeckLocalPos.z - uWashZ) / 42.0, 2.0));
@@ -226,68 +361,9 @@ function attachWetDeckRainShader(material, stormUniforms) {
         }
         float rainGlaze = clamp((ripA + ripB) * 0.35 + wetWash * 0.85, 0.0, 0.92);
         roughnessFactor = mix(roughnessFactor, 0.06, clamp(0.28 + rainGlaze * 0.65, 0.0, 0.95));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.66, 0.72), wetWash * 0.42);`
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.60, 0.66), wetWash * 0.45);`
       );
   };
-}
-
-function buildWaveSurgeShaderMaterial(stormUniforms) {
-  return new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    uniforms: {
-      uTime: stormUniforms.uTime,
-      uAlpha: { value: 0 },
-      uFoamShift: { value: 0 },
-      uLightning: stormUniforms.uLightning,
-    },
-    vertexShader: /* glsl */ `
-      uniform float uTime;
-      varying vec2 vUv;
-      varying vec3 vPos;
-      void main() {
-        vUv = uv;
-        vec3 p = position;
-        p.y += sin(p.x * 0.36 + uTime * 9.0) * 0.35 + cos(p.z * 0.25 - uTime * 6.5) * 0.26;
-        vPos = p;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uAlpha;
-      uniform float uFoamShift;
-      uniform float uLightning;
-      varying vec2 vUv;
-      varying vec3 vPos;
-
-      float hash2(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-      }
-      float noise2(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
-          mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
-          f.y
-        );
-      }
-
-      void main() {
-        vec2 uvFoam = vUv * vec2(9.0, 6.0) + vec2(uFoamShift * 2.4, uTime * 0.45);
-        float n = noise2(uvFoam) * 0.6 + noise2(uvFoam * 2.3 - uTime) * 0.4;
-        float edgeFade = smoothstep(0.0, 0.16, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x))
-                       * smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.82, 1.0, vUv.y));
-        vec3 waterCol = mix(vec3(0.09, 0.28, 0.32), vec3(0.76, 0.85, 0.90), smoothstep(0.32, 0.78, n));
-        waterCol += vec3(0.28, 0.35, 0.44) * uLightning;
-        float alpha = uAlpha * edgeFade * (0.42 + 0.56 * n);
-        gl_FragColor = vec4(waterCol, clamp(alpha, 0.0, 0.92));
-      }
-    `,
-  });
 }
 
 export class CargoVesselWorld {
@@ -313,12 +389,13 @@ export class CargoVesselWorld {
     };
 
     this.buildHullShell();
+    this.buildBelowDeckHold();
+    this.buildAboveDeckSkyways();
     this.buildGunwaleBulwarks();
     this.buildAftWheelhouse();
     this.buildGantryCranes();
-    this.buildLashingPipeBridges();
+    this.buildLashingPipeArches();
     this.buildForecastleHelipad();
-    this.buildDeckSurgeEffects();
   }
 
   buildHullShell() {
@@ -374,7 +451,7 @@ export class CargoVesselWorld {
       this.vesselGroup.add(anchor);
     }
 
-    // Main flooded cargo steel deck (306m x 68m)
+    // Main flooded cargo steel deck material
     const deckMat = new THREE.MeshStandardMaterial({
       map: this.textures.deck.albedo,
       bumpMap: this.textures.deck.bump,
@@ -386,14 +463,26 @@ export class CargoVesselWorld {
     attachWetDeckRainShader(deckMat, this.stormUniforms);
     this.deckMaterial = deckMat;
 
-    const mainDeck = new THREE.Mesh(new THREE.BoxGeometry(68.0, 0.9, 314.0), deckMat);
-    mainDeck.position.set(0, DECK_Y - 0.45, -4.0);
-    mainDeck.receiveShadow = true;
-    this.vesselGroup.add(mainDeck);
+    // Modular Main Deck steel slabs leaving two 15m x 36m central ramp openings into the Below Deck Hold!
+    const mainSlabs = [
+      { w: 68.0, d: 50.0, x: 0, z: 127.0 }, // z: 102..152
+      { w: 26.5, d: 36.0, x: -20.75, z: 84.0 }, // z: 66..102 port wing
+      { w: 26.5, d: 36.0, x: 20.75, z: 84.0 }, // z: 66..102 stbd wing
+      { w: 68.0, d: 106.0, x: 0, z: 13.0 }, // z: -40..66 over Below Deck Hold
+      { w: 26.5, d: 36.0, x: -20.75, z: -58.0 }, // z: -76..-40 port wing
+      { w: 26.5, d: 36.0, x: 20.75, z: -58.0 }, // z: -76..-40 stbd wing
+      { w: 68.0, d: 85.0, x: 0, z: -118.5 }, // z: -161..-76 forward main deck
+    ];
+    for (const slab of mainSlabs) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(slab.w, 0.9, slab.d), deckMat);
+      m.position.set(slab.x, DECK_Y - 0.45, slab.z);
+      m.receiveShadow = true;
+      this.vesselGroup.add(m);
+    }
 
     // Aft stern mooring deck behind wheelhouse
-    const sternDeck = new THREE.Mesh(new THREE.BoxGeometry(58.0, 0.9, 52.0), deckMat);
-    sternDeck.position.set(0, DECK_Y - 0.45, 174.0);
+    const sternDeck = new THREE.Mesh(new THREE.BoxGeometry(58.0, 0.9, 48.0), deckMat);
+    sternDeck.position.set(0, DECK_Y - 0.45, 176.0);
     sternDeck.receiveShadow = true;
     this.vesselGroup.add(sternDeck);
 
@@ -412,6 +501,239 @@ export class CargoVesselWorld {
     this.vesselGroup.add(bowSubDeck);
   }
 
+  buildBelowDeckHold() {
+    const steelHoldMat = new THREE.MeshStandardMaterial({
+      color: 0x202a33,
+      roughness: 0.56,
+      metalness: 0.66,
+      bumpMap: this.textures.hull.bump,
+      bumpScale: 0.05,
+    });
+    const hazardMat = new THREE.MeshStandardMaterial({
+      map: this.textures.props.hazardAlbedo,
+      roughness: 0.48,
+      metalness: 0.35,
+    });
+    const cyanGuideMat = new THREE.MeshBasicMaterial({ color: 0x3de8ff });
+    const amberCageMat = new THREE.MeshBasicMaterial({ color: 0xffaa38 });
+
+    // Lower Cargo Hold steel deck floor (48m x 106m at y = 6.2)
+    const holdFloor = new THREE.Mesh(new THREE.BoxGeometry(49.0, 0.85, 108.0), this.deckMaterial);
+    holdFloor.position.set(0, LOWER_DECK_Y - 0.425, 13.0);
+    holdFloor.receiveShadow = true;
+    this.vesselGroup.add(holdFloor);
+
+    // Side & End Bulkhead Walls enclosing the Below Deck Hold (y = 6.2 .. 13.8)
+    for (const side of [-1, 1]) {
+      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.9, 7.6, 108.0), steelHoldMat);
+      sideWall.position.set(side * 24.45, LOWER_DECK_Y + 3.8, 13.0);
+      sideWall.receiveShadow = true;
+      this.vesselGroup.add(sideWall);
+
+      // End walls at z = +66 and z = -40 leaving central 15m ramp doorway open
+      for (const ez of [66.2, -40.2]) {
+        const endWall = new THREE.Mesh(new THREE.BoxGeometry(16.6, 7.6, 0.9), steelHoldMat);
+        endWall.position.set(side * 15.8, LOWER_DECK_Y + 3.8, ez);
+        this.vesselGroup.add(endWall);
+      }
+    }
+
+    // Structural Hull Ribs & Overhead Ceiling Girders + Industrial Cage Lights inside Hold
+    for (let z = -34; z <= 62; z += 16) {
+      const girder = new THREE.Mesh(new THREE.BoxGeometry(48.0, 0.65, 0.85), steelHoldMat);
+      girder.position.set(0, DECK_Y - 1.15, z);
+      this.vesselGroup.add(girder);
+
+      for (const side of [-1, 1]) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.7, 7.4, 0.75), steelHoldMat);
+        rib.position.set(side * 23.7, LOWER_DECK_Y + 3.7, z);
+        this.vesselGroup.add(rib);
+
+        // Glowing overhead sodium/amber cage lamp bar
+        const lampBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.4), amberCageMat);
+        lampBar.position.set(side * 11.5, DECK_Y - 1.52, z);
+        this.vesselGroup.add(lampBar);
+      }
+
+      const holdLight = new THREE.PointLight(z % 32 === 0 ? 0xffb35c : 0x7fd8ff, 125, 42, 1.5);
+      holdLight.position.set(0, DECK_Y - 2.0, z);
+      this.vesselGroup.add(holdLight);
+    }
+
+    // Two wide 15m steel ramps descending from Main Deck (14.2m) to Below Deck Hold (6.2m)
+    const rampSpan = 36.0;
+    const drop = DECK_Y - LOWER_DECK_Y; // 8.0m
+    const rampLen = Math.hypot(rampSpan, drop);
+    const rampAngle = Math.atan2(drop, rampSpan);
+
+    // Aft Entry Down-Ramp: z = 102 (14.2m) -> z = 66 (6.2m)
+    const aftRamp = new THREE.Mesh(new THREE.BoxGeometry(15.0, 0.75, rampLen), this.deckMaterial);
+    aftRamp.position.set(0, (DECK_Y + LOWER_DECK_Y) * 0.5 - 0.35, 84.0);
+    aftRamp.rotation.x = -rampAngle;
+    aftRamp.receiveShadow = true;
+    this.vesselGroup.add(aftRamp);
+
+    // Forward Exit Up-Ramp: z = -40 (6.2m) -> z = -76 (14.2m)
+    const fwdRamp = new THREE.Mesh(new THREE.BoxGeometry(15.0, 0.75, rampLen), this.deckMaterial);
+    fwdRamp.position.set(0, (DECK_Y + LOWER_DECK_Y) * 0.5 - 0.35, -58.0);
+    fwdRamp.rotation.x = rampAngle;
+    fwdRamp.receiveShadow = true;
+    this.vesselGroup.add(fwdRamp);
+
+    // Hazard curbs & illuminated cyan portal beacons flanking both Below-Deck ramp openings on Main Deck
+    for (const rCfg of [
+      { zMid: 84.0, slopeSign: -1, portalZ: 102.0 },
+      { zMid: -58.0, slopeSign: 1, portalZ: -76.0 },
+    ]) {
+      for (const side of [-1, 1]) {
+        const shaftWall = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.35, 36.0), hazardMat);
+        shaftWall.position.set(side * 7.85, DECK_Y + 0.58, rCfg.zMid);
+        this.vesselGroup.add(shaftWall);
+
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.25, rampLen), cyanGuideMat);
+        strip.position.set(side * 7.1, (DECK_Y + LOWER_DECK_Y) * 0.5 + 0.15, rCfg.zMid);
+        strip.rotation.x = rCfg.slopeSign * rampAngle;
+        this.vesselGroup.add(strip);
+
+        const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), cyanGuideMat);
+        beacon.position.set(side * 7.85, DECK_Y + 1.55, rCfg.portalZ);
+        this.vesselGroup.add(beacon);
+      }
+
+      const portalGlow = new THREE.PointLight(0x4be3ff, 75, 32, 1.6);
+      portalGlow.position.set(0, DECK_Y + 2.4, rCfg.portalZ);
+      this.vesselGroup.add(portalGlow);
+    }
+  }
+
+  buildAboveDeckSkyways() {
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x2e3b46,
+      roughness: 0.45,
+      metalness: 0.68,
+      bumpMap: this.textures.hull.bump,
+      bumpScale: 0.04,
+    });
+    const hazardMat = new THREE.MeshStandardMaterial({
+      map: this.textures.props.hazardAlbedo,
+      roughness: 0.45,
+      metalness: 0.35,
+    });
+    const amberGuideMat = new THREE.MeshBasicMaterial({ color: 0xffc438 });
+
+    // Port & Starboard Elevated Skyway Decks (x in +-10.5 .. +-22.5, z in -104..82, y = 21.8)
+    for (const side of [-1, 1]) {
+      const cx = side * 16.5;
+      const laneDeck = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.72, 186.0), this.deckMaterial);
+      laneDeck.position.set(cx, UPPER_DECK_Y - 0.36, -11.0);
+      laneDeck.castShadow = true;
+      laneDeck.receiveShadow = true;
+      this.vesselGroup.add(laneDeck);
+
+      // Steel Guardrails along outer edges (x = +-22.3)
+      const railSegments = [
+        { z0: 48, z1: 82 },
+        { z0: -6, z1: 24 },
+        { z0: -62, z1: -30 },
+        { z0: -104, z1: -76 },
+      ];
+      for (const seg of railSegments) {
+        const len = seg.z1 - seg.z0;
+        const cz = (seg.z0 + seg.z1) * 0.5;
+        const outerRail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, len), hazardMat);
+        outerRail.position.set(side * 22.34, UPPER_DECK_Y + 0.47, cz);
+        this.vesselGroup.add(outerRail);
+      }
+
+      // Inner rails between the two Upper Crosswalks
+      for (const seg of [
+        { z0: 48, z1: 82 },
+        { z0: -6, z1: 24 },
+        { z0: -104, z1: -30 },
+      ]) {
+        const len = seg.z1 - seg.z0;
+        const cz = (seg.z0 + seg.z1) * 0.5;
+        const innerRail = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.85, len), steelMat);
+        innerRail.position.set(side * 10.64, UPPER_DECK_Y + 0.42, cz);
+        this.vesselGroup.add(innerRail);
+      }
+
+      // Aft Up-Ramp (z: 114 -> 82, y: 14.2 -> 21.8) & Forward Down-Ramp (z: -104 -> -136, y: 21.8 -> 14.2)
+      const uSpan = 32.0;
+      const uRise = UPPER_DECK_Y - DECK_Y; // 7.6m
+      const uLen = Math.hypot(uSpan, uRise);
+      const uAng = Math.atan2(uRise, uSpan);
+
+      const upRamp = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.72, uLen), this.deckMaterial);
+      upRamp.position.set(cx, (DECK_Y + UPPER_DECK_Y) * 0.5 - 0.36, 98.0);
+      upRamp.rotation.x = uAng;
+      upRamp.castShadow = true;
+      upRamp.receiveShadow = true;
+      this.vesselGroup.add(upRamp);
+
+      const dnRamp = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.72, uLen), this.deckMaterial);
+      dnRamp.position.set(cx, (DECK_Y + UPPER_DECK_Y) * 0.5 - 0.36, -120.0);
+      dnRamp.rotation.x = -uAng;
+      dnRamp.castShadow = true;
+      dnRamp.receiveShadow = true;
+      this.vesselGroup.add(dnRamp);
+
+      // Curb strips & amber guide beacons on Above-Deck ramps
+      for (const edgeOff of [-5.8, 5.8]) {
+        const upCurb = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.45, uLen), hazardMat);
+        upCurb.position.set(cx + edgeOff, (DECK_Y + UPPER_DECK_Y) * 0.5 + 0.12, 98.0);
+        upCurb.rotation.x = uAng;
+        this.vesselGroup.add(upCurb);
+
+        const dnCurb = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.45, uLen), hazardMat);
+        dnCurb.position.set(cx + edgeOff, (DECK_Y + UPPER_DECK_Y) * 0.5 + 0.12, -120.0);
+        dnCurb.rotation.x = -uAng;
+        this.vesselGroup.add(dnCurb);
+      }
+
+      // Entrance Amber Portal Arch at z = 114 so the Above-Deck climb is unmistakable!
+      const archL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.4, 0.55), hazardMat);
+      archL.position.set(cx - 5.7, DECK_Y + 2.2, 114.0);
+      const archR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.4, 0.55), hazardMat);
+      archR.position.set(cx + 5.7, DECK_Y + 2.2, 114.0);
+      const archTop = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.6, 0.65), hazardMat);
+      archTop.position.set(cx, DECK_Y + 4.4, 114.0);
+      const archLamp = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.25, 0.3), amberGuideMat);
+      archLamp.position.set(cx, DECK_Y + 4.0, 114.2);
+      this.vesselGroup.add(archL, archR, archTop, archLamp);
+
+      // Heavy Steel Support Columns down to Main Deck
+      const upperColumnZ = [78, 48, 24, -6, -30, -62, -98];
+      for (const cz of upperColumnZ) {
+        for (const px of [side * 10.95, side * 22.05]) {
+          const col = new THREE.Mesh(new THREE.BoxGeometry(0.95, UPPER_DECK_Y - DECK_Y - 0.5, 0.95), steelMat);
+          col.position.set(px, (DECK_Y + UPPER_DECK_Y) * 0.5 - 0.35, cz);
+          col.castShadow = true;
+          this.vesselGroup.add(col);
+        }
+      }
+    }
+
+    // Two wide Upper Crosswalks connecting Port & Starboard Upper Skyways (z = 24..48 & z = -30..-6)
+    for (const cz of [36.0, -18.0]) {
+      const span = new THREE.Mesh(new THREE.BoxGeometry(21.2, 0.72, 24.0), this.deckMaterial);
+      span.position.set(0, UPPER_DECK_Y - 0.36, cz);
+      span.castShadow = true;
+      span.receiveShadow = true;
+      this.vesselGroup.add(span);
+
+      for (const edgeZ of [-11.8, 11.8]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(21.0, 0.85, 0.3), hazardMat);
+        rail.position.set(0, UPPER_DECK_Y + 0.42, cz + edgeZ);
+        this.vesselGroup.add(rail);
+      }
+
+      const crossLight = new THREE.PointLight(0xffcb80, 90, 48, 1.5);
+      crossLight.position.set(0, UPPER_DECK_Y + 4.5, cz);
+      this.vesselGroup.add(crossLight);
+    }
+  }
+
   buildGunwaleBulwarks() {
     const steelDark = new THREE.MeshStandardMaterial({
       color: 0x26313a,
@@ -428,7 +750,6 @@ export class CargoVesselWorld {
     const firePipeMat = new THREE.MeshStandardMaterial({ color: 0xb6281c, roughness: 0.38, metalness: 0.55 });
     const hydPipeMat = new THREE.MeshStandardMaterial({ color: 0xc99622, roughness: 0.40, metalness: 0.55 });
 
-    // Outer gunwale bulwark walls + structural knee ribs + scuppers
     for (const seg of BULWARK_WALLS) {
       const len = seg.z1 - seg.z0;
       const cz = (seg.z0 + seg.z1) * 0.5;
@@ -445,7 +766,6 @@ export class CargoVesselWorld {
       }
     }
 
-    // Long deck fire-main & hydraulic manifold pipes running port & starboard
     for (const side of [-1, 1]) {
       const firePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 300, 10), firePipeMat);
       firePipe.rotation.x = Math.PI / 2;
@@ -458,7 +778,6 @@ export class CargoVesselWorld {
       this.vesselGroup.add(hydPipe);
     }
 
-    // Broken/bent guard posts & caution curbs marking the 5 breached overboard spillways
     const gapCenters = [102, 46, -10, -66, -121];
     for (const gz of gapCenters) {
       for (const side of [-1, 1]) {
@@ -474,18 +793,6 @@ export class CargoVesselWorld {
       }
     }
 
-    // Cargo cell hatch coamings & container twistlock pedestals across the 68m beam
-    const bayZones = [126, 94, 62, 30, -2, -34, -66, -98, -138];
-    for (const bz of bayZones) {
-      for (const lx of [-20.5, -9.8, 9.8, 20.5]) {
-        const guide = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 16.0), steelDark);
-        guide.position.set(lx, DECK_Y + 0.16, bz);
-        guide.receiveShadow = true;
-        this.vesselGroup.add(guide);
-      }
-    }
-
-    // Heavy twin mooring bollards & red fire hose stations
     for (let z = -140; z <= 140; z += 28) {
       for (const side of [-1, 1]) {
         const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.40, 1.15, 10), steelDark);
@@ -524,7 +831,6 @@ export class CargoVesselWorld {
       metalness: 0.8,
     });
 
-    // 5 Lower Accommodation Decks scaled for the 68m beam super-vessel
     const tiers = [
       { w: 58, h: 5.4, d: 32, y: 2.7, z: 0 },
       { w: 52, h: 5.0, d: 28, y: 7.9, z: 1.0 },
@@ -544,7 +850,6 @@ export class CargoVesselWorld {
       tower.add(win);
     }
 
-    // Exterior steel zigzag companionway stairs along front superstructure face
     for (const side of [-1, 1]) {
       for (let tierIdx = 0; tierIdx < 4; tierIdx++) {
         const stair = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 6.2), darkTrim);
@@ -554,7 +859,6 @@ export class CargoVesselWorld {
       }
     }
 
-    // Wide Overhanging Navigation Helm Wings (tier 6)
     const helmWing = new THREE.Mesh(new THREE.BoxGeometry(62, 4.2, 12), whiteSteel);
     helmWing.position.set(0, 26.3, 1.0);
     helmWing.castShadow = true;
@@ -564,7 +868,6 @@ export class CargoVesselWorld {
     helmGlass.position.set(0, 26.6, -5.05);
     tower.add(helmGlass);
 
-    // Port (Red) & Starboard (Green) Maritime Navigation Running Lights on Helm Wingtips!
     const portNavMat = new THREE.MeshBasicMaterial({ color: 0xff241c });
     const stbdNavMat = new THREE.MeshBasicMaterial({ color: 0x1aff66 });
     const portLamp = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 1.2), portNavMat);
@@ -581,7 +884,6 @@ export class CargoVesselWorld {
     stbdGlow.position.copy(stbdLamp.position);
     tower.add(stbdGlow);
 
-    // Twin White SATCOM Radome Spheres atop Navigation Deck
     for (const sx of [-11.5, 11.5]) {
       const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.0, 2.2, 10), darkTrim);
       ped.position.set(sx, 29.5, 1.2);
@@ -590,7 +892,6 @@ export class CargoVesselWorld {
       tower.add(ped, dome);
     }
 
-    // Tall Lattice Radar & Comms Mast
     const mastPole = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, 17.0, 8), darkTrim);
     mastPole.position.set(0, 36.5, 1.2);
     tower.add(mastPole);
@@ -611,7 +912,6 @@ export class CargoVesselWorld {
     tower.add(mastLight);
     this.strobeLights.push({ light: mastLight, bulb: mastBeacon, phase: 0.0, peakIntensity: 24 });
 
-    // Twin Giant Exhaust Smokestacks
     for (const side of [-1, 1]) {
       const stack = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.9, 12.5, 14), funnelOrange);
       stack.position.set(side * 9.5, 29.0, 11.5);
@@ -625,7 +925,6 @@ export class CargoVesselWorld {
       this.funnelPositions.push(new THREE.Vector3(side * 9.5, DECK_Y + 36.8, 168.0 + 11.5));
     }
 
-    // 4 Enclosed Orange Davit Lifeboats (2 Port, 2 Starboard)
     for (const side of [-1, 1]) {
       for (const lz of [2.0, 10.5]) {
         const boat = new THREE.Mesh(new THREE.CapsuleGeometry(1.5, 5.4, 6, 10), funnelOrange);
@@ -636,7 +935,6 @@ export class CargoVesselWorld {
       }
     }
 
-    // Forward Wheelhouse Sodium Floodlights illuminating the stern cargo bays
     const aftFlood = new THREE.SpotLight(0xffc278, 320, 175, Math.PI * 0.36, 0.55, 1.32);
     aftFlood.position.set(0, 28.0, -5.0);
     aftFlood.target.position.set(0, 0, -64);
@@ -663,21 +961,20 @@ export class CargoVesselWorld {
 
       for (const side of [-1, 1]) {
         const legFootX = side * 31.8;
-        const legFwd = new THREE.Mesh(new THREE.BoxGeometry(1.8, 25.5, 1.8), yellowPaint);
-        legFwd.position.set(legFootX, 12.75, -2.8);
-        legFwd.rotation.x = -0.11;
+        const legFwd = new THREE.Mesh(new THREE.BoxGeometry(1.8, 28.0, 1.8), yellowPaint);
+        legFwd.position.set(legFootX, 14.0, -2.8);
+        legFwd.rotation.x = -0.10;
         legFwd.castShadow = true;
         crane.add(legFwd);
 
-        const legAft = new THREE.Mesh(new THREE.BoxGeometry(1.8, 25.5, 1.8), yellowPaint);
-        legAft.position.set(legFootX, 12.75, 2.8);
-        legAft.rotation.x = 0.11;
+        const legAft = new THREE.Mesh(new THREE.BoxGeometry(1.8, 28.0, 1.8), yellowPaint);
+        legAft.position.set(legFootX, 14.0, 2.8);
+        legAft.rotation.x = 0.10;
         legAft.castShadow = true;
         crane.add(legAft);
 
-        // Diagonal cross-bracing struts
         const tieBeam = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.9, 6.2), steelDark);
-        tieBeam.position.set(legFootX, 14.0, 0);
+        tieBeam.position.set(legFootX, 15.2, 0);
         crane.add(tieBeam);
 
         const bogie = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.1, 8.2), steelDark);
@@ -686,41 +983,38 @@ export class CargoVesselWorld {
         crane.add(bogie);
       }
 
-      // Massive 86m Cantilevered Cross-Ship Gantry Girder
       const crossBeam = new THREE.Mesh(new THREE.BoxGeometry(86.0, 2.8, 4.0), yellowPaint);
-      crossBeam.position.set(0, 25.2, 0);
+      crossBeam.position.set(0, 27.6, 0);
       crossBeam.castShadow = true;
       crane.add(crossBeam);
 
-      // Upper Crown Girder & Tension Stay Support
       const crownTower = new THREE.Mesh(new THREE.BoxGeometry(18.0, 4.2, 3.2), yellowPaint);
-      crownTower.position.set(0, 28.4, 0);
+      crownTower.position.set(0, 30.8, 0);
       crane.add(crownTower);
 
       const cab = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 4.4), steelDark);
-      cab.position.set(idx % 2 === 0 ? -14.0 : 14.0, 27.8, 0);
+      cab.position.set(idx % 2 === 0 ? -14.0 : 14.0, 30.2, 0);
       crane.add(cab);
 
-      // Suspended Swaying Container Spreader Cage
+      // Suspended spreader raised cleanly above Upper Skyway traffic
       const spreaderRig = new THREE.Group();
-      spreaderRig.position.set(((idx % 3) - 1) * 8.0, 24.0, 0);
+      spreaderRig.position.set(((idx % 3) - 1) * 8.0, 26.4, 0);
       crane.add(spreaderRig);
 
       for (const cx of [-3.2, 3.2]) {
-        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 7.0, 6), steelDark);
-        cable.position.set(cx, -3.5, 0);
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 5.2, 6), steelDark);
+        cable.position.set(cx, -2.6, 0);
         spreaderRig.add(cable);
       }
       const spreaderBeam = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.85, 3.0), yellowPaint);
-      spreaderBeam.position.set(0, -7.0, 0);
+      spreaderBeam.position.set(0, -5.2, 0);
       spreaderBeam.castShadow = true;
       spreaderRig.add(spreaderBeam);
       this.craneSpreaders.push({ rig: spreaderRig, phase: idx * 1.4 });
 
-      // Red Obstruction Strobes at Gantry Boom Tips
       for (const side of [-1, 1]) {
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3222 }));
-        bulb.position.set(side * 42.2, 26.8, 0);
+        bulb.position.set(side * 42.2, 29.2, 0);
         crane.add(bulb);
         const pLight = new THREE.PointLight(0xff3222, 10, 36, 2);
         pLight.position.copy(bulb.position);
@@ -728,23 +1022,21 @@ export class CargoVesselWorld {
         this.strobeLights.push({ light: pLight, bulb, phase: idx * 0.8 + side * 0.4, peakIntensity: 14 });
       }
 
-      // Twin High-Output Floodlights per Gantry Crane illuminating the 68m deck width
       for (const lx of [-13.5, 13.5]) {
-        const spot = new THREE.SpotLight(idx % 2 === 0 ? 0xffbe6b : 0xbce3ff, 290, 130, Math.PI * 0.46, 0.58, 1.32);
-        spot.position.set(lx, 23.6, 0);
+        const spot = new THREE.SpotLight(idx % 2 === 0 ? 0xffbe6b : 0xbce3ff, 290, 145, Math.PI * 0.46, 0.58, 1.32);
+        spot.position.set(lx, 26.0, 0);
         spot.target.position.set(lx * 0.85, 0, -8);
         crane.add(spot, spot.target);
         this.deckFloodLights.push(spot);
 
         const pod = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 1.0), lampLensMat);
-        pod.position.set(lx, 23.75, 0);
+        pod.position.set(lx, 26.15, 0);
         crane.add(pod);
       }
     });
   }
 
-  buildLashingPipeBridges() {
-    // 3 Overhead Steel Lashing Bridges & High-Pressure Pipe Arches spanning across cargo zones
+  buildLashingPipeArches() {
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x3b4752, roughness: 0.48, metalness: 0.68 });
     const pipeMat = new THREE.MeshStandardMaterial({ color: 0xb5531f, roughness: 0.42, metalness: 0.55 });
     const hazardMat = new THREE.MeshStandardMaterial({
@@ -759,24 +1051,24 @@ export class CargoVesselWorld {
       this.vesselGroup.add(arch);
 
       for (const side of [-1, 1]) {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(2.2, 12.2, 2.2), steelMat);
-        col.position.set(side * 31.6, 6.1, 0);
+        const col = new THREE.Mesh(new THREE.BoxGeometry(2.2, 14.8, 2.2), steelMat);
+        col.position.set(side * 31.6, 7.4, 0);
         col.castShadow = true;
         arch.add(col);
       }
 
       const spanDeck = new THREE.Mesh(new THREE.BoxGeometry(65.0, 0.9, 2.8), steelMat);
-      spanDeck.position.set(0, 12.2, 0);
+      spanDeck.position.set(0, 14.8, 0);
       spanDeck.castShadow = true;
       arch.add(spanDeck);
 
       const handrail = new THREE.Mesh(new THREE.BoxGeometry(64.0, 1.1, 0.25), hazardMat);
-      handrail.position.set(0, 13.2, 1.3);
+      handrail.position.set(0, 15.8, 1.3);
       arch.add(handrail);
 
       const overheadPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 65.0, 10), pipeMat);
       overheadPipe.rotation.z = Math.PI / 2;
-      overheadPipe.position.set(0, 11.4, -0.8);
+      overheadPipe.position.set(0, 14.0, -0.8);
       arch.add(overheadPipe);
     }
   }
@@ -789,7 +1081,6 @@ export class CargoVesselWorld {
       metalness: 0.35,
     });
 
-    // Sweeping steel drive-up ramp from Main Deck (z=-158, y=14.2) to Forecastle (z=-174, y=18.8)
     const rampLen = 16.8;
     const rampRise = FORECASTLE_Y - DECK_Y;
     const rampSlope = Math.atan2(rampRise, 16.0);
@@ -806,13 +1097,11 @@ export class CargoVesselWorld {
       this.vesselGroup.add(curb);
     }
 
-    // Elevated Forecastle Helipad Platform (z=-174 .. -212)
     const forePlat = new THREE.Mesh(new THREE.BoxGeometry(40.0, 4.6, 38.0), steelDark);
     forePlat.position.set(0, FORECASTLE_Y - 2.3, -193.0);
     forePlat.receiveShadow = true;
     this.vesselGroup.add(forePlat);
 
-    // Rescue Helipad Circle (Finish Target at z = -192!)
     const heliPadMat = new THREE.MeshStandardMaterial({
       map: this.textures.props.helipadAlbedo,
       roughness: 0.35,
@@ -839,7 +1128,6 @@ export class CargoVesselWorld {
     heliSpot.target.position.set(0, FORECASTLE_Y, -191.0);
     this.vesselGroup.add(heliSpot, heliSpot.target);
 
-    // Heavy Bow Breakwater, Signal Gantry, & Twin Anchor Capstan Winches
     const breakwater = new THREE.Mesh(new THREE.BoxGeometry(22.0, 3.8, 1.5), steelDark);
     breakwater.position.set(0, FORECASTLE_Y + 1.9, -208.5);
     this.vesselGroup.add(breakwater);
@@ -857,28 +1145,6 @@ export class CargoVesselWorld {
     const bowCrossbar = new THREE.Mesh(new THREE.BoxGeometry(25.0, 0.85, 0.85), hazardMat);
     bowCrossbar.position.set(0, FORECASTLE_Y + 16.2, -206.5);
     this.vesselGroup.add(bowCrossbar);
-  }
-
-  buildDeckSurgeEffects() {
-    this.waveWallMat = buildWaveSurgeShaderMaterial(this.stormUniforms);
-    const wallGeom = new THREE.PlaneGeometry(82, 16.5, 28, 12);
-    const pos = wallGeom.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const y = pos.getY(i);
-      const normY = (y + 8.25) / 16.5;
-      pos.setZ(i, Math.pow(normY, 2.2) * 7.2);
-    }
-    wallGeom.computeVertexNormals();
-    this.waveWallSurface = new THREE.Mesh(wallGeom, this.waveWallMat);
-    this.waveWallSurface.visible = false;
-    this.vesselGroup.add(this.waveWallSurface);
-
-    this.deckWashMat = buildWaveSurgeShaderMaterial(this.stormUniforms);
-    const washGeom = new THREE.PlaneGeometry(68, 84, 24, 24);
-    washGeom.rotateX(-Math.PI / 2);
-    this.deckWashSurface = new THREE.Mesh(washGeom, this.deckWashMat);
-    this.deckWashSurface.visible = false;
-    this.vesselGroup.add(this.deckWashSurface);
   }
 
   update(time, buoyancy, washEvent, lightningPower) {
@@ -915,29 +1181,8 @@ export class CargoVesselWorld {
       this.stormUniforms.uWashProgress.value = washEvent.progress;
       this.stormUniforms.uWashZ.value = washEvent.localZ;
       this.stormUniforms.uWashDir.value = washEvent.dirX;
-
-      const p = washEvent.progress;
-      if (p < 0.54) {
-        this.waveWallSurface.visible = true;
-        const wallT = p / 0.54;
-        const edgeX = -washEvent.dirX * (35.5 - wallT * 12.0);
-        this.waveWallSurface.position.set(edgeX, DECK_Y + 6.2 * Math.sin(wallT * Math.PI), washEvent.localZ);
-        this.waveWallSurface.rotation.y = washEvent.dirX > 0 ? Math.PI / 2 : -Math.PI / 2;
-        this.waveWallMat.uniforms.uAlpha.value = Math.sin(wallT * Math.PI) * 0.90;
-        this.waveWallMat.uniforms.uFoamShift.value = wallT * 3.2;
-      } else {
-        this.waveWallSurface.visible = false;
-      }
-
-      this.deckWashSurface.visible = true;
-      const washX = THREE.MathUtils.lerp(-34 * washEvent.dirX, 34 * washEvent.dirX, p);
-      this.deckWashSurface.position.set(washX * 0.35, DECK_Y + 0.22 + Math.sin(p * Math.PI) * 0.3, washEvent.localZ);
-      this.deckWashMat.uniforms.uAlpha.value = Math.sin(p * Math.PI) * 0.80;
-      this.deckWashMat.uniforms.uFoamShift.value = p * washEvent.dirX * 5.2;
     } else {
       this.stormUniforms.uWashProgress.value = 0;
-      this.waveWallSurface.visible = false;
-      this.deckWashSurface.visible = false;
     }
   }
 }
