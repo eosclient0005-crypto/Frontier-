@@ -64,6 +64,12 @@ from Parts.Lighting import (BuildCobMonolightFresnel, BuildEllipsoidalProfileSpo
                             BuildFresnelSpotLight, BuildLedPanelLight, BuildParabolicSoftbox,
                             BuildRectangularSoftbox, BuildSlimSoftbox, BuildStripSoftbox,
                             BuildTwinHeadWorkLight)
+from Parts.Mechas import (                                                                   # noqa: E402
+    BuildSpiderMechaPart, BuildHumanoidMechaPart,
+)
+from Parts.WarTornCity import (                                                               # noqa: E402
+    BuildFracturedBuildingPart, BuildOverturnedCarPart, BuildDebrisFieldPart,
+)
 from Parts.Robots import (                                                                   # noqa: E402
     BuildCarWashGantry, BuildEngineTechnician, BuildPaintRobot, BuildSpotWeldRobot,
     BuildWheelCarryFitRobot, BuildWheelChangeRobot,
@@ -126,6 +132,11 @@ KitCatalogue = [
     ('Robotics', BuildPaintRobot),
     ('Robotics', BuildEngineTechnician),
     ('Robotics', BuildSpotWeldRobot),
+    ('Robotics', BuildSpiderMechaPart),
+    ('Robotics', BuildHumanoidMechaPart),
+    ('WarTornCity', BuildFracturedBuildingPart),
+    ('WarTornCity', BuildOverturnedCarPart),
+    ('WarTornCity', BuildDebrisFieldPart),
     ('Grip', BuildAppleBox),
     ('Grip', BuildSandBag),
     ('Grip', BuildCableCoil),

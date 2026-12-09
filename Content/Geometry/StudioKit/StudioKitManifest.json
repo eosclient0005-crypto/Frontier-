@@ -15605,6 +15605,2423 @@
       ]
     },
     {
+      "Name": "SpiderMecha",
+      "Title": "Spider Mecha Checkpoint",
+      "Department": "Robotics",
+      "Description": "Eight-legged combat walker \u00b7 4.2 m body height \u00b7 seven-metre leg span \u00b7 four missile pods, sixteen missiles \u00b7 heavy forward cannon \u00b7 sensor mast \u00b7 beacons",
+      "Summary": "Heavy checkpoint mecha that blocks a runner-racing path. Stomps, turns, elevates its cannon and fires missile pods.",
+      "Notes": [
+        "Body.Height sets the walker's stance; Leg.Reach scales the castings.",
+        "Cannon.Elevation and Pod.Turn are the FireSalvo travels."
+      ],
+      "Document": "Content/SolidArc/StudioKit/SpiderMecha.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/SpiderMecha.glb",
+      "Wavefront": "Content/Geometry/StudioKit/SpiderMecha.obj",
+      "Bodies": 151,
+      "Steps": 320,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Body.Height",
+          "Value": 4.2,
+          "Low": 3.4,
+          "High": 5.2,
+          "Description": "body floor above the ground at rest"
+        },
+        {
+          "Name": "Leg.Reach",
+          "Value": 3.6,
+          "Low": 2.8,
+          "High": 4.6,
+          "Description": "how far each leg swings from the body"
+        },
+        {
+          "Name": "Cannon.Elevation",
+          "Value": -15.0,
+          "Low": -30.0,
+          "High": 45.0,
+          "Description": "forward cannon pitch, degrees"
+        },
+        {
+          "Name": "Pod.Turn",
+          "Value": 0.0,
+          "Low": -60.0,
+          "High": 60.0,
+          "Description": "missile pod azimuth, degrees"
+        }
+      ],
+      "Triangles": 19596,
+      "Vertices": 12543,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Body",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -180.0,
+            180.0
+          ],
+          "Note": "yaw the whole walker"
+        },
+        {
+          "Name": "Cannon",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            2.1,
+            0.0,
+            4.75
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -30.0,
+            45.0
+          ],
+          "Note": "forward cannon pitch"
+        },
+        {
+          "Name": "Sensor",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            -1.9,
+            5.45
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -40.0,
+            40.0
+          ],
+          "Note": "sensor mast pan"
+        },
+        {
+          "Name": "PodRing",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            4.55
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -60.0,
+            60.0
+          ],
+          "Note": "missile pod array azimuth"
+        },
+        {
+          "Name": "LegLeft1.Coxa",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            1.15,
+            0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -45.0,
+            45.0
+          ],
+          "Note": "hip yaw"
+        },
+        {
+          "Name": "LegLeft1.Femur",
+          "Parent": "LegLeft1.Coxa",
+          "Kind": "Revolute",
+          "Origin": [
+            1.15,
+            0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            20.0
+          ],
+          "Note": "hip pitch"
+        },
+        {
+          "Name": "LegLeft1.Tibia",
+          "Parent": "LegLeft1.Femur",
+          "Kind": "Revolute",
+          "Origin": [
+            1.8025,
+            1.14,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            110.0
+          ],
+          "Note": "knee"
+        },
+        {
+          "Name": "LegLeft1.Tarsus",
+          "Parent": "LegLeft1.Tibia",
+          "Kind": "Prismatic",
+          "Origin": [
+            2.6,
+            1.256,
+            0.06
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.12,
+            0.02
+          ],
+          "Note": "foot pad down"
+        },
+        {
+          "Name": "LegLeft2.Coxa",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            1.57,
+            0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -45.0,
+            45.0
+          ],
+          "Note": "hip yaw"
+        },
+        {
+          "Name": "LegLeft2.Femur",
+          "Parent": "LegLeft2.Coxa",
+          "Kind": "Revolute",
+          "Origin": [
+            1.57,
+            0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            20.0
+          ],
+          "Note": "hip pitch"
+        },
+        {
+          "Name": "LegLeft2.Tibia",
+          "Parent": "LegLeft2.Femur",
+          "Kind": "Revolute",
+          "Origin": [
+            2.3485,
+            1.196,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            110.0
+          ],
+          "Note": "knee"
+        },
+        {
+          "Name": "LegLeft2.Tarsus",
+          "Parent": "LegLeft2.Tibia",
+          "Kind": "Prismatic",
+          "Origin": [
+            3.3,
+            1.3344,
+            0.06
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.12,
+            0.02
+          ],
+          "Note": "foot pad down"
+        },
+        {
+          "Name": "LegLeft3.Coxa",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            1.99,
+            0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -45.0,
+            45.0
+          ],
+          "Note": "hip yaw"
+        },
+        {
+          "Name": "LegLeft3.Femur",
+          "Parent": "LegLeft3.Coxa",
+          "Kind": "Revolute",
+          "Origin": [
+            1.99,
+            0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            20.0
+          ],
+          "Note": "hip pitch"
+        },
+        {
+          "Name": "LegLeft3.Tibia",
+          "Parent": "LegLeft3.Femur",
+          "Kind": "Revolute",
+          "Origin": [
+            2.8945,
+            1.252,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            110.0
+          ],
+          "Note": "knee"
+        },
+        {
+          "Name": "LegLeft3.Tarsus",
+          "Parent": "LegLeft3.Tibia",
+          "Kind": "Prismatic",
+          "Origin": [
+            4.0,
+            1.4128,
+            0.06
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.12,
+            0.02
+          ],
+          "Note": "foot pad down"
+        },
+        {
+          "Name": "LegLeft4.Coxa",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            2.41,
+            0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -45.0,
+            45.0
+          ],
+          "Note": "hip yaw"
+        },
+        {
+          "Name": "LegLeft4.Femur",
+          "Parent": "LegLeft4.Coxa",
+          "Kind": "Revolute",
+          "Origin": [
+            2.41,
+            0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            20.0
+          ],
+          "Note": "hip pitch"
+        },
+        {
+          "Name": "LegLeft4.Tibia",
+          "Parent": "LegLeft4.Femur",
+          "Kind": "Revolute",
+          "Origin": [
+            3.4405,
+            1.308,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            110.0
+          ],
+          "Note": "knee"
+        },
+        {
+          "Name": "LegLeft4.Tarsus",
+          "Parent": "LegLeft4.Tibia",
+          "Kind": "Prismatic",
+          "Origin": [
+            4.7,
+            1.4912,
+            0.06
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.12,
+            0.02
+          ],
+          "Note": "foot pad down"
+        },
+        {
+          "Name": "LegRight1.Coxa",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            1.15,
+            -0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -45.0,
+            45.0
+          ],
+          "Note": "hip yaw"
+        },
+        {
+          "Name": "LegRight1.Femur",
+          "Parent": "LegRight1.Coxa",
+          "Kind": "Revolute",
+          "Origin": [
+            1.15,
+            -0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            20.0
+          ],
+          "Note": "hip pitch"
+        },
+        {
+          "Name": "LegRight1.Tibia",
+          "Parent": "LegRight1.Femur",
+          "Kind": "Revolute",
+          "Origin": [
+            1.8025,
+            -1.14,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            110.0
+          ],
+          "Note": "knee"
+        },
+        {
+          "Name": "LegRight1.Tarsus",
+          "Parent": "LegRight1.Tibia",
+          "Kind": "Prismatic",
+          "Origin": [
+            2.6,
+            -1.256,
+            0.06
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.12,
+            0.02
+          ],
+          "Note": "foot pad down"
+        },
+        {
+          "Name": "LegRight2.Coxa",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            1.57,
+            -0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -45.0,
+            45.0
+          ],
+          "Note": "hip yaw"
+        },
+        {
+          "Name": "LegRight2.Femur",
+          "Parent": "LegRight2.Coxa",
+          "Kind": "Revolute",
+          "Origin": [
+            1.57,
+            -0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            20.0
+          ],
+          "Note": "hip pitch"
+        },
+        {
+          "Name": "LegRight2.Tibia",
+          "Parent": "LegRight2.Femur",
+          "Kind": "Revolute",
+          "Origin": [
+            2.3485,
+            -1.196,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            110.0
+          ],
+          "Note": "knee"
+        },
+        {
+          "Name": "LegRight2.Tarsus",
+          "Parent": "LegRight2.Tibia",
+          "Kind": "Prismatic",
+          "Origin": [
+            3.3,
+            -1.3344,
+            0.06
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.12,
+            0.02
+          ],
+          "Note": "foot pad down"
+        },
+        {
+          "Name": "LegRight3.Coxa",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            1.99,
+            -0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -45.0,
+            45.0
+          ],
+          "Note": "hip yaw"
+        },
+        {
+          "Name": "LegRight3.Femur",
+          "Parent": "LegRight3.Coxa",
+          "Kind": "Revolute",
+          "Origin": [
+            1.99,
+            -0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            20.0
+          ],
+          "Note": "hip pitch"
+        },
+        {
+          "Name": "LegRight3.Tibia",
+          "Parent": "LegRight3.Femur",
+          "Kind": "Revolute",
+          "Origin": [
+            2.8945,
+            -1.252,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            110.0
+          ],
+          "Note": "knee"
+        },
+        {
+          "Name": "LegRight3.Tarsus",
+          "Parent": "LegRight3.Tibia",
+          "Kind": "Prismatic",
+          "Origin": [
+            4.0,
+            -1.4128,
+            0.06
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.12,
+            0.02
+          ],
+          "Note": "foot pad down"
+        },
+        {
+          "Name": "LegRight4.Coxa",
+          "Parent": "Body",
+          "Kind": "Revolute",
+          "Origin": [
+            2.41,
+            -0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -45.0,
+            45.0
+          ],
+          "Note": "hip yaw"
+        },
+        {
+          "Name": "LegRight4.Femur",
+          "Parent": "LegRight4.Coxa",
+          "Kind": "Revolute",
+          "Origin": [
+            2.41,
+            -0.85,
+            4.2
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            20.0
+          ],
+          "Note": "hip pitch"
+        },
+        {
+          "Name": "LegRight4.Tibia",
+          "Parent": "LegRight4.Femur",
+          "Kind": "Revolute",
+          "Origin": [
+            3.4405,
+            -1.308,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            110.0
+          ],
+          "Note": "knee"
+        },
+        {
+          "Name": "LegRight4.Tarsus",
+          "Parent": "LegRight4.Tibia",
+          "Kind": "Prismatic",
+          "Origin": [
+            4.7,
+            -1.4912,
+            0.06
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.12,
+            0.02
+          ],
+          "Note": "foot pad down"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Patrol",
+          "Duration": 12.0,
+          "Loop": true,
+          "Note": "stance shift and sensor scan while holding the checkpoint",
+          "Tracks": {
+            "Body": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                8.0
+              ],
+              [
+                9.0,
+                -8.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Sensor": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                22.0
+              ],
+              [
+                6.0,
+                -22.0
+              ],
+              [
+                10.0,
+                22.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "Cannon": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                12.0
+              ],
+              [
+                8.0,
+                -12.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "PodRing": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                18.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegLeft1.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                10.0
+              ],
+              [
+                8.0,
+                -10.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegLeft1.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.5,
+                0.015
+              ],
+              [
+                6.5,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegLeft2.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                10.0
+              ],
+              [
+                9.0,
+                -10.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegLeft2.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.5,
+                0.015
+              ],
+              [
+                7.5,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegLeft3.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                10.0
+              ],
+              [
+                10.0,
+                -10.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegLeft3.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.5,
+                0.015
+              ],
+              [
+                8.5,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegLeft4.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                5.0,
+                10.0
+              ],
+              [
+                11.0,
+                -10.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegLeft4.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                5.5,
+                0.015
+              ],
+              [
+                9.5,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegRight1.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                10.0
+              ],
+              [
+                8.0,
+                -10.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegRight1.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.5,
+                0.015
+              ],
+              [
+                6.5,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegRight2.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                10.0
+              ],
+              [
+                9.0,
+                -10.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegRight2.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.5,
+                0.015
+              ],
+              [
+                7.5,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegRight3.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                10.0
+              ],
+              [
+                10.0,
+                -10.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegRight3.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.5,
+                0.015
+              ],
+              [
+                8.5,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegRight4.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                5.0,
+                10.0
+              ],
+              [
+                11.0,
+                -10.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ],
+            "LegRight4.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                5.5,
+                0.015
+              ],
+              [
+                9.5,
+                0.0
+              ],
+              [
+                12.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "FireSalvo",
+          "Duration": 9.0,
+          "Loop": false,
+          "Note": "elevate cannon, turn pods, fire \u2014 then return to patrol stance",
+          "Tracks": {
+            "Cannon": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                30.0
+              ],
+              [
+                4.5,
+                30.0
+              ],
+              [
+                7.5,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "PodRing": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                45.0
+              ],
+              [
+                5.0,
+                45.0
+              ],
+              [
+                7.5,
+                0.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ],
+            "Body": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                6.0
+              ],
+              [
+                7.0,
+                -6.0
+              ],
+              [
+                9.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Stomp",
+          "Duration": 6.0,
+          "Loop": true,
+          "Note": "heavy footfall \u2014 the walker shifts weight from side to side",
+          "Tracks": {
+            "Body": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                4.0
+              ],
+              [
+                4.5,
+                -4.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegLeft1.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                6.0
+              ],
+              [
+                4.5,
+                -6.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegLeft1.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.012
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegLeft2.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                6.0
+              ],
+              [
+                4.5,
+                -6.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegLeft2.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.012
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegLeft3.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                6.0
+              ],
+              [
+                4.5,
+                -6.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegLeft3.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.012
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegLeft4.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                6.0
+              ],
+              [
+                4.5,
+                -6.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegLeft4.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.012
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegRight1.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                -6.0
+              ],
+              [
+                4.5,
+                6.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegRight1.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.012
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegRight2.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                -6.0
+              ],
+              [
+                4.5,
+                6.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegRight2.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.012
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegRight3.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                -6.0
+              ],
+              [
+                4.5,
+                6.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegRight3.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.012
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegRight4.Coxa": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                -6.0
+              ],
+              [
+                4.5,
+                6.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LegRight4.Tarsus": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                0.012
+              ],
+              [
+                4.5,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        5972.0,
+        4056.3,
+        5690.0
+      ],
+      "Rest": [
+        5340.0,
+        3632.5,
+        5690.0
+      ],
+      "Minimum": [
+        -0.6484,
+        -2.6706,
+        0.0
+      ],
+      "Maximum": [
+        5.3236,
+        1.3857,
+        5.69
+      ]
+    },
+    {
+      "Name": "HumanoidMecha",
+      "Title": "Humanoid Battle Frame Checkpoint",
+      "Department": "Robotics",
+      "Description": "Five-metre bipedal battle frame \u00b7 cockpit canopy \u00b7 right-arm heavy cannon \u00b7 left-shoulder missile pod \u00b7 turreted head beacon",
+      "Summary": "Bipedal checkpoint mecha: turns, aims its cannon, fires its missile pod, and stomps its foot pads.",
+      "Notes": [
+        "Frame.Height scales the whole battle frame.",
+        "Cannon.Pitch and Pod.Elevation are the AimAndFire travels."
+      ],
+      "Document": "Content/SolidArc/StudioKit/HumanoidMecha.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/HumanoidMecha.glb",
+      "Wavefront": "Content/Geometry/StudioKit/HumanoidMecha.obj",
+      "Bodies": 54,
+      "Steps": 117,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Frame.Height",
+          "Value": 5.0,
+          "Low": 4.2,
+          "High": 6.0,
+          "Description": "head top above the ground at rest"
+        },
+        {
+          "Name": "Arm.Reach",
+          "Value": 1.9,
+          "Low": 1.5,
+          "High": 2.4,
+          "Description": "shoulder to wrist"
+        },
+        {
+          "Name": "Cannon.Pitch",
+          "Value": -20.0,
+          "Low": -45.0,
+          "High": 30.0,
+          "Description": "right cannon elevation"
+        },
+        {
+          "Name": "Pod.Elevation",
+          "Value": 0.0,
+          "Low": -30.0,
+          "High": 45.0,
+          "Description": "left missile pod elevation"
+        }
+      ],
+      "Triangles": 5430,
+      "Vertices": 4862,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "Waist",
+          "Parent": null,
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            1.5
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -150.0,
+            150.0
+          ],
+          "Note": "torso yaw"
+        },
+        {
+          "Name": "Neck",
+          "Parent": "Waist",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            2.8
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -70.0,
+            70.0
+          ],
+          "Note": "head pan"
+        },
+        {
+          "Name": "Head",
+          "Parent": "Neck",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            3.1
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -35.0,
+            45.0
+          ],
+          "Note": "head tilt"
+        },
+        {
+          "Name": "LShoulder",
+          "Parent": "Waist",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.42,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -100.0,
+            40.0
+          ],
+          "Note": "left shoulder pitch"
+        },
+        {
+          "Name": "LShoulderYaw",
+          "Parent": "LShoulder",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.42,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -60.0,
+            60.0
+          ],
+          "Note": "left shoulder yaw"
+        },
+        {
+          "Name": "LElbow",
+          "Parent": "LShoulderYaw",
+          "Kind": "Revolute",
+          "Origin": [
+            1.045,
+            0.42,
+            1.85
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            130.0
+          ],
+          "Note": "left elbow"
+        },
+        {
+          "Name": "LWrist",
+          "Parent": "LElbow",
+          "Kind": "Revolute",
+          "Origin": [
+            1.995,
+            0.42,
+            1.7
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            90.0
+          ],
+          "Note": "left wrist roll"
+        },
+        {
+          "Name": "RShoulder",
+          "Parent": "Waist",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            -0.42,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -40.0,
+            100.0
+          ],
+          "Note": "right shoulder pitch"
+        },
+        {
+          "Name": "RShoulderYaw",
+          "Parent": "RShoulder",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            -0.42,
+            2.0
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -60.0,
+            60.0
+          ],
+          "Note": "right shoulder yaw"
+        },
+        {
+          "Name": "RElbow",
+          "Parent": "RShoulderYaw",
+          "Kind": "Revolute",
+          "Origin": [
+            1.045,
+            -0.42,
+            1.85
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -5.0,
+            130.0
+          ],
+          "Note": "right elbow"
+        },
+        {
+          "Name": "RWrist",
+          "Parent": "RElbow",
+          "Kind": "Revolute",
+          "Origin": [
+            1.995,
+            -0.42,
+            1.7
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -90.0,
+            90.0
+          ],
+          "Note": "right wrist roll"
+        },
+        {
+          "Name": "LeftHip",
+          "Parent": "Waist",
+          "Kind": "Revolute",
+          "Origin": [
+            0.34,
+            0.0,
+            0.95
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -60.0,
+            30.0
+          ],
+          "Note": "Left hip pitch"
+        },
+        {
+          "Name": "LeftKnee",
+          "Parent": "LeftHip",
+          "Kind": "Revolute",
+          "Origin": [
+            0.34,
+            0.0,
+            0.4
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -10.0,
+            120.0
+          ],
+          "Note": "Left knee"
+        },
+        {
+          "Name": "LeftAnkle",
+          "Parent": "LeftKnee",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.34,
+            0.0,
+            0.025
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.1,
+            0.04
+          ],
+          "Note": "Left foot pad"
+        },
+        {
+          "Name": "RightHip",
+          "Parent": "Waist",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.34,
+            0.0,
+            0.95
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -60.0,
+            30.0
+          ],
+          "Note": "Right hip pitch"
+        },
+        {
+          "Name": "RightKnee",
+          "Parent": "RightHip",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.34,
+            0.0,
+            0.4
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -10.0,
+            120.0
+          ],
+          "Note": "Right knee"
+        },
+        {
+          "Name": "RightAnkle",
+          "Parent": "RightKnee",
+          "Kind": "Prismatic",
+          "Origin": [
+            -0.34,
+            0.0,
+            0.025
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.1,
+            0.04
+          ],
+          "Note": "Right foot pad"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "Patrol",
+          "Duration": 10.0,
+          "Loop": true,
+          "Note": "turn the frame, scan with the head, sway the cannon",
+          "Tracks": {
+            "Waist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.5,
+                8.0
+              ],
+              [
+                7.5,
+                -8.0
+              ],
+              [
+                10.0,
+                0.0
+              ]
+            ],
+            "Neck": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                18.0
+              ],
+              [
+                5.0,
+                -18.0
+              ],
+              [
+                8.0,
+                18.0
+              ],
+              [
+                10.0,
+                0.0
+              ]
+            ],
+            "Head": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                3.0,
+                12.0
+              ],
+              [
+                7.0,
+                -12.0
+              ],
+              [
+                10.0,
+                0.0
+              ]
+            ],
+            "RWrist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                8.0
+              ],
+              [
+                8.0,
+                -8.0
+              ],
+              [
+                10.0,
+                0.0
+              ]
+            ],
+            "LWrist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                5.0,
+                10.0
+              ],
+              [
+                10.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "AimAndFire",
+          "Duration": 8.0,
+          "Loop": false,
+          "Note": "turn to face, elevate cannon, fire, return",
+          "Tracks": {
+            "Waist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                35.0
+              ],
+              [
+                5.0,
+                35.0
+              ],
+              [
+                7.5,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "Neck": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                25.0
+              ],
+              [
+                5.0,
+                25.0
+              ],
+              [
+                7.5,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RWrist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -20.0
+              ],
+              [
+                5.0,
+                -20.0
+              ],
+              [
+                7.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LShoulder": [
+              [
+                0.0,
+                -20.0
+              ],
+              [
+                2.0,
+                10.0
+              ],
+              [
+                5.0,
+                10.0
+              ],
+              [
+                7.5,
+                -20.0
+              ],
+              [
+                8.0,
+                -20.0
+              ]
+            ],
+            "LWrist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                0.0
+              ],
+              [
+                5.0,
+                0.0
+              ],
+              [
+                7.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "Stomp",
+          "Duration": 5.0,
+          "Loop": true,
+          "Note": "heavy footfall, alternating feet",
+          "Tracks": {
+            "Waist": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.25,
+                4.0
+              ],
+              [
+                3.75,
+                -4.0
+              ],
+              [
+                5.0,
+                0.0
+              ]
+            ],
+            "LeftAnkle": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.25,
+                0.015
+              ],
+              [
+                3.75,
+                0.0
+              ],
+              [
+                5.0,
+                0.0
+              ]
+            ],
+            "RightAnkle": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.25,
+                0.0
+              ],
+              [
+                3.75,
+                0.015
+              ],
+              [
+                5.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        4266.1,
+        2955.3,
+        3679.7
+      ],
+      "Rest": [
+        4215.0,
+        1340.0,
+        3679.7
+      ],
+      "Minimum": [
+        -0.808,
+        -1.022,
+        -0.0
+      ],
+      "Maximum": [
+        3.4581,
+        1.9333,
+        3.6797
+      ]
+    },
+    {
+      "Name": "FracturedBuilding",
+      "Title": "Fractured War Building",
+      "Department": "WarTornCity",
+      "Description": "Mid-rise building, half destroyed \u00b7 missing floors on one side \u00b7 facade panels gone \u00b7 rebar through broken edges \u00b7 shattered corner \u00b7 leaning upper block \u00b7 ~28 m tall",
+      "Summary": "War-torn city environment: a building destroyed by combat, its broken side forming part of the checkpoint barrier the runner must pass.",
+      "Notes": [],
+      "Document": "Content/SolidArc/StudioKit/FracturedBuilding.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/FracturedBuilding.glb",
+      "Wavefront": "Content/Geometry/StudioKit/FracturedBuilding.obj",
+      "Bodies": 49,
+      "Steps": 101,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Building.Width",
+          "Value": 12.0,
+          "Low": 8.0,
+          "High": 18.0,
+          "Description": "building width, metres"
+        },
+        {
+          "Name": "Building.Depth",
+          "Value": 16.0,
+          "Low": 10.0,
+          "High": 24.0,
+          "Description": "building depth, metres"
+        },
+        {
+          "Name": "Building.Height",
+          "Value": 28.0,
+          "Low": 20.0,
+          "High": 40.0,
+          "Description": "building height, metres"
+        }
+      ],
+      "Triangles": 5724,
+      "Vertices": 4441,
+      "Hover": 0.0,
+      "Links": [],
+      "Clips": [],
+      "Extent": [
+        7800.0,
+        10800.0,
+        28005.1
+      ],
+      "Rest": [
+        7800.0,
+        10800.0,
+        28005.1
+      ],
+      "Minimum": [
+        -3.0,
+        -3.6,
+        0.0
+      ],
+      "Maximum": [
+        4.8,
+        7.2,
+        28.0051
+      ]
+    },
+    {
+      "Name": "OverturnedCar",
+      "Title": "Rusted Overturned Car",
+      "Department": "WarTornCity",
+      "Description": "Car on its roof \u00b7 wheels in the air \u00b7 underbody exposed \u00b7 rusted plate \u00b7 shattered windshield \u00b7 missing doors \u00b7 ~4.5 m long",
+      "Summary": "Rusted road debris: an overturned car the runner must pass on the checkpoint route.",
+      "Notes": [],
+      "Document": "Content/SolidArc/StudioKit/OverturnedCar.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/OverturnedCar.glb",
+      "Wavefront": "Content/Geometry/StudioKit/OverturnedCar.obj",
+      "Bodies": 29,
+      "Steps": 62,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Car.Length",
+          "Value": 4.5,
+          "Low": 3.6,
+          "High": 5.6,
+          "Description": "car length, metres"
+        },
+        {
+          "Name": "Car.Width",
+          "Value": 1.8,
+          "Low": 1.4,
+          "High": 2.2,
+          "Description": "car width, metres"
+        },
+        {
+          "Name": "Car.Height",
+          "Value": 1.4,
+          "Low": 1.1,
+          "High": 1.8,
+          "Description": "car height, metres"
+        }
+      ],
+      "Triangles": 3086,
+      "Vertices": 3181,
+      "Hover": 0.0,
+      "Links": [],
+      "Clips": [],
+      "Extent": [
+        5793.1,
+        2585.0,
+        1369.9
+      ],
+      "Rest": [
+        5793.1,
+        2585.0,
+        1369.9
+      ],
+      "Minimum": [
+        -3.5375,
+        -1.26,
+        0.0001
+      ],
+      "Maximum": [
+        2.2556,
+        1.325,
+        1.37
+      ]
+    },
+    {
+      "Name": "DebrisField",
+      "Title": "War Debris Field",
+      "Department": "WarTornCity",
+      "Description": "Rubble field \u00b7 broken slabs \u00b7 beams \u00b7 twisted pipe \u00b7 rebar spikes \u00b7 ~10 m across \u00b7 spaced for a runner to weave through",
+      "Summary": "Debris between city buildings: a rubble field the runner must thread.",
+      "Notes": [],
+      "Document": "Content/SolidArc/StudioKit/DebrisField.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/DebrisField.glb",
+      "Wavefront": "Content/Geometry/StudioKit/DebrisField.obj",
+      "Bodies": 60,
+      "Steps": 120,
+      "Modifiers": 0,
+      "Parameters": [
+        {
+          "Name": "Field.Width",
+          "Value": 10.0,
+          "Low": 6.0,
+          "High": 16.0,
+          "Description": "field width, metres"
+        },
+        {
+          "Name": "Field.Depth",
+          "Value": 8.0,
+          "Low": 4.0,
+          "High": 12.0,
+          "Description": "field depth, metres"
+        }
+      ],
+      "Triangles": 6424,
+      "Vertices": 6829,
+      "Hover": 0.0,
+      "Links": [],
+      "Clips": [],
+      "Extent": [
+        11039.2,
+        9333.3,
+        642.0
+      ],
+      "Rest": [
+        11039.2,
+        9333.3,
+        642.0
+      ],
+      "Minimum": [
+        -4.9392,
+        -4.8,
+        0.0001
+      ],
+      "Maximum": [
+        6.1,
+        4.5333,
+        0.6421
+      ]
+    },
+    {
       "Name": "AppleBox",
       "Title": "Full Apple Box",
       "Department": "Grip",

@@ -22,9 +22,11 @@ set_property(CACHE FRONTIER_PROFILE PROPERTY STRINGS Editor Development Shipping
 
 option(FRONTIER_ENABLE_EOS_SDK               "Compile the EOS Auth/Connect/P2P/Sessions adapter" OFF)
 option(FRONTIER_ENABLE_PHOTON_SDK            "Compile proprietary Photon Realtime C++ transport adapter instead of open-source stub" OFF)
+option(FRONTIER_ENABLE_XSOLLA_SDK            "Compile the Xsolla Store API v2 commerce adapter instead of open-source stub" OFF)
 option(FRONTIER_EMBED_SHIPPING_CREDENTIALS   "Embed SplitMix64-XOR masked GameClient EOS credentials from build environment" OFF)
 set(FRONTIER_EOS_SDK_ROOT "" CACHE PATH "Authorized local EOS SDK root (SDK files are never vendored into Git)")
 set(FRONTIER_PHOTON_SDK_ROOT "" CACHE PATH "Authorized local Photon Realtime Core package root (SDK files are never vendored into Git)")
+set(FRONTIER_XSOLLA_SDK_ROOT "" CACHE PATH "Authorized local Xsolla SDK root (SDK files are never vendored into Git)")
 
 if(FRONTIER_ENABLE_PHOTON_SDK)
     if(NOT FRONTIER_PHOTON_SDK_ROOT)
@@ -106,6 +108,31 @@ function(frontier_stage_eos_runtime TargetName)
             COMMAND "${CMAKE_COMMAND}" -E copy_if_different
                 "$<TARGET_FILE:FrontierEOSSDK>" "$<TARGET_FILE_DIR:${TargetName}>"
             COMMENT "Staging EOS runtime library beside ${TargetName}")
+    endif()
+endfunction()
+
+if(FRONTIER_ENABLE_XSOLLA_SDK)
+    if(NOT FRONTIER_XSOLLA_SDK_ROOT)
+        message(FATAL_ERROR "FRONTIER_ENABLE_XSOLLA_SDK=ON requires -DFRONTIER_XSOLLA_SDK_ROOT=<authorized Xsolla SDK directory>")
+    endif()
+    find_path(FRONTIER_XSOLLA_INCLUDE_DIR xsolla_sdk.h
+        HINTS "${FRONTIER_XSOLLA_SDK_ROOT}/Include" "${FRONTIER_XSOLLA_SDK_ROOT}/include"
+        NO_DEFAULT_PATH)
+    if(FRONTIER_XSOLLA_INCLUDE_DIR)
+        message(STATUS "Xsolla native SDK headers found: ${FRONTIER_XSOLLA_INCLUDE_DIR}")
+    else()
+        message(STATUS "Xsolla native SDK headers not found; using REST adapter via libcurl only")
+    endif()
+    find_package(CURL REQUIRED)
+    message(STATUS "Xsolla SDK enabled from local package: ${FRONTIER_XSOLLA_SDK_ROOT} (libcurl ${CURL_VERSION})")
+endif()
+
+function(frontier_stage_xsolla_runtime TargetName)
+    if(FRONTIER_ENABLE_XSOLLA_SDK AND TARGET FrontierXsollaSDK)
+        add_custom_command(TARGET ${TargetName} POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "$<TARGET_FILE:FrontierXsollaSDK>" "$<TARGET_FILE_DIR:${TargetName}>"
+            COMMENT "Staging Xsolla runtime library beside ${TargetName}")
     endif()
 endfunction()
 
