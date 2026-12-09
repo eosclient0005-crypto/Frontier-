@@ -242,8 +242,8 @@ function DrawMotion(Entry) {
   Clock.id = 'MotionClock';
   Row.appendChild(Clock);
   if (['PedestalSetFan', 'FloorTurboFan', 'LargeDrumSetFan'].includes(Entry.Name)) DrawFanAim(Entry);
-  // Signals, container doors and fans demonstrate their motion without an extra click.
-  PlayClip(Clips.find((Clip) => ['Signal cycle', 'Door cycle', 'Fan running'].includes(Clip.Name)) || null);
+  // Signals, container doors, fans, and mechas demonstrate their motion without an extra click.
+  PlayClip(Clips.find((Clip) => ['Signal cycle', 'Door cycle', 'Fan running', 'CombatScan', 'ArmorDeploy'].includes(Clip.Name)) || null);
 }
 
 function DrawFanAim(Entry) {

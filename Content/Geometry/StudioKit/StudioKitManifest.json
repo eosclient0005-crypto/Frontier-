@@ -1093,6 +1093,131 @@
       ],
       "Metallic": 1.0,
       "Roughness": 0.3
+    },
+    "MechaOlive": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.285,
+        0.312,
+        0.168
+      ],
+      "Metallic": 0.12,
+      "Roughness": 0.56
+    },
+    "MechaSlate": {
+      "Matcap": "Gunmetal",
+      "BaseColour": [
+        0.145,
+        0.155,
+        0.168
+      ],
+      "Metallic": 0.52,
+      "Roughness": 0.48
+    },
+    "MechaHazard": {
+      "Matcap": "SatinPlastic",
+      "BaseColour": [
+        0.915,
+        0.72,
+        0.085
+      ],
+      "Metallic": 0.05,
+      "Roughness": 0.42
+    },
+    "MechaGunmetal": {
+      "Matcap": "GunmetalAnodized",
+      "BaseColour": [
+        0.22,
+        0.232,
+        0.248
+      ],
+      "Metallic": 0.9,
+      "Roughness": 0.36
+    },
+    "MechaMarkWhite": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.86,
+        0.868,
+        0.855
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.5
+    },
+    "MechaBronze": {
+      "Matcap": "CadClay",
+      "BaseColour": [
+        0.485,
+        0.395,
+        0.342
+      ],
+      "Metallic": 0.16,
+      "Roughness": 0.52
+    },
+    "MechaBronzeDark": {
+      "Matcap": "CadClay",
+      "BaseColour": [
+        0.315,
+        0.258,
+        0.228
+      ],
+      "Metallic": 0.22,
+      "Roughness": 0.58
+    },
+    "MechaChassis": {
+      "Matcap": "GunmetalAnodized",
+      "BaseColour": [
+        0.078,
+        0.082,
+        0.09
+      ],
+      "Metallic": 0.92,
+      "Roughness": 0.38
+    },
+    "OpticGreen": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.24,
+        0.96,
+        0.44
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.16,
+      "Emissive": [
+        0.2,
+        0.95,
+        0.36
+      ]
+    },
+    "OpticCrimson": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.98,
+        0.16,
+        0.12
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.16,
+      "Emissive": [
+        0.96,
+        0.12,
+        0.08
+      ]
+    },
+    "OpticAmber": {
+      "Matcap": "Ceramic",
+      "BaseColour": [
+        0.98,
+        0.62,
+        0.12
+      ],
+      "Metallic": 0.0,
+      "Roughness": 0.2,
+      "Emissive": [
+        0.92,
+        0.48,
+        0.06
+      ]
     }
   },
   "Parts": [
@@ -34999,6 +35124,2536 @@
         22.22,
         3.9009,
         10.45
+      ]
+    },
+    {
+      "Name": "Mk107SiegeStrider",
+      "Title": "MK-107 Siege Strider",
+      "Department": "Mecha",
+      "Description": "Reverse-jointed armored assault strider \u00b7 150 mm siege autocannon with 18-link curved feed belt \u00b7 towering sculpted right wing-shield and left ballistic hex shield \u00b7 dual 4-cell chest missile bays \u00b7 17 joints",
+      "Summary": "Olive-and-slate reverse-jointed military walker bracing an underslung 150 mm autocannon.",
+      "Notes": [
+        "Monotonic Y-slab legs, proud underslung recoil slide, and 0.8 mm flat rotary bearing clearances."
+      ],
+      "Document": "Content/SolidArc/StudioKit/Mk107SiegeStrider.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/Mk107SiegeStrider.glb",
+      "Wavefront": "Content/Geometry/StudioKit/Mk107SiegeStrider.obj",
+      "Bodies": 299,
+      "Steps": 1005,
+      "Modifiers": 2,
+      "Parameters": [
+        {
+          "Name": "Stance.Height",
+          "Value": 1.38,
+          "Low": 1.24,
+          "High": 1.48,
+          "Description": "hip pivot elevation at combat brace"
+        },
+        {
+          "Name": "Gun.Yaw",
+          "Value": 58.0,
+          "Low": 24.0,
+          "High": 74.0,
+          "Description": "cross-body cannon sweep angle in degrees"
+        },
+        {
+          "Name": "Shield.Flare",
+          "Value": 38.0,
+          "Low": 24.0,
+          "High": 52.0,
+          "Description": "right wing-shield elevation angle"
+        }
+      ],
+      "Triangles": 21544,
+      "Vertices": 24716,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "PelvisLift",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            1.38
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -0.04,
+            0.32
+          ],
+          "Note": "vertical suspension crouch and lift"
+        },
+        {
+          "Name": "LeftHip",
+          "Parent": "PelvisLift",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.06,
+            0.44,
+            1.38
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -55.0,
+            45.0
+          ],
+          "Note": "left hip pitch"
+        },
+        {
+          "Name": "LeftKnee",
+          "Parent": "LeftHip",
+          "Kind": "Revolute",
+          "Origin": [
+            0.18,
+            0.58,
+            0.88
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -45.0,
+            65.0
+          ],
+          "Note": "left reverse-knee pitch"
+        },
+        {
+          "Name": "LeftHock",
+          "Parent": "LeftKnee",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.24,
+            0.7,
+            0.38
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -65.0,
+            55.0
+          ],
+          "Note": "left hock articulation"
+        },
+        {
+          "Name": "LeftAnkle",
+          "Parent": "LeftHock",
+          "Kind": "Revolute",
+          "Origin": [
+            0.02,
+            0.7,
+            0.14
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -50.0,
+            50.0
+          ],
+          "Note": "left ankle level pitch"
+        },
+        {
+          "Name": "RightHip",
+          "Parent": "PelvisLift",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.06,
+            -0.44,
+            1.38
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -55.0,
+            45.0
+          ],
+          "Note": "right hip pitch"
+        },
+        {
+          "Name": "RightKnee",
+          "Parent": "RightHip",
+          "Kind": "Revolute",
+          "Origin": [
+            0.18,
+            -0.58,
+            0.88
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -45.0,
+            65.0
+          ],
+          "Note": "right reverse-knee pitch"
+        },
+        {
+          "Name": "RightHock",
+          "Parent": "RightKnee",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.24,
+            -0.7,
+            0.38
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -65.0,
+            55.0
+          ],
+          "Note": "right hock articulation"
+        },
+        {
+          "Name": "RightAnkle",
+          "Parent": "RightHock",
+          "Kind": "Revolute",
+          "Origin": [
+            0.02,
+            -0.7,
+            0.14
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -50.0,
+            50.0
+          ],
+          "Note": "right ankle level pitch"
+        },
+        {
+          "Name": "WaistYaw",
+          "Parent": "PelvisLift",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            1.525
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -48.0,
+            48.0
+          ],
+          "Note": "upper hull turntable azimuth"
+        },
+        {
+          "Name": "TorsoPitch",
+          "Parent": "WaistYaw",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            1.665
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -16.0,
+            20.0
+          ],
+          "Note": "combat hull & gun elevation pitch"
+        },
+        {
+          "Name": "NeckYaw",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            0.1,
+            0.0,
+            2.32
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -65.0,
+            65.0
+          ],
+          "Note": "sensor turret pan"
+        },
+        {
+          "Name": "HeadPitch",
+          "Parent": "NeckYaw",
+          "Kind": "Revolute",
+          "Origin": [
+            0.11,
+            0.0,
+            2.418
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -28.0,
+            32.0
+          ],
+          "Note": "sensor turret elevation"
+        },
+        {
+          "Name": "RightWing",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.175,
+            -0.39,
+            2.27
+          ],
+          "Axis": [
+            -1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -16.0,
+            34.0
+          ],
+          "Note": "right wing-shield tactical flare"
+        },
+        {
+          "Name": "LeftShield",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            0.34,
+            0.59,
+            1.84
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -22.0,
+            38.0
+          ],
+          "Note": "left forearm ballistic shield angle"
+        },
+        {
+          "Name": "LeftMissileHatch",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            0.375,
+            0.365,
+            1.94
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -8.0,
+            88.0
+          ],
+          "Note": "chest missile bay cover"
+        },
+        {
+          "Name": "LeftMissileRack",
+          "Parent": "TorsoPitch",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.26,
+            0.25,
+            1.94
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.01,
+            0.095
+          ],
+          "Note": "4-tube micro-missile tray extend"
+        },
+        {
+          "Name": "LeftThruster",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.42,
+            0.275,
+            2.16
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -24.0,
+            30.0
+          ],
+          "Note": "dorsal vernier thruster vectoring"
+        },
+        {
+          "Name": "RightMissileHatch",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            0.375,
+            -0.365,
+            1.94
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "Limits": [
+            -8.0,
+            88.0
+          ],
+          "Note": "chest missile bay cover"
+        },
+        {
+          "Name": "RightMissileRack",
+          "Parent": "TorsoPitch",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.26,
+            -0.25,
+            1.94
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -0.01,
+            0.095
+          ],
+          "Note": "4-tube micro-missile tray extend"
+        },
+        {
+          "Name": "RightThruster",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.42,
+            -0.275,
+            2.16
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -24.0,
+            30.0
+          ],
+          "Note": "dorsal vernier thruster vectoring"
+        },
+        {
+          "Name": "AmmoDrum",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            0.709454,
+            -0.362377,
+            1.301185
+          ],
+          "Axis": [
+            -0.848048,
+            0.529919,
+            0.0
+          ],
+          "Limits": [
+            -3600.0,
+            3600.0
+          ],
+          "Note": "150 mm rotary magazine feed drum"
+        },
+        {
+          "Name": "BarrelRecoil",
+          "Parent": "TorsoPitch",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.864299,
+            0.159054,
+            1.474629
+          ],
+          "Axis": [
+            0.529595,
+            0.847529,
+            0.034979
+          ],
+          "Limits": [
+            -0.21,
+            0.015
+          ],
+          "Note": "hydraulic main barrel recoil travel"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "CombatScan",
+          "Duration": 8.0,
+          "Loop": true,
+          "Note": "upper torso sweep, sensor head lock-on and shield brace",
+          "Tracks": {
+            "WaistYaw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -24.0
+              ],
+              [
+                4.5,
+                22.0
+              ],
+              [
+                6.5,
+                10.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "TorsoPitch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -4.0
+              ],
+              [
+                5.0,
+                5.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "NeckYaw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.5,
+                -36.0
+              ],
+              [
+                4.5,
+                38.0
+              ],
+              [
+                6.5,
+                -12.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "HeadPitch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -10.0
+              ],
+              [
+                5.0,
+                14.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightWing": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.5,
+                18.0
+              ],
+              [
+                5.5,
+                6.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftShield": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                16.0
+              ],
+              [
+                5.0,
+                -8.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftThruster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.5,
+                14.0
+              ],
+              [
+                5.5,
+                -6.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightThruster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.5,
+                14.0
+              ],
+              [
+                5.5,
+                -6.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "AutocannonSalvo",
+          "Duration": 6.0,
+          "Loop": true,
+          "Note": "three-round 150 mm burst with barrel recoil and drum spin",
+          "Tracks": {
+            "WaistYaw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -14.0
+              ],
+              [
+                3.5,
+                14.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "TorsoPitch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                5.0
+              ],
+              [
+                3.5,
+                6.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "RightWing": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.8,
+                20.0
+              ],
+              [
+                4.8,
+                18.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LeftShield": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.8,
+                24.0
+              ],
+              [
+                4.8,
+                22.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "BarrelRecoil": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.95,
+                0.0
+              ],
+              [
+                1.05,
+                -0.175
+              ],
+              [
+                1.55,
+                0.0
+              ],
+              [
+                2.45,
+                0.0
+              ],
+              [
+                2.55,
+                -0.175
+              ],
+              [
+                3.05,
+                0.0
+              ],
+              [
+                3.95,
+                0.0
+              ],
+              [
+                4.05,
+                -0.175
+              ],
+              [
+                4.65,
+                0.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "AmmoDrum": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                6.0,
+                720.0
+              ]
+            ],
+            "LeftThruster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.05,
+                22.0
+              ],
+              [
+                2.55,
+                24.0
+              ],
+              [
+                4.05,
+                22.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "RightThruster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.05,
+                22.0
+              ],
+              [
+                2.55,
+                24.0
+              ],
+              [
+                4.05,
+                22.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ]
+          },
+          "TrackInterpolations": {
+            "AmmoDrum": "Linear"
+          }
+        },
+        {
+          "Name": "MissileSalvo",
+          "Duration": 7.0,
+          "Loop": true,
+          "Note": "chest hatch deployment and dual 4-tube missile slide",
+          "Tracks": {
+            "TorsoPitch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                -9.0
+              ],
+              [
+                5.4,
+                -9.0
+              ],
+              [
+                7.0,
+                0.0
+              ]
+            ],
+            "HeadPitch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                16.0
+              ],
+              [
+                5.4,
+                16.0
+              ],
+              [
+                7.0,
+                0.0
+              ]
+            ],
+            "LeftMissileHatch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                78.0
+              ],
+              [
+                5.4,
+                78.0
+              ],
+              [
+                7.0,
+                0.0
+              ]
+            ],
+            "RightMissileHatch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                78.0
+              ],
+              [
+                5.4,
+                78.0
+              ],
+              [
+                7.0,
+                0.0
+              ]
+            ],
+            "LeftMissileRack": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.9,
+                0.0
+              ],
+              [
+                1.7,
+                0.075
+              ],
+              [
+                5.0,
+                0.075
+              ],
+              [
+                5.8,
+                0.0
+              ],
+              [
+                7.0,
+                0.0
+              ]
+            ],
+            "RightMissileRack": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.9,
+                0.0
+              ],
+              [
+                1.7,
+                0.075
+              ],
+              [
+                5.0,
+                0.075
+              ],
+              [
+                5.8,
+                0.0
+              ],
+              [
+                7.0,
+                0.0
+              ]
+            ],
+            "RightWing": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.4,
+                -10.0
+              ],
+              [
+                5.2,
+                -10.0
+              ],
+              [
+                7.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "HydraulicStride",
+          "Duration": 8.0,
+          "Loop": true,
+          "Note": "alternating heavy hydraulic leg lift and upper-hull stabilization",
+          "Tracks": {
+            "PelvisLift": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.8,
+                0.14
+              ],
+              [
+                3.2,
+                0.14
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                4.8,
+                0.14
+              ],
+              [
+                7.2,
+                0.14
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftHip": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -24.0
+              ],
+              [
+                2.2,
+                -28.0
+              ],
+              [
+                3.2,
+                -14.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftKnee": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                42.0
+              ],
+              [
+                2.2,
+                48.0
+              ],
+              [
+                3.2,
+                24.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftHock": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -28.0
+              ],
+              [
+                2.2,
+                -30.0
+              ],
+              [
+                3.2,
+                -16.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftAnkle": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                10.0
+              ],
+              [
+                2.2,
+                10.0
+              ],
+              [
+                3.2,
+                6.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightHip": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                -24.0
+              ],
+              [
+                6.2,
+                -28.0
+              ],
+              [
+                7.2,
+                -14.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightKnee": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                42.0
+              ],
+              [
+                6.2,
+                48.0
+              ],
+              [
+                7.2,
+                24.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightHock": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                -28.0
+              ],
+              [
+                6.2,
+                -30.0
+              ],
+              [
+                7.2,
+                -16.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightAnkle": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                10.0
+              ],
+              [
+                6.2,
+                10.0
+              ],
+              [
+                7.2,
+                6.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "WaistYaw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                14.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                6.0,
+                -14.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "NeckYaw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -14.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                6.0,
+                14.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        3333.8,
+        3792.0,
+        3402.5
+      ],
+      "Rest": [
+        2704.2,
+        3146.7,
+        3262.5
+      ],
+      "Minimum": [
+        -0.8635,
+        -1.4204,
+        0.0
+      ],
+      "Maximum": [
+        2.4703,
+        2.3716,
+        3.4025
+      ]
+    },
+    {
+      "Name": "BastionHeavyJuggernaut",
+      "Title": "Bastion Heavy Juggernaut",
+      "Department": "Mecha",
+      "Description": "Multi-layered chamfered heavy combat mech \u00b7 sunken 3-tier arrowhead 6-lens crimson visor \u00b7 rotating glowing green tri-optic chest sphere \u00b7 concentric rotary shoulder drums with tight winged pauldrons \u00b7 muscular beveled legs \u00b7 underslung sliding twin forearm rail blasters \u00b7 18 joints",
+      "Summary": "Layered chamfered bronze-and-gunmetal heavy mech with glowing green chest optic sphere and multi-lens visor.",
+      "Notes": [
+        "Every joint rotates across a strict 0.8 mm bearing face with zero interpenetrating armor clearances."
+      ],
+      "Document": "Content/SolidArc/StudioKit/BastionHeavyJuggernaut.solidarc",
+      "Mesh": "Content/Geometry/StudioKit/BastionHeavyJuggernaut.glb",
+      "Wavefront": "Content/Geometry/StudioKit/BastionHeavyJuggernaut.obj",
+      "Bodies": 226,
+      "Steps": 770,
+      "Modifiers": 3,
+      "Parameters": [
+        {
+          "Name": "Stance.Height",
+          "Value": 1.44,
+          "Low": 1.32,
+          "High": 1.52,
+          "Description": "hip bearing height above ground"
+        },
+        {
+          "Name": "Pauldron.Flare",
+          "Value": 14.0,
+          "Low": 0.0,
+          "High": 28.0,
+          "Description": "outboard shoulder pod flare angle"
+        }
+      ],
+      "Triangles": 18976,
+      "Vertices": 21142,
+      "Hover": 0.0,
+      "Links": [
+        {
+          "Name": "PelvisLift",
+          "Parent": null,
+          "Kind": "Prismatic",
+          "Origin": [
+            0.0,
+            0.0,
+            1.44
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -0.04,
+            0.3
+          ],
+          "Note": "vertical stride suspension lift"
+        },
+        {
+          "Name": "LeftHip",
+          "Parent": "PelvisLift",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.44,
+            1.44
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -42.0,
+            38.0
+          ],
+          "Note": "left hip pitch"
+        },
+        {
+          "Name": "LeftKnee",
+          "Parent": "LeftHip",
+          "Kind": "Revolute",
+          "Origin": [
+            0.08,
+            0.565,
+            0.84
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -10.0,
+            72.0
+          ],
+          "Note": "left knee bend"
+        },
+        {
+          "Name": "LeftAnkle",
+          "Parent": "LeftKnee",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.02,
+            0.565,
+            0.155
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -48.0,
+            48.0
+          ],
+          "Note": "left foot level pitch"
+        },
+        {
+          "Name": "RightHip",
+          "Parent": "PelvisLift",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            -0.44,
+            1.44
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -42.0,
+            38.0
+          ],
+          "Note": "right hip pitch"
+        },
+        {
+          "Name": "RightKnee",
+          "Parent": "RightHip",
+          "Kind": "Revolute",
+          "Origin": [
+            0.08,
+            -0.565,
+            0.84
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -10.0,
+            72.0
+          ],
+          "Note": "right knee bend"
+        },
+        {
+          "Name": "RightAnkle",
+          "Parent": "RightKnee",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.02,
+            -0.565,
+            0.155
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -48.0,
+            48.0
+          ],
+          "Note": "right foot level pitch"
+        },
+        {
+          "Name": "WaistYaw",
+          "Parent": "PelvisLift",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            1.585
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -45.0,
+            45.0
+          ],
+          "Note": "armored spine rotation"
+        },
+        {
+          "Name": "TorsoPitch",
+          "Parent": "WaistYaw",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.0,
+            1.78
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -16.0,
+            20.0
+          ],
+          "Note": "upper chest forward pitch"
+        },
+        {
+          "Name": "NeckYaw",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            0.04,
+            0.0,
+            2.455
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -55.0,
+            55.0
+          ],
+          "Note": "helmet azimuth pan"
+        },
+        {
+          "Name": "HeadPitch",
+          "Parent": "NeckYaw",
+          "Kind": "Revolute",
+          "Origin": [
+            0.04,
+            0.0,
+            2.572
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -22.0,
+            26.0
+          ],
+          "Note": "helmet tilt"
+        },
+        {
+          "Name": "ChestOptic",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            0.34,
+            0.0,
+            1.965
+          ],
+          "Axis": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "Limits": [
+            -28.0,
+            28.0
+          ],
+          "Note": "rotating sternum tri-optic sphere pod"
+        },
+        {
+          "Name": "LeftShoulder",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            0.525,
+            2.32
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -58.0,
+            36.0
+          ],
+          "Note": "left shoulder elevation"
+        },
+        {
+          "Name": "LeftOuterPod",
+          "Parent": "LeftShoulder",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.21,
+            0.93,
+            2.52
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -26.0,
+            26.0
+          ],
+          "Note": "left outer shoulder shield flare"
+        },
+        {
+          "Name": "LeftElbow",
+          "Parent": "LeftShoulder",
+          "Kind": "Revolute",
+          "Origin": [
+            0.02,
+            0.72,
+            1.82
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -65.0,
+            22.0
+          ],
+          "Note": "left gauntlet elbow bend"
+        },
+        {
+          "Name": "LeftThruster",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.42,
+            0.285,
+            2.3
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -22.0,
+            28.0
+          ],
+          "Note": "rear thruster pod vector"
+        },
+        {
+          "Name": "RightShoulder",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            0.0,
+            -0.525,
+            2.32
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -58.0,
+            36.0
+          ],
+          "Note": "right shoulder elevation"
+        },
+        {
+          "Name": "RightOuterPod",
+          "Parent": "RightShoulder",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.21,
+            -0.93,
+            2.52
+          ],
+          "Axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "Limits": [
+            -26.0,
+            26.0
+          ],
+          "Note": "right outer shoulder shield flare"
+        },
+        {
+          "Name": "RightElbow",
+          "Parent": "RightShoulder",
+          "Kind": "Revolute",
+          "Origin": [
+            0.02,
+            -0.72,
+            1.82
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -65.0,
+            22.0
+          ],
+          "Note": "right gauntlet elbow bend"
+        },
+        {
+          "Name": "RightThruster",
+          "Parent": "TorsoPitch",
+          "Kind": "Revolute",
+          "Origin": [
+            -0.42,
+            -0.285,
+            2.3
+          ],
+          "Axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "Limits": [
+            -22.0,
+            28.0
+          ],
+          "Note": "rear thruster pod vector"
+        },
+        {
+          "Name": "LeftRailBlaster",
+          "Parent": "LeftElbow",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.46,
+            0.825,
+            1.68
+          ],
+          "Axis": [
+            0.952926,
+            0.0,
+            -0.303204
+          ],
+          "Limits": [
+            -0.01,
+            0.28
+          ],
+          "Note": "left forearm rail cannon deployment"
+        },
+        {
+          "Name": "RightRailBlaster",
+          "Parent": "RightElbow",
+          "Kind": "Prismatic",
+          "Origin": [
+            0.46,
+            -0.825,
+            1.68
+          ],
+          "Axis": [
+            0.952926,
+            0.0,
+            -0.303204
+          ],
+          "Limits": [
+            -0.01,
+            0.28
+          ],
+          "Note": "right forearm rail cannon deployment"
+        }
+      ],
+      "Clips": [
+        {
+          "Name": "ArmorDeploy",
+          "Duration": 8.0,
+          "Loop": true,
+          "Note": "shoulder pods flare open, chest tri-optic sphere scans, rail blasters extend",
+          "Tracks": {
+            "WaistYaw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.2,
+                -20.0
+              ],
+              [
+                5.2,
+                20.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "ChestOptic": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.8,
+                22.0
+              ],
+              [
+                4.5,
+                -24.0
+              ],
+              [
+                6.5,
+                14.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "NeckYaw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -34.0
+              ],
+              [
+                5.0,
+                36.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "HeadPitch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                12.0
+              ],
+              [
+                5.0,
+                -8.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftOuterPod": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.6,
+                -20.0
+              ],
+              [
+                6.0,
+                -20.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightOuterPod": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.6,
+                20.0
+              ],
+              [
+                6.0,
+                20.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftRailBlaster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                0.25
+              ],
+              [
+                6.0,
+                0.25
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightRailBlaster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.2,
+                0.25
+              ],
+              [
+                6.0,
+                0.25
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftThruster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.8,
+                22.0
+              ],
+              [
+                5.8,
+                22.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightThruster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.8,
+                22.0
+              ],
+              [
+                5.8,
+                22.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "HeavyRailSalvo",
+          "Duration": 6.0,
+          "Loop": true,
+          "Note": "braced twin-arm raise and alternating heavy rail cannon firing",
+          "Tracks": {
+            "TorsoPitch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                7.0
+              ],
+              [
+                4.6,
+                7.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LeftShoulder": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -32.0
+              ],
+              [
+                4.6,
+                -32.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "RightShoulder": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -32.0
+              ],
+              [
+                4.6,
+                -32.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LeftElbow": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -18.0
+              ],
+              [
+                4.6,
+                -18.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "RightElbow": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -18.0
+              ],
+              [
+                4.6,
+                -18.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "LeftRailBlaster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.1,
+                0.26
+              ],
+              [
+                1.6,
+                0.08
+              ],
+              [
+                2.2,
+                0.26
+              ],
+              [
+                3.4,
+                0.08
+              ],
+              [
+                4.0,
+                0.26
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "RightRailBlaster": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.4,
+                0.26
+              ],
+              [
+                2.4,
+                0.08
+              ],
+              [
+                3.0,
+                0.26
+              ],
+              [
+                4.2,
+                0.08
+              ],
+              [
+                4.8,
+                0.26
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ],
+            "ChestOptic": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -18.0
+              ],
+              [
+                4.0,
+                18.0
+              ],
+              [
+                6.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "SensorSweep",
+          "Duration": 8.0,
+          "Loop": true,
+          "Note": "precision head and green chest optic recon tracking",
+          "Tracks": {
+            "ChestOptic": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                26.0
+              ],
+              [
+                6.0,
+                -26.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "NeckYaw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                44.0
+              ],
+              [
+                6.0,
+                -44.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "HeadPitch": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                14.0
+              ],
+              [
+                4.0,
+                -10.0
+              ],
+              [
+                6.0,
+                14.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftOuterPod": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                -10.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightOuterPod": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                10.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ]
+          }
+        },
+        {
+          "Name": "HeavyMarch",
+          "Duration": 8.0,
+          "Loop": true,
+          "Note": "alternating armored step cycle with coordinated torso swing and counterbalance arms",
+          "Tracks": {
+            "PelvisLift": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                0.8,
+                0.14
+              ],
+              [
+                3.2,
+                0.14
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                4.8,
+                0.14
+              ],
+              [
+                7.2,
+                0.14
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftHip": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -26.0
+              ],
+              [
+                2.2,
+                -32.0
+              ],
+              [
+                3.2,
+                -14.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftKnee": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                44.0
+              ],
+              [
+                2.2,
+                52.0
+              ],
+              [
+                3.2,
+                26.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftAnkle": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                1.0,
+                -18.0
+              ],
+              [
+                2.2,
+                -20.0
+              ],
+              [
+                3.2,
+                -12.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightHip": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                -26.0
+              ],
+              [
+                6.2,
+                -32.0
+              ],
+              [
+                7.2,
+                -14.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightKnee": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                44.0
+              ],
+              [
+                6.2,
+                52.0
+              ],
+              [
+                7.2,
+                26.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightAnkle": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                5.0,
+                -18.0
+              ],
+              [
+                6.2,
+                -20.0
+              ],
+              [
+                7.2,
+                -12.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "WaistYaw": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -12.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                6.0,
+                12.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "LeftShoulder": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                14.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                6.0,
+                -16.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ],
+            "RightShoulder": [
+              [
+                0.0,
+                0.0
+              ],
+              [
+                2.0,
+                -16.0
+              ],
+              [
+                4.0,
+                0.0
+              ],
+              [
+                6.0,
+                14.0
+              ],
+              [
+                8.0,
+                0.0
+              ]
+            ]
+          }
+        }
+      ],
+      "Extent": [
+        2306.2,
+        2455.9,
+        3061.4
+      ],
+      "Rest": [
+        1579.4,
+        2367.2,
+        2896.7
+      ],
+      "Minimum": [
+        -0.9102,
+        -1.234,
+        0.0
+      ],
+      "Maximum": [
+        1.396,
+        1.2219,
+        3.0614
       ]
     }
   ]

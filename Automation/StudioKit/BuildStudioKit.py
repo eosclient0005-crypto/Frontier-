@@ -68,6 +68,7 @@ from Parts.Robots import (                                                      
     BuildCarWashGantry, BuildEngineTechnician, BuildPaintRobot, BuildSpotWeldRobot,
     BuildWheelCarryFitRobot, BuildWheelChangeRobot,
 )
+from Parts.MechaCombat import MechaCombatBuilders                                            # noqa: E402
 from ValidateSolidArc import ValidateDocument                                                # noqa: E402
 
 DocumentRoot = RepositoryRoot / 'Content' / 'SolidArc' / 'StudioKit'
@@ -160,6 +161,7 @@ KitCatalogue = [
     ('Garage', BuildTwoPostVehicleLift),
     ('Garage', BuildCircularRotatorCrane),
     ('Ships', BuildRomanMerchantman),
+    *[('Mecha', Builder) for Builder in MechaCombatBuilders],
 ]
 
 
@@ -293,7 +295,7 @@ def Main():
                 FaultCount += 1
             MeshKit.WriteBinaryGltf(Mesh, StudioFinishes, MeshRoot / ('%s.glb' % Kit.Name), Kit.Name,
                                     Options.crease, (Kit.Links, Kit.LinkMeshes()) if Kit.Links else None,
-                                    Clips=Kit.Clips if (Department == 'Cargo' or Builder in SetFanBuilders) else None)
+                                    Clips=Kit.Clips if (Department in ('Cargo', 'Mecha') or Builder in SetFanBuilders) else None)
             Vertices, Triangles = MeshKit.WriteWavefront(
                 Mesh, StudioFinishes, MeshRoot / ('%s.obj' % Kit.Name), MeshRoot / ('%s.mtl' % Kit.Name),
                 Kit.Name, Options.crease)
