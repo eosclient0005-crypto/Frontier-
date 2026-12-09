@@ -249,6 +249,39 @@ OverlayFSOutput FragmentEntry(OverlayVSOutput In)
         }
     }
 
+    // GPU Linear Gradient ramp handle line & end-stops (zero ImDrawList!)
+    if ((OptionBits & 32u) != 0u)
+    {
+        float  GradAng = OverlayUniforms.SelectedRotationSnap.w;
+        float2 GCenter = TileOrigin + float2(TileSpan * 0.50, TileSpan * 0.50);
+        float  HalfL   = TileSpan * 0.35;
+        float2 DirG    = float2(cos(GradAng), sin(GradAng)) * HalfL;
+        float2 GP0     = GCenter - DirG;
+        float2 GP1     = GCenter + DirG;
+        float2 GPm     = GCenter;
+
+        float LineD = DistToSegment(ScreenP, GP0, GP1);
+        if (LineD <= 2.4)
+        {
+            ColorRGB = lerp(ColorRGB, (LineD <= 1.1) ? float3(0.97, 0.97, 0.98) : float3(0.06, 0.07, 0.08), 0.88);
+        }
+        float D0 = length(ScreenP - GP0);
+        float Dm = length(ScreenP - GPm);
+        float D1 = length(ScreenP - GP1);
+        if (D0 <= 9.0)
+        {
+            ColorRGB = (D0 > 7.0) ? float3(0.98, 0.98, 0.99) : OverlayUniforms.PinColors[10].rgb;
+        }
+        else if (D1 <= 9.0)
+        {
+            ColorRGB = (D1 > 7.0) ? float3(0.98, 0.98, 0.99) : OverlayUniforms.PinColors[11].rgb;
+        }
+        else if (Dm <= 6.5)
+        {
+            ColorRGB = (Dm > 5.0) ? float3(0.94, 0.94, 0.96) : 0.5 * (OverlayUniforms.PinColors[10].rgb + OverlayUniforms.PinColors[11].rgb);
+        }
+    }
+
     // Live Marquee selection rectangle
     float4 Mq = OverlayUniforms.MarqueeRectPx;
     if (Mq.z > Mq.x + 2.0 && Mq.w > Mq.y + 2.0)

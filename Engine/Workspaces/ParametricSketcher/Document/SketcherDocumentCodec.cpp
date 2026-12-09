@@ -9,6 +9,7 @@
 
 #include "Engine/Workspaces/ParametricSketcher/Document/SketcherDocumentCodec.h"
 
+#include "Engine/Codecs/SolidArcContainerCodec.h"
 #include "Engine/GeometrySpace/Parametric/Diagnostics/OperationTrace.h"
 #include "Engine/GeometrySpace/Parametric/Exchange/ExchangePath.h"
 
@@ -17,6 +18,8 @@
 
 #include <toml++/toml.hpp>
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -179,6 +182,7 @@ constexpr int64_t FormatVersion = 1;                                            
             Table.insert("SizeAnchors", EncodeReferences(Step.SizeAnchors));
             Table.insert("AnchorSizes", std::move(Sizes));
         }
+        if (Step.ClampOverlapEnabled) Table.insert("ClampOverlap", true);
         break;
     case FeatureStepCategory::FaceOperation:
         Table.insert("Operation", static_cast<int64_t>(Step.Operation));
@@ -438,6 +442,106 @@ constexpr int64_t FormatVersion = 1;                                            
     return Sketch;
 }
 
+[[nodiscard]] toml::table EncodeModularComponentSection(const SolidArcModularInstance& Modular)
+{
+    toml::table Table{
+        { "SchemaVersion", static_cast<int64_t>(Modular.SchemaVersion) },
+        { "GeneratorId", Modular.GeneratorId },
+        { "PresetName", Modular.PresetName },
+    };
+    if (!Modular.SourcePath.empty()) Table.insert("SourcePath", Modular.SourcePath);
+    toml::array Readings;
+    for (const ModularControlReading& Entry : Modular.Readings)
+        Readings.push_back(toml::table{ { "Key", Entry.Key }, { "Reading", Entry.Reading } });
+    if (!Readings.empty()) Table.insert("Readings", std::move(Readings));
+    toml::array Controls;
+    for (const ModularControlDescriptor& Control : Modular.CustomControls)
+    {
+        toml::array Labels;
+        for (const std::string& Label : Control.ChoiceLabels) Labels.push_back(Label);
+        toml::table Row{
+            { "Key", Control.Key },
+            { "Caption", Control.Caption },
+            { "Group", Control.Group },
+            { "Unit", Control.Unit },
+            { "Category", static_cast<int64_t>(Control.Category) },
+            { "Minimum", Control.Minimum },
+            { "Maximum", Control.Maximum },
+            { "DefaultReading", Control.DefaultReading },
+            { "StepIncrement", Control.StepIncrement },
+            { "Visibility", static_cast<int64_t>(Control.Visibility) },
+            { "GatingKey", Control.GatingKey },
+            { "GatingReading", Control.GatingReading },
+            { "SecondaryGatingKey", Control.SecondaryGatingKey },
+            { "SecondaryGatingReading", Control.SecondaryGatingReading },
+            { "Hint", Control.Hint },
+        };
+        if (!Labels.empty()) Row.insert("ChoiceLabels", std::move(Labels));
+        Controls.push_back(std::move(Row));
+    }
+    if (!Controls.empty()) Table.insert("CustomControls", std::move(Controls));
+    return Table;
+}
+
+[[nodiscard]] std::string DecodeModularComponentSection(const toml::table* Table, SolidArcModularInstance& Modular)
+{
+    Modular = {};
+    if (!Table) return {};
+    Modular.SchemaVersion = static_cast<uint32_t>((*Table)["SchemaVersion"].value_or(int64_t{ SolidArcModularSchemaVersion }));
+    if (Modular.SchemaVersion == 0u || Modular.SchemaVersion > SolidArcModularSchemaVersion)
+        return "ModularComponent: unsupported SchemaVersion " + std::to_string(Modular.SchemaVersion);
+    Modular.GeneratorId = (*Table)["GeneratorId"].value_or(std::string{});
+    Modular.PresetName  = (*Table)["PresetName"].value_or(std::string{});
+    Modular.SourcePath  = (*Table)["SourcePath"].value_or(std::string{});
+    if (Modular.GeneratorId.empty()) return "ModularComponent: GeneratorId is empty";
+    if (const toml::array* Readings = (*Table)["Readings"].as_array())
+    {
+        for (const toml::node& Entry : *Readings)
+        {
+            const toml::node_view<const toml::node> View{ Entry };
+            const std::string Key     = View["Key"].value_or(std::string{});
+            const double      Reading = View["Reading"].value_or(0.0);
+            if (Key.empty() || !std::isfinite(Reading)) return "ModularComponent: malformed reading entry";
+            Modular.AssignReading(Key, Reading);
+        }
+    }
+    if (const toml::array* Controls = (*Table)["CustomControls"].as_array())
+    {
+        for (const toml::node& Entry : *Controls)
+        {
+            const toml::node_view<const toml::node> View{ Entry };
+            ModularControlDescriptor Control {};
+            Control.Key           = View["Key"].value_or(std::string{});
+            Control.Caption       = View["Caption"].value_or(Control.Key);
+            Control.Group         = View["Group"].value_or(std::string{ "Dimensions" });
+            Control.Unit          = View["Unit"].value_or(std::string{});
+            const int64_t CatCode = View["Category"].value_or(int64_t{ 0 });
+            const int64_t VisCode = View["Visibility"].value_or(int64_t{ 0 });
+            if (Control.Key.empty()) return "ModularComponent: custom control has no Key";
+            if (CatCode < 0 || CatCode > static_cast<int64_t>(ModularControlCategory::Choice))
+                return "ModularComponent: unknown control category on " + Control.Key;
+            if (VisCode < 0 || VisCode > static_cast<int64_t>(ModularVisibilityRule::AtLeast))
+                return "ModularComponent: unknown visibility rule on " + Control.Key;
+            Control.Category               = static_cast<ModularControlCategory>(CatCode);
+            Control.Visibility             = static_cast<ModularVisibilityRule>(VisCode);
+            Control.Minimum                = View["Minimum"].value_or(0.0);
+            Control.Maximum                = View["Maximum"].value_or(1.0);
+            Control.DefaultReading         = View["DefaultReading"].value_or(0.0);
+            Control.StepIncrement          = View["StepIncrement"].value_or(0.01);
+            Control.GatingKey              = View["GatingKey"].value_or(std::string{});
+            Control.GatingReading          = View["GatingReading"].value_or(1.0);
+            Control.SecondaryGatingKey     = View["SecondaryGatingKey"].value_or(std::string{});
+            Control.SecondaryGatingReading = View["SecondaryGatingReading"].value_or(1.0);
+            Control.Hint                   = View["Hint"].value_or(std::string{});
+            if (const toml::array* Labels = View["ChoiceLabels"].as_array())
+                for (const toml::node& Label : *Labels) Control.ChoiceLabels.push_back(Label.value_or(std::string{}));
+            Modular.CustomControls.push_back(std::move(Control));
+        }
+    }
+    Modular.ActiveCondition = true;
+    return {};
+}
+
 // 📝 [Appearance]: BodyMatcap (default for every body), Bodies = [{ Body, Matcap }], Faces = [{ Face, Matcap }],
 //    Matcaps = [{ Name, Path }]. Written only when it differs from the default (Studio, no bodies, no faces, no pictures), so
 //    documents without matcaps keep their exact bytes.
@@ -445,7 +549,8 @@ constexpr int64_t FormatVersion = 1;                                            
 {
     return Appearance.BodyMatcap == SketcherStudioMatcap && Appearance.BodyMatcaps.empty() && Appearance.FaceMatcaps.empty() && Appearance.HiddenBodies.empty()
         && Appearance.CustomMatcaps.empty() && Appearance.HiddenCurves.empty() && Appearance.LockedFigures.empty()
-        && Appearance.RemovedCurves.empty() && Appearance.LiveCutters.empty();
+        && Appearance.RemovedCurves.empty() && Appearance.LiveCutters.empty()
+        && Appearance.ColourChannels.empty() && Appearance.BodyColourChannels.empty() && Appearance.FaceColourChannels.empty();
 }
 
 [[nodiscard]] toml::table EncodeAppearance(const SketcherAppearance& Appearance)
@@ -489,6 +594,36 @@ constexpr int64_t FormatVersion = 1;                                            
         toml::array Cutters;
         for (const std::string& Key : Appearance.LiveCutters) Cutters.push_back(Key);
         Table.insert("LiveCutters", std::move(Cutters));
+    }
+    if (!Appearance.ColourChannels.empty())
+    {
+        toml::array Channels;
+        for (const SketcherColourChannel& Channel : Appearance.ColourChannels)
+        {
+            Channels.push_back(toml::table{
+                { "Name", Channel.Name },
+                { "Caption", Channel.Caption },
+                { "LinearRgb", toml::array{ double(Channel.LinearRgb[0]), double(Channel.LinearRgb[1]), double(Channel.LinearRgb[2]) } },
+                { "Metallic", double(Channel.Metallic) },
+                { "Roughness", double(Channel.Roughness) },
+                { "Emissive", double(Channel.Emissive) },
+            });
+        }
+        Table.insert("ColourChannels", std::move(Channels));
+    }
+    if (!Appearance.BodyColourChannels.empty())
+    {
+        toml::array BodyChannels;
+        for (const auto& [Body, Channel] : Appearance.BodyColourChannels)
+            BodyChannels.push_back(toml::table{ { "Body", Body }, { "Channel", Channel } });
+        Table.insert("BodyColourChannels", std::move(BodyChannels));
+    }
+    if (!Appearance.FaceColourChannels.empty())
+    {
+        toml::array FaceChannels;
+        for (const auto& [Face, Channel] : Appearance.FaceColourChannels)
+            FaceChannels.push_back(toml::table{ { "Face", Face }, { "Channel", Channel } });
+        Table.insert("FaceColourChannels", std::move(FaceChannels));
     }
     return Table;
 }
@@ -579,6 +714,47 @@ constexpr int64_t FormatVersion = 1;                                            
             const std::string Key = Entry.value_or(std::string{});
             if (Key.empty()) return "Appearance: a live cutter entry is not a body key";
             Appearance.LiveCutters.insert(Key);
+        }
+    }
+    if (const toml::array* Channels = (*Table)["ColourChannels"].as_array())
+    {
+        for (const toml::node& Entry : *Channels)
+        {
+            const toml::node_view<const toml::node> View{ Entry };
+            SketcherColourChannel Channel {};
+            Channel.Name      = View["Name"].value_or(std::string{});
+            Channel.Caption   = View["Caption"].value_or(Channel.Name);
+            Channel.Metallic  = float(std::clamp(View["Metallic"].value_or(0.0), 0.0, 1.0));
+            Channel.Roughness = float(std::clamp(View["Roughness"].value_or(0.5), 0.0, 1.0));
+            Channel.Emissive  = float(std::max(0.0, View["Emissive"].value_or(0.0)));
+            if (const toml::array* Rgb = View["LinearRgb"].as_array(); Rgb && Rgb->size() == 3u)
+                for (size_t C = 0; C < 3u; ++C) Channel.LinearRgb[C] = float(std::clamp((*Rgb)[C].value_or(0.7), 0.0, 1.0));
+            if (Channel.Name.empty()) return "Appearance: a colour channel has no Name";
+            if (SketcherColourChannelSlot(Appearance, Channel.Name) != 0u) return "Appearance: colour channel " + Channel.Name + " is named twice";
+            if (Appearance.ColourChannels.size() >= SketcherColourChannelLimit) return "Appearance: too many colour channels";
+            Appearance.ColourChannels.push_back(std::move(Channel));
+        }
+    }
+    if (const toml::array* BodyChannels = (*Table)["BodyColourChannels"].as_array())
+    {
+        for (const toml::node& Entry : *BodyChannels)
+        {
+            const toml::node_view<const toml::node> View{ Entry };
+            const std::string Body    = View["Body"].value_or(std::string{});
+            const std::string Channel = View["Channel"].value_or(std::string{});
+            if (Body.empty() || Channel.empty()) return "Appearance: malformed BodyColourChannels entry";
+            Appearance.BodyColourChannels[Body] = Channel;
+        }
+    }
+    if (const toml::array* FaceChannels = (*Table)["FaceColourChannels"].as_array())
+    {
+        for (const toml::node& Entry : *FaceChannels)
+        {
+            const toml::node_view<const toml::node> View{ Entry };
+            const std::string Face    = View["Face"].value_or(std::string{});
+            const std::string Channel = View["Channel"].value_or(std::string{});
+            if (Face.empty() || Channel.empty()) return "Appearance: malformed FaceColourChannels entry";
+            Appearance.FaceColourChannels[Face] = Channel;
         }
     }
     return {};
@@ -738,6 +914,8 @@ std::string EncodeSketcherDocument(const SketcherDocument& Document)
                                { "SlideAxis", static_cast<int64_t>(Dim.SlideAxis) },
                                { "Visible", Dim.VisibleCondition },
                                { "Note", Dim.Note } };
+            if (!Dim.VariableName.empty())   Table.insert("VariableName", Dim.VariableName);
+            if (!Dim.DrivingControl.empty()) Table.insert("DrivingControl", Dim.DrivingControl);
             Dimensions.push_back(std::move(Table));
         }
         Root.insert("Dimensions", std::move(Dimensions));
@@ -793,6 +971,7 @@ std::string EncodeSketcherDocument(const SketcherDocument& Document)
         Root.insert("ReferenceSurfaces", std::move(Surfaces));
     }
     if (!DefaultAppearanceCondition(Document.Appearance)) Root.insert("Appearance", EncodeAppearance(Document.Appearance));
+    if (Document.Modular.ActiveCondition) Root.insert("ModularComponent", EncodeModularComponentSection(Document.Modular));
     if (!DefaultSketcherDrawingSheetCondition(Document.DrawingSheet)) Root.insert("DrawingSheet", EncodeDrawingSheet(Document.DrawingSheet));
     std::ostringstream Stream;
     Stream << "# Sketcher document — feature tree of GeometryProcessing (regenerated on load)\n";
@@ -804,9 +983,14 @@ SketcherDocumentFile DecodeSketcherDocument(const std::string& Text)
 {
     SketcherDocumentFile File;
     toml::table          Root;
+    constexpr std::string_view BoundaryMarker = "\n# === FRONTIER_BINARY_BOUNDARY ===\n";
+    const std::size_t          BoundaryPos    = Text.find(BoundaryMarker);
+    const std::string_view     TomlSlice      = (BoundaryPos != std::string::npos)
+        ? std::string_view(Text).substr(0u, BoundaryPos)
+        : std::string_view(Text);
     try
     {
-        Root = toml::parse(Text);
+        Root = toml::parse(TomlSlice);
     }
     catch (const toml::parse_error& Failure)
     {
@@ -822,6 +1006,7 @@ SketcherDocumentFile DecodeSketcherDocument(const std::string& Text)
     File.Tree.Description = Root["Description"].value_or(std::string{});
     if (std::string Refusal = DecodeSketcherImagePlanes(Root["ImagePlanes"].as_array(), 1.0, File.ImagePlanes); !Refusal.empty()) { File.Refusal = Refusal; return File; }
     if (std::string Refusal = DecodeAppearance(Root["Appearance"].as_table(), File.Appearance); !Refusal.empty()) { File.Refusal = Refusal; return File; }
+    if (std::string Refusal = DecodeModularComponentSection(Root["ModularComponent"].as_table(), File.Modular); !Refusal.empty()) { File.Refusal = Refusal; return File; }
     if (std::string Refusal = DecodeDrawingSheet(Root["DrawingSheet"].as_table(), File.DrawingSheet); !Refusal.empty()) { File.Refusal = Refusal; return File; }
     if (const toml::array* Parameters = Root["Parameters"].as_array())
     {
@@ -924,6 +1109,7 @@ SketcherDocumentFile DecodeSketcherDocument(const std::string& Text)
                 for (const toml::node& Size : *Sizes) Step.AnchorSizes.push_back(DecodeValue(toml::node_view<const toml::node>{ Size }));
                 if (Step.AnchorSizes.size() != Step.SizeAnchors.size()) { File.Refusal = Step.Label + " has " + std::to_string(Step.AnchorSizes.size()) + " vertex sizes for " + std::to_string(Step.SizeAnchors.size()) + " vertices"; return File; }
             }
+            Step.ClampOverlapEnabled = View["ClampOverlap"].value_or(false);
             if (const toml::array* Points = View["Points"].as_array())
             {
                 for (const toml::node& Point : *Points) Step.Points.push_back(DecodeVector(toml::node_view<const toml::node>{ Point }, Vector3{ std::nan(""), 0.0, 0.0 }));
@@ -1056,6 +1242,8 @@ SketcherDocumentFile DecodeSketcherDocument(const std::string& Text)
             Dim.SlideAxis        = static_cast<int>(std::clamp<int64_t>(View["SlideAxis"].value_or(int64_t{ -1 }), -1, 2));
             Dim.VisibleCondition = View["Visible"].value_or(true);
             Dim.Note             = View["Note"].value_or(std::string{});
+            Dim.VariableName     = View["VariableName"].value_or(std::string{});
+            Dim.DrivingControl   = View["DrivingControl"].value_or(std::string{});
             File.Dimensions.push_back(std::move(Dim));
         }
     }
@@ -1138,12 +1326,62 @@ bool SaveSketcherDocument(const SketcherDocument& Document, const std::string& P
     FRONTIER_TRACE_SCOPE("File", "Save · " + Path);
     // 📝 The folder is created on first save (a fresh install has no autosave folder yet); failure shows as a closed stream.
     const std::filesystem::path Target = GeometrySpace::Parametric::ResolveUtf8Path(Path);
+    std::string LowerExt = Target.extension().string();
+    std::transform(LowerExt.begin(), LowerExt.end(), LowerExt.begin(), [](unsigned char Ch) { return static_cast<char>(std::tolower(Ch)); });
+    if (LowerExt == ".solidarc")
+    {
+        GeometrySpace::Parametric::SolidArcCompileSettings CompileSettings {};
+        CompileSettings.AuditSampleCount = 0u; // Fast interactive Ctrl+S; explicit export / validation runs full WindingNumber audit
+        std::string Diagnostic {};
+        return Codecs::SolidArcContainerEncoder::EncodeDocumentToFile(
+            Document,
+            Target,
+            CompileSettings,
+            {},
+            nullptr,
+            Diagnostic);
+    }
+
     std::error_code Failure;
     if (Target.has_parent_path()) std::filesystem::create_directories(Target.parent_path(), Failure);
     std::ofstream Stream(Target, std::ios::binary);
     if (!Stream) return false;
     Stream << EncodeSketcherDocument(Document);
     return static_cast<bool>(Stream);
+}
+
+bool WriteSketcherEncodedTextAtomically(const std::string& EncodedText, const std::string& Path)
+{
+    if (Path.empty()) return false;
+    const std::filesystem::path Target = GeometrySpace::Parametric::ResolveUtf8Path(Path);
+    std::error_code Failure;
+    if (Target.has_parent_path()) std::filesystem::create_directories(Target.parent_path(), Failure);
+
+    std::filesystem::path TempPath = Target;
+    TempPath += ".autosave.tmp";
+    {
+        std::ofstream Stream(TempPath, std::ios::binary | std::ios::trunc);
+        if (!Stream) return false;
+        Stream.write(EncodedText.data(), static_cast<std::streamsize>(EncodedText.size()));
+        Stream.flush();
+        if (!Stream) return false;
+    }
+
+    std::filesystem::rename(TempPath, Target, Failure);
+    if (Failure)
+    {
+        std::error_code FallbackFailure;
+        std::filesystem::copy_file(TempPath, Target, std::filesystem::copy_options::overwrite_existing, FallbackFailure);
+        std::filesystem::remove(TempPath, FallbackFailure);
+        return !FallbackFailure;
+    }
+    return true;
+}
+
+bool SaveSketcherRecoveryAutosave(const SketcherDocument& Document, const std::string& Path)
+{
+    FRONTIER_TRACE_SCOPE("File", "Autosave · " + Path);
+    return WriteSketcherEncodedTextAtomically(EncodeSketcherDocument(Document), Path);
 }
 
 SketcherDocumentFile LoadSketcherDocumentFile(const std::string& Path)

@@ -3,6 +3,7 @@
 ==========================================================================================================================================*/
 // 🧩 Domain & ImGui UI exhibit for Step 2 (Pattern Studio) + Step 3 (Stamp Studio) + ControlIcon 0..77 contour verification (live GPU Vulkan + ThorVG 2D/PBR viewport).
 
+#include "Engine/Codecs/LosslessPngEncoder.h"
 #include "Engine/Components/Appearance/ThemeRepository.h"
 #include "Engine/Components/Appearance/TypographyRepository.h"
 #include "Engine/Components/ControlCentre/ControlCentrePanel.h"
@@ -10,11 +11,11 @@
 #include "Engine/Components/Panes/WorkspaceAppearance.h"
 #include "Engine/Components/VectorIcons/VectorIconRepository.h"
 #include "Engine/Configuration/EngineConfiguration.h"
+#include "Engine/GeometricRaster/Rasterization/ImGuiOverlayRasterization.h"
 #include "Engine/GeometricRaster/VulkanInterchange.h"
 #include "Engine/GeometricRaster/Vector/VectorCanvasRasterizer.h"
 #include "Engine/Workspaces/Texturing/PatternWorkspaceHost.h"
 #include "Engine/Workspaces/Texturing/StampWorkspaceHost.h"
-#include "Exhibits/SoftwareCanvasRasterizer.h"
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -22,6 +23,11 @@
 #include <cstdio>
 #include <filesystem>
 #include <string_view>
+#include <vector>
+
+#ifndef FRONTIER_REPO_ROOT_DIR
+#define FRONTIER_REPO_ROOT_DIR "."
+#endif
 
 namespace
 {
@@ -38,6 +44,7 @@ namespace
 
 [[nodiscard]] bool CapturePatternStampWorkspacePng(
     ImGuiIO&                                              Io,
+    Frontier::GeometricRaster::ImGuiOverlayRasterization& Presenter,
     Frontier::Components::HeadlessWorkspaceDockContainer& Dock,
     Frontier::ControlCentrePanel&                         ControlCentre,
     const std::filesystem::path&                          TargetPngPath,
@@ -48,15 +55,26 @@ namespace
     {
         Io.DisplaySize = ImVec2(static_cast<float>(WidthPx), static_cast<float>(HeightPx));
         Io.DeltaTime   = 1.0f / 60.0f;
+        Presenter.PrepareImGuiFrame();
         ImGui::NewFrame();
         Dock.PresentWindowImGuiPanes(Frontier::Components::HostWindowToken{ 0u });
         ControlCentre.Render({ 0.0f, 0.0f, static_cast<float>(WidthPx), static_cast<float>(HeightPx) }, 1.0 / 60.0, 60.0f);
         ImGui::Render();
+        if (!Presenter.PresentImGuiBatches(ImGui::GetDrawData(), WidthPx, HeightPx))
+        {
+            return VerifyCondition(false, TargetPngPath.filename().string().c_str());
+        }
     }
 
-    Frontier::Exhibits::SoftwareRasterCanvas Canvas(WidthPx, HeightPx, { 16, 17, 20, 255 });
-    Canvas.RasterizeImGuiBatches(ImGui::GetDrawData());
-    return VerifyCondition(Canvas.WritePngFile(TargetPngPath), TargetPngPath.filename().string().c_str());
+    std::vector<uint8_t> Rgba {};
+    uint32_t CapW = 0u, CapH = 0u;
+    if (!Presenter.ReadbackLastPresentedRgba(Rgba, CapW, CapH))
+    {
+        return VerifyCondition(false, TargetPngPath.filename().string().c_str());
+    }
+    return VerifyCondition(
+        Frontier::Codecs::WriteLosslessRgba8PngFile(TargetPngPath, CapW, CapH, Rgba),
+        TargetPngPath.filename().string().c_str());
 }
 
 } // namespace
@@ -67,7 +85,8 @@ int main()
     using namespace Frontier::Configuration;
     using namespace Frontier::Workspaces;
 
-    const std::filesystem::path RepoRoot = Exhibits::ResolveRepositoryRootPath();
+    const std::filesystem::path RepoRoot(FRONTIER_REPO_ROOT_DIR);
+    const std::filesystem::path ShaderDir(FRONTIER_COMPILED_SHADER_DIR);
     const std::filesystem::path ImageDir = RepoRoot / "Exhibits/Images/Texturing";
     std::filesystem::create_directories(ImageDir);
 
@@ -167,17 +186,14 @@ int main()
         Io.FontDefault = TabFont;
     }
 
-    unsigned char* AtlasPixels = nullptr;
-    int            AtlasW      = 0;
-    int            AtlasH      = 0;
-    Io.Fonts->GetTexDataAsRGBA32(&AtlasPixels, &AtlasW, &AtlasH);
-
-    // Initialize Vulkan 1.3 + VectorCanvasRasterizer for real GPU VectorGraphics rendering inside Exhibits 05..08
-    GeometricRaster::VulkanInterchange      VulkanDevice {};
-    GeometricRaster::VectorCanvasRasterizer VectorRasterizer {};
-    std::string                             VkDiag {};
+    // Initialize Vulkan 1.3 + VectorCanvasRasterizer + ImGuiOverlayRasterization for 100% GPU zero-copy presentation
+    GeometricRaster::VulkanInterchange          VulkanDevice {};
+    GeometricRaster::VectorCanvasRasterizer     VectorRasterizer {};
+    GeometricRaster::ImGuiOverlayRasterization  Presenter {};
+    std::string                                 VkDiag {};
     if (!VerifyCondition(VulkanDevice.InitializeInterchange(RepoRoot, &VkDiag), VkDiag.c_str()) ||
-        !VerifyCondition(VectorRasterizer.InitializeRasterizer(&VulkanDevice, std::filesystem::path(FRONTIER_COMPILED_SHADER_DIR)), "Initialized VectorCanvasRasterizer (.slang GPU pipelines)"))
+        !VerifyCondition(VectorRasterizer.InitializeRasterizer(&VulkanDevice, ShaderDir), "Initialized VectorCanvasRasterizer (.slang GPU pipelines)") ||
+        !VerifyCondition(Presenter.InitializeOverlay(&VulkanDevice, ShaderDir, nullptr, 1600u, 980u, &VkDiag), VkDiag.c_str()))
     {
         return 1;
     }
@@ -187,6 +203,7 @@ int main()
         PatternWorkspaceHost PatternHost {};
         PatternHost.ConfigureRepositoryRoot(RepoRoot);
         PatternHost.AttachVulkanRasterizer(&VectorRasterizer);
+        PatternHost.AttachImGuiPresenter(&Presenter);
         PatternHost.ConfigureLaunchPolicy(EngineConfiguration(EngineConfiguration::ConstructFeatureSetDefault()));
 
         Components::HeadlessWorkspaceDockContainer Dock {};
@@ -208,7 +225,7 @@ int main()
         ControlCentre.AccessNotificationStream().ClearPending();
 
         // Exhibit 5: Pattern Workspace Main (matches 01-HTML-pattern.png)
-        if (!CapturePatternStampWorkspacePng(Io, Dock, ControlCentre, ImageDir / "05-PatternWorkspaceMain.png"))
+        if (!CapturePatternStampWorkspacePng(Io, Presenter, Dock, ControlCentre, ImageDir / "05-PatternWorkspaceMain.png"))
         {
             return 1;
         }
@@ -244,7 +261,7 @@ int main()
         PatternHost.AccessInspectorPane().PropertyRowOpen[1]    = true;
         PatternHost.AccessInspectorPane().PropertyRowOpen[2]    = true;
         PatternHost.AccessInspectorPane().ScrollOffsetY         = 120.0f;
-        if (!CapturePatternStampWorkspacePng(Io, Dock, ControlCentre, ImageDir / "06-PatternWorkspaceOverlaySheetsAndModifiers.png"))
+        if (!CapturePatternStampWorkspacePng(Io, Presenter, Dock, ControlCentre, ImageDir / "06-PatternWorkspaceOverlaySheetsAndModifiers.png"))
         {
             return 1;
         }
@@ -257,7 +274,7 @@ int main()
         PatternHost.AccessInspectorPane().PropertyRowOpen[1]    = true;
         PatternHost.AccessInspectorPane().PropertyRowOpen[2]    = true;
         PatternHost.AccessInspectorPane().ScrollOffsetY         = 110.0f;
-        if (!CapturePatternStampWorkspacePng(Io, Dock, ControlCentre, ImageDir / "21-PatternShapesStudioMenu.png"))
+        if (!CapturePatternStampWorkspacePng(Io, Presenter, Dock, ControlCentre, ImageDir / "21-PatternShapesStudioMenu.png"))
         {
             return 1;
         }
@@ -273,12 +290,12 @@ int main()
         PatternHost.AccessInspectorPane().PropertyRowOpen[1]    = true;
         PatternHost.AccessInspectorPane().PropertyRowOpen[2]    = false;
         PatternHost.AccessInspectorPane().ScrollOffsetY         = 140.0f;
-        if (!CapturePatternStampWorkspacePng(Io, Dock, ControlCentre, ImageDir / "22-PatternGradientStudioMenu.png"))
+        if (!CapturePatternStampWorkspacePng(Io, Presenter, Dock, ControlCentre, ImageDir / "22-PatternGradientStudioMenu.png"))
         {
             return 1;
         }
 
-        // Exhibit 23: Viewport-Placed Linear Gradient Handles + Vertically Open Fill & Outline Rows (fill-linear-scene.png & rows-side-by-side.png parity)
+        // Exhibit 23: Viewport-Placed Linear Gradient Handles (.slang VectorGuideOverlay!) + Vertically Open Fill & Outline Rows
         if (auto* Sel = PatternHost.AccessSession().InspectSelectedLayer())
         {
             Sel->FillSource = PatternStampFillSourceMode::LinearGradient;
@@ -288,7 +305,7 @@ int main()
         PatternHost.AccessInspectorPane().PropertyRowOpen[1]    = true;
         PatternHost.AccessInspectorPane().PropertyRowOpen[2]    = true;
         PatternHost.AccessInspectorPane().ScrollOffsetY         = 140.0f;
-        if (!CapturePatternStampWorkspacePng(Io, Dock, ControlCentre, ImageDir / "23-PatternLinearSceneFill.png"))
+        if (!CapturePatternStampWorkspacePng(Io, Presenter, Dock, ControlCentre, ImageDir / "23-PatternLinearSceneFill.png"))
         {
             return 1;
         }
@@ -303,7 +320,7 @@ int main()
         PatternHost.AccessInspectorPane().PropertyRowOpen[1]    = false;
         PatternHost.AccessInspectorPane().PropertyRowOpen[2]    = false;
         PatternHost.AccessInspectorPane().ScrollOffsetY         = 0.0f;
-        if (!CapturePatternStampWorkspacePng(Io, Dock, ControlCentre, ImageDir / "24-PatternCurvePenStudioMenu.png"))
+        if (!CapturePatternStampWorkspacePng(Io, Presenter, Dock, ControlCentre, ImageDir / "24-PatternCurvePenStudioMenu.png"))
         {
             return 1;
         }
@@ -311,7 +328,7 @@ int main()
         // Exhibit 25: Text Context Menu (.atm-menu textView parity with 5 real TypographyRepository fonts)
         PatternHost.AccessSession().ActiveTool                  = PatternStampToolCategory::TextBlock;
         PatternHost.AccessToolHeaderPane().ToolStudioModalOpen  = true;
-        if (!CapturePatternStampWorkspacePng(Io, Dock, ControlCentre, ImageDir / "25-PatternTextStudioMenu.png"))
+        if (!CapturePatternStampWorkspacePng(Io, Presenter, Dock, ControlCentre, ImageDir / "25-PatternTextStudioMenu.png"))
         {
             return 1;
         }
@@ -326,7 +343,7 @@ int main()
         ControlCentre.AccessDraftAppearance().Theme = ThemePreset::Light;
         ControlCentre.ApplyDraftAppearanceImmediate();
         ControlCentre.AccessNotificationStream().ClearPending();
-        if (!CapturePatternStampWorkspacePng(Io, Dock, ControlCentre, ImageDir / "08-PatternWorkspaceLightTheme.png"))
+        if (!CapturePatternStampWorkspacePng(Io, Presenter, Dock, ControlCentre, ImageDir / "08-PatternWorkspaceLightTheme.png"))
         {
             return 1;
         }
@@ -334,11 +351,12 @@ int main()
         Dock.Finalize();
     }
 
-    // 4. Render Stamp Workspace Main (matches 01-HTML-stamp.png)
+    // 4. Render Stamp Workspace Main (matches 01-HTML-stamp.png — 100% GPU zero-copy presentation)
     {
         StampWorkspaceHost StampHost {};
         StampHost.ConfigureRepositoryRoot(RepoRoot);
         StampHost.AttachVulkanRasterizer(&VectorRasterizer);
+        StampHost.AttachImGuiPresenter(&Presenter);
         StampHost.ConfigureLaunchPolicy(EngineConfiguration(EngineConfiguration::ConstructFeatureSetDefault()));
 
         Components::HeadlessWorkspaceDockContainer Dock {};
@@ -359,13 +377,14 @@ int main()
         ControlCentre.ApplyDraftAppearanceImmediate();
         ControlCentre.AccessNotificationStream().ClearPending();
 
-        if (!CapturePatternStampWorkspacePng(Io, Dock, ControlCentre, ImageDir / "07-StampWorkspaceMain.png"))
+        if (!CapturePatternStampWorkspacePng(Io, Presenter, Dock, ControlCentre, ImageDir / "07-StampWorkspaceMain.png"))
         {
             return 1;
         }
         Dock.Finalize();
     }
 
+    Presenter.TeardownOverlay();
     ImGui::DestroyContext(GuiCtx);
     TypographyRepository::AssignCurrent(nullptr);
     std::printf("[PatternStampWorkspaceUIValidation] ALL CHECKS PASSED\n");

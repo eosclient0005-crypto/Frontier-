@@ -55,13 +55,25 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
     float simTime       = uParams.ForceControl.y;
     uint  forceCount    = uint(max(0, int(uParams.ForceControl.z + 0.5)));
 
-    float temperature   = state.y - ambientTemp;
-    float3 acceleration = float3(0.0, buoyancy * temperature - gravity * state.x, 0.0);
+    float temperature   = clamp(state.y - ambientTemp, -10.0, 48.0);
+    float satTemp       = temperature / (1.0 + 0.04 * abs(temperature));
+    float3 acceleration = float3(0.0, buoyancy * satTemp - gravity * clamp(state.x, 0.0, 24.0), 0.0);
     if (forceCount > 0u)
     {
         acceleration += EvaluateSaturatedGasForceField(
             gForceRecords, forceCount, world, velocity, simTime, forceResponse);
     }
 
-    gOutput[cell] = float4(velocity + acceleration * dt, 0.0);
+    float3 nextVel = velocity + acceleration * dt;
+    // Smooth open-boundary sponge damping so momentum decays cleanly before reaching dense window walls
+    if (uParams.Volume.GridBoundary.w != 0 && uParams.Volume.CellOriginSparse.w == 0)
+    {
+        float keep = EvaluateWindowSpongeFade(uParams.Volume, float3(cell) + 0.5);
+        nextVel *= exp(-3.5 * (1.0 - keep) * dt);
+    }
+    if (any(isnan(nextVel) || isinf(nextVel))) nextVel = float3(0.0, 0.0, 0.0);
+    float speed = length(nextVel);
+    if (speed > 24.0) nextVel *= (24.0 / speed);
+
+    gOutput[cell] = float4(nextVel, 0.0);
 }

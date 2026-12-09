@@ -82,16 +82,72 @@ bool IsOpenFluidFace(
     const std::array<int32_t, 3>& neighbourCell) noexcept
 {
     const int32_t mode = uniforms.GridBoundary[3];
-    if (mode == 3) return (neighbourCell[1] + uniforms.CellOriginSparse[1]) >= 0;
+    if (mode == 3)
+    {
+        if (uniforms.CellOriginSparse[3] != 0)
+        {
+            return (neighbourCell[1] + uniforms.CellOriginSparse[1]) >= 0;
+        }
+        const auto world = WorldFromFluidCell(uniforms, {
+            static_cast<float>(neighbourCell[0]) + 0.5f,
+            static_cast<float>(neighbourCell[1]) + 0.5f,
+            static_cast<float>(neighbourCell[2]) + 0.5f
+        });
+        return world[1] >= 0.0f;
+    }
     if (mode == 2) return true;
     if (mode == 1 && neighbourCell[1] >= uniforms.GridBoundary[1]) return true;
     return false;
+}
+
+void EncodeFluidColliderUniforms(
+    FluidVolumeUniformBlock& Volume,
+    const std::span<const FluidColliderSphere> Spheres,
+    const FluidColliderBox* SolidBox) noexcept
+{
+    Volume.Colliders = {};
+    if (SolidBox != nullptr)
+    {
+        Volume.LookupOriginCount[3] = FluidBoxColliderEncoding;
+        Volume.Colliders[0] = { SolidBox->CentreMeters[0], SolidBox->CentreMeters[1], SolidBox->CentreMeters[2], 0.0f };
+        for (size_t Axis = 0u; Axis < 3u; ++Axis)
+        {
+            Volume.Colliders[Axis + 1u] = {
+                SolidBox->Axes[Axis][0], SolidBox->Axes[Axis][1], SolidBox->Axes[Axis][2],
+                std::max(0.0f, SolidBox->HalfExtentMeters[Axis])
+            };
+        }
+        return;
+    }
+
+    const size_t Count = std::min<size_t>(Spheres.size(), kMaximumFluidColliders);
+    Volume.LookupOriginCount[3] = static_cast<int32_t>(Count);
+    for (size_t Index = 0u; Index < Count; ++Index)
+    {
+        Volume.Colliders[Index] = {
+            Spheres[Index].CentreMeters[0], Spheres[Index].CentreMeters[1], Spheres[Index].CentreMeters[2],
+            Spheres[Index].RadiusMeters
+        };
+    }
 }
 
 bool IsSolidAtFluidWorld(
     const FluidVolumeUniformBlock& uniforms,
     const std::array<float, 3>& worldPos) noexcept
 {
+    if (uniforms.LookupOriginCount[3] == FluidBoxColliderEncoding)
+    {
+        const auto& Centre = uniforms.Colliders[0];
+        const std::array<float, 3> Offset { worldPos[0] - Centre[0], worldPos[1] - Centre[1], worldPos[2] - Centre[2] };
+        for (size_t Axis = 1u; Axis < 4u; ++Axis)
+        {
+            const auto& Direction = uniforms.Colliders[Axis];
+            const float Distance = Offset[0] * Direction[0] + Offset[1] * Direction[1] + Offset[2] * Direction[2];
+            if (std::fabs(Distance) >= Direction[3]) return false;
+        }
+        return true;
+    }
+
     const int32_t count = std::clamp(uniforms.LookupOriginCount[3], 0, static_cast<int32_t>(kMaximumFluidColliders));
     for (int32_t i = 0; i < count; ++i)
     {
@@ -645,7 +701,8 @@ SparseTileRelocationResult SparseTileBank::RelocateFixedWindow(
 
 FluidVolumeUniformBlock SparseTileBank::BuildVolumeUniforms(
     const FluidBoundaryOrdinal boundary,
-    const std::span<const FluidColliderSphere> colliders) const noexcept
+    const std::span<const FluidColliderSphere> colliders,
+    const FluidColliderBox* SolidBox) const noexcept
 {
     FluidVolumeUniformBlock u {};
     const FluidBoundaryOrdinal effectiveBoundary = SparseMode ? FluidBoundaryOrdinal::InfiniteFloor : boundary;
@@ -679,22 +736,8 @@ FluidVolumeUniformBlock SparseTileBank::BuildVolumeUniforms(
         static_cast<int32_t>(SliceCols),
         static_cast<int32_t>(SliceRows)
     };
-    const uint32_t count = static_cast<uint32_t>(std::min<size_t>(colliders.size(), kMaximumFluidColliders));
-    u.LookupOriginCount = {
-        LookupOrigin[0],
-        LookupOrigin[1],
-        LookupOrigin[2],
-        static_cast<int32_t>(count)
-    };
-    for (uint32_t i = 0u; i < count; ++i)
-    {
-        u.Colliders[i] = {
-            colliders[i].CentreMeters[0],
-            colliders[i].CentreMeters[1],
-            colliders[i].CentreMeters[2],
-            colliders[i].RadiusMeters
-        };
-    }
+    u.LookupOriginCount = { LookupOrigin[0], LookupOrigin[1], LookupOrigin[2], 0 };
+    EncodeFluidColliderUniforms(u, colliders, SolidBox);
     return u;
 }
 

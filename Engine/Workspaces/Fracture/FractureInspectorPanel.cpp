@@ -9,6 +9,7 @@
 #include "Engine/Components/Controls/ScalarSlider.h"
 #include "Engine/Components/Panes/StudioPaneAppearance.h"
 #include "Engine/Workspaces/Fracture/FractureIcons.h"
+#include "Engine/ColourSpace/TransferFunction.h"
 
 #include <algorithm>
 #include <array>
@@ -30,13 +31,12 @@ using GeometrySpace::Fracture::FractureSolverMethod;
 
 [[nodiscard]] ColorRgba MaterialLinearToSrgbSwatch(Mathematics::Scalar3D Lin) noexcept
 {
-    auto ToSrgb = [](float V) -> uint8_t
-    {
-        const float C = std::clamp(V, 0.0f, 1.0f);
-        const float S = (C <= 0.0031308f) ? (12.92f * C) : (1.055f * std::pow(C, 1.0f / 2.4f) - 0.055f);
-        return static_cast<uint8_t>(std::clamp(std::lround(S * 255.0f), 0l, 255l));
+    return {
+        Frontier::ColourSpace::EncodeLinearToSrgbByte(Lin.X),
+        Frontier::ColourSpace::EncodeLinearToSrgbByte(Lin.Y),
+        Frontier::ColourSpace::EncodeLinearToSrgbByte(Lin.Z),
+        255u,
     };
-    return { ToSrgb(Lin.X), ToSrgb(Lin.Y), ToSrgb(Lin.Z), 255u };
 }
 
 void DrawHeroChart(
@@ -311,6 +311,7 @@ void FractureInspectorPanel::Render(
 
     const auto& Prims = FractureWorkspaceSession::InspectPrimitives();
     const auto& Prim  = Prims[static_cast<uint32_t>(Session.ActiveShape) % FractureWorkspaceSession::PrimitiveCount];
+    const std::string ActiveSourceTitle = Session.UsesExternalSourceNetwork ? Session.SourceGeometryLabel : Prim.Title;
     const int32_t SelFrag = (Session.RenderOptions.SelectedFragmentIndex >= 0 &&
                              static_cast<size_t>(Session.RenderOptions.SelectedFragmentIndex) < Session.PartitionResult.Fragments.size())
                             ? Session.RenderOptions.SelectedFragmentIndex : -1;
@@ -325,7 +326,7 @@ void FractureInspectorPanel::Render(
         }
         else
         {
-            std::snprintf(Crumb, sizeof(Crumb), "Inspector / Fracture / %s", Prim.Title);
+            std::snprintf(Crumb, sizeof(Crumb), "Inspector / Fracture / %s", ActiveSourceTitle.c_str());
         }
         Surface.Text({ X, Cy + 6.0f }, 9.8f, ColorRgba { 156u, 156u, 154u, 255u }, Crumb);
 
@@ -358,14 +359,15 @@ void FractureInspectorPanel::Render(
             const auto& Frag = Session.PartitionResult.Fragments[static_cast<size_t>(SelFrag)];
             Surface.Text({ X, Cy + 28.0f }, 24.0f, ColorRgba { 232u, 232u, 230u, 255u }, Frag.Token.c_str());
             char Sub[80] {};
-            std::snprintf(Sub, sizeof(Sub), "Piece of %s · %s", Prim.Title, Session.ActiveMaterialSpec().ShortLabel);
+            std::snprintf(Sub, sizeof(Sub), "Piece of %s · %s", ActiveSourceTitle.c_str(), Session.ActiveMaterialSpec().ShortLabel);
             Surface.Text({ X, Cy + 62.0f }, 9.6f, ColorRgba { 154u, 154u, 152u, 255u }, Sub);
         }
         else
         {
-            Surface.Text({ X, Cy + 28.0f }, 24.0f, ColorRgba { 232u, 232u, 230u, 255u }, Prim.Title);
-            char Sub[80] {};
-            std::snprintf(Sub, sizeof(Sub), "Analytical primitive · %s · %s",
+            Surface.Text({ X, Cy + 28.0f }, 24.0f, ColorRgba { 232u, 232u, 230u, 255u }, ActiveSourceTitle.c_str());
+            char Sub[128] {};
+            std::snprintf(Sub, sizeof(Sub), "%s · %s · %s",
+                Session.UsesExternalSourceNetwork ? "Attached convex mesh" : "Analytical primitive",
                 Session.ActiveMaterialSpec().ShortLabel, Session.FormatPrimitiveSubtitle().c_str());
             Surface.Text({ X, Cy + 62.0f }, 9.6f, ColorRgba { 154u, 154u, 152u, 255u }, Sub);
         }
@@ -586,8 +588,33 @@ void FractureInspectorPanel::Render(
             Cy += 3.0f * (Ah + Gap) + 12.0f;
         }
 
-        // 5. SHAPE
-        if (DrawSectionHeader(1u, "SHAPE", Prim.Formula))
+        // 5. Source geometry / shape
+        if (Session.UsesExternalSourceNetwork)
+        {
+            if (DrawSectionHeader(1u, "SOURCE MESH", "Validated convex input"))
+            {
+                const Rectangle2D Panel { X, Cy, InnerW, 110.0f };
+                Surface.FillRectangle(Panel, ColorRgba { 32u, 32u, 32u, 255u }, 18.0f);
+                Surface.StrokeRectangle(Panel, ColorRgba { 44u, 44u, 44u, 255u }, 18.0f, 1.0f);
+                Surface.Text({ Panel.X + 12.0f, Panel.Y + 10.0f }, 10.4f, ColorRgba { 206u, 206u, 204u, 255u }, Session.SourceGeometryLabel.c_str());
+                char MeshSummary[96] {};
+                std::snprintf(MeshSummary, sizeof(MeshSummary), "%zu vertices · %u faces · %.3f m³",
+                    Session.SourceNetwork.Vertices.size(), Session.SourceFaceCount, Session.QueryExactVolumeM3());
+                Surface.Text({ Panel.X + 12.0f, Panel.Y + 30.0f }, 9.2f, ColorRgba { 145u, 145u, 143u, 255u }, MeshSummary);
+                char WorldCentroid[80] {};
+                std::snprintf(WorldCentroid, sizeof(WorldCentroid), "World center %.2f, %.2f, %.2f m",
+                    Session.SourceWorldCentroidM.X, Session.SourceWorldCentroidM.Y, Session.SourceWorldCentroidM.Z);
+                Surface.Text({ Panel.X + 12.0f, Panel.Y + 49.0f }, 8.8f, ColorRgba { 132u, 132u, 130u, 255u }, WorldCentroid);
+                char BakedPose[112] {};
+                std::snprintf(BakedPose, sizeof(BakedPose), "R %.1f / %.1f / %.1f° · S %.2f / %.2f / %.2f",
+                    Session.SourceSceneRotationDeg.X, Session.SourceSceneRotationDeg.Y, Session.SourceSceneRotationDeg.Z,
+                    Session.SourceSceneScale.X, Session.SourceSceneScale.Y, Session.SourceSceneScale.Z);
+                Surface.Text({ Panel.X + 12.0f, Panel.Y + 67.0f }, 8.4f, ColorRgba { 112u, 112u, 110u, 255u }, BakedPose);
+                Surface.Text({ Panel.X + 12.0f, Panel.Y + 85.0f }, 8.6f, ColorRgba { 112u, 112u, 110u, 255u }, "Transform baked; geometry centered for fracture.");
+                Cy += Panel.Height + 8.0f;
+            }
+        }
+        else if (DrawSectionHeader(1u, "SHAPE", Prim.Formula))
         {
             const Rectangle2D Panel { X, Cy, InnerW, 134.0f };
             Surface.FillRectangle(Panel, ColorRgba { 32u, 32u, 32u, 255u }, 20.0f);

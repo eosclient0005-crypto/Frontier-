@@ -18,14 +18,15 @@ public struct FluidThermodynamicsUniformBlock
 
 float EvaluateOutflowSponge(FluidVolumeUniformBlock vol, int3 cell)
 {
-    if (vol.GridBoundary.w == 3)
+    // Sparse-bank Infinite mode has no dense texture walls; dense Fixed/WorldGrid boxes DO have outer walls and must absorb!
+    if (vol.GridBoundary.w == 3 && vol.CellOriginSparse.w != 0)
     {
         return 1.0;
     }
 
     int3 grid = vol.GridBoundary.xyz;
     float keep = 1.0;
-    float band = max(3.0, float(max(grid.x, max(grid.y, grid.z))) * 0.07);
+    float band = max(3.5, float(max(grid.x, max(grid.y, grid.z))) * 0.085);
 
     if (OpenFace(vol, int3(cell.x, grid.y, cell.z))) keep *= smoothstep(0.0, band, float(grid.y - 1 - cell.y));
     if (OpenFace(vol, int3(cell.x, -1,     cell.z))) keep *= smoothstep(0.0, band, float(cell.y));
@@ -34,7 +35,7 @@ float EvaluateOutflowSponge(FluidVolumeUniformBlock vol, int3 cell)
     if (OpenFace(vol, int3(cell.x, cell.y, grid.z))) keep *= smoothstep(0.0, band, float(grid.z - 1 - cell.z));
     if (OpenFace(vol, int3(cell.x, cell.y, -1    ))) keep *= smoothstep(0.0, band, float(cell.z));
 
-    return lerp(0.82, 1.0, keep);
+    return lerp(0.74, 1.0, keep);
 }
 
 [shader("compute")]
@@ -43,6 +44,11 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     int3 cell = int3(dispatchThreadId);
     if (!CellInsideDense(uParams.Volume, cell)) return;
+    if (SolidAtCell(uParams.Volume, cell))
+    {
+        gOutputState[cell] = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
 
     float deltaTime   = uParams.ThermoControl.x;
     float cooling     = uParams.ThermoControl.y;

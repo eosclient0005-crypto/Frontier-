@@ -227,6 +227,89 @@ bool ValidateControlVehicleFullSuite(const ControlVehicleBuildResult& Built)
     }
 
     //------------------------------------------------------------------------------------------------------------------
+    // 3B. STRAIGHT-LINE CRUISE RIDE STABILITY (phantom-bounce regression: implicit clutch + tyre compliance)
+    //------------------------------------------------------------------------------------------------------------------
+    {
+        PhysicsSimulationParameters Params {};
+        Params.GravityMps2 = { 0.0f, -9.80665f, 0.0f };
+        Params.FixedStepHz = 120.0f;
+        PhysicsExtension Physics(Params);
+        if (!CheckCondition(Physics.Initialize(), "PhysicsExtension initialized for straight-line cruise stability")) return false;
+
+        // Straight road assembled from 4 m segments with alternating 1.5 mm joint mismatch (real segmented roads).
+        for (int Seg = 0; Seg < 400; ++Seg)
+        {
+            RigidBodyDescriptor SegDesc {};
+            SegDesc.Shape.ShapeCategory = CollisionShapeCategory::Box;
+            SegDesc.Shape.HalfExtentsMeters = { 2.0f, 0.5f, 400.0f };
+            SegDesc.MotionCategory = RigidMotionCategory::Static;
+            SegDesc.PositionMeters = { (static_cast<float>(Seg) - 40.0f) * 4.0f + 2.0f, -0.5f + ((Seg % 2) ? 0.0015f : 0.0f), 0.0f };
+            SegDesc.CollisionChannel = 1u;
+            (void)Physics.IssueRigidBody(SegDesc);
+        }
+
+        VehicleRigSpecification Spec = VehiclePhysicsRig::ConstructSpecificationFromControlVehicle(ControlVehicleDef);
+        VehiclePhysicsRig Rig {};
+        if (!CheckCondition(Rig.Initialize(Physics, Spec, { 0.0f, SpawnY, 0.0f }), "Cruise stability rig initialized")) return false;
+        for (uint32_t Step = 0u; Step < 240u; ++Step) StepCouple(Physics, Rig, FixedDt);
+
+        float LoadMin[4] { 1.0e9f, 1.0e9f, 1.0e9f, 1.0e9f };
+        float LoadMax[4] { -1.0e9f, -1.0e9f, -1.0e9f, -1.0e9f };
+        float CompMin[4] { 1.0e9f, 1.0e9f, 1.0e9f, 1.0e9f };
+        float CompMax[4] { -1.0e9f, -1.0e9f, -1.0e9f, -1.0e9f };
+        float ChassisMinY = 1.0e9f;
+        float ChassisMaxY = -1.0e9f;
+        float MaxOmegaStep = 0.0f;
+        float PrevOmega[4] { 0.0f, 0.0f, 0.0f, 0.0f };
+        bool HavePrevOmega = false;
+        for (uint32_t Step = 0u; Step < 120u * 14u; ++Step)
+        {
+            // Throttle-only cruise control targeting 25 m/s (joint frequency is speed-dependent).
+            if ((Step % 15u) == 0u)
+            {
+                const auto Now = Rig.AcquireVehicleReading();
+                VehicleControlDirective Cruise {};
+                Cruise.Category = VehicleDirectiveCategory::DriverInput;
+                Cruise.ThrottleNormalized = std::clamp(0.30f + (25.0f - Now->GroundSpeedMps) * 0.02f, 0.0f, 0.85f);
+                (void)Rig.SubmitControlDirective(Cruise);
+            }
+            StepCouple(Physics, Rig, FixedDt);
+            if (Step < 120u * 8u) continue; // steady-state window: final 6 s
+            const auto R = Rig.AcquireVehicleReading();
+            ChassisMinY = std::min(ChassisMinY, R->WorldPositionMeters.Y);
+            ChassisMaxY = std::max(ChassisMaxY, R->WorldPositionMeters.Y);
+            for (uint32_t C = 0u; C < 4u; ++C)
+            {
+                LoadMin[C] = std::min(LoadMin[C], R->Corners[C].VerticalLoadNewtons);
+                LoadMax[C] = std::max(LoadMax[C], R->Corners[C].VerticalLoadNewtons);
+                CompMin[C] = std::min(CompMin[C], R->Corners[C].SuspensionCompressionM);
+                CompMax[C] = std::max(CompMax[C], R->Corners[C].SuspensionCompressionM);
+                if (HavePrevOmega) MaxOmegaStep = std::max(MaxOmegaStep, std::fabs(R->Corners[C].AngularVelocityRadS - PrevOmega[C]));
+                PrevOmega[C] = R->Corners[C].AngularVelocityRadS;
+            }
+            HavePrevOmega = true;
+        }
+        float WorstLoadSwingN = 0.0f;
+        float WorstCompSwingMm = 0.0f;
+        for (uint32_t C = 0u; C < 4u; ++C)
+        {
+            WorstLoadSwingN = std::max(WorstLoadSwingN, LoadMax[C] - LoadMin[C]);
+            WorstCompSwingMm = std::max(WorstCompSwingMm, (CompMax[C] - CompMin[C]) * 1000.0f);
+        }
+        const auto Cruise = Rig.AcquireVehicleReading();
+        std::printf("[INFO] Cruise 25 m/s on 1.5 mm-segmented road: chassisY p2p=%.2f mm, worst load swing=%.0f N, worst travel swing=%.2f mm, max wheel-speed step=%.3f rad/s, speed=%.1f km/h\n",
+            (ChassisMaxY - ChassisMinY) * 1000.0f, WorstLoadSwingN, WorstCompSwingMm, MaxOmegaStep, Cruise->SpeedKph);
+        if (!CheckCondition(Cruise->GroundSpeedMps > 20.0f, "Cruise stability run reached steady 25 m/s cruise")) return false;
+        if (!CheckCondition(MaxOmegaStep < 1.0f, "Driven wheel speed has no tick-to-tick sign-flip oscillation at cruise (implicit clutch)")) return false;
+        if (!CheckCondition(WorstLoadSwingN < 900.0f, "Wheel load swing on segmented straight road stays under 900 N (no phantom bumps)")) return false;
+        if (!CheckCondition(WorstCompSwingMm < 4.5f && (ChassisMaxY - ChassisMinY) < 0.003f,
+                "Suspension travel and chassis heave stay calm on a straight segmented road")) return false;
+
+        Rig.Finalize(Physics);
+        Physics.Finalize();
+    }
+
+    //------------------------------------------------------------------------------------------------------------------
     // 4. FORCED INDUCTION MATRIX: ROOTS / TWINSCREW / CENTRIFUGAL SUPERCHARGER + TWINCHARGED
     //------------------------------------------------------------------------------------------------------------------
     {
@@ -845,20 +928,26 @@ bool ValidateControlVehicleFullSuite(const ControlVehicleBuildResult& Built)
 
         const auto Single = RunCurbBenchmark(WheelContactQueryMode::SingleRay);
         const auto Arc    = RunCurbBenchmark(WheelContactQueryMode::MultiRayArc);
+        const auto Hero3  = RunCurbBenchmark(WheelContactQueryMode::HeroThreeLaneFanArc);
+        const auto Sphere = RunCurbBenchmark(WheelContactQueryMode::SphereShapeCast);
         const auto Cyl    = RunCurbBenchmark(WheelContactQueryMode::CylinderShapeCast);
 
         std::printf("[INFO] Wheel Contact Curb Benchmark (5.5 cm sharp step):\n");
-        std::printf("       SingleRay         : %.1f us/step | PeakSuspVel=%.2f m/s | PeakLoad=%.0f N | Exit=%.1f km/h\n",
+        std::printf("       SingleRay                : %.1f us/step | PeakSuspVel=%.2f m/s | PeakLoad=%.0f N | Exit=%.1f km/h\n",
             Single.AvgStepUs, Single.PeakSuspVelMps, Single.PeakLoadN, Single.ExitSpeedKph);
-        std::printf("       MultiRayArc (5)   : %.1f us/step | PeakSuspVel=%.2f m/s | PeakLoad=%.0f N | Exit=%.1f km/h\n",
+        std::printf("       MultiRayArc (1x5 +-40d)  : %.1f us/step | PeakSuspVel=%.2f m/s | PeakLoad=%.0f N | Exit=%.1f km/h\n",
             Arc.AvgStepUs, Arc.PeakSuspVelMps, Arc.PeakLoadN, Arc.ExitSpeedKph);
-        std::printf("       CylinderShapeCast : %.1f us/step | PeakSuspVel=%.2f m/s | PeakLoad=%.0f N | Exit=%.1f km/h\n",
+        std::printf("       HeroThreeLaneFan (3x5)   : %.1f us/step | PeakSuspVel=%.2f m/s | PeakLoad=%.0f N | Exit=%.1f km/h\n",
+            Hero3.AvgStepUs, Hero3.PeakSuspVelMps, Hero3.PeakLoadN, Hero3.ExitSpeedKph);
+        std::printf("       SphereShapeCast          : %.1f us/step | PeakSuspVel=%.2f m/s | PeakLoad=%.0f N | Exit=%.1f km/h\n",
+            Sphere.AvgStepUs, Sphere.PeakSuspVelMps, Sphere.PeakLoadN, Sphere.ExitSpeedKph);
+        std::printf("       CylinderShapeCast        : %.1f us/step | PeakSuspVel=%.2f m/s | PeakLoad=%.0f N | Exit=%.1f km/h\n",
             Cyl.AvgStepUs, Cyl.PeakSuspVelMps, Cyl.PeakLoadN, Cyl.ExitSpeedKph);
 
-        if (!CheckCondition(Single.Valid && Arc.Valid && Cyl.Valid,
-                "All 3 wheel contact modes (SingleRay, MultiRayArc, CylinderShapeCast) traverse 5.5 cm curb stably")) return false;
-        if (!CheckCondition(Arc.PeakSuspVelMps < Single.PeakSuspVelMps && Cyl.PeakSuspVelMps < Single.PeakSuspVelMps,
-                "MultiRayArc & CylinderShapeCast smooth out single-ray vertical curb impulse spike")) return false;
+        if (!CheckCondition(Single.Valid && Arc.Valid && Hero3.Valid && Sphere.Valid && Cyl.Valid,
+                "All 5 wheel contact modes (SingleRay, MultiRayArc, HeroThreeLaneFanArc, SphereShapeCast, CylinderShapeCast) traverse 5.5 cm curb stably")) return false;
+        if (!CheckCondition(Arc.PeakSuspVelMps < Single.PeakSuspVelMps && Hero3.PeakSuspVelMps < Single.PeakSuspVelMps && Cyl.PeakSuspVelMps < Single.PeakSuspVelMps,
+                "MultiRayArc, HeroThreeLaneFanArc & CylinderShapeCast smooth out single-ray vertical curb impulse spike")) return false;
     }
 
     //------------------------------------------------------------------------------------------------------------------
@@ -1027,6 +1116,64 @@ bool ValidateControlVehicleFullSuite(const ControlVehicleBuildResult& Built)
         if (!CheckCondition(TotalLogCount >= 4ull && PhysicsTabVtx > 200 && VehicleTabVtx > 200
                 && VP.QueryLastPhysicsTelemetry().VehicleActive && VP.QueryLastPhysicsTelemetry().SpeedKmh > 80.0f,
                 "PhysicsDebugLog journal & F3 ViewportPanel Physics/Vehicle telemetry tabs render live")) return false;
+
+        //--------------------------------------------------------------------------------------------------------------
+        // 9. EXTERIOR LIGHTING (per-car beam/fog selection + brake-driven rear lamps)
+        //--------------------------------------------------------------------------------------------------------------
+        {
+            VehicleControlDirective StopInput {};
+            StopInput.Category = VehicleDirectiveCategory::DriverInput;
+            (void)Rig.SubmitControlDirective(StopInput);
+
+            VehicleControlDirective Lights {};
+            Lights.Category         = VehicleDirectiveCategory::AssignVehicleLighting;
+            Lights.HeadlightMode    = VehicleHeadlightMode::LowBeam;
+            Lights.FogLightsEnabled = true;
+            (void)Rig.SubmitControlDirective(Lights);
+            for (uint32_t Step = 0u; Step < 60u; ++Step) StepCouple(Physics, Rig, FixedDt); // 0.5 s lamp strike
+            const auto LowReading = Rig.AcquireVehicleReading();
+            std::printf("[INFO] Lighting Low: Mode=%d Head=%.3f Fog=%.3f Tail=%.3f Brake=%.3f\n",
+                static_cast<int>(LowReading->HeadlightMode), LowReading->HeadlightIntensity01,
+                LowReading->FogLightIntensity01, LowReading->TailLightIntensity01, LowReading->BrakeLightIntensity01);
+            if (!CheckCondition(LowReading->HeadlightMode == VehicleHeadlightMode::LowBeam && LowReading->FogLightsEnabled,
+                    "Lighting directive selects LowBeam + fog on the rig")) return false;
+            if (!CheckCondition(LowReading->HeadlightIntensity01 > 0.55f && LowReading->HeadlightIntensity01 < 0.85f,
+                    "Low beam lamp output ramps to dipped level (~0.7)")) return false;
+            if (!CheckCondition(LowReading->FogLightIntensity01 > 0.9f && LowReading->TailLightIntensity01 > 0.9f,
+                    "Fog lamps strike and tail lamps accompany the beam mode")) return false;
+            if (!CheckCondition(!LowReading->BrakeLightsActive && LowReading->BrakeLightIntensity01 < 0.05f,
+                    "Brake lamps stay dark with no pedal input")) return false;
+
+            Lights.HeadlightMode = VehicleHeadlightMode::HighBeam;
+            (void)Rig.SubmitControlDirective(Lights);
+            for (uint32_t Step = 0u; Step < 60u; ++Step) StepCouple(Physics, Rig, FixedDt);
+            const auto HighReading = Rig.AcquireVehicleReading();
+            if (!CheckCondition(HighReading->HeadlightMode == VehicleHeadlightMode::HighBeam && HighReading->HeadlightIntensity01 > 0.9f,
+                    "High beam lamp output ramps to full level")) return false;
+
+            VehicleControlDirective BrakeInput {};
+            BrakeInput.Category          = VehicleDirectiveCategory::DriverInput;
+            BrakeInput.BrakeNormalized   = 1.0f;
+            (void)Rig.SubmitControlDirective(BrakeInput);
+            for (uint32_t Step = 0u; Step < 12u; ++Step) StepCouple(Physics, Rig, FixedDt); // 0.1 s
+            const auto BrakeReading = Rig.AcquireVehicleReading();
+            std::printf("[INFO] Lighting Brake: Active=%d BrakeI=%.3f\n",
+                BrakeReading->BrakeLightsActive ? 1 : 0, BrakeReading->BrakeLightIntensity01);
+            if (!CheckCondition(BrakeReading->BrakeLightsActive && BrakeReading->BrakeLightIntensity01 > 0.75f,
+                    "Brake lamps snap on within 100 ms of pedal application")) return false;
+
+            BrakeInput.BrakeNormalized = 0.0f;
+            (void)Rig.SubmitControlDirective(BrakeInput);
+            Lights.HeadlightMode    = VehicleHeadlightMode::Off;
+            Lights.FogLightsEnabled = false;
+            (void)Rig.SubmitControlDirective(Lights);
+            for (uint32_t Step = 0u; Step < 60u; ++Step) StepCouple(Physics, Rig, FixedDt);
+            const auto OffReading = Rig.AcquireVehicleReading();
+            if (!CheckCondition(OffReading->HeadlightMode == VehicleHeadlightMode::Off
+                    && OffReading->HeadlightIntensity01 < 0.05f && OffReading->FogLightIntensity01 < 0.05f
+                    && OffReading->TailLightIntensity01 < 0.05f && OffReading->BrakeLightIntensity01 < 0.10f,
+                    "All lamps extinguish cleanly after Off + pedal release")) return false;
+        }
 
         Rig.Finalize(Physics);
         Physics.Finalize();

@@ -24,6 +24,7 @@
 #define FRONTIER_FLUID_HAS_VULKAN 0
 #endif
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -46,7 +47,7 @@ struct FluidReleaseSourceParameters
     std::array<float, 3>      PositionMeters { 0.0f, 0.0f, 0.0f };
     float                     RadiusMeters   = 0.35f;
     std::array<float, 3>      VelocityMps    { 0.0f, 2.0f, 0.0f };
-    std::array<float, 3>      Orientation    { 0.0f, 1.0f, 0.0f };
+    std::array<float, 3>      Orientation    { 0.0f, 1.0f, 0.0f }; // Disc normal, or SpherePair midpoint-to-first-seat offset [m]
     float                     Density        = 1.0f;
     float                     Temperature    = 2.0f;
     float                     Fuel           = 1.0f;
@@ -322,14 +323,16 @@ void StepFluidSimulationCpu(
     std::span<const FluidReleaseSourceParameters> sources,
     std::span<const Frontier::SimulationSpace::ForceFields::ForceModelGpuRecord> forceRecords,
     std::span<const FluidColliderSphere> colliders,
-    float deltaTimeSeconds);
+    float deltaTimeSeconds,
+    const FluidColliderBox* SolidBox = nullptr);
 
 /// Shifts all resident fields by whole cells when WorldGrid follows a moving target (FluidSolver.js relocateGrid).
 bool RelocateFluidSimulationCpu(
     FluidCpuSimulationState& sim,
     const std::array<float, 3>& targetMeters,
     FluidBoundaryOrdinal boundary,
-    std::span<const FluidColliderSphere> colliders);
+    std::span<const FluidColliderSphere> colliders,
+    const FluidColliderBox* SolidBox = nullptr);
 
 /// Measures maximum interior divergence magnitude |div(v)| across non-solid cells for validation.
 [[nodiscard]] float MeasureMaxFluidDivergenceCpu(
@@ -352,27 +355,49 @@ struct FluidGpuExecutorTelemetry
     FluidExecutionRoute Route                   = FluidExecutionRoute::HeadlessCpuMirror;
     uint32_t            ActiveRingSlot          = 0u;
     uint64_t            CompletedTicks          = 0ull;
+    uint64_t            IdleSkippedTicks        = 0ull;
     uint64_t            TotalDispatches         = 0ull;
+    uint64_t            RelocationCount         = 0ull;
     uint64_t            LastSubmittedTimeline   = 0ull;
     uint64_t            AllocatedImageBytes     = 0ull;
+    uint32_t            ResidentSparseTiles     = 0u;
     bool                RealGpuDispatched       = false;
     bool                MacCormackPipelineReady = false;
+    bool                ShiftPipelineReady      = false;
+    bool                VorticityPipelineReady  = false;
     bool                TracerDebrisReady       = false;
+    bool                HasActiveFluid          = false;
 };
 
-/// Read-only 3D GPU volume feed consumed by SimulationGpuRenderFeed for zero-copy FluidVolumeRaymarch.slang.
+/// Matches FluidSunTransmittanceUniformBlock in FluidSunTransmittanceCompute.slang byte-for-byte (208 bytes).
+struct alignas(16) FluidSunTransmittanceUniformBlock
+{
+    FluidVolumeUniformBlock Volume              {};
+    std::array<int32_t, 4>  LightGridExtent     { 0, 0, 0, 0 };
+    std::array<float, 4>    SunDirDensityScale  { 0.45f, 0.80f, 0.38f, 1.0f };
+    std::array<float, 4>    OpticsThreshold     { 1.2f, 1.15f, 2.65f, 0.0f };
+};
+static_assert(sizeof(FluidSunTransmittanceUniformBlock) == 208u, "FluidSunTransmittanceUniformBlock must be 208 bytes");
+
+/// Read-only 3D GPU volume feed consumed by SimulationGpuRenderFeed for zero-copy FluidVolumeRaymarch / MarchCompute.
 struct FluidGpuVolumeFeedHandle
 {
     FluidExecutionRoute     Route                 = FluidExecutionRoute::HeadlessCpuMirror;
     std::array<uint32_t, 3> GridCells             { 0u, 0u, 0u };
+    std::array<uint32_t, 3> SunGridCells          { 0u, 0u, 0u };
     std::array<float, 3>    CentreMeters          { 0.0f, 0.0f, 0.0f };
+    std::array<int32_t, 3>  WorldCellOrigin       { 0, 0, 0 };
     float                   CellSizeMeters        = 0.22f;
     uint64_t                LastSubmittedTimeline = 0ull;
     uint64_t                VelocityViewHandle    = 0ull; // VkImageView cast to uint64_t (0 when headless)
     uint64_t                StateViewHandle       = 0ull; // VkImageView cast to uint64_t (0 when headless)
     uint64_t                PressureViewHandle    = 0ull; // VkImageView cast to uint64_t (0 when headless)
+    uint64_t                SunLightViewHandle    = 0ull; // Half-res pre-integrated (sunT, zenithT, fireGlow, peak)
+    uint64_t                CoverageBufferHandle  = 0ull; // 32B atomic Coverage AABB SSBO in SunGridCells coords
     uint64_t                TracerBufferHandle    = 0ull; // VkBuffer cast to uint64_t (0 when headless)
+    uint32_t                ResidentSparseTiles   = 0u;
     bool                    GpuResident           = false;
+    bool                    HasActiveFluid        = false;
 };
 
 /// Real Async Vulkan 1.2 3D Eulerian + Sparse Fluid GPU executor using VulkanInterchange::AllocateImage3D +
@@ -420,7 +445,8 @@ public:
         std::span<const FluidReleaseSourceParameters> sources,
         std::span<const Frontier::SimulationSpace::ForceFields::ForceModelGpuRecord> forceRecords,
         std::span<const FluidColliderSphere> colliders,
-        float deltaTimeSeconds);
+        float deltaTimeSeconds,
+        const FluidColliderBox* SolidBox = nullptr);
 
     /// Non-blocking poll of the 3-slot sparse occupancy readback ring (1-2 frames latency, zero stall).
     [[nodiscard]] bool PollAsyncOccupancyReadback() noexcept;
@@ -436,11 +462,74 @@ public:
     void SetUseMacCormackAdvection(bool enabled) noexcept { UseMacCormack_ = enabled; }
     [[nodiscard]] bool QueryUseMacCormackAdvection() const noexcept { return UseMacCormack_; }
 
+    /// Enables idle sleep early-out: skips ALL fluid compute & raymarch dispatches (0.00 ms) when no sources emit
+    /// and existing smoke trails have dissipated past `sleepGraceSeconds`.
+    void SetIdleEarlyOutEnabled(bool enabled, float sleepGraceSeconds = 14.0f) noexcept
+    {
+        IdleEarlyOutEnabled_ = enabled;
+        IdleGraceSeconds_    = std::max(0.5f, sleepGraceSeconds);
+    }
+    [[nodiscard]] bool QueryHasActiveFluid() const noexcept { return ActiveFluidTimerSec_ > 0.0f; }
+
+    /// Decouples fluid compute cadence from render FPS (e.g. 30 Hz fluid solve while game renders at 120+ FPS).
+    /// Pass 0.0f to step on every ExecuteStep call.
+    void SetFixedStepRateHz(float hz) noexcept
+    {
+        FixedStepRateHz_ = (hz > 1.0f) ? std::clamp(hz, 5.0f, 120.0f) : 0.0f;
+    }
+
+    /// Limits multiple fixed simulation callbacks sharing one presentation ordinal to one fluid solve.
+    /// Call before each fixed callback; callers that omit it retain the existing per-call behavior.
+    void ConfigurePresentationOrdinal(uint64_t Ordinal) noexcept;
+
+    /// Updates sun direction (Y-Up) and smoke extinction parameters used by the pre-integrated half-res
+    /// Sun/Zenith Transmittance + atomic Coverage AABB pass (eliminates nested raymarch shadow taps!).
+    void SetSunLightParameters(
+        const std::array<float, 3>& sunDirectionYUp,
+        float densityScale = 1.0f,
+        float absorption = 1.2f) noexcept
+    {
+        SunDirectionYUp_    = sunDirectionYUp;
+        SunDensityScale_    = std::clamp(densityScale, 0.05f, 16.0f);
+        SunAbsorption_      = std::clamp(absorption, 0.05f, 16.0f);
+    }
+
+    /// Relocates the rolling world-space volume by exact whole-cell integer increments toward `targetWorldMeters`.
+    /// Smoke & velocity vortices stay 100% locked at their true world-space coordinates across turns and kilometers!
+    [[nodiscard]] bool RelocateWorldGrid(
+        FluidCpuSimulationState& headlessFallbackState,
+        const std::array<float, 3>& targetWorldMeters,
+        FluidBoundaryOrdinal boundary,
+        std::span<const FluidColliderSphere> colliders,
+        const FluidColliderBox* SolidBox = nullptr) noexcept;
+
+    [[nodiscard]] const std::array<float, 3>& QueryCentreMeters() const noexcept { return CentreMeters_; }
+    [[nodiscard]] const std::array<int32_t, 3>& QueryWorldCellOrigin() const noexcept { return WorldCellOrigin_; }
+    [[nodiscard]] const SparseTileBank& InspectWorldTileBank() const noexcept { return WorldTileBank_; }
+
 private:
     std::array<uint32_t, 3> GridCells_       { 16u, 16u, 16u };
+    std::array<uint32_t, 3> SunGridCells_    { 8u, 8u, 8u };
     float                   CellSizeMeters_  = 0.22f;
     std::array<float, 3>    CentreMeters_    { 0.0f, 1.75f, 0.0f };
+    std::array<int32_t, 3>  WorldCellOrigin_ { 0, 0, 0 };
+    std::array<int32_t, 3>  PendingShiftCells_ { 0, 0, 0 };
+    bool                    PendingShiftActive_ = false;
+    bool                    ResidentClearPending_ = false;
+    uint64_t                PresentationOrdinal_ = 0u;
+    bool                    PresentationLimitEnabled_ = false;
+    bool                    PresentationStepUsed_ = false;
+    std::array<float, 3>    SunDirectionYUp_ { 0.45f, 0.80f, 0.38f };
+    float                   SunDensityScale_ = 1.0f;
+    float                   SunAbsorption_   = 1.2f;
+    uint32_t                LastPressureIdx_ = 0u;
+    SparseTileBank          WorldTileBank_   {};
     double                  SimTime_         = 0.0;
+    float                   FixedStepRateHz_ = 0.0f;
+    float                   StepAccumulatorSec_ = 0.0f;
+    bool                    IdleEarlyOutEnabled_ = false;
+    float                   IdleGraceSeconds_    = 14.0f;
+    float                   ActiveFluidTimerSec_ = 0.0f;
     FluidGpuExecutorTelemetry Telemetry_     {};
     AsyncGpuReadbackRing<std::array<float, 4>, kTripleBufferSlots> OccupancyReadbackRing_ {};
     std::vector<std::array<float, 4>> ScratchOccupancy_ {};
@@ -463,7 +552,8 @@ private:
         std::span<const FluidReleaseSourceParameters> sources,
         std::span<const Frontier::SimulationSpace::ForceFields::ForceModelGpuRecord> forceRecords,
         std::span<const FluidColliderSphere> colliders,
-        float deltaTimeSeconds) noexcept;
+        float deltaTimeSeconds,
+        const FluidColliderBox* SolidBox) noexcept;
 
     GeometricRaster::VulkanInterchange*                   Interchange_       = nullptr;
     GeometricRaster::ComputeDispatchEncoder               Encoder_           {};
@@ -479,9 +569,11 @@ private:
     uint32_t                                              ProgDivergence_    = UINT32_MAX;
     uint32_t                                              ProgPressure_      = UINT32_MAX;
     uint32_t                                              ProgGradient_      = UINT32_MAX;
+    uint32_t                                              ProgShift_         = UINT32_MAX;
     uint32_t                                              ProgOccupancy_     = UINT32_MAX;
     uint32_t                                              ProgTracerUpdate_  = UINT32_MAX;
     uint32_t                                              ProgDebrisUpdate_  = UINT32_MAX;
+    uint32_t                                              ProgSunTransmittance_ = UINT32_MAX;
     std::array<GeometricRaster::DeviceImageResource, 2>   ImgVelocity_       {};
     std::array<GeometricRaster::DeviceImageResource, 2>   ImgState_          {};
     std::array<GeometricRaster::DeviceImageResource, 2>   ImgPressure_       {};
@@ -489,15 +581,19 @@ private:
     GeometricRaster::DeviceImageResource                  ImgDivergence_     {};
     GeometricRaster::DeviceImageResource                  ImgScratchA_       {};
     GeometricRaster::DeviceImageResource                  ImgScratchB_       {};
+    GeometricRaster::DeviceImageResource                  ImgSunLight_       {};
     GeometricRaster::DeviceImageResource                  ImgDummy2DFloat_   {};
     GeometricRaster::DeviceImageResource                  ImgDummy2DInt_     {};
-    GeometricRaster::DeviceBufferResource                 BufForceRecords_   {};
+    std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufForceRecords_ {};
     GeometricRaster::DeviceBufferResource                 BufOccupancy_      {};
+    GeometricRaster::DeviceBufferResource                 BufCoverage_       {};
+    GeometricRaster::DeviceBufferResource                 BufCoverageReset_  {};
     std::array<GeometricRaster::DeviceBufferResource, 2>  BufTracers_        {};
     std::array<GeometricRaster::DeviceBufferResource, 2>  BufDebrisPos_      {};
     std::array<GeometricRaster::DeviceBufferResource, 2>  BufDebrisVel_      {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufInjectUbo_    {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufInjectVelUbo_ {};
+    std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufVelAdvectUbo_ {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufAdvectUbo_    {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufAdvectBwdUbo_ {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufMacCormackUbo_{};
@@ -505,8 +601,10 @@ private:
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufForcesUbo_    {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufVortUbo_      {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufDivUbo_       {};
+    std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufPressIter0Ubo_{};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufPressUbo_     {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufGradUbo_      {};
+    std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufSunUbo_       {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufTracerUbo_    {};
     std::array<GeometricRaster::DeviceBufferResource, kTripleBufferSlots> BufDebrisUbo_    {};
     std::array<PendingCmd, kTripleBufferSlots>            InFlightCommands_  {};

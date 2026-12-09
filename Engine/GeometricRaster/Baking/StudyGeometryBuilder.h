@@ -130,21 +130,23 @@ static_assert(sizeof(GpuPreviewConfig) == 160u, "GpuPreviewConfig must match 160
 
 struct PreparedStudyPair
 {
-    GeometrySpace::PolygonNetwork                  LowNetwork         {};
-    GeometrySpace::PolygonNetwork                  HighNetwork        {};
-    std::vector<GpuLowSurfaceVertex>               LowSurfaceVertices {};
-    std::vector<GpuLowSurfaceVertex>               HighWireVertices   {};
-    std::vector<GpuBakeTriangle>                   HighTriangles      {};
+    GeometrySpace::PolygonNetwork                  LowNetwork            {};
+    GeometrySpace::PolygonNetwork                  HighNetwork           {};
+    std::vector<GpuLowSurfaceVertex>               LowSurfaceVertices    {};
+    std::vector<GpuLowSurfaceVertex>               LowSurfaceVerticesUv1 {};
+    std::vector<GpuLowSurfaceVertex>               HighWireVertices      {};
+    std::vector<GpuBakeTriangle>                   HighTriangles         {};
     std::vector<SpatialAcceleration::RayTrianglePrimitive> HighBvhPrimitives {};
-    std::vector<Mathematics::Axis3D>               HighPositionsFlat  {};
-    Mathematics::Axis3D                            BoundsMin          {};
-    Mathematics::Axis3D                            BoundsMax          {};
-    float                                          BoundsDiagMeters   = 1.0f;
-    uint32_t                                       LowTriangleCount   = 0u;
-    uint32_t                                       HighTriangleCount  = 0u;
-    uint32_t                                       UvIslandCount      = 1u;
-    uint32_t                                       PartGroupCount     = 1u;
-    std::string                                    StudyDisplayLabel  {};
+    std::vector<Mathematics::Axis3D>               HighPositionsFlat     {};
+    Mathematics::Axis3D                            BoundsMin             {};
+    Mathematics::Axis3D                            BoundsMax             {};
+    float                                          BoundsDiagMeters      = 1.0f;
+    uint32_t                                       LowTriangleCount      = 0u;
+    uint32_t                                       HighTriangleCount     = 0u;
+    uint32_t                                       UvIslandCount         = 1u;
+    uint32_t                                       Uv1IslandCount        = 1u;
+    uint32_t                                       PartGroupCount        = 1u;
+    std::string                                    StudyDisplayLabel     {};
 };
 
 //------------------------------------------------------------------------------------------------------------------------

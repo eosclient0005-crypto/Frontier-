@@ -153,6 +153,7 @@ public:
     void UploadReferenceSurfaces(const std::vector<SketcherReferenceSurface>& Surfaces, uint64_t Revision);
     void SyncReferenceDisplay(const std::vector<SketcherReferenceSurface>& Surfaces);
     void AssignStates(const std::vector<uint32_t>& FaceStates, const std::vector<uint32_t>& EdgeStates);
+    void AssignColourChannels(const std::vector<SketcherColourChannelBlock>& Channels);
     void UploadPictures(const std::vector<SketcherPicture>& Pictures);
     [[nodiscard]] size_t PictureCount() const { return Pictures.size(); }
     void UploadMatcaps(const std::vector<SketcherPicture>& Layers);
@@ -165,6 +166,13 @@ public:
     // Records 1 … 4 split-viewport panes into the shared Colour / Identity / Depth targets with per-pane viewport + scissor.
     void RecordPanes(VkCommandBuffer Commands, const std::vector<SketcherRasterPane>& Panes, const float Background[4], bool ReadbackCondition,
                      int ProbeX, int ProbeY);
+
+    // Lightweight 4-byte identity probe copy for static-scene hover updates (zero render pass, zero full-target readback).
+    void RecordIdentityProbe(VkCommandBuffer Commands, int ProbeX, int ProbeY);
+
+    // Track the latest timeline tick referencing this rasterizer's buffers so in-place updates wait only on our own
+    // submission (never global vkDeviceWaitIdle).
+    void NotifySubmittedTick(uint64_t TimelineTick) noexcept { LastSubmittedTick = TimelineTick; }
 
     // Valid after the recorded work completed.
     [[nodiscard]] uint32_t        ProbedIdentity() const;
@@ -202,6 +210,7 @@ private:
     void DestroyTargets();
     void CreatePipelines(const std::filesystem::path& CompiledShaderDirectory);
     void ReleasePictures();
+    void AwaitPendingWork() const noexcept;
 
     [[nodiscard]] GpuImage CreateGpuImage(
         uint32_t           Width,
@@ -232,6 +241,7 @@ private:
     GeometricRaster::DeviceBufferResource FaceStateBuffer  = {};
     GeometricRaster::DeviceBufferResource EdgeStateBuffer       = {};
     GeometricRaster::DeviceBufferResource SectionBuffer         = {};
+    GeometricRaster::DeviceBufferResource ColourChannelBuffer   = {};
     GeometricRaster::DeviceBufferResource GizmoBuffer           = {};
     GeometricRaster::DeviceBufferResource ReferenceCornerBuffer  = {};
     GeometricRaster::DeviceBufferResource ReferenceSegmentBuffer = {};
@@ -290,6 +300,9 @@ private:
     VkDescriptorPool            MatcapPool                   = VK_NULL_HANDLE;
     VkDescriptorSet             MatcapSet                    = VK_NULL_HANDLE;
     uint32_t                    MatcapLayers                 = 0u;
+    uint64_t                    LastStatesHash               = 0ull;
+    uint64_t                    LastColourChannelsHash       = 0ull;
+    uint64_t                    LastSubmittedTick            = 0ull;
 };
 
 } // namespace Frontier::Workspaces::Sketcher

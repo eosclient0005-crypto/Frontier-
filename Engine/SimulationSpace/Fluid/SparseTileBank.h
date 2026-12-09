@@ -67,6 +67,12 @@ struct SparseTileRelocationResult
     const FluidVolumeUniformBlock& uniforms,
     const std::array<int32_t, 3>& neighbourCell) noexcept;
 
+/// Packs the existing four collider words as either four spheres or one oriented box, shared by CPU and Vulkan.
+void EncodeFluidColliderUniforms(
+    FluidVolumeUniformBlock&             Volume,
+    std::span<const FluidColliderSphere> Spheres,
+    const FluidColliderBox*              SolidBox = nullptr) noexcept;
+
 /// Matches ColliderChunk::SolidAtWorld (FluidShaders.js L499-L506).
 [[nodiscard]] bool IsSolidAtFluidWorld(
     const FluidVolumeUniformBlock& uniforms,
@@ -175,7 +181,8 @@ public:
     /// Packs FluidVolumeUniformBlock matching FluidVolumeAccess.slang byte-for-byte (160 bytes).
     [[nodiscard]] FluidVolumeUniformBlock BuildVolumeUniforms(
         FluidBoundaryOrdinal boundary,
-        std::span<const FluidColliderSphere> colliders = {}) const noexcept;
+        std::span<const FluidColliderSphere> colliders = {},
+        const FluidColliderBox* SolidBox = nullptr) const noexcept;
 
 private:
     bool                                         SparseMode       = false;

@@ -17,10 +17,12 @@
 
 int main(int ArgumentCount, char** ArgumentVector)
 {
-    std::filesystem::path ProjectRoot  = UNTITLED_PROJECT_ROOT_DIR;
-    bool                  HeadlessMode = true;
-    bool                  VerifyPolicy = false;
-    uint32_t              TickBudget   = 12u;
+    std::filesystem::path ProjectRoot      = UNTITLED_PROJECT_ROOT_DIR;
+    bool                  HeadlessMode     = true;
+    bool                  VerifyPolicy     = false;
+    bool                  RequestEosLogin  = false;
+    bool                  RequestEosPortal = false;
+    uint32_t              TickBudget       = 12u;
 
     for (int Idx = 1; Idx < ArgumentCount; ++Idx)
     {
@@ -53,6 +55,14 @@ int main(int ArgumentCount, char** ArgumentVector)
         {
             ProjectRoot = std::filesystem::path(Arg + 15);
         }
+        else if (std::strcmp(Arg, "--eos-login") == 0)
+        {
+            RequestEosLogin = true;
+        }
+        else if (std::strcmp(Arg, "--eos-portal") == 0)
+        {
+            RequestEosPortal = true;
+        }
     }
 
     Untitled::UntitledLifecycle Session{};
@@ -61,6 +71,20 @@ int main(int ArgumentCount, char** ArgumentVector)
     {
         std::cerr << "[Untitled] Initialization failed: " << Diagnostic << "\n";
         return 1;
+    }
+    if (auto* Networking = Session.AccessRuntimeLoop().AccessNetworking())
+    {
+        if (!Networking->ApplyStoreLauncherArguments(ArgumentCount, ArgumentVector))
+        {
+            if (RequestEosPortal)
+            {
+                (void)Networking->BeginEpicAccountPortalLogin();
+            }
+            else if (RequestEosLogin)
+            {
+                (void)Networking->BeginEpicAuthentication();
+            }
+        }
     }
 
     if (VerifyPolicy && !Session.VerifyPolicyContracts(Diagnostic))
@@ -80,6 +104,7 @@ int main(int ArgumentCount, char** ArgumentVector)
               << " BootFromDisk=" << (Metrics.BootLoadedFromDisk ? "true" : "false")
               << " Workers=" << (Metrics.WorkerChannelsRunning ? "on" : "off")
               << " Stream=" << (Metrics.AssetStreamRunning ? "on" : "off")
+              << " Networking=" << (Metrics.NetworkingRunning ? "on" : "off")
               << "\n";
 
     Session.Finalize();

@@ -549,6 +549,11 @@ Frontier/
     │   ├── ParametricSketcher/                    // Parametric B-rep / NURBS CAD Studio (README.md)
     │   │   ├── README.md                          // Sketcher UI controls, hotkeys & C++ naming audit
     │   │   ├── Document/                          // SketcherDocument, Codec, Scene, Knife, Matcap, DrawingSheet, Exchange
+    │   │   │   ├── SolidArcModularComponent.*     // Modular component schema, dual-gated visibility, re-authoring & .solidarc presets
+    │   │   │   ├── SolidArcCadAccumulator.h       // Shared B-rep sketch/extrude/revolve/pipe/loft/bevel authoring accumulator
+    │   │   │   ├── SolidArcControlDescriptors.h   // ModularSchema scalar/count/toggle/choice descriptor factories
+    │   │   │   ├── SolidArcArchitecturalProps.*   // 7 parametric architectural B-rep generators (Stair, Guardrail, Pillar, …)
+    │   │   │   └── SolidArcWorkshopProps.*        // 8 parametric workshop/garage/studio B-rep generators
     │   │   ├── Interface/                         // SketcherWorkspaceHost, SketcherInterface, Outliner, Navigation, Script
     │   │   └── Viewport/                          // SketcherRasterization, Camera, OrbitCamera, GizmoSpace, Snapping
     │   │

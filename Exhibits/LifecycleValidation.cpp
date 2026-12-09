@@ -8,6 +8,9 @@
 //------------------------------------------------------------------------------------------------------------------------
 
 #include "Engine/Configuration/BuildConfiguration.h"
+#include "Engine/Components/Controls/ControlAppearance.h"
+#include "Engine/Components/Controls/DropdownSelector.h"
+#include "Engine/Components/PixelSpace.h"
 #include "Engine/Lifecycle/EditorLifecycle.h"
 #include "Engine/Lifecycle/LifecycleSequence.h"
 #include "Engine/Lifecycle/RuntimeLifecycle.h"
@@ -16,6 +19,7 @@
 
 #include <imgui.h>
 
+#include <array>
 #include <cstdio>
 #include <filesystem>
 #include <string>
@@ -385,6 +389,7 @@ static_assert(
     // Verify empty default startup scene inside EditorLifecycle
     const auto  ActiveSession = Editor.AccessWorkspaces().QueryActiveSession();
     const auto* SessionPanes  = Editor.AccessWorkspaces().InspectSessionPanes(ActiveSession);
+    auto*       MutablePanes  = Editor.AccessWorkspaces().AccessSessionPanes(ActiveSession);
     if (!VerifyCondition(
             SessionPanes != nullptr && SessionPanes->Outliner.QueryTotalCount() == 0u,
             "EditorLifecycle starts with 0 scene entries"))
@@ -421,6 +426,108 @@ static_assert(
         return false;
     }
 
+    if (!VerifyCondition(MutablePanes != nullptr, "Scene session panes are available for viewport-selector input"))
+    {
+        Editor.Finalize();
+        ImGui::DestroyContext(Context);
+        return false;
+    }
+
+    constexpr Frontier::Rectangle2D SelectorViewportBounds { 0.0f, 0.0f, 960.0f, 640.0f };
+    constexpr Frontier::Rectangle2D SelectorButtonBounds  { 12.0f, 10.0f, 166.0f, 31.0f };
+    static constexpr std::array<const char*, 2u> WorkspaceOptions {{ "Scene", "Fracture" }};
+    auto RenderWorkspaceSelectorFrame = [&](float CursorX, float CursorY, bool Down, bool Pressed, bool Released)
+    {
+        Io.DisplaySize = ImVec2(960.0f, 640.0f);
+        Io.DeltaTime   = 1.0f / 60.0f;
+        ImGui::NewFrame();
+        Frontier::PixelSpace Surface(ImGui::GetForegroundDrawList(), { 0.0f, 0.0f }, 1.0f);
+        Frontier::PaneInputReading Reading {};
+        Reading.PrimaryPointer.X        = CursorX;
+        Reading.PrimaryPointer.Y        = CursorY;
+        Reading.PrimaryPointer.Down     = Down;
+        Reading.PrimaryPointer.Pressed  = Pressed;
+        Reading.PrimaryPointer.Released = Released;
+        MutablePanes->Viewport.Render(Surface, SelectorViewportBounds, Reading, 1.0 / 60.0, &Surface);
+        const Frontier::Rectangle2D SheetBounds = Frontier::DropdownSelector::QuerySheetBounds(
+            Surface,
+            SelectorButtonBounds,
+            WorkspaceOptions.data(),
+            static_cast<uint32_t>(WorkspaceOptions.size()));
+        ImGui::Render();
+        return SheetBounds;
+    };
+
+    (void)RenderWorkspaceSelectorFrame(28.0f, 24.0f, true, true, false);
+    if (!VerifyCondition(
+            MutablePanes->Viewport.QueryWorkspaceDropdownOpen(),
+            "Clicking the Scene viewport-header selector opens workspace options"))
+    {
+        Editor.Finalize();
+        ImGui::DestroyContext(Context);
+        return false;
+    }
+
+    const Frontier::Rectangle2D WorkspaceSheetBounds =
+        RenderWorkspaceSelectorFrame(28.0f, 24.0f, false, false, true);
+    Frontier::Exhibits::SoftwareRasterCanvas SelectorCanvas(960, 640, { 14, 14, 16, 255 });
+    SelectorCanvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+    if (!VerifyCondition(
+            SelectorCanvas.WritePngFile(OutputDirectory / "02-SceneWorkspaceDropdown.png"),
+            "02-SceneWorkspaceDropdown.png written with Scene and Fracture options"))
+    {
+        Editor.Finalize();
+        ImGui::DestroyContext(Context);
+        return false;
+    }
+
+    const float FractureOptionX = WorkspaceSheetBounds.X + WorkspaceSheetBounds.Width * 0.5f;
+    const float FractureOptionY =
+        WorkspaceSheetBounds.Y +
+        2.0f * Frontier::ControlMetrics::DropdownPaddingY +
+        Frontier::ControlMetrics::DropdownOptionHeight +
+        Frontier::ControlMetrics::DropdownRowGap +
+        Frontier::ControlMetrics::DropdownOptionHeight * 0.5f;
+    (void)RenderWorkspaceSelectorFrame(FractureOptionX, FractureOptionY, true, true, false);
+    (void)RenderWorkspaceSelectorFrame(FractureOptionX, FractureOptionY, false, false, true);
+    if (!VerifyCondition(
+            Editor.QueryActiveAuthoringWorkspace() == Frontier::Lifecycle::EditorAuthoringWorkspace::Fracture &&
+                !MutablePanes->Viewport.QueryWorkspaceDropdownOpen(),
+            "Selecting Fracture from the viewport header activates the integrated Fracture workspace"))
+    {
+        Editor.Finalize();
+        ImGui::DestroyContext(Context);
+        return false;
+    }
+
+    Frontier::ControlAppearance::ClearHoveredTooltip();
+    (void)Editor.ExecuteAuthoringTick(1.0 / 60.0);
+    Io.DisplaySize = ImVec2(1440.0f, 900.0f);
+    Io.DeltaTime   = 1.0f / 60.0f;
+    ImGui::NewFrame();
+    Editor.PresentPrimaryEditorImGui(1.0 / 60.0);
+    ImGui::Render();
+    Canvas.Clear({ 14, 14, 16, 255 });
+    Canvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+    if (!VerifyCondition(
+            Canvas.WritePngFile(OutputDirectory / "03-FractureWorkspaceActive.png"),
+            "03-FractureWorkspaceActive.png written after viewport-header selection"))
+    {
+        Editor.Finalize();
+        ImGui::DestroyContext(Context);
+        return false;
+    }
+
+    if (!VerifyCondition(
+            Editor.ActivateAuthoringWorkspace(Frontier::Lifecycle::EditorAuthoringWorkspace::Scene) &&
+                Editor.QueryActiveAuthoringWorkspace() == Frontier::Lifecycle::EditorAuthoringWorkspace::Scene,
+            "Fracture workspace returns to Scene through the workspace transition path"))
+    {
+        Editor.Finalize();
+        ImGui::DestroyContext(Context);
+        return false;
+    }
+
     Editor.AccessContentBrowser().AccessPanel().ConfigureShelfExtent(Frontier::ContentShelfExtent::SplitHalf, true);
     if (!VerifyCondition(Editor.InspectReading().ContentBrowserOpen, "EditorLifecycle reports ContentBrowserOpen when SplitHalf"))
     {
@@ -451,7 +558,6 @@ static_assert(
         return false;
     }
 
-    auto* MutablePanes = Editor.AccessWorkspaces().AccessSessionPanes(ActiveSession);
     if (MutablePanes != nullptr)
     {
         MutablePanes->Viewport.ConfigureDiagnosticsVisible(true);

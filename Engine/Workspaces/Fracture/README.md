@@ -11,7 +11,7 @@
 | `FractureWorkspaceSession.{h,cpp}` | Document state, 6-solver partitioning, primitive shapes, material repository, impactor setup, `JoltPhysics` sim runner, `DiagnosticsOverlay` telemetry |
 | `FractureWorkspaceHost.{h,cpp}` | Top-level workspace dock host combining Outliner, Viewport & Inspector |
 | `FractureOutlinerPanel.{h,cpp}` | `Released` / `Held` census filters, `Ctrl+F` search, fragment tree & collapse-sliders control |
-| `FractureViewportHost.{h,cpp}` | `ExecutionModeStrip` (`Edit`/`Sim`/`Play`), `Simulate`/`Play`, `Frame`, `Impact`, `Shading`/`Debug` dropdowns, `Explode` slider, `Diag`/`Wire`/`Seeds`/`Grid`, Energy LOG legend, `F3` diagnostics |
+| `FractureViewportHost.{h,cpp}` | `Workspace: Fracture` dropdown (`Scene` / `Fracture`), `ExecutionModeStrip` (`Edit`/`Sim`/`Play`), `Simulate`/`Play`, `Frame`, `Impact`, `Shading`/`Debug` dropdowns, `Explode` slider, `Diag`/`Wire`/`Seeds`/`Grid`, Energy LOG legend, `F3` diagnostics |
 | `FractureViewportRenderer.{h,cpp}` | CPU/GPU viewport rasterizer, energy color ramp & surface ray-pick (`PickViewportSurface`) |
 | `FractureInspectorPanel.{h,cpp}` | Context-sensitive property cards (`FRACTURE METHOD`, `SHAPE`, `MATERIAL`, `IMPACTOR`, `PATTERN`, `QUALITY`, `COLLISION`, plus fragment `RELEASE`/`GEOMETRY`) |
 | `FractureIcons.h` | Custom vector icons for solver cards, material spheres, and checkboxes |
@@ -24,6 +24,7 @@
 
 | Control | Options / Range | Function |
 | :--- | :--- | :--- |
+| **Workspace Dropdown** | `Scene` · `Fracture` | Switch authoring workspaces from the Fracture viewport header |
 | **`ExecutionModeStrip`** | `Edit` · `Sim` · `Play` | Switch authoring, live physics simulation, or playback |
 | **Primary Action Pill** | `Simulate [Shift+2]` / `Play [Shift+3]` | Run fracture simulation or play baked/live timeline |
 | **`Frame` · `Impact`** | Buttons | Frame specimen in camera; arm click-on-surface impactor tool |
@@ -63,7 +64,7 @@
 
 ## 🔍 4. C++ Naming Violations Audit (Read-Only)
 
-⚠️ Scanned `13` files under `Engine/Workspaces/Fracture/`. **Zero C++ edits were made.**
+⚠️ The `13`-file naming-audit counts below predate the viewport workspace selector; new selector identifiers were reviewed against `BannedWordsVocabulary.md`.
 
 | Category | Count | Offending Examples (File & Symbol) | Compliant Replacement |
 | :--- | :---: | :--- | :--- |

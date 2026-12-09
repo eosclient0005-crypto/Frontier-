@@ -25,7 +25,9 @@
 #include "Engine/NetworkingSpace/Transports/SocketTransport.h"
 
 #include <cstdint>
+#include <filesystem>
 #include <span>
+#include <string>
 #include <vector>
 
 namespace Frontier::NetworkingSpace
@@ -65,6 +67,14 @@ public:
     // Configuration & transport routing
     void               ConfigureNetworkSpace(const Codecs::NetworkSpaceConfiguration& Configuration, uint32_t LocalEndpointIdentifier = 1u);
     void               AttachSharedLoopbackSwitch(LoopbackPacketSwitch* SharedSwitch, uint32_t LocalEndpointIdentifier) noexcept;
+    [[nodiscard]] bool ConfigureEpicIdentity(const EpicSessionCredentials& Credentials);
+    [[nodiscard]] bool ConfigureEpicLoginFromDirectory(const std::filesystem::path& SearchRootDirectory, std::string& OutRedactedDiagnostic);
+    [[nodiscard]] bool ApplyStoreLauncherArguments(int ArgumentCount, const char* const* ArgumentVector);
+    [[nodiscard]] bool BeginEpicAuthentication() noexcept;
+    [[nodiscard]] bool BeginEpicAccountPortalLogin() noexcept;
+    [[nodiscard]] bool ResolveEpicProductUserConsent(bool CreateNewProductUser) noexcept;
+    [[nodiscard]] bool RevokeEpicPersistentAuthentication() noexcept;
+    [[nodiscard]] bool BindPhotonRoomFromEpicIdentity();
 
     [[nodiscard]] TransportChannelCategory ActivatePreferredOrFallbackTransport() noexcept;
     [[nodiscard]] TransportChannelCategory TriggerTransportFailover() noexcept;
@@ -90,10 +100,13 @@ public:
     [[nodiscard]] bool ExecuteGracefulSessionTeardown() noexcept;
 
     // Sub-system accessors
-    [[nodiscard]] LoopbackTransport&                       AccessLoopbackTransport() noexcept { return LoopbackChannel; }
-    [[nodiscard]] SocketTransport&                         AccessSocketTransport() noexcept { return SocketChannel; }
-    [[nodiscard]] EpicOnlineTransport&                     AccessEpicTransport() noexcept { return EpicChannel; }
-    [[nodiscard]] PhotonRealtimeTransport&                 AccessPhotonTransport() noexcept { return PhotonChannel; }
+    [[nodiscard]] LoopbackTransport&                         AccessLoopbackTransport() noexcept { return LoopbackChannel; }
+    [[nodiscard]] SocketTransport&                           AccessSocketTransport() noexcept { return SocketChannel; }
+    [[nodiscard]] EpicOnlineTransport&                       AccessEpicTransport() noexcept { return EpicChannel; }
+    [[nodiscard]] const EpicOnlineTransport&                 InspectEpicTransport() const noexcept { return EpicChannel; }
+    [[nodiscard]] PhotonRealtimeTransport&                   AccessPhotonTransport() noexcept { return PhotonChannel; }
+    [[nodiscard]] const PhotonRealtimeTransport&             InspectPhotonTransport() const noexcept { return PhotonChannel; }
+    [[nodiscard]] const Codecs::NetworkSpaceConfiguration&   InspectActiveConfiguration() const noexcept { return ActiveConfiguration; }
 
     [[nodiscard]] NetworkEndpointRegister&                 AccessEndpointRegister() noexcept { return EndpointRegister; }
     [[nodiscard]] const NetworkEndpointRegister&           InspectEndpointRegister() const noexcept { return EndpointRegister; }
@@ -137,13 +150,14 @@ private:
     std::vector<InboundEnvelopeEntry>     InboundEnvelopeQueue   {};
     std::vector<CompletedChunkTransfer>    CompletedChunkQueue    {};
 
-    TransportChannelCategory               ActiveCategory           = TransportChannelCategory::None;
-    uint8_t                                FailedTransportBitmask   = 0u;
-    uint32_t                               LocalEndpointId          = 1u;
-    uint32_t                               UnregisteredOutSequence  = 0u;
-    double                                 ElapsedRuntimeSeconds    = 0.0;
-    bool                                   ExtensionInitialized   = false;
-    bool                                   ExtensionSuspended     = false;
+    TransportChannelCategory               ActiveCategory            = TransportChannelCategory::None;
+    EpicIdentityPhase                      PreviousEpicIdentityPhase = EpicIdentityPhase::Unconfigured;
+    uint8_t                                FailedTransportBitmask    = 0u;
+    uint32_t                               LocalEndpointId           = 1u;
+    uint32_t                               UnregisteredOutSequence   = 0u;
+    double                                 ElapsedRuntimeSeconds     = 0.0;
+    bool                                   ExtensionInitialized      = false;
+    bool                                   ExtensionSuspended        = false;
 };
 
 static_assert(Lifecycle::SuspendableParticipant<NetworkingExtension>, "NetworkingExtension must satisfy Lifecycle::SuspendableParticipant");

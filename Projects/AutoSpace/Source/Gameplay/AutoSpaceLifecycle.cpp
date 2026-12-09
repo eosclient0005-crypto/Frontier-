@@ -73,7 +73,11 @@ bool AutoSpaceLifecycle::Initialize(
     }
     RepositoryRoot = LocateFrontierRepositoryRoot(EffectiveProjectRoot);
 
-    if (!RuntimeLoop.BootFromProjectRoot(EffectiveProjectRoot, OutDiagnostic, ForceHeadlessWindow))
+    if (!RuntimeLoop.BootFromProjectRoot(
+            EffectiveProjectRoot,
+            OutDiagnostic,
+            ForceHeadlessWindow,
+            Policies.ExecutionPolicy.EnabledDomains))
     {
         return false;
     }
@@ -140,6 +144,7 @@ bool AutoSpaceLifecycle::Initialize(
     Metrics.BootLoadedFromDisk    = Reading.BootLoadedFromDisk;
     Metrics.WorkerChannelsRunning = Reading.CadenceMetrics.WorkerChannelsActive;
     Metrics.AssetStreamRunning    = Reading.CadenceMetrics.AssetStreamActive;
+    Metrics.NetworkingRunning     = Reading.CadenceMetrics.NetworkingActive;
     Metrics.LobbyTelemetry        = Lobby.InspectTelemetry();
     Initialized                   = true;
     OutDiagnostic.clear();
@@ -153,7 +158,7 @@ bool AutoSpaceLifecycle::SelectStudioLobby(StudioLobbyId LobbyId, std::string& O
         OutDiagnostic = "AutoSpaceLifecycle is not initialized.";
         return false;
     }
-    Policies.Lobby.SelectedLobby = LobbyId;
+    Policies.Lobby = LobbyPolicyEngine::BuildDefault(LobbyId);
     LobbyPolicyEngine::ClampToSafeBounds(Policies.Lobby);
     if (!Lobby.InitializeAndBuild(RepositoryRoot, Policies.Lobby, OutDiagnostic))
     {
@@ -171,6 +176,19 @@ uint32_t AutoSpaceLifecycle::RunBoundedTicks(uint32_t MaximumOuterTicks, double 
     }
     return RuntimeLoop.ExecuteBoundedFixedLoop(
         MaximumOuterTicks,
+        WallStepSeconds,
+        &AutoSpaceLifecycle::DispatchFixedStep,
+        &AutoSpaceLifecycle::DispatchPresentationStep,
+        this);
+}
+
+bool AutoSpaceLifecycle::ExecuteInteractiveTick(double WallStepSeconds) noexcept
+{
+    if (!Initialized)
+    {
+        return false;
+    }
+    return RuntimeLoop.ExecuteFixedCadenceTick(
         WallStepSeconds,
         &AutoSpaceLifecycle::DispatchFixedStep,
         &AutoSpaceLifecycle::DispatchPresentationStep,
@@ -203,7 +221,10 @@ bool AutoSpaceLifecycle::VerifyProjectContracts(std::string& OutDiagnostic) cons
         OutDiagnostic = "AutoSpace LobbyLifecycle failed to load ControlVehicle or PhotometrySuite.";
         return false;
     }
-    if (Telemetry.VehicleCount < 3u || Telemetry.SurfaceInstanceCount < 6u)
+    const bool IsTrainingGround = (Telemetry.ActiveLobby == StudioLobbyId::StudioLobby4TrainingGround);
+    const uint32_t MinVehicles  = IsTrainingGround ? 1u : 3u;
+    const uint32_t MinSurfaces  = IsTrainingGround ? 2u : 6u;
+    if (Telemetry.VehicleCount < MinVehicles || Telemetry.SurfaceInstanceCount < MinSurfaces)
     {
         OutDiagnostic = "AutoSpace LobbyLifecycle produced fewer vehicles or surfaces than expected.";
         return false;
@@ -281,6 +302,7 @@ void AutoSpaceLifecycle::DispatchPresentationStep(double InterpolationAlpha, dou
 void AutoSpaceLifecycle::OnFixedSimulationStep(double FixedDeltaSeconds, uint64_t /*FixedStepOrdinal*/) noexcept
 {
     (void)WorldHost.StepRuntimeWorld(FixedDeltaSeconds);
+    Lobby.ConfigureFluidPresentationOrdinal(Metrics.PresentationTicksCount);
     Lobby.TickSimulation(FixedDeltaSeconds);
     ++Metrics.TotalFixedStepsExecuted;
     Metrics.SimulatedElapsedSeconds += FixedDeltaSeconds;

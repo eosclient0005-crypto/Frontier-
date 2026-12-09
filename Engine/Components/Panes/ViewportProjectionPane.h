@@ -39,9 +39,10 @@ struct ViewportToolbarChip
 
 struct ViewportRasterBuffer
 {
-    const uint8_t* RgbaPixels = nullptr; // [-]  - Row-major RGBA8 GPU framebuffer bytes
-    uint32_t       WidthPx    = 0u;      // [px] - Framebuffer pixel width
-    uint32_t       HeightPx   = 0u;      // [px] - Framebuffer pixel height
+    const uint8_t* RgbaPixels          = nullptr; // [-]  - Row-major RGBA8 GPU framebuffer bytes (optional when NativeTextureHandle != 0)
+    uint32_t       WidthPx             = 0u;      // [px] - Framebuffer pixel width
+    uint32_t       HeightPx            = 0u;      // [px] - Framebuffer pixel height
+    uint64_t       NativeTextureHandle = 0ull;    // [-]  - Direct zero-copy Vulkan ImTextureID from RegisterOrUpdateExternalImage
 };
 
 struct DualViewportFramebuffers

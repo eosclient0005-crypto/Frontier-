@@ -639,4 +639,52 @@ bool SketcherMatcapKnownCondition(const SketcherAppearance& Appearance, const st
     return std::any_of(Appearance.CustomMatcaps.begin(), Appearance.CustomMatcaps.end(), [&](const SketcherCustomMatcap& Custom) { return Custom.Name == Name; });
 }
 
+float ConvertSrgbToLinear(float Srgb) noexcept
+{
+    const double Clamped = std::clamp(double(Srgb), 0.0, 1.0);
+    return float(Clamped <= 0.04045 ? Clamped / 12.92 : std::pow((Clamped + 0.055) / 1.055, 2.4));
+}
+
+float ConvertLinearToSrgb(float Linear) noexcept
+{
+    const double Clamped = std::clamp(double(Linear), 0.0, 1.0);
+    return float(Clamped <= 0.0031308 ? Clamped * 12.92 : 1.055 * std::pow(Clamped, 1.0 / 2.4) - 0.055);
+}
+
+const std::string& SketcherBodyColourChannel(const SketcherAppearance& Appearance, const std::string& BodyKey)
+{
+    static const std::string Empty {};
+    const auto Found = Appearance.BodyColourChannels.find(BodyKey);
+    return Found != Appearance.BodyColourChannels.end() ? Found->second : Empty;
+}
+
+const std::string& SketcherFaceColourChannel(const SketcherAppearance& Appearance, const std::string& BodyKey, const std::string& FaceName)
+{
+    const auto Found = Appearance.FaceColourChannels.find(FaceName);
+    return Found != Appearance.FaceColourChannels.end() ? Found->second : SketcherBodyColourChannel(Appearance, BodyKey);
+}
+
+uint32_t SketcherColourChannelSlot(const SketcherAppearance& Appearance, const std::string& Name) noexcept
+{
+    if (Name.empty()) return 0u;
+    const size_t Limit = std::min<size_t>(Appearance.ColourChannels.size(), SketcherColourChannelLimit);
+    for (size_t Index = 0; Index < Limit; ++Index)
+        if (Appearance.ColourChannels[Index].Name == Name) return uint32_t(Index + 1u);
+    return 0u;
+}
+
+SketcherColourChannelBlock PackSketcherColourChannelBlock(const SketcherColourChannel& Channel) noexcept
+{
+    // 📝 The Sketcher viewport renders into display-referred R8G8B8A8_UNORM with an UNORM (non-sRGB) matcap atlas,
+    //    so analytic Studio & matcap recolouring multiply in display space. Documents keep true linear-sRGB storage.
+    SketcherColourChannelBlock Block {};
+    Block.RgbMetallic[0]       = ConvertLinearToSrgb(Channel.LinearRgb[0]);
+    Block.RgbMetallic[1]       = ConvertLinearToSrgb(Channel.LinearRgb[1]);
+    Block.RgbMetallic[2]       = ConvertLinearToSrgb(Channel.LinearRgb[2]);
+    Block.RgbMetallic[3]       = std::clamp(Channel.Metallic, 0.0f, 1.0f);
+    Block.RoughnessEmissive[0] = std::clamp(Channel.Roughness, 0.0f, 1.0f);
+    Block.RoughnessEmissive[1] = std::max(0.0f, Channel.Emissive);
+    return Block;
+}
+
 } // namespace Frontier::Workspaces::Sketcher

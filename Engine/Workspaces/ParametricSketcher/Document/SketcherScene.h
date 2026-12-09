@@ -201,6 +201,8 @@ struct SketcherDeviationPlot
 //    shifted into bits 8 … 15 so the caller ORs it into the face state words.
 [[nodiscard]] std::vector<uint32_t> ComposeSketcherMatcapLayers(const SketcherScene& Scene, const SketcherAppearance& Appearance,
                                                                 const SketcherMatcapLibrary& Library);
+// 📝 GPU colour-channel storage blocks: lane 0 is the neutral unassigned slot; lanes 1 … n mirror Appearance.ColourChannels.
+[[nodiscard]] std::vector<SketcherColourChannelBlock> ComposeSketcherColourChannelBlocks(const SketcherAppearance& Appearance);
 // Face assignments whose persistent name the current scene no longer has (kept in the document, reported in the Inspector).
 [[nodiscard]] size_t CountDanglingMatcaps(const SketcherScene& Scene, const SketcherAppearance& Appearance);
 

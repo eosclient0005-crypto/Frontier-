@@ -4,6 +4,7 @@
 // 🧩 Default & Blank World Scenes, EditorCamera, and OutlinerPanel bidirectional registration
 
 #include "Engine/GeometricRaster/GlobalIllumination/ShowcaseGalleryScene.h"
+#include "Engine/Components/ContentBrowser/ThumbnailSheetRepository.h"
 
 #include "Engine/Codecs/ControlVehicleSurfaceDecoder.h"
 #include "Engine/Codecs/GeometryCodec.h"
@@ -14,12 +15,16 @@
 #include "Engine/GeometrySpace/Primitives/AnalyticPrimitives.h"
 #include "Engine/Serialization/Configuration/BootConfigurationLoader.h"
 #include "Engine/Tools/DefaultContentGenerator.h"
+#include "Engine/Constants/MathConstants.h"
+#include "Engine/ColourSpace/TransferFunction.h"
+#include "Engine/Serialization/Container/TextFormatPrimitives.h"
 
 #include <algorithm>
 #include <array>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <limits>
 #include <unordered_map>
@@ -320,50 +325,14 @@ void EnsureObjectLocalSmoothTriangles(ShowcaseWorldAssetEntry& Obj)
     }
 }
 
-[[nodiscard]] Mathematics::Axis3D RotateAroundZ(Mathematics::Axis3D Vec, float CosZ, float SinZ) noexcept
-{
-    return {
-        Vec.X * CosZ - Vec.Y * SinZ,
-        Vec.X * SinZ + Vec.Y * CosZ,
-        Vec.Z,
-    };
-}
-
 [[nodiscard]] bool NearlyEqualFloat(float Left, float Right) noexcept
 {
     return std::fabs(Left - Right) <= 1.0e-4f;
 }
 
-[[nodiscard]] float SrgbByteToLinear(uint8_t ByteVal) noexcept
-{
-    const float S = static_cast<float>(ByteVal) / 255.0f;
-    return (S <= 0.04045f) ? (S / 12.92f) : std::pow((S + 0.055f) / 1.055f, 2.4f);
-}
-
 [[nodiscard]] bool ContainsCaseInsensitive(std::string_view Haystack, std::string_view Needle) noexcept
 {
-    if (Needle.empty() || Haystack.size() < Needle.size())
-    {
-        return false;
-    }
-    for (std::size_t Pos = 0u; Pos + Needle.size() <= Haystack.size(); ++Pos)
-    {
-        bool Match = true;
-        for (std::size_t K = 0u; K < Needle.size(); ++K)
-        {
-            if (std::tolower(static_cast<unsigned char>(Haystack[Pos + K])) !=
-                std::tolower(static_cast<unsigned char>(Needle[K])))
-            {
-                Match = false;
-                break;
-            }
-        }
-        if (Match)
-        {
-            return true;
-        }
-    }
-    return false;
+    return !Needle.empty() && Frontier::Serialization::ContainsAsciiCaseInsensitive(Haystack, Needle);
 }
 
 [[nodiscard]] ShowcasePrimitiveShape InferShapeFromRecord(const OutlinerRecordEntry& Entry) noexcept
@@ -438,64 +407,6 @@ constexpr float    MarginSpanFraction         = 0.065f;  // [-]     - Exterior A
 constexpr float    MinimumMarginMeters        = 0.08f;   // [m]     - Minimum exterior AABB padding around asset
 constexpr float    MaximumMarginMeters        = 0.32f;   // [m]     - Maximum exterior AABB padding around asset
 
-[[nodiscard]] bool BakeAssetSignedLocalSdfFromSmoothTriangles(
-    std::span<const CachedLocalSmoothTriangle>     LocalTriangles,
-    Mathematics::Scalar3D                          DimensionsMeters,
-    DistanceFieldSpace::LocalSignedDistanceVolume& OutVolume)
-{
-    if (LocalTriangles.empty())
-    {
-        return false;
-    }
-
-    std::vector<SpatialAcceleration::RayTrianglePrimitive> LocalPrimitives;
-    LocalPrimitives.reserve(LocalTriangles.size());
-    for (uint32_t TriangleIndex = 0u; TriangleIndex < static_cast<uint32_t>(LocalTriangles.size()); ++TriangleIndex)
-    {
-        const CachedLocalSmoothTriangle& SourceTriangle = LocalTriangles[TriangleIndex];
-        SpatialAcceleration::RayTrianglePrimitive Primitive {};
-        Primitive.Corner0          = SourceTriangle.Corner0;
-        Primitive.Edge01           = SourceTriangle.Corner1 - SourceTriangle.Corner0;
-        Primitive.Edge02           = SourceTriangle.Corner2 - SourceTriangle.Corner0;
-        Primitive.SourceFaceIndex  = TriangleIndex;
-        Primitive.MaterialOrdinal  = (SourceTriangle.MaterialSlotOverride != UnassignedMaterialOverride)
-            ? SourceTriangle.MaterialSlotOverride
-            : 0u;
-        Primitive.OpaqueMask       = 1u;
-        Primitive.PrimitiveOrdinal = TriangleIndex;
-        LocalPrimitives.push_back(Primitive);
-    }
-
-    // 💡 Bake unsigned surface distance so open panels, thin trim, and wheel arches never invent negative interior pockets
-    const float MaximumSpanMeters = std::max({
-        MinimumBakeSpanMeters,
-        DimensionsMeters.X,
-        DimensionsMeters.Y,
-        DimensionsMeters.Z
-    });
-    const float VoxelPitchMeters  = std::max(
-        MinimumVoxelPitchMeters,
-        MaximumSpanMeters / static_cast<float>(MaximumAxisResolution));
-
-    const auto ResolveAxisResolution = [VoxelPitchMeters](float SpanMeters) noexcept -> uint32_t
-    {
-        const uint32_t UnalignedCells = static_cast<uint32_t>(
-            std::lround(std::max(MinimumAxisExtentMeters, SpanMeters) / VoxelPitchMeters));
-        const uint32_t AlignedCells   =
-            ((UnalignedCells + (ResolutionAlignmentQuantum - 1u)) / ResolutionAlignmentQuantum) * ResolutionAlignmentQuantum;
-        return std::clamp(AlignedCells, MinimumAxisResolution, MaximumAxisResolution);
-    };
-
-    const uint32_t ResolutionX  = ResolveAxisResolution(DimensionsMeters.X);
-    const uint32_t ResolutionY  = ResolveAxisResolution(DimensionsMeters.Y);
-    const uint32_t ResolutionZ  = ResolveAxisResolution(DimensionsMeters.Z);
-    const float    MarginMeters = std::clamp(
-        MaximumSpanMeters * MarginSpanFraction,
-        MinimumMarginMeters,
-        MaximumMarginMeters);
-    return OutVolume.BakeFromTrianglesAspect(LocalPrimitives, ResolutionX, ResolutionY, ResolutionZ, MarginMeters);
-}
-
 void BuildCameraRay(
     const PerspectiveCameraBasis& Cam,
     float                         NormalizedU,
@@ -516,24 +427,26 @@ void BuildCameraRay(
     OutDirection = Mathematics::NormalizeAxis(Fwd + Right * NdcX + Up * NdcY, Fwd);
 }
 
-[[nodiscard]] bool IntersectRayAabb(
-    Mathematics::Axis3D   Origin,
-    Mathematics::Axis3D   Dir,
-    Mathematics::Axis3D   Center,
-    Mathematics::Scalar3D HalfExtents,
-    float&                OutDistance) noexcept
+[[nodiscard]] bool IntersectRayAabbInterval(
+    Mathematics::Axis3D Origin,
+    Mathematics::Axis3D Dir,
+    Mathematics::Axis3D BoxMin,
+    Mathematics::Axis3D BoxMax,
+    float               MaxT,
+    float&              OutTEnter,
+    float&              OutTExit) noexcept
 {
-    float TMin = 0.01f;
-    float TMax = 1.0e6f;
+    float TEnter = -1.0e30f;
+    float TExit  = MaxT;
 
     const float Orig[3] = { Origin.X, Origin.Y, Origin.Z };
     const float RayD[3] = { Dir.X, Dir.Y, Dir.Z };
-    const float BMin[3] = { Center.X - HalfExtents.X, Center.Y - HalfExtents.Y, Center.Z - HalfExtents.Z };
-    const float BMax[3] = { Center.X + HalfExtents.X, Center.Y + HalfExtents.Y, Center.Z + HalfExtents.Z };
+    const float BMin[3] = { BoxMin.X, BoxMin.Y, BoxMin.Z };
+    const float BMax[3] = { BoxMax.X, BoxMax.Y, BoxMax.Z };
 
     for (int Axis = 0; Axis < 3; ++Axis)
     {
-        if (std::fabs(RayD[Axis]) < 1.0e-6f)
+        if (std::fabs(RayD[Axis]) < 1.0e-7f)
         {
             if (Orig[Axis] < BMin[Axis] || Orig[Axis] > BMax[Axis])
             {
@@ -549,45 +462,236 @@ void BuildCameraRay(
             {
                 std::swap(T1, T2);
             }
-            TMin = std::max(TMin, T1);
-            TMax = std::min(TMax, T2);
-            if (TMin > TMax)
+            TEnter = std::max(TEnter, T1);
+            TExit  = std::min(TExit, T2);
+            if (TEnter > TExit)
             {
                 return false;
             }
         }
     }
-    OutDistance = TMin;
+    if (TExit < 0.01f || TEnter > MaxT)
+    {
+        return false;
+    }
+    OutTEnter = TEnter;
+    OutTExit  = TExit;
     return true;
 }
 
-[[nodiscard]] bool IntersectRaySphere(
+[[nodiscard]] bool IntersectRayAabb(
+    Mathematics::Axis3D   Origin,
+    Mathematics::Axis3D   Dir,
+    Mathematics::Axis3D   Center,
+    Mathematics::Scalar3D HalfExtents,
+    float&                OutDistance) noexcept
+{
+    const Mathematics::Axis3D BMin { Center.X - HalfExtents.X, Center.Y - HalfExtents.Y, Center.Z - HalfExtents.Z };
+    const Mathematics::Axis3D BMax { Center.X + HalfExtents.X, Center.Y + HalfExtents.Y, Center.Z + HalfExtents.Z };
+    float TEnter = 0.0f;
+    float TExit  = 0.0f;
+    if (!IntersectRayAabbInterval(Origin, Dir, BMin, BMax, 1.0e6f, TEnter, TExit))
+    {
+        return false;
+    }
+    // Never return a bogus 0.01f distance when the camera is inside an enclosing box: hit its actual surface!
+    const float HitT = (TEnter >= 0.01f) ? TEnter : TExit;
+    if (HitT < 0.01f)
+    {
+        return false;
+    }
+    OutDistance = HitT;
+    return true;
+}
+
+[[nodiscard]] bool IntersectRayTriangleMT(
+    Mathematics::Axis3D Origin,
+    Mathematics::Axis3D Dir,
+    Mathematics::Axis3D V0,
+    Mathematics::Axis3D V1,
+    Mathematics::Axis3D V2,
+    float               MinT,
+    float               MaxT,
+    float&              OutT) noexcept
+{
+    const Mathematics::Axis3D E1   = V1 - V0;
+    const Mathematics::Axis3D E2   = V2 - V0;
+    const Mathematics::Axis3D PVec = Mathematics::EvaluateCross(Dir, E2);
+    const float               Det  = Mathematics::EvaluateDot(E1, PVec);
+    if (std::fabs(Det) < 1.0e-10f)
+    {
+        return false;
+    }
+    const float               InvDet = 1.0f / Det;
+    const Mathematics::Axis3D TVec   = Origin - V0;
+    const float               U      = Mathematics::EvaluateDot(TVec, PVec) * InvDet;
+    if (U < -1.0e-5f || U > 1.0f + 1.0e-5f)
+    {
+        return false;
+    }
+    const Mathematics::Axis3D QVec = Mathematics::EvaluateCross(TVec, E1);
+    const float               V    = Mathematics::EvaluateDot(Dir, QVec) * InvDet;
+    if (V < -1.0e-5f || (U + V) > 1.0f + 1.0e-5f)
+    {
+        return false;
+    }
+    const float T = Mathematics::EvaluateDot(E2, QVec) * InvDet;
+    if (T < MinT || T >= MaxT)
+    {
+        return false;
+    }
+    OutT = T;
+    return true;
+}
+
+[[nodiscard]] bool IntersectRayOrientedQuad(
     Mathematics::Axis3D Origin,
     Mathematics::Axis3D Dir,
     Mathematics::Axis3D Center,
-    float               Radius,
+    Mathematics::Axis3D RightAxis,
+    float               HalfWidth,
+    Mathematics::Axis3D UpAxis,
+    float               HalfHeight,
+    float               MaxT,
     float&              OutDistance) noexcept
 {
-    const Mathematics::Axis3D Oc = Origin - Center;
-    const float               B  = Mathematics::EvaluateDot(Oc, Dir);
-    const float               C  = Mathematics::EvaluateDot(Oc, Oc) - Radius * Radius;
-    const float               Disc = B * B - C;
-    if (Disc < 0.0f)
+    const Mathematics::Axis3D UnitR = Mathematics::NormalizeAxis(RightAxis, { 1.0f, 0.0f, 0.0f });
+    const Mathematics::Axis3D UnitU = Mathematics::NormalizeAxis(UpAxis,    { 0.0f, 1.0f, 0.0f });
+    const Mathematics::Axis3D UnitN = Mathematics::NormalizeAxis(Mathematics::EvaluateCross(UnitR, UnitU), { 0.0f, 0.0f, -1.0f });
+    const float Denom = Mathematics::EvaluateDot(Dir, UnitN);
+    if (std::fabs(Denom) > 1.0e-4f)
+    {
+        const float T = Mathematics::EvaluateDot(Center - Origin, UnitN) / Denom;
+        if (T >= 0.05f && T < MaxT)
+        {
+            const Mathematics::Axis3D Delta = (Origin + Dir * T) - Center;
+            const float ProjR = Mathematics::EvaluateDot(Delta, UnitR);
+            const float ProjU = Mathematics::EvaluateDot(Delta, UnitU);
+            if (std::fabs(ProjR) <= std::max(0.08f, HalfWidth) &&
+                std::fabs(ProjU) <= std::max(0.08f, HalfHeight))
+            {
+                OutDistance = T;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+[[nodiscard]] bool IntersectClusterInstanceExactTriangles(
+    const RigidClusterInstance&  Inst,
+    const ShowcaseWorldAssetEntry* OptionalObj,
+    Mathematics::Axis3D          WorldOrigin,
+    Mathematics::Axis3D          WorldDir,
+    float                        MinT,
+    float                        MaxT,
+    float&                       OutDistance) noexcept
+{
+    if (!Inst.VisibilityEnabled)
     {
         return false;
     }
-    const float SqrtD = std::sqrt(Disc);
-    float       T     = -B - SqrtD;
-    if (T < 0.01f)
-    {
-        T = -B + SqrtD;
-    }
-    if (T < 0.01f)
+    const float ScaleX = Inst.UniformScale * std::max(1.0e-4f, Inst.NonUniformScale.X);
+    const float ScaleY = Inst.UniformScale * std::max(1.0e-4f, Inst.NonUniformScale.Y);
+    const float ScaleZ = Inst.UniformScale * std::max(1.0e-4f, Inst.NonUniformScale.Z);
+    if (ScaleX <= 1.0e-4f || ScaleY <= 1.0e-4f || ScaleZ <= 1.0e-4f)
     {
         return false;
     }
-    OutDistance = T;
-    return true;
+
+    // Transform world ray into unnormalized local space so parametric T equals exact world-space distance in meters!
+    const Mathematics::Axis3D EulerDeg { Inst.RotationXDegrees, Inst.RotationYDegrees, Inst.RotationZDegrees };
+    const bool HasRot = (std::fabs(EulerDeg.X) > 1.0e-5f) || (std::fabs(EulerDeg.Y) > 1.0e-5f) || (std::fabs(EulerDeg.Z) > 1.0e-5f);
+    const Mathematics::Axis3D RelO = WorldOrigin - Inst.WorldTranslation;
+    const Mathematics::Axis3D RotO = HasRot ? Mathematics::InverseRotateVectorByEulerZyxDegrees(RelO, EulerDeg) : RelO;
+    const Mathematics::Axis3D RotD = HasRot ? Mathematics::InverseRotateVectorByEulerZyxDegrees(WorldDir, EulerDeg) : WorldDir;
+    const Mathematics::Axis3D LocO { RotO.X / ScaleX, RotO.Y / ScaleY, RotO.Z / ScaleZ };
+    const Mathematics::Axis3D LocD { RotD.X / ScaleX, RotD.Y / ScaleY, RotD.Z / ScaleZ };
+
+    float BestT = MaxT;
+    bool  Hit   = false;
+
+    // Path 1: Cluster-culled exact Level-0 triangle raycast against ClusterPyramid (handles 100k+ tri meshes fast!)
+    if (Inst.PyramidAsset != nullptr &&
+        !Inst.PyramidAsset->Clusters.empty() &&
+        !Inst.PyramidAsset->Positions.empty())
+    {
+        const auto& Pyr = *Inst.PyramidAsset;
+        for (const auto& Cluster : Pyr.Clusters)
+        {
+            if (Cluster.HierarchyLevel != 0u || Cluster.TriangleCount == 0u)
+            {
+                continue;
+            }
+            float ClEnter = 0.0f;
+            float ClExit  = 0.0f;
+            if (!IntersectRayAabbInterval(LocO, LocD, Cluster.BoundsMinimum, Cluster.BoundsMaximum, BestT, ClEnter, ClExit))
+            {
+                continue;
+            }
+            const uint32_t Start = Cluster.TriangleStartOffset;
+            const uint32_t End   = std::min<uint32_t>(Start + Cluster.TriangleCount, static_cast<uint32_t>(Pyr.Triangles.size()));
+            for (uint32_t TriIdx = Start; TriIdx < End; ++TriIdx)
+            {
+                const auto& Tri = Pyr.Triangles[TriIdx];
+                if (Tri.VertexIndex0 >= Pyr.Positions.size() ||
+                    Tri.VertexIndex1 >= Pyr.Positions.size() ||
+                    Tri.VertexIndex2 >= Pyr.Positions.size())
+                {
+                    continue;
+                }
+                float TriT = 0.0f;
+                if (IntersectRayTriangleMT(
+                        LocO, LocD,
+                        Pyr.Positions[Tri.VertexIndex0],
+                        Pyr.Positions[Tri.VertexIndex1],
+                        Pyr.Positions[Tri.VertexIndex2],
+                        MinT, BestT, TriT))
+                {
+                    BestT = TriT;
+                    Hit   = true;
+                }
+            }
+        }
+        if (Hit)
+        {
+            OutDistance = BestT;
+        }
+        return Hit;
+    }
+
+    // Path 2: Cached local smooth triangles
+    if (OptionalObj != nullptr && !OptionalObj->LocalSmoothTriangles.empty())
+    {
+        for (const auto& Tri : OptionalObj->LocalSmoothTriangles)
+        {
+            float TriT = 0.0f;
+            if (IntersectRayTriangleMT(LocO, LocD, Tri.Corner0, Tri.Corner1, Tri.Corner2, MinT, BestT, TriT))
+            {
+                BestT = TriT;
+                Hit   = true;
+            }
+        }
+        if (Hit)
+        {
+            OutDistance = BestT;
+        }
+        return Hit;
+    }
+
+    // Path 3: Analytical OBB surface fallback ONLY for meshes with zero triangles (never returns 0.01f inside box!)
+    const Mathematics::Scalar3D HalfExt {
+        std::max(0.04f, (Inst.LocalHalfExtents.X > 1.0e-4f) ? Inst.LocalHalfExtents.X : (OptionalObj ? 0.5f * OptionalObj->DimensionsMeters.X : 0.25f)),
+        std::max(0.04f, (Inst.LocalHalfExtents.Y > 1.0e-4f) ? Inst.LocalHalfExtents.Y : (OptionalObj ? 0.5f * OptionalObj->DimensionsMeters.Y : 0.25f)),
+        std::max(0.04f, (Inst.LocalHalfExtents.Z > 1.0e-4f) ? Inst.LocalHalfExtents.Z : (OptionalObj ? 0.5f * OptionalObj->DimensionsMeters.Z : 0.25f)),
+    };
+    float BoxT = 0.0f;
+    if (IntersectRayAabb(RotO, RotD, { 0.0f, 0.0f, 0.0f }, HalfExt, BoxT) && BoxT >= MinT && BoxT < BestT)
+    {
+        OutDistance = BoxT;
+        return true;
+    }
+    return false;
 }
 
 } // namespace
@@ -612,6 +716,32 @@ bool LoadWorldSceneFromSpaceFile(
 
     OutBundle = {};
 
+    // Start from an explicit zero-phantom atmosphere baseline before decoding the world's .VolumetricSpace & .PhotometrySpace
+    for (auto& M : OutBundle.Scene.Atmosphere.Moons)
+    {
+        M.Visible = false;
+    }
+    OutBundle.Scene.Atmosphere.Clouds.CloudsEnabled             = false;
+    OutBundle.Scene.Atmosphere.Clouds.CloudShadow.ShadowEnabled = false;
+    OutBundle.Scene.Atmosphere.LocalCloud.LocalEnabled          = false;
+    OutBundle.Scene.Atmosphere.Stars.StarfieldEnabled           = false;
+
+    // Resolve paths against ProjectRoot (parent of Content/Worlds/), then RepositoryRoot
+    const std::filesystem::path ProjectRoot =
+        (WorldSpacePath.has_parent_path() && WorldSpacePath.parent_path().has_parent_path() &&
+         WorldSpacePath.parent_path().parent_path().has_parent_path())
+            ? WorldSpacePath.parent_path().parent_path().parent_path()
+            : std::filesystem::path{};
+    auto ResolveSpaceAssetPath = [&](const std::string& RelativePath) -> std::filesystem::path
+    {
+        std::error_code Ec{};
+        if (!ProjectRoot.empty() && std::filesystem::exists(ProjectRoot / RelativePath, Ec))
+        {
+            return ProjectRoot / RelativePath;
+        }
+        return RepositoryRoot / RelativePath;
+    };
+
     std::unordered_map<std::string, uint16_t> MaterialSlotByPath{};
     auto ResolveMaterialSlot = [&](const std::string& RelativeMatPath, std::string& OutMatTitle) -> uint16_t
     {
@@ -627,7 +757,7 @@ bool LoadWorldSceneFromSpaceFile(
         }
         Codecs::MaterialSpaceDocumentModel MatDoc{};
         std::string                        MatDiag{};
-        if (Codecs::MaterialDecoder::DecodeFromFile(RepositoryRoot / RelativeMatPath, MatDoc, MatDiag))
+        if (Codecs::MaterialDecoder::DecodeFromFile(ResolveSpaceAssetPath(RelativeMatPath), MatDoc, MatDiag))
         {
             const uint16_t Slot = OutBundle.Scene.MaterialRegister.RegisterMaterial(MatDoc.AuthoredMaterial);
             MaterialSlotByPath.emplace(RelativeMatPath, Slot);
@@ -643,7 +773,7 @@ bool LoadWorldSceneFromSpaceFile(
     {
         Codecs::VolumetricSpaceDocumentModel VolDoc{};
         std::string                          VolDiag{};
-        if (Codecs::VolumetricSpaceDecoder::DecodeFromFile(RepositoryRoot / WorldDoc.EnvironmentVolumetricPath, VolDoc, VolDiag))
+        if (Codecs::VolumetricSpaceDecoder::DecodeFromFile(ResolveSpaceAssetPath(WorldDoc.EnvironmentVolumetricPath), VolDoc, VolDiag))
         {
             OutBundle.Scene.Atmosphere  = VolDoc.Atmosphere;
             OutBundle.Scene.SkyRadiance = VolDoc.FallbackSkyRadiance;
@@ -654,7 +784,7 @@ bool LoadWorldSceneFromSpaceFile(
     {
         Codecs::PhotometrySpaceDocumentModel SunDoc{};
         std::string                          SunDiag{};
-        if (Codecs::PhotometrySpaceDecoder::DecodeFromFile(RepositoryRoot / WorldDoc.SolarPhotometryPath, SunDoc, SunDiag))
+        if (Codecs::PhotometrySpaceDecoder::DecodeFromFile(ResolveSpaceAssetPath(WorldDoc.SolarPhotometryPath), SunDoc, SunDiag))
         {
             OutBundle.Scene.Atmosphere.Solar = SunDoc.SolarEphemeris;
             OutBundle.Scene.Sun              = SunDoc.SolarSource;
@@ -665,6 +795,7 @@ bool LoadWorldSceneFromSpaceFile(
             }
         }
     }
+    OutBundle.Scene.Portals = WorldDoc.Portals;
 
     // Geometry Placements (.GeometrySpace + .MaterialSpace + .SmoothNormals)
     for (const Codecs::WorldGeometryPlacementEntry& Placement : WorldDoc.GeometryPlacements)
@@ -678,6 +809,8 @@ bool LoadWorldSceneFromSpaceFile(
         Entry.CenterWorld          = Placement.CenterWorld;
         Entry.DimensionsMeters     = Placement.DimensionsMeters;
         Entry.AuthoredDimensions   = Placement.DimensionsMeters;
+        Entry.RotationXDegrees     = Placement.RotationXDegrees;
+        Entry.RotationYDegrees     = Placement.RotationYDegrees;
         Entry.RotationZDegrees     = Placement.RotationZDegrees;
         Entry.SphericalPrimitive   = Placement.SphericalPrimitive;
         Entry.GlassShell           = Placement.GlassShell;
@@ -781,10 +914,7 @@ bool LoadWorldSceneFromSpaceFile(
             }
             if (FaceCount > 64u && !Entry.GlassShell)
             {
-                (void)BakeAssetSignedLocalSdfFromSmoothTriangles(
-                    Entry.LocalSmoothTriangles,
-                    Entry.AuthoredDimensions,
-                    GeomAsset->LocalSdf);
+                // Pure BVH + Surfel GI: zero per-asset local SDF baking at runtime
             }
         }
         else
@@ -802,23 +932,23 @@ bool LoadWorldSceneFromSpaceFile(
             EnsureObjectLocalSmoothTriangles(Entry);
         }
 
-        const bool BakedLocalSdfPresent = !GeomAsset->LocalSdf.HalfDistanceSamples.empty();
         RigidClusterInstance Inst {};
         Inst.PyramidAsset        = &GeomAsset->Pyramid;
         Inst.WorldTranslation    = Entry.CenterWorld;
         Inst.PreviousTranslation = Entry.CenterWorld;
-        Inst.UniformScale        = 1.0f;
+        Inst.UniformScale        = Placement.UniformScale;
         Inst.MaterialSlot        = Entry.MaterialSlot;
         Inst.TransparentGlass    = Entry.SphericalPrimitive && Entry.GlassShell;
+        Inst.RotationXDegrees    = Entry.RotationXDegrees;
+        Inst.RotationYDegrees    = Entry.RotationYDegrees;
         Inst.RotationZDegrees    = Entry.RotationZDegrees;
-        Inst.NonUniformScale     = { 1.0f, 1.0f, 1.0f };
+        Inst.NonUniformScale     = { Placement.NonUniformScale.X, Placement.NonUniformScale.Y, Placement.NonUniformScale.Z };
         Inst.LocalHalfExtents    = {
             std::max(0.02f, Entry.AuthoredDimensions.X * 0.5f),
             std::max(0.02f, Entry.AuthoredDimensions.Y * 0.5f),
             std::max(0.02f, Entry.AuthoredDimensions.Z * 0.5f),
         };
-        Inst.AnalyticalShapeCode = BakedLocalSdfPresent ? 0u : EncodeAnalyticalShapeCode(Entry.PrimitiveShape);
-        Inst.LocalSdfVolume      = BakedLocalSdfPresent ? &GeomAsset->LocalSdf : nullptr;
+        Inst.AnalyticalShapeCode = EncodeAnalyticalShapeCode(Entry.PrimitiveShape);
         OutBundle.Scene.ClusterInstances.push_back(Inst);
         OutBundle.DynamicGeometryAssets.push_back(std::move(GeomAsset));
         OutBundle.Objects.push_back(std::move(Entry));
@@ -1244,10 +1374,6 @@ void BuildVehicleClearSkyDefaultScene(
         (void)VehicleGeom->Pyramid.BuildFromPolygonNetwork(VehicleGeom->Network, 5u);
         const uint16_t GlassSlot = VehicleSlots[static_cast<std::size_t>(Codecs::VehicleSurfaceSlot::VehicleGlass)];
         VehicleGeom->Pyramid.ConfigureMaterialCoarsestAllowedLevel(static_cast<uint8_t>(GlassSlot & 0xFFu), 2u);
-        (void)BakeAssetSignedLocalSdfFromSmoothTriangles(
-            VehicleEntry.LocalSmoothTriangles,
-            VehicleEntry.AuthoredDimensions,
-            VehicleGeom->LocalSdf);
     }
     else
     {
@@ -1261,7 +1387,6 @@ void BuildVehicleClearSkyDefaultScene(
     }
 
     {
-        const bool VehicleSdfPresent = !VehicleGeom->LocalSdf.HalfDistanceSamples.empty();
         RigidClusterInstance VehicleInst {};
         VehicleInst.PyramidAsset        = &VehicleGeom->Pyramid;
         VehicleInst.WorldTranslation    = VehicleEntry.CenterWorld;
@@ -1269,6 +1394,8 @@ void BuildVehicleClearSkyDefaultScene(
         VehicleInst.UniformScale        = 1.0f;
         VehicleInst.MaterialSlot        = VehicleEntry.MaterialSlot;
         VehicleInst.TransparentGlass    = false;
+        VehicleInst.RotationXDegrees    = VehicleEntry.RotationXDegrees;
+        VehicleInst.RotationYDegrees    = VehicleEntry.RotationYDegrees;
         VehicleInst.RotationZDegrees    = VehicleEntry.RotationZDegrees;
         VehicleInst.NonUniformScale     = { 1.0f, 1.0f, 1.0f };
         VehicleInst.LocalHalfExtents    = {
@@ -1276,8 +1403,7 @@ void BuildVehicleClearSkyDefaultScene(
             std::max(0.05f, VehicleEntry.AuthoredDimensions.Y * 0.5f),
             std::max(0.05f, VehicleEntry.AuthoredDimensions.Z * 0.5f),
         };
-        VehicleInst.AnalyticalShapeCode = VehicleSdfPresent ? 0u : 1u;
-        VehicleInst.LocalSdfVolume      = VehicleSdfPresent ? &VehicleGeom->LocalSdf : nullptr;
+        VehicleInst.AnalyticalShapeCode = 1u;
         OutBundle.Scene.ClusterInstances.push_back(VehicleInst);
     }
     OutBundle.DynamicGeometryAssets.push_back(std::move(VehicleGeom));
@@ -1343,12 +1469,12 @@ void RegisterShowcaseGalleryInOutliner(
     if (!PreserveConstructTemplates)
     {
         const std::array<OutlinerConstructTemplate, 7u> Templates = {{
-            { "Add Box Geometry",      "Box Specimen",      "Geometry", "Box · OpenPBR Surface",      ConstructSlotCategory::GeometryVolume, "geom:primitive"     },
-            { "Add Sphere Geometry",   "Sphere Specimen",   "Geometry", "Sphere · OpenPBR Surface",   ConstructSlotCategory::GeometryVolume, "geom:primitive"     },
-            { "Add Cylinder Geometry", "Cylinder Specimen", "Geometry", "Cylinder · OpenPBR Surface", ConstructSlotCategory::GeometryVolume, "geom:primitive"     },
-            { "Add Cone Geometry",     "Cone Specimen",     "Geometry", "Cone · OpenPBR Surface",     ConstructSlotCategory::GeometryVolume, "geom:primitive"     },
-            { "Add Torus Geometry",    "Torus Specimen",    "Geometry", "Torus · OpenPBR Surface",    ConstructSlotCategory::GeometryVolume, "geom:primitive"     },
-            { "Add Area Light",        "Area Quad Light",   "Lighting", "LTC Polygonal Quad Light",   ConstructSlotCategory::PointLuminaire, "light:area"         },
+            { "Add Box Geometry",      "Box Specimen",      "Geometry", "Box · OpenPBR Surface",      ConstructSlotCategory::GeometryVolume, "geometry:box"       },
+            { "Add Sphere Geometry",   "Sphere Specimen",   "Geometry", "Sphere · OpenPBR Surface",   ConstructSlotCategory::GeometryVolume, "geometry:sphere"    },
+            { "Add Cylinder Geometry", "Cylinder Specimen", "Geometry", "Cylinder · OpenPBR Surface", ConstructSlotCategory::GeometryVolume, "geometry:cylinder"  },
+            { "Add Cone Geometry",     "Cone Specimen",     "Geometry", "Cone · OpenPBR Surface",     ConstructSlotCategory::GeometryVolume, "geometry:cone"      },
+            { "Add Torus Geometry",    "Torus Specimen",    "Geometry", "Torus · OpenPBR Surface",    ConstructSlotCategory::GeometryVolume, "geometry:torus"     },
+            { "Add Area Light",        "Area Quad Light",   "Lights",   "LTC Polygonal Quad Light",   ConstructSlotCategory::PointLuminaire, "light:area"         },
             { "Add Scene Camera",      "Scene Camera",      "Camera",   "Perspective Optical Camera", ConstructSlotCategory::OpticsCamera,   "camera:perspective" },
         }};
         TargetOutliner.ConfigureConstructTemplates(Templates);
@@ -1380,18 +1506,35 @@ void RegisterShowcaseGalleryInOutliner(
         }
     }
 
-    InOutBundle.ShowcaseFolderToken = TargetOutliner.ConstructFolder("Showcase");
-    if (OutlinerRecordEntry* Folder = TargetOutliner.AccessEntry(InOutBundle.ShowcaseFolderToken))
+    // Reset all scene-bound Outliner tokens before registering ONLY objects that genuinely exist in the World
+    InOutBundle.ShowcaseFolderToken   = {};
+    InOutBundle.CamerasFolderToken    = {};
+    InOutBundle.EditorCameraToken     = {};
+    InOutBundle.WorldFolderToken      = {};
+    InOutBundle.SunEmitterToken       = {};
+    InOutBundle.MoonBodyToken         = {};
+    InOutBundle.StarfieldToken        = {};
+    InOutBundle.VolumetricCloudsToken = {};
+    InOutBundle.LocalCloudToken       = {};
+    InOutBundle.LightingFolderToken   = {};
+    InOutBundle.CeilingSoftboxToken   = {};
+
+    if (!InOutBundle.Objects.empty())
     {
-        Folder->FolderTint  = WorkspaceSurfaceColors::ShowcaseSage;
-        Folder->Subtitle    = InOutBundle.Objects.empty()
-            ? "Blank Scene · Sun & Clear Sky"
-            : (InOutBundle.Objects.size() == 1u)
-                ? "Blank Scene · Ground Plane & Clear Sky"
-                : "Default Scene · Vehicle & Ground Plane";
-        Folder->AuthorNotes = "Scene geometry collection.";
-        Folder->Expanded    = true;
+        InOutBundle.ShowcaseFolderToken = TargetOutliner.ConstructFolder("Showcase");
+        if (OutlinerRecordEntry* Folder = TargetOutliner.AccessEntry(InOutBundle.ShowcaseFolderToken))
+        {
+            Folder->FolderTint  = WorkspaceSurfaceColors::ShowcaseSage;
+            Folder->Subtitle    = (InOutBundle.Objects.size() == 1u)
+                ? "Scene · Ground Plane"
+                : "Scene · World Geometry";
+            Folder->AuthorNotes = "Scene geometry collection.";
+            Folder->Expanded    = true;
+        }
     }
+
+    std::unordered_map<std::string, OutlinerSlotToken> SlotByStableId {};
+    SlotByStableId.reserve(InOutBundle.Objects.size());
 
     for (ShowcaseWorldAssetEntry& Obj : InOutBundle.Objects)
     {
@@ -1399,24 +1542,116 @@ void RegisterShowcaseGalleryInOutliner(
             Obj.SphericalPrimitive ? SphereTemplateOrd : BoxTemplateOrd,
             InOutBundle.ShowcaseFolderToken);
         Obj.SlotToken = Slot;
+        if (!Obj.StableIdentifier.empty() && Slot.Valid())
+        {
+            SlotByStableId.emplace(Obj.StableIdentifier, Slot);
+        }
 
         if (OutlinerRecordEntry* Entry = TargetOutliner.AccessEntry(Slot))
         {
-            Entry->Category          = ConstructSlotCategory::GeometryVolume;
-            Entry->Title             = Obj.Title;
-            Entry->CategoryLabel     = "Geometry · " + Obj.MaterialTitle;
-            Entry->Subtitle          = Obj.Subtitle;
-            Entry->DomainTag         = Obj.SphericalPrimitive ? "geom:primitive" : "geom:native";
-            Entry->AuthorNotes       = Obj.AuthorNotes;
-            Entry->PositionX         = Obj.CenterWorld.X;
-            Entry->PositionY         = Obj.CenterWorld.Y;
-            Entry->PositionZ         = Obj.CenterWorld.Z;
-            Entry->RotationZ         = Obj.RotationZDegrees;
-            Entry->ScaleX            = Obj.DimensionsMeters.X;
-            Entry->ScaleY            = Obj.DimensionsMeters.Y;
-            Entry->ScaleZ            = Obj.DimensionsMeters.Z;
-            Entry->VisibilityEnabled = true;
-            Entry->CastShadows       = !Obj.GlassShell;
+            Entry->Category                    = ConstructSlotCategory::GeometryVolume;
+            Entry->Title                       = Obj.Title;
+            Entry->CategoryLabel               = "Geometry · " + Obj.MaterialTitle;
+            Entry->Subtitle                    = Obj.Subtitle;
+            Entry->DomainTag                   = Obj.SphericalPrimitive ? "geom:primitive" : "geom:native";
+            Entry->AuthorNotes                 = Obj.AuthorNotes;
+            Entry->PositionX                   = Obj.CenterWorld.X;
+            Entry->PositionY                   = Obj.CenterWorld.Y;
+            Entry->PositionZ                   = Obj.CenterWorld.Z;
+            Entry->RotationX                   = Obj.RotationXDegrees;
+            Entry->RotationY                   = Obj.RotationYDegrees;
+            Entry->RotationZ                   = Obj.RotationZDegrees;
+            Entry->ScaleX                      = Obj.DimensionsMeters.X;
+            Entry->ScaleY                      = Obj.DimensionsMeters.Y;
+            Entry->ScaleZ                      = Obj.DimensionsMeters.Z;
+            Entry->VisibilityEnabled           = true;
+            Entry->CastShadows                 = !Obj.GlassShell;
+            Entry->BoundClusterInstanceOrdinal = Obj.ClusterInstanceIndex;
+        }
+    }
+
+    // Restore authored ParentStableIdentifier links (and smart rig/chassis fallbacks for legacy scenes)
+    for (std::size_t ObjIdx = 0u; ObjIdx < InOutBundle.Objects.size(); ++ObjIdx)
+    {
+        const ShowcaseWorldAssetEntry& Obj = InOutBundle.Objects[ObjIdx];
+        if (!Obj.SlotToken.Valid())
+        {
+            continue;
+        }
+        if (!Obj.ParentStableIdentifier.empty())
+        {
+            if (auto It = SlotByStableId.find(Obj.ParentStableIdentifier); It != SlotByStableId.end() && It->second.Valid())
+            {
+                (void)TargetOutliner.AttachToEnclosure(Obj.SlotToken, It->second);
+                continue;
+            }
+        }
+        // Fallback auto-assembly for scenes loaded from older .WorldSpace files before ParentStableIdentifier
+        const bool IsWheel = ContainsCaseInsensitive(Obj.Title, "Wheel FL") ||
+                             ContainsCaseInsensitive(Obj.Title, "Wheel FR") ||
+                             ContainsCaseInsensitive(Obj.Title, "Wheel RL") ||
+                             ContainsCaseInsensitive(Obj.Title, "Wheel RR") ||
+                             ContainsCaseInsensitive(Obj.Title, "_Wheel");
+        if (IsWheel)
+        {
+            float BestDist = 3.2f;
+            OutlinerSlotToken BestParent {};
+            for (std::size_t CandIdx = 0u; CandIdx < InOutBundle.Objects.size(); ++CandIdx)
+            {
+                if (CandIdx == ObjIdx) continue;
+                const auto& Cand = InOutBundle.Objects[CandIdx];
+                if (ContainsCaseInsensitive(Cand.Title, "Wheel")) continue;
+                const float Dist = Mathematics::EvaluateLength(Cand.CenterWorld - Obj.CenterWorld);
+                if (Dist < BestDist &&
+                    (ContainsCaseInsensitive(Cand.Title, "Hero") ||
+                     ContainsCaseInsensitive(Cand.Title, "Coupe") ||
+                     ContainsCaseInsensitive(Cand.Title, "GT") ||
+                     ContainsCaseInsensitive(Cand.Title, "Tourer") ||
+                     ContainsCaseInsensitive(Cand.Title, "Vehicle")))
+                {
+                    BestDist   = Dist;
+                    BestParent = Cand.SlotToken;
+                }
+            }
+            if (BestParent.Valid())
+            {
+                (void)TargetOutliner.AttachToEnclosure(Obj.SlotToken, BestParent);
+            }
+            continue;
+        }
+
+        const bool IsMountedHead =
+            (Obj.CenterWorld.Z > 0.70f && Obj.CenterWorld.Z < 3.20f) &&
+            !ContainsCaseInsensitive(Obj.Title, "Tripod") &&
+            !ContainsCaseInsensitive(Obj.Title, "Stand") &&
+            (ContainsCaseInsensitive(Obj.Title, "Fixture") ||
+             ContainsCaseInsensitive(Obj.Title, "Modifier") ||
+             ContainsCaseInsensitive(Obj.Title, "Camera") ||
+             ContainsCaseInsensitive(Obj.Title, "Umbrella"));
+        if (IsMountedHead)
+        {
+            float BestHoriz = 0.42f;
+            OutlinerSlotToken BestStand {};
+            for (std::size_t CandIdx = 0u; CandIdx < InOutBundle.Objects.size(); ++CandIdx)
+            {
+                if (CandIdx == ObjIdx) continue;
+                const auto& Cand = InOutBundle.Objects[CandIdx];
+                if (!ContainsCaseInsensitive(Cand.Title, "Tripod") &&
+                    !ContainsCaseInsensitive(Cand.Title, "Stand"))
+                {
+                    continue;
+                }
+                const float Horiz = std::hypot(Cand.CenterWorld.X - Obj.CenterWorld.X, Cand.CenterWorld.Y - Obj.CenterWorld.Y);
+                if (Horiz < BestHoriz && Cand.CenterWorld.Z < 0.35f)
+                {
+                    BestHoriz = Horiz;
+                    BestStand = Cand.SlotToken;
+                }
+            }
+            if (BestStand.Valid())
+            {
+                (void)TargetOutliner.AttachToEnclosure(Obj.SlotToken, BestStand);
+            }
         }
     }
 
@@ -1425,7 +1660,7 @@ void RegisterShowcaseGalleryInOutliner(
     {
         Folder->FolderTint  = ColorRgba{ 126, 178, 224, 255 };
         Folder->Subtitle    = "Editor & scene cameras";
-        Folder->AuthorNotes = "Permanent Editor Camera synchronized 1:1 with HTML GTX viewport.";
+        Folder->AuthorNotes = "Permanent Editor Camera synchronized 1:1 with Frontier viewport.";
         Folder->Expanded    = true;
     }
 
@@ -1451,121 +1686,282 @@ void RegisterShowcaseGalleryInOutliner(
         CamEntry->CastShadows       = false;
     }
 
-    InOutBundle.WorldFolderToken = TargetOutliner.ConstructFolder("World");
-    if (OutlinerRecordEntry* Folder = TargetOutliner.AccessEntry(InOutBundle.WorldFolderToken))
+    // Strict World-Existence Invariant: ONLY register environment entries that actually exist in Scene.Atmosphere!
+    const auto& Atmo = InOutBundle.Scene.Atmosphere;
+    bool AnyMoonVisible = false;
+    for (const auto& M : Atmo.Moons)
     {
-        Folder->FolderTint  = WorkspaceSurfaceColors::ShowcaseWarmGold;
-        Folder->Subtitle    = "Sun, Moon, Stars & Volumetric Clouds";
-        Folder->DomainTag   = "env:folder";
-        Folder->AuthorNotes = "Physical Rayleigh/Mie/Ozone sky dome, 6-slot lunar discs, deterministic starfield, and 3D FBM volumetric clouds.";
-        Folder->Expanded    = true;
+        if (M.Visible)
+        {
+            AnyMoonVisible = true;
+            break;
+        }
+    }
+    const bool AnyEnvironmentBody =
+        Atmo.Medium.AtmosphereEnabled ||
+        Atmo.Solar.SolarEnabled ||
+        AnyMoonVisible ||
+        Atmo.Stars.StarfieldEnabled ||
+        Atmo.Clouds.CloudsEnabled ||
+        Atmo.LocalCloud.LocalEnabled;
+
+    if (AnyEnvironmentBody)
+    {
+        InOutBundle.WorldFolderToken = TargetOutliner.ConstructFolder("World");
+        if (OutlinerRecordEntry* Folder = TargetOutliner.AccessEntry(InOutBundle.WorldFolderToken))
+        {
+            Folder->FolderTint  = WorkspaceSurfaceColors::ShowcaseWarmGold;
+            Folder->Subtitle    = "Active world environment";
+            Folder->DomainTag   = "env:folder";
+            Folder->AuthorNotes = "Contains only environment instances that genuinely exist in the active WorldScene.";
+            Folder->Expanded    = true;
+        }
     }
 
-    InOutBundle.SunEmitterToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
-    if (OutlinerRecordEntry* SunEntry = TargetOutliner.AccessEntry(InOutBundle.SunEmitterToken))
+    if (Atmo.Medium.AtmosphereEnabled)
     {
-        SunEntry->Category          = ConstructSlotCategory::PointLuminaire;
-        SunEntry->Title             = "Sun";
-        SunEntry->CategoryLabel     = "World / Solar Light";
-        SunEntry->Subtitle          = "Solar ephemeris & direct disc";
-        SunEntry->DomainTag         = "env:sun";
-        SunEntry->AuthorNotes       = "3.91 mm/tx GTX Contact-Clip + BVH4 Penumbra directional sun and physical SkyView LUT driver.";
-        SunEntry->PositionX         = InOutBundle.Scene.Sun.DirectionToSun.X;
-        SunEntry->PositionY         = InOutBundle.Scene.Sun.DirectionToSun.Y;
-        SunEntry->PositionZ         = InOutBundle.Scene.Sun.DirectionToSun.Z;
-        SunEntry->VisibilityEnabled = InOutBundle.Scene.Atmosphere.Solar.SolarEnabled;
-        SunEntry->CastShadows       = true;
+        OutlinerRecordEntry AtmoRecord{};
+        AtmoRecord.EnclosingToken     = InOutBundle.WorldFolderToken;
+        AtmoRecord.Category           = ConstructSlotCategory::LayerGroup;
+        AtmoRecord.Title              = "Atmosphere";
+        AtmoRecord.CategoryLabel      = "World / Atmosphere";
+        AtmoRecord.Subtitle           = "Atmosphere";
+        AtmoRecord.DomainTag          = "env:atmosphere";
+        AtmoRecord.AuthorNotes        = "Physical Rayleigh/Mie/Ozone atmospheric scattering medium.";
+        AtmoRecord.VisibilityEnabled  = true;
+        AtmoRecord.CastShadows        = false;
+        AtmoRecord.DuplicateProtected = true;
+        AtmoRecord.DuplicateReason    = "Atmosphere is a world singleton";
+        (void)TargetOutliner.ConstructDirectEntry(std::move(AtmoRecord));
     }
 
-    InOutBundle.MoonBodyToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
-    if (OutlinerRecordEntry* MoonEntry = TargetOutliner.AccessEntry(InOutBundle.MoonBodyToken))
+    if (Atmo.Solar.SolarEnabled)
     {
-        MoonEntry->Category          = ConstructSlotCategory::LayerGroup;
-        MoonEntry->Title             = "Moon";
-        MoonEntry->CategoryLabel     = "World / Lunar Disc";
-        MoonEntry->Subtitle          = "Luna · Slot 0 · 29.53 d phase";
-        MoonEntry->DomainTag         = "env:moon";
-        MoonEntry->AuthorNotes       = "Multi-slot lunar disc (6 presets: Luna, Ember, Glacier, Sulfur, Shroud, Shard).";
-        MoonEntry->VisibilityEnabled = InOutBundle.Scene.Atmosphere.Moons[0].Visible;
-        MoonEntry->CastShadows       = false;
+        InOutBundle.SunEmitterToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
+        if (OutlinerRecordEntry* SunEntry = TargetOutliner.AccessEntry(InOutBundle.SunEmitterToken))
+        {
+            SunEntry->Category          = ConstructSlotCategory::PointLuminaire;
+            SunEntry->Title             = "Sun";
+            SunEntry->CategoryLabel     = "World / Solar Light";
+            SunEntry->Subtitle          = "Solar ephemeris & direct disc";
+            SunEntry->DomainTag         = "env:sun";
+            SunEntry->AuthorNotes       = "3.91 mm/tx GTX Contact-Clip + BVH4 Penumbra directional sun and physical SkyView LUT driver.";
+            SunEntry->PositionX         = InOutBundle.Scene.Sun.DirectionToSun.X;
+            SunEntry->PositionY         = InOutBundle.Scene.Sun.DirectionToSun.Y;
+            SunEntry->PositionZ         = InOutBundle.Scene.Sun.DirectionToSun.Z;
+            SunEntry->VisibilityEnabled = true;
+            SunEntry->CastShadows       = true;
+        }
     }
 
-    InOutBundle.StarfieldToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
-    if (OutlinerRecordEntry* StarsEntry = TargetOutliner.AccessEntry(InOutBundle.StarfieldToken))
+    for (uint32_t SlotIdx = 0u; SlotIdx < static_cast<uint32_t>(Atmo.Moons.size()); ++SlotIdx)
     {
-        StarsEntry->Category          = ConstructSlotCategory::LayerGroup;
-        StarsEntry->Title             = "Stars";
-        StarsEntry->CategoryLabel     = "World / Starfield";
-        StarsEntry->Subtitle          = "Limiting 5.5 mag · scintillation";
-        StarsEntry->DomainTag         = "env:stars";
-        StarsEntry->AuthorNotes       = "Deterministic nocturnal starfield modulated by limiting magnitude and atmospheric scintillation.";
-        StarsEntry->VisibilityEnabled = InOutBundle.Scene.Atmosphere.Stars.StarfieldEnabled;
-        StarsEntry->CastShadows       = false;
+        if (!Atmo.Moons[SlotIdx].Visible)
+        {
+            continue;
+        }
+        const OutlinerSlotToken MoonTok = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
+        if (!InOutBundle.MoonBodyToken.Valid())
+        {
+            InOutBundle.MoonBodyToken = MoonTok;
+        }
+        if (OutlinerRecordEntry* MoonEntry = TargetOutliner.AccessEntry(MoonTok))
+        {
+            MoonEntry->Category          = ConstructSlotCategory::LayerGroup;
+            MoonEntry->Title             = (SlotIdx == 0u) ? "Moon" : ("Moon " + std::to_string(SlotIdx + 1u));
+            MoonEntry->CategoryLabel     = "World / Lunar Disc";
+            MoonEntry->Subtitle          = "Celestial";
+            MoonEntry->DomainTag         = "env:moon";
+            MoonEntry->AuthorNotes       = "Multi-slot lunar disc (6 presets: Luna, Ember, Glacier, Sulfur, Shroud, Shard).";
+            MoonEntry->VisibilityEnabled = true;
+            MoonEntry->CastShadows       = false;
+        }
     }
 
-    InOutBundle.VolumetricCloudsToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
-    if (OutlinerRecordEntry* CloudsEntry = TargetOutliner.AccessEntry(InOutBundle.VolumetricCloudsToken))
+    if (Atmo.Stars.StarfieldEnabled)
     {
-        CloudsEntry->Category          = ConstructSlotCategory::LayerGroup;
-        CloudsEntry->Title             = "Volumetric Clouds";
-        CloudsEntry->CategoryLabel     = "World / Volumetric Clouds";
-        CloudsEntry->Subtitle          = "Cumulus · 34% cover · 1.40 km floor";
-        CloudsEntry->DomainTag         = "env:clouds";
-        CloudsEntry->AuthorNotes       = "Raymarched 3D FBM cloud deck with dual-lobe Henyey-Greenstein and Beer-Powder self-shadowing.";
-        CloudsEntry->VisibilityEnabled = InOutBundle.Scene.Atmosphere.Clouds.CloudsEnabled;
-        CloudsEntry->CastShadows       = InOutBundle.Scene.Atmosphere.Clouds.CloudShadow.ShadowEnabled;
+        InOutBundle.StarfieldToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
+        if (OutlinerRecordEntry* StarsEntry = TargetOutliner.AccessEntry(InOutBundle.StarfieldToken))
+        {
+            StarsEntry->Category          = ConstructSlotCategory::LayerGroup;
+            StarsEntry->Title             = "Stars";
+            StarsEntry->CategoryLabel     = "World / Starfield";
+            StarsEntry->Subtitle          = "Limiting 5.5 mag · scintillation";
+            StarsEntry->DomainTag         = "env:stars";
+            StarsEntry->AuthorNotes       = "Deterministic nocturnal starfield modulated by limiting magnitude and atmospheric scintillation.";
+            StarsEntry->VisibilityEnabled = true;
+            StarsEntry->CastShadows       = false;
+        }
     }
 
-    InOutBundle.LocalCloudToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
-    if (OutlinerRecordEntry* LocalEntry = TargetOutliner.AccessEntry(InOutBundle.LocalCloudToken))
+    if (Atmo.Clouds.CloudsEnabled)
     {
-        LocalEntry->Category          = ConstructSlotCategory::LayerGroup;
-        LocalEntry->Title             = "Local Cloud";
-        LocalEntry->CategoryLabel     = "World / Local Cloud Volume";
-        LocalEntry->Subtitle          = "Bounded 3D cloud box · 200x200x100 m";
-        LocalEntry->DomainTag         = "env:local-cloud";
-        LocalEntry->AuthorNotes       = "Spatially bounded 3D FBM cloud box in world meters.";
-        LocalEntry->VisibilityEnabled = InOutBundle.Scene.Atmosphere.LocalCloud.LocalEnabled;
-        LocalEntry->CastShadows       = false;
+        InOutBundle.VolumetricCloudsToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
+        if (OutlinerRecordEntry* CloudsEntry = TargetOutliner.AccessEntry(InOutBundle.VolumetricCloudsToken))
+        {
+            CloudsEntry->Category          = ConstructSlotCategory::LayerGroup;
+            CloudsEntry->Title             = "Volumetric Clouds";
+            CloudsEntry->CategoryLabel     = "World / Volumetric Clouds";
+            CloudsEntry->Subtitle          = "Cumulus · 34% cover · 1.40 km floor";
+            CloudsEntry->DomainTag         = "env:clouds";
+            CloudsEntry->AuthorNotes       = "Raymarched 3D FBM cloud deck with dual-lobe Henyey-Greenstein and Beer-Powder self-shadowing.";
+            CloudsEntry->VisibilityEnabled = true;
+            CloudsEntry->CastShadows       = Atmo.Clouds.CloudShadow.ShadowEnabled;
+        }
     }
+
+    if (Atmo.LocalCloud.LocalEnabled)
+    {
+        InOutBundle.LocalCloudToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.WorldFolderToken);
+        if (OutlinerRecordEntry* LocalEntry = TargetOutliner.AccessEntry(InOutBundle.LocalCloudToken))
+        {
+            LocalEntry->Category          = ConstructSlotCategory::LayerGroup;
+            LocalEntry->Title             = "Local Cloud";
+            LocalEntry->CategoryLabel     = "World / Local Cloud Volume";
+            LocalEntry->Subtitle          = "Bounded 3D cloud box · 200x200x100 m";
+            LocalEntry->DomainTag         = "env:local-cloud";
+            LocalEntry->AuthorNotes       = "Spatially bounded 3D FBM cloud box in world meters.";
+            LocalEntry->VisibilityEnabled = true;
+            LocalEntry->CastShadows       = false;
+        }
+    }
+
+    auto FindCoupledLuminaireDiffuserEntry = [&](const Mathematics::Axis3D& LightPos) -> int32_t
+    {
+        int32_t BestIdx  = -1;
+        float   BestDist = 1.15f;
+        for (std::size_t ObjIdx = 0u; ObjIdx < InOutBundle.Objects.size(); ++ObjIdx)
+        {
+            const auto& Obj = InOutBundle.Objects[ObjIdx];
+            // Couple only architectural overhead/ceiling diffuser banks so floor-standing tripod light props stay visible with emissives
+            const bool OverheadDiffuserTitle =
+                ContainsCaseInsensitive(Obj.Title, "softbox") ||
+                ContainsCaseInsensitive(Obj.Title, "diffuser") ||
+                ContainsCaseInsensitive(Obj.Title, "light bank") ||
+                ContainsCaseInsensitive(Obj.Title, "skylight") ||
+                ContainsCaseInsensitive(Obj.Title, "ceiling");
+            if (!OverheadDiffuserTitle)
+            {
+                continue;
+            }
+            const float Dist = Mathematics::EvaluateLength(Obj.CenterWorld - LightPos);
+            if (Dist < BestDist)
+            {
+                BestDist = Dist;
+                BestIdx  = static_cast<int32_t>(ObjIdx);
+            }
+        }
+        return BestIdx;
+    };
 
     InOutBundle.AreaLightBindings.clear();
+    InOutBundle.PhotometricLightBindings.clear();
     InOutBundle.CeilingSoftboxToken = {};
-    if (!InOutBundle.Scene.AreaLights.empty())
+
+    if (!InOutBundle.Scene.AreaLights.empty() || !InOutBundle.Scene.PhotometricRadiators.empty())
     {
-        InOutBundle.LightingFolderToken = TargetOutliner.ConstructFolder("Lighting");
+        InOutBundle.LightingFolderToken = TargetOutliner.ConstructFolder("Lights");
         if (OutlinerRecordEntry* Folder = TargetOutliner.AccessEntry(InOutBundle.LightingFolderToken))
         {
             Folder->FolderTint  = ColorRgba{ 226, 152, 128, 255 };
-            Folder->Subtitle    = "Analytic LTC area lights";
-            Folder->AuthorNotes = "Clipped-horizon polygonal quad lights integrated via LinearCosineLightIntegration.";
+            Folder->Subtitle    = "Analytic LTC & IES luminaires";
+            Folder->AuthorNotes = "Clipped-horizon polygonal quad lights & measured photometric IES radiators.";
             Folder->Expanded    = true;
         }
 
-        InOutBundle.CeilingSoftboxToken = TargetOutliner.ConstructFromTemplate(LightTemplateOrd, InOutBundle.LightingFolderToken);
-        if (OutlinerRecordEntry* LightEntry = TargetOutliner.AccessEntry(InOutBundle.CeilingSoftboxToken))
+        for (uint32_t LightIdx = 0u; LightIdx < static_cast<uint32_t>(InOutBundle.Scene.AreaLights.size()); ++LightIdx)
         {
-            const auto& Softbox = InOutBundle.Scene.AreaLights.front();
-            LightEntry->Category          = ConstructSlotCategory::PointLuminaire;
-            LightEntry->Title             = "Ceiling Softbox";
-            LightEntry->CategoryLabel     = "Lighting / LTC Area Quad";
-            LightEntry->Subtitle          = "LTC Quad · 1.70 × 1.30 m · 7.5, 6.6, 5.4 nit";
-            LightEntry->DomainTag         = "light:area";
-            LightEntry->AuthorNotes       = "Overhead architectural softbox illuminating gallery floor and specular spheres.";
-            LightEntry->PositionX         = Softbox.CenterWorld.X;
-            LightEntry->PositionY         = Softbox.CenterWorld.Y;
-            LightEntry->PositionZ         = Softbox.CenterWorld.Z;
-            LightEntry->ScaleX            = Softbox.HalfWidthMeters * 2.0f;
-            LightEntry->ScaleY            = Softbox.HalfHeightMeters * 2.0f;
-            LightEntry->ScaleZ            = 1.0f;
-            LightEntry->VisibilityEnabled = true;
-            LightEntry->CastShadows       = false;
+            const auto& Softbox = InOutBundle.Scene.AreaLights[LightIdx];
+            const OutlinerSlotToken LightSlot =
+                TargetOutliner.ConstructFromTemplate(
+                    LightTemplateOrd,
+                    InOutBundle.LightingFolderToken);
+            if (LightIdx == 0u)
+            {
+                InOutBundle.CeilingSoftboxToken = LightSlot;
+            }
+            if (OutlinerRecordEntry* LightEntry = TargetOutliner.AccessEntry(LightSlot))
+            {
+                LightEntry->Category          = ConstructSlotCategory::PointLuminaire;
+                LightEntry->Title             = (LightIdx == 0u && InOutBundle.Scene.AreaLights.size() == 1u)
+                    ? "Ceiling Softbox"
+                    : ("Area Softbox " + std::to_string(LightIdx + 1u));
+                LightEntry->CategoryLabel     = "Lighting / LTC Area Quad";
+                LightEntry->Subtitle          = "LTC Quad · " +
+                    std::to_string(static_cast<int>(std::round(Softbox.HalfWidthMeters * 20.0f)) / 10.0).substr(0, 4) +
+                    " × " +
+                    std::to_string(static_cast<int>(std::round(Softbox.HalfHeightMeters * 20.0f)) / 10.0).substr(0, 4) + " m";
+                LightEntry->DomainTag         = "light:area";
+                LightEntry->AuthorNotes       = "Polygonal LTC area luminaire illuminating scene surfaces.";
+                const Mathematics::Axis3D UnitX = Mathematics::NormalizeAxis(Softbox.RightTangent, { 1.0f, 0.0f, 0.0f });
+                const Mathematics::Axis3D RawY  = Softbox.UpBitangent - UnitX * Mathematics::EvaluateDot(Softbox.UpBitangent, UnitX);
+                const Mathematics::Axis3D UnitY = Mathematics::NormalizeAxis(RawY, { 0.0f, 1.0f, 0.0f });
+                const Mathematics::Axis3D UnitZ = Mathematics::NormalizeAxis(Mathematics::EvaluateCross(UnitX, UnitY), { 0.0f, 0.0f, 1.0f });
+                const Mathematics::Axis3D LightEuler = Mathematics::ExtractEulerZyxDegreesFromBasis(UnitX, UnitY, UnitZ);
 
-            InOutBundle.AreaLightBindings.push_back({
-                InOutBundle.CeilingSoftboxToken,
-                0u,
-                Softbox.EmittedRadiance,
-            });
+                LightEntry->PositionX         = Softbox.CenterWorld.X;
+                LightEntry->PositionY         = Softbox.CenterWorld.Y;
+                LightEntry->PositionZ         = Softbox.CenterWorld.Z;
+                LightEntry->RotationX         = LightEuler.X;
+                LightEntry->RotationY         = LightEuler.Y;
+                LightEntry->RotationZ         = LightEuler.Z;
+                LightEntry->ScaleX            = Softbox.HalfWidthMeters * 2.0f;
+                LightEntry->ScaleY            = Softbox.HalfHeightMeters * 2.0f;
+                LightEntry->ScaleZ            = 1.0f;
+                LightEntry->VisibilityEnabled = true;
+                LightEntry->CastShadows       = false;
+
+                InOutBundle.AreaLightBindings.push_back({
+                    LightSlot,
+                    LightIdx,
+                    Softbox.EmittedRadiance,
+                    FindCoupledLuminaireDiffuserEntry(Softbox.CenterWorld),
+                    false,
+                });
+            }
+        }
+
+        for (uint32_t RadIdx = 0u; RadIdx < static_cast<uint32_t>(InOutBundle.Scene.PhotometricRadiators.size()); ++RadIdx)
+        {
+            const auto& Radiator = InOutBundle.Scene.PhotometricRadiators[RadIdx];
+            const OutlinerSlotToken RadSlot =
+                TargetOutliner.ConstructFromTemplate(
+                    LightTemplateOrd,
+                    InOutBundle.LightingFolderToken);
+            if (OutlinerRecordEntry* RadEntry = TargetOutliner.AccessEntry(RadSlot))
+            {
+                RadEntry->Category          = ConstructSlotCategory::PointLuminaire;
+                RadEntry->Title             = "Photometric Luminaire " + std::to_string(RadIdx + 1u);
+                RadEntry->CategoryLabel     = "Lighting / Photometric IES";
+                RadEntry->Subtitle          = "IES Profile #" + std::to_string(Radiator.ProfileOrdinal);
+                RadEntry->DomainTag         = "light:photometric";
+                RadEntry->AuthorNotes       = "Measured candela distribution luminaire.";
+                const Mathematics::Axis3D UnitZ = Mathematics::NormalizeAxis(Radiator.BeamAxis * -1.0f, { 0.0f, 0.0f, 1.0f });
+                const Mathematics::Axis3D RawX  = Radiator.ZeroAzimuthAxis - UnitZ * Mathematics::EvaluateDot(Radiator.ZeroAzimuthAxis, UnitZ);
+                const Mathematics::Axis3D UnitX = Mathematics::NormalizeAxis(RawX, { 1.0f, 0.0f, 0.0f });
+                const Mathematics::Axis3D UnitY = Mathematics::NormalizeAxis(Mathematics::EvaluateCross(UnitZ, UnitX), { 0.0f, 1.0f, 0.0f });
+                const Mathematics::Axis3D RadEuler = Mathematics::ExtractEulerZyxDegreesFromBasis(UnitX, UnitY, UnitZ);
+
+                RadEntry->PositionX         = Radiator.PositionWorld.X;
+                RadEntry->PositionY         = Radiator.PositionWorld.Y;
+                RadEntry->PositionZ         = Radiator.PositionWorld.Z;
+                RadEntry->RotationX         = RadEuler.X;
+                RadEntry->RotationY         = RadEuler.Y;
+                RadEntry->RotationZ         = RadEuler.Z;
+                RadEntry->ScaleX            = 1.0f;
+                RadEntry->ScaleY            = 1.0f;
+                RadEntry->ScaleZ            = 1.0f;
+                RadEntry->VisibilityEnabled = true;
+                RadEntry->CastShadows       = false;
+
+                InOutBundle.PhotometricLightBindings.push_back({
+                    RadSlot,
+                    RadIdx,
+                    Radiator.PeakIntensityRgb,
+                    FindCoupledLuminaireDiffuserEntry(Radiator.PositionWorld),
+                    false,
+                });
+            }
         }
     }
 
@@ -1584,6 +1980,23 @@ void RegisterShowcaseGalleryInOutliner(
         InOutBundle.EditorCamera.CameraOrigin.Z);
     Footer.CameraText = CamBuffer;
     TargetOutliner.ConfigureFooterReadings(Footer);
+
+    InOutBundle.HierarchyPoseSnapshots.clear();
+    for (const OutlinerRecordEntry& Rec : TargetOutliner.QueryEntries())
+    {
+        if (Rec.Category == ConstructSlotCategory::Folder ||
+            Rec.Category == ConstructSlotCategory::LayerGroup ||
+            !Rec.Token.Valid())
+        {
+            continue;
+        }
+        InOutBundle.HierarchyPoseSnapshots.push_back(ShowcaseHierarchyPoseSnapshot {
+            Rec.Token,
+            { Rec.PositionX, Rec.PositionY, Rec.PositionZ },
+            { Rec.RotationX, Rec.RotationY, Rec.RotationZ },
+            { std::max(0.02f, Rec.ScaleX), std::max(0.02f, Rec.ScaleY), std::max(0.02f, Rec.ScaleZ) },
+        });
+    }
 
     if (InOutBundle.Objects.size() > 6u && InOutBundle.Objects[6u].SlotToken.Valid())
     {
@@ -1635,23 +2048,27 @@ void RebuildShowcaseSceneAcceleration(ShowcaseWorldSceneBundle& InOutBundle)
             continue;
         }
 
-        const float Scale   = Inst.UniformScale;
-        const float YawRad  = Obj.RotationZDegrees * 0.01745329252f;
-        const bool  HasYaw  = std::fabs(YawRad) > 1.0e-5f;
-        const float CosZ    = HasYaw ? std::cos(YawRad) : 1.0f;
-        const float SinZ    = HasYaw ? std::sin(YawRad) : 0.0f;
-        const auto  Center  = Obj.CenterWorld;
-        const uint16_t Mat  = Obj.MaterialSlot;
+        const Mathematics::Axis3D Scale3 {
+            Inst.UniformScale * std::max(1.0e-4f, Inst.NonUniformScale.X),
+            Inst.UniformScale * std::max(1.0e-4f, Inst.NonUniformScale.Y),
+            Inst.UniformScale * std::max(1.0e-4f, Inst.NonUniformScale.Z),
+        };
+        const Mathematics::Axis3D EulerDeg { Obj.RotationXDegrees, Obj.RotationYDegrees, Obj.RotationZDegrees };
+        const bool HasRot = (std::fabs(EulerDeg.X) > 1.0e-5f) ||
+                            (std::fabs(EulerDeg.Y) > 1.0e-5f) ||
+                            (std::fabs(EulerDeg.Z) > 1.0e-5f);
+        const auto     Center = Obj.CenterWorld;
+        const uint16_t Mat    = Obj.MaterialSlot;
 
         for (const CachedLocalSmoothTriangle& LocalTri : Obj.LocalSmoothTriangles)
         {
-            const Mathematics::Axis3D L0 = LocalTri.Corner0 * Scale;
-            const Mathematics::Axis3D L1 = LocalTri.Corner1 * Scale;
-            const Mathematics::Axis3D L2 = LocalTri.Corner2 * Scale;
+            const Mathematics::Axis3D L0 = Mathematics::HadamardMultiply(LocalTri.Corner0, Scale3);
+            const Mathematics::Axis3D L1 = Mathematics::HadamardMultiply(LocalTri.Corner1, Scale3);
+            const Mathematics::Axis3D L2 = Mathematics::HadamardMultiply(LocalTri.Corner2, Scale3);
 
-            const Mathematics::Axis3D W0 = Center + (HasYaw ? RotateAroundZ(L0, CosZ, SinZ) : L0);
-            const Mathematics::Axis3D W1 = Center + (HasYaw ? RotateAroundZ(L1, CosZ, SinZ) : L1);
-            const Mathematics::Axis3D W2 = Center + (HasYaw ? RotateAroundZ(L2, CosZ, SinZ) : L2);
+            const Mathematics::Axis3D W0 = Center + (HasRot ? Mathematics::RotateVectorByEulerZyxDegrees(L0, EulerDeg) : L0);
+            const Mathematics::Axis3D W1 = Center + (HasRot ? Mathematics::RotateVectorByEulerZyxDegrees(L1, EulerDeg) : L1);
+            const Mathematics::Axis3D W2 = Center + (HasRot ? Mathematics::RotateVectorByEulerZyxDegrees(L2, EulerDeg) : L2);
 
             SpatialAcceleration::RayTrianglePrimitive Prim {};
             Prim.Corner0          = W0;
@@ -1666,9 +2083,9 @@ void RebuildShowcaseSceneAcceleration(ShowcaseWorldSceneBundle& InOutBundle)
             WorldPrims.push_back(Prim);
 
             SpatialAcceleration::TriangleSmoothNormals Smooth {};
-            Smooth.Normal0 = HasYaw ? RotateAroundZ(LocalTri.Normal0, CosZ, SinZ) : LocalTri.Normal0;
-            Smooth.Normal1 = HasYaw ? RotateAroundZ(LocalTri.Normal1, CosZ, SinZ) : LocalTri.Normal1;
-            Smooth.Normal2 = HasYaw ? RotateAroundZ(LocalTri.Normal2, CosZ, SinZ) : LocalTri.Normal2;
+            Smooth.Normal0 = HasRot ? Mathematics::RotateVectorByEulerZyxDegrees(LocalTri.Normal0, EulerDeg) : LocalTri.Normal0;
+            Smooth.Normal1 = HasRot ? Mathematics::RotateVectorByEulerZyxDegrees(LocalTri.Normal1, EulerDeg) : LocalTri.Normal1;
+            Smooth.Normal2 = HasRot ? Mathematics::RotateVectorByEulerZyxDegrees(LocalTri.Normal2, EulerDeg) : LocalTri.Normal2;
             WorldNormals.push_back(Smooth);
 
             ++PrimCounter;
@@ -1681,51 +2098,75 @@ void RebuildShowcaseSceneAcceleration(ShowcaseWorldSceneBundle& InOutBundle)
         GeometrySpace::AppendBoxPrimitive(FallbackNet, { 0.0f, 0.20f, -50.0f }, { 0.05f, 0.05f, 0.05f }, {}, {});
         (void)InOutBundle.Scene.SceneTree.BuildFromPolygonNetwork(FallbackNet);
         InOutBundle.Scene.CompressedSceneTree.Reset();
-        InOutBundle.Scene.GtxInteriorBoxes.clear();
     }
     else
     {
-        (void)InOutBundle.Scene.SceneTree.BuildFromTrianglePrimitivesWithNormals(WorldPrims, WorldNormals);
-        (void)InOutBundle.Scene.CompressedSceneTree.BuildFromPrimitives(WorldPrims, WorldNormals);
-        InOutBundle.Scene.GtxInteriorBoxes.clear();
-        for (const ShowcaseWorldAssetEntry& Obj : InOutBundle.Objects)
+        // Populate exact RootBoundsMin/RootBoundsMax + Primitives for Vulkan cascade framing in O(N) (< 0.4 ms),
+        // deferring monolithic CPU BVH4/CompressedWideTree construction until TieredWorldRenderSequence::PrepareWorldScene!
+        Mathematics::Axis3D WorldMin {  1.0e30f,  1.0e30f,  1.0e30f };
+        Mathematics::Axis3D WorldMax { -1.0e30f, -1.0e30f, -1.0e30f };
+        for (const auto& P : WorldPrims)
         {
-            if (Obj.GlassShell || Obj.ClusterInstanceIndex >= InOutBundle.Scene.ClusterInstances.size())
+            const Mathematics::Axis3D V0 = P.Corner0;
+            const Mathematics::Axis3D V1 = P.Corner0 + P.Edge01;
+            const Mathematics::Axis3D V2 = P.Corner0 + P.Edge02;
+            WorldMin.X = std::min({ WorldMin.X, V0.X, V1.X, V2.X });
+            WorldMin.Y = std::min({ WorldMin.Y, V0.Y, V1.Y, V2.Y });
+            WorldMin.Z = std::min({ WorldMin.Z, V0.Z, V1.Z, V2.Z });
+            WorldMax.X = std::max({ WorldMax.X, V0.X, V1.X, V2.X });
+            WorldMax.Y = std::max({ WorldMax.Y, V0.Y, V1.Y, V2.Y });
+            WorldMax.Z = std::max({ WorldMax.Z, V0.Z, V1.Z, V2.Z });
+        }
+        InOutBundle.Scene.SceneTree.Reset();
+        InOutBundle.Scene.SceneTree.Primitives       = std::move(WorldPrims);
+        InOutBundle.Scene.SceneTree.PrimitiveNormals = std::move(WorldNormals);
+        InOutBundle.Scene.SceneTree.RootBoundsMin    = WorldMin;
+        InOutBundle.Scene.SceneTree.RootBoundsMax    = WorldMax;
+        InOutBundle.Scene.CompressedSceneTree.Reset();
+    }
+}
+
+[[nodiscard]] bool QueryEntrySuppressedByHiddenLight(
+    const OutlinerPanel&            SourceOutliner,
+    const ShowcaseWorldSceneBundle& Bundle,
+    std::size_t                     EntryIdx) noexcept
+{
+    for (const ShowcaseAreaLightLink& Binding : Bundle.AreaLightBindings)
+    {
+        if (Binding.CoupledDiffuserEntryIndex == static_cast<int32_t>(EntryIdx))
+        {
+            const OutlinerRecordEntry* LE = SourceOutliner.FindEntry(Binding.SlotToken);
+            if (LE == nullptr || !SourceOutliner.QueryEffectiveVisibility(Binding.SlotToken))
             {
-                continue;
+                return true;
             }
-            const auto& Inst = InOutBundle.Scene.ClusterInstances[Obj.ClusterInstanceIndex];
-            if (Inst.UniformScale <= 1.0e-4f)
-            {
-                continue;
-            }
-            // Skip floor horizontal slab; register vertical walls, roof baffle, pedestal, and specimen bounding volumes for GtxLowEnd SDF
-            const Mathematics::Axis3D HalfExt {
-                Obj.DimensionsMeters.X * 0.5f,
-                Obj.DimensionsMeters.Y * 0.5f,
-                Obj.DimensionsMeters.Z * 0.5f,
-            };
-            if (HalfExt.Z < 0.12f && Obj.CenterWorld.Z < -0.20f)
-            {
-                continue;
-            }
-            DistanceFieldSpace::ClosedOccluderBox Box {};
-            Box.CenterWorld = Obj.CenterWorld;
-            Box.HalfExtent  = HalfExt;
-            InOutBundle.Scene.GtxInteriorBoxes.push_back(Box);
         }
     }
+    for (const ShowcasePhotometricLightLink& Binding : Bundle.PhotometricLightBindings)
+    {
+        if (Binding.CoupledDiffuserEntryIndex == static_cast<int32_t>(EntryIdx))
+        {
+            const OutlinerRecordEntry* RE = SourceOutliner.FindEntry(Binding.SlotToken);
+            if (RE == nullptr || !SourceOutliner.QueryEffectiveVisibility(Binding.SlotToken))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 bool SynchronizeShowcaseGalleryFromOutliner(
     const OutlinerPanel&      SourceOutliner,
-    ShowcaseWorldSceneBundle& InOutBundle)
+    ShowcaseWorldSceneBundle& InOutBundle,
+    bool                      DeferCpuAcceleration)
 {
     bool Changed         = false;
     bool AccelInvalidated = false;
 
-    for (ShowcaseWorldAssetEntry& Obj : InOutBundle.Objects)
+    for (std::size_t ObjIdx = 0u; ObjIdx < InOutBundle.Objects.size(); ++ObjIdx)
     {
+        ShowcaseWorldAssetEntry& Obj = InOutBundle.Objects[ObjIdx];
         if (!Obj.SlotToken.Valid() || Obj.ClusterInstanceIndex >= InOutBundle.Scene.ClusterInstances.size())
         {
             continue;
@@ -1733,19 +2174,34 @@ bool SynchronizeShowcaseGalleryFromOutliner(
         const OutlinerRecordEntry* Entry = SourceOutliner.FindEntry(Obj.SlotToken);
         auto&                      Inst  = InOutBundle.Scene.ClusterInstances[Obj.ClusterInstanceIndex];
 
-        const bool  EffectiveVis = (Entry != nullptr) && SourceOutliner.QueryEffectiveVisibility(Obj.SlotToken);
-        const float BaseExtent   = std::max(0.05f, std::max({ Obj.AuthoredDimensions.X, Obj.AuthoredDimensions.Y, Obj.AuthoredDimensions.Z }));
-        float       UserScale    = 1.0f;
+        const bool EffectiveVis = (Entry != nullptr) &&
+                                  SourceOutliner.QueryEffectiveVisibility(Obj.SlotToken) &&
+                                  !QueryEntrySuppressedByHiddenLight(SourceOutliner, InOutBundle, ObjIdx);
+        Mathematics::Axis3D TargetNonUniform { 1.0f, 1.0f, 1.0f };
         if (Entry != nullptr && Obj.AuthoredDimensions.X > 1.0e-4f)
         {
-            const float MaxDim = std::max(0.05f, std::max({ Entry->ScaleX, Entry->ScaleY, Entry->ScaleZ }));
-            UserScale          = std::clamp(MaxDim / BaseExtent, 0.10f, 8.0f);
+            TargetNonUniform.X = std::clamp(Entry->ScaleX / std::max(0.02f, Obj.AuthoredDimensions.X), 0.05f, 16.0f);
+            TargetNonUniform.Y = std::clamp(Entry->ScaleY / std::max(0.02f, Obj.AuthoredDimensions.Y), 0.05f, 16.0f);
+            TargetNonUniform.Z = std::clamp(Entry->ScaleZ / std::max(0.02f, Obj.AuthoredDimensions.Z), 0.05f, 16.0f);
         }
-        const float TargetScale = EffectiveVis ? UserScale : 0.0f;
-        if (!NearlyEqualFloat(Inst.UniformScale, TargetScale))
+        const float TargetScale = EffectiveVis ? 1.0f : 0.0f;
+        if (!EffectiveVis)
+        {
+            TargetNonUniform = { 0.0f, 0.0f, 0.0f };
+        }
+        if (Inst.VisibilityEnabled != EffectiveVis)
+        {
+            Inst.VisibilityEnabled = EffectiveVis;
+            Changed                = true;
+            AccelInvalidated       = true;
+        }
+        if (!NearlyEqualFloat(Inst.UniformScale, TargetScale) ||
+            !NearlyEqualFloat(Inst.NonUniformScale.X, TargetNonUniform.X) ||
+            !NearlyEqualFloat(Inst.NonUniformScale.Y, TargetNonUniform.Y) ||
+            !NearlyEqualFloat(Inst.NonUniformScale.Z, TargetNonUniform.Z))
         {
             Inst.UniformScale    = TargetScale;
-            Inst.NonUniformScale = { TargetScale, TargetScale, TargetScale };
+            Inst.NonUniformScale = TargetNonUniform;
             Changed              = true;
             AccelInvalidated     = true;
         }
@@ -1753,7 +2209,10 @@ bool SynchronizeShowcaseGalleryFromOutliner(
         if (Entry != nullptr)
         {
             const Mathematics::Axis3D NextPos{ Entry->PositionX, Entry->PositionY, Entry->PositionZ };
-            if (!NearlyEqualFloat(Inst.WorldTranslation.X, NextPos.X) ||
+            if (!NearlyEqualFloat(Obj.CenterWorld.X, NextPos.X) ||
+                !NearlyEqualFloat(Obj.CenterWorld.Y, NextPos.Y) ||
+                !NearlyEqualFloat(Obj.CenterWorld.Z, NextPos.Z) ||
+                !NearlyEqualFloat(Inst.WorldTranslation.X, NextPos.X) ||
                 !NearlyEqualFloat(Inst.WorldTranslation.Y, NextPos.Y) ||
                 !NearlyEqualFloat(Inst.WorldTranslation.Z, NextPos.Z))
             {
@@ -1763,10 +2222,18 @@ bool SynchronizeShowcaseGalleryFromOutliner(
                 Changed                  = true;
                 AccelInvalidated         = true;
             }
-            if (!NearlyEqualFloat(Obj.RotationZDegrees, Entry->RotationZ) ||
+            if (!NearlyEqualFloat(Obj.RotationXDegrees, Entry->RotationX) ||
+                !NearlyEqualFloat(Obj.RotationYDegrees, Entry->RotationY) ||
+                !NearlyEqualFloat(Obj.RotationZDegrees, Entry->RotationZ) ||
+                !NearlyEqualFloat(Inst.RotationXDegrees, Entry->RotationX) ||
+                !NearlyEqualFloat(Inst.RotationYDegrees, Entry->RotationY) ||
                 !NearlyEqualFloat(Inst.RotationZDegrees, Entry->RotationZ))
             {
+                Obj.RotationXDegrees  = Entry->RotationX;
+                Obj.RotationYDegrees  = Entry->RotationY;
                 Obj.RotationZDegrees  = Entry->RotationZ;
+                Inst.RotationXDegrees = Entry->RotationX;
+                Inst.RotationYDegrees = Entry->RotationY;
                 Inst.RotationZDegrees = Entry->RotationZ;
                 Changed               = true;
                 AccelInvalidated      = true;
@@ -1814,62 +2281,234 @@ bool SynchronizeShowcaseGalleryFromOutliner(
         }
     }
 
-    if (SourceOutliner.FindEntry(InOutBundle.MoonBodyToken) != nullptr)
+    if (InOutBundle.SunEmitterToken.Valid() && SourceOutliner.FindEntry(InOutBundle.SunEmitterToken) == nullptr)
     {
-        const bool MoonVis = SourceOutliner.QueryEffectiveVisibility(InOutBundle.MoonBodyToken);
-        if (InOutBundle.Scene.Atmosphere.Moons[0].Visible != MoonVis)
+        InOutBundle.SunEmitterToken = {};
+        if (InOutBundle.Scene.Atmosphere.Solar.SolarEnabled ||
+            InOutBundle.Scene.Sun.SolarIrradiance.R > 0.0f)
         {
-            InOutBundle.Scene.Atmosphere.Moons[0].Visible = MoonVis;
-            Changed                                       = true;
+            InOutBundle.Scene.Atmosphere.Solar.SolarEnabled = false;
+            InOutBundle.Scene.Sun.SolarIrradiance           = { 0.0f, 0.0f, 0.0f };
+            Changed                                         = true;
         }
     }
 
-    if (SourceOutliner.FindEntry(InOutBundle.StarfieldToken) != nullptr)
+    if (InOutBundle.MoonBodyToken.Valid())
     {
-        const bool StarsVis = SourceOutliner.QueryEffectiveVisibility(InOutBundle.StarfieldToken);
-        if (InOutBundle.Scene.Atmosphere.Stars.StarfieldEnabled != StarsVis)
+        if (SourceOutliner.FindEntry(InOutBundle.MoonBodyToken) != nullptr)
         {
-            InOutBundle.Scene.Atmosphere.Stars.StarfieldEnabled = StarsVis;
-            Changed                                             = true;
-        }
-    }
-
-    if (const OutlinerRecordEntry* CloudsEntry = SourceOutliner.FindEntry(InOutBundle.VolumetricCloudsToken))
-    {
-        const bool CloudsVis = SourceOutliner.QueryEffectiveVisibility(InOutBundle.VolumetricCloudsToken);
-        if (InOutBundle.Scene.Atmosphere.Clouds.CloudsEnabled != CloudsVis ||
-            InOutBundle.Scene.Atmosphere.Clouds.CloudShadow.ShadowEnabled != CloudsEntry->CastShadows)
-        {
-            InOutBundle.Scene.Atmosphere.Clouds.CloudsEnabled             = CloudsVis;
-            InOutBundle.Scene.Atmosphere.Clouds.CloudShadow.ShadowEnabled = CloudsEntry->CastShadows;
-            Changed                                                       = true;
-        }
-    }
-
-    if (SourceOutliner.FindEntry(InOutBundle.LocalCloudToken) != nullptr)
-    {
-        const bool LocalVis = SourceOutliner.QueryEffectiveVisibility(InOutBundle.LocalCloudToken);
-        if (InOutBundle.Scene.Atmosphere.LocalCloud.LocalEnabled != LocalVis)
-        {
-            InOutBundle.Scene.Atmosphere.LocalCloud.LocalEnabled = LocalVis;
-            Changed                                              = true;
-        }
-    }
-
-    if (!InOutBundle.Scene.AreaLights.empty())
-    {
-        if (const OutlinerRecordEntry* SoftboxEntry = SourceOutliner.FindEntry(InOutBundle.CeilingSoftboxToken))
-        {
-            auto& Softbox = InOutBundle.Scene.AreaLights.front();
-            const bool LightVisible = SourceOutliner.QueryEffectiveVisibility(InOutBundle.CeilingSoftboxToken);
-            const Mathematics::LinearRGB TargetEmit = LightVisible
-                ? Mathematics::LinearRGB{ 7.5f, 6.6f, 5.4f }
-                : Mathematics::LinearRGB{ 0.0f, 0.0f, 0.0f };
-            if (!NearlyEqualFloat(Softbox.EmittedRadiance.R, TargetEmit.R))
+            const bool MoonVis = SourceOutliner.QueryEffectiveVisibility(InOutBundle.MoonBodyToken);
+            if (InOutBundle.Scene.Atmosphere.Moons[0].Visible != MoonVis)
             {
-                Softbox.EmittedRadiance = TargetEmit;
-                Changed                 = true;
+                InOutBundle.Scene.Atmosphere.Moons[0].Visible = MoonVis;
+                Changed                                       = true;
             }
+        }
+        else
+        {
+            InOutBundle.MoonBodyToken = {};
+            if (InOutBundle.Scene.Atmosphere.Moons[0].Visible)
+            {
+                InOutBundle.Scene.Atmosphere.Moons[0].Visible = false;
+                Changed                                       = true;
+            }
+        }
+    }
+
+    if (InOutBundle.StarfieldToken.Valid())
+    {
+        if (SourceOutliner.FindEntry(InOutBundle.StarfieldToken) != nullptr)
+        {
+            const bool StarsVis = SourceOutliner.QueryEffectiveVisibility(InOutBundle.StarfieldToken);
+            if (InOutBundle.Scene.Atmosphere.Stars.StarfieldEnabled != StarsVis)
+            {
+                InOutBundle.Scene.Atmosphere.Stars.StarfieldEnabled = StarsVis;
+                Changed                                             = true;
+            }
+        }
+        else
+        {
+            InOutBundle.StarfieldToken = {};
+            if (InOutBundle.Scene.Atmosphere.Stars.StarfieldEnabled)
+            {
+                InOutBundle.Scene.Atmosphere.Stars.StarfieldEnabled = false;
+                Changed                                             = true;
+            }
+        }
+    }
+
+    if (InOutBundle.VolumetricCloudsToken.Valid())
+    {
+        if (const OutlinerRecordEntry* CloudsEntry = SourceOutliner.FindEntry(InOutBundle.VolumetricCloudsToken))
+        {
+            const bool CloudsVis = SourceOutliner.QueryEffectiveVisibility(InOutBundle.VolumetricCloudsToken);
+            if (InOutBundle.Scene.Atmosphere.Clouds.CloudsEnabled != CloudsVis ||
+                InOutBundle.Scene.Atmosphere.Clouds.CloudShadow.ShadowEnabled != CloudsEntry->CastShadows)
+            {
+                InOutBundle.Scene.Atmosphere.Clouds.CloudsEnabled             = CloudsVis;
+                InOutBundle.Scene.Atmosphere.Clouds.CloudShadow.ShadowEnabled = CloudsEntry->CastShadows;
+                Changed                                                       = true;
+            }
+        }
+        else
+        {
+            InOutBundle.VolumetricCloudsToken = {};
+            if (InOutBundle.Scene.Atmosphere.Clouds.CloudsEnabled ||
+                InOutBundle.Scene.Atmosphere.Clouds.CloudShadow.ShadowEnabled)
+            {
+                InOutBundle.Scene.Atmosphere.Clouds.CloudsEnabled             = false;
+                InOutBundle.Scene.Atmosphere.Clouds.CloudShadow.ShadowEnabled = false;
+                Changed                                                       = true;
+            }
+        }
+    }
+
+    if (InOutBundle.LocalCloudToken.Valid())
+    {
+        if (SourceOutliner.FindEntry(InOutBundle.LocalCloudToken) != nullptr)
+        {
+            const bool LocalVis = SourceOutliner.QueryEffectiveVisibility(InOutBundle.LocalCloudToken);
+            if (InOutBundle.Scene.Atmosphere.LocalCloud.LocalEnabled != LocalVis)
+            {
+                InOutBundle.Scene.Atmosphere.LocalCloud.LocalEnabled = LocalVis;
+                Changed                                              = true;
+            }
+        }
+        else
+        {
+            InOutBundle.LocalCloudToken = {};
+            if (InOutBundle.Scene.Atmosphere.LocalCloud.LocalEnabled)
+            {
+                InOutBundle.Scene.Atmosphere.LocalCloud.LocalEnabled = false;
+                Changed                                              = true;
+            }
+        }
+    }
+
+    auto SyncCoupledDiffuserVisibility = [&](int32_t DiffuserObjIdx, bool LightActive, bool& InOutSuppressed)
+    {
+        if (DiffuserObjIdx < 0 || static_cast<std::size_t>(DiffuserObjIdx) >= InOutBundle.Objects.size())
+        {
+            return;
+        }
+        const auto& DiffObj = InOutBundle.Objects[static_cast<std::size_t>(DiffuserObjIdx)];
+        if (DiffObj.ClusterInstanceIndex >= InOutBundle.Scene.ClusterInstances.size())
+        {
+            return;
+        }
+        auto& DiffInst = InOutBundle.Scene.ClusterInstances[DiffObj.ClusterInstanceIndex];
+        if (!LightActive)
+        {
+            if (DiffInst.VisibilityEnabled)
+            {
+                DiffInst.VisibilityEnabled = false;
+                InOutSuppressed            = true;
+                AccelInvalidated           = true;
+                Changed                    = true;
+            }
+        }
+        else if (InOutSuppressed)
+        {
+            const bool OwnerVisible = !DiffObj.SlotToken.Valid() || SourceOutliner.QueryEffectiveVisibility(DiffObj.SlotToken);
+            if (OwnerVisible && !DiffInst.VisibilityEnabled)
+            {
+                DiffInst.VisibilityEnabled = true;
+                AccelInvalidated           = true;
+                Changed                    = true;
+            }
+            InOutSuppressed = false;
+        }
+    };
+
+    // Sync ALL bound LTC polygonal area lights (using their true authored BaseEmittedRadiance, never hardcoded!)
+    for (ShowcaseAreaLightLink& Binding : InOutBundle.AreaLightBindings)
+    {
+        if (Binding.AreaLightIndex >= InOutBundle.Scene.AreaLights.size())
+        {
+            continue;
+        }
+        auto&                      Quad       = InOutBundle.Scene.AreaLights[Binding.AreaLightIndex];
+        const OutlinerRecordEntry* LightEntry = SourceOutliner.FindEntry(Binding.SlotToken);
+        const bool                 LightOn    = (LightEntry != nullptr) && SourceOutliner.QueryEffectiveVisibility(Binding.SlotToken);
+        // Adopt any live non-zero Inspector radiance edits while the luminaire is visible so Inspector sliders are never overwritten
+        if (LightOn && (Quad.EmittedRadiance.R > 1.0e-5f || Quad.EmittedRadiance.G > 1.0e-5f || Quad.EmittedRadiance.B > 1.0e-5f))
+        {
+            Binding.BaseEmittedRadiance = Quad.EmittedRadiance;
+        }
+        const Mathematics::LinearRGB TargetEmit = LightOn
+            ? Binding.BaseEmittedRadiance
+            : Mathematics::LinearRGB{ 0.0f, 0.0f, 0.0f };
+        bool LightModified = false;
+        if (!NearlyEqualFloat(Quad.EmittedRadiance.R, TargetEmit.R) ||
+            !NearlyEqualFloat(Quad.EmittedRadiance.G, TargetEmit.G) ||
+            !NearlyEqualFloat(Quad.EmittedRadiance.B, TargetEmit.B))
+        {
+            Quad.EmittedRadiance = TargetEmit;
+            LightModified        = true;
+        }
+        if (LightEntry != nullptr)
+        {
+            const Mathematics::Axis3D NextCenter{ LightEntry->PositionX, LightEntry->PositionY, LightEntry->PositionZ };
+            if (!NearlyEqualFloat(Quad.CenterWorld.X, NextCenter.X) ||
+                !NearlyEqualFloat(Quad.CenterWorld.Y, NextCenter.Y) ||
+                !NearlyEqualFloat(Quad.CenterWorld.Z, NextCenter.Z))
+            {
+                Quad.CenterWorld = NextCenter;
+                LightModified    = true;
+            }
+            Mathematics::Axis3D NextRight {}, NextUp {}, NextNormal {};
+            Mathematics::EvaluateEulerZyxBasisDegrees(
+                { LightEntry->RotationX, LightEntry->RotationY, LightEntry->RotationZ },
+                NextRight, NextUp, NextNormal);
+            if (!NearlyEqualFloat(Quad.RightTangent.X, NextRight.X) ||
+                !NearlyEqualFloat(Quad.RightTangent.Y, NextRight.Y) ||
+                !NearlyEqualFloat(Quad.RightTangent.Z, NextRight.Z) ||
+                !NearlyEqualFloat(Quad.UpBitangent.X, NextUp.X) ||
+                !NearlyEqualFloat(Quad.UpBitangent.Y, NextUp.Y) ||
+                !NearlyEqualFloat(Quad.UpBitangent.Z, NextUp.Z))
+            {
+                Quad.RightTangent = NextRight;
+                Quad.UpBitangent  = NextUp;
+                LightModified     = true;
+            }
+            const float NextHalfW = std::max(0.10f, LightEntry->ScaleX * 0.5f);
+            const float NextHalfH = std::max(0.10f, LightEntry->ScaleY * 0.5f);
+            if (!NearlyEqualFloat(Quad.HalfWidthMeters, NextHalfW) ||
+                !NearlyEqualFloat(Quad.HalfHeightMeters, NextHalfH))
+            {
+                Quad.HalfWidthMeters  = NextHalfW;
+                Quad.HalfHeightMeters = NextHalfH;
+                LightModified         = true;
+            }
+        }
+        if (LightModified)
+        {
+            ++InOutBundle.Scene.DynamicLightGeneration;
+            if (Quad.Mobility == LightMobility::Static)
+            {
+                ++InOutBundle.Scene.StaticLightGeneration;
+            }
+            Changed = true;
+        }
+        SyncCoupledDiffuserVisibility(Binding.CoupledDiffuserEntryIndex, LightOn, Binding.DiffuserSuppressedByLight);
+    }
+
+    // Fallback for standalone CeilingSoftboxToken if AreaLightBindings wasn't populated
+    if (InOutBundle.AreaLightBindings.empty() && !InOutBundle.Scene.AreaLights.empty() && InOutBundle.CeilingSoftboxToken.Valid())
+    {
+        auto&                      Softbox      = InOutBundle.Scene.AreaLights.front();
+        const OutlinerRecordEntry* SoftboxEntry = SourceOutliner.FindEntry(InOutBundle.CeilingSoftboxToken);
+        const bool                 LightVisible = (SoftboxEntry != nullptr) && SourceOutliner.QueryEffectiveVisibility(InOutBundle.CeilingSoftboxToken);
+        const Mathematics::LinearRGB TargetEmit = LightVisible
+            ? Mathematics::LinearRGB{ 7.5f, 6.6f, 5.4f }
+            : Mathematics::LinearRGB{ 0.0f, 0.0f, 0.0f };
+        if (!NearlyEqualFloat(Softbox.EmittedRadiance.R, TargetEmit.R))
+        {
+            Softbox.EmittedRadiance = TargetEmit;
+            Changed                 = true;
+        }
+        if (SoftboxEntry != nullptr)
+        {
             const Mathematics::Axis3D NextCenter{ SoftboxEntry->PositionX, SoftboxEntry->PositionY, SoftboxEntry->PositionZ };
             if (!NearlyEqualFloat(Softbox.CenterWorld.X, NextCenter.X) ||
                 !NearlyEqualFloat(Softbox.CenterWorld.Y, NextCenter.Y) ||
@@ -1890,7 +2529,67 @@ bool SynchronizeShowcaseGalleryFromOutliner(
         }
     }
 
-    if (AccelInvalidated)
+    // Sync ALL bound IES PhotometricRadiators (visibility, deletion, position, and coupled luminaire fixture!)
+    for (ShowcasePhotometricLightLink& Binding : InOutBundle.PhotometricLightBindings)
+    {
+        if (Binding.RadiatorIndex >= InOutBundle.Scene.PhotometricRadiators.size())
+        {
+            continue;
+        }
+        auto&                      Radiator = InOutBundle.Scene.PhotometricRadiators[Binding.RadiatorIndex];
+        const OutlinerRecordEntry* RadEntry = SourceOutliner.FindEntry(Binding.SlotToken);
+        const bool                 LampOn   = (RadEntry != nullptr) && SourceOutliner.QueryEffectiveVisibility(Binding.SlotToken);
+        const Mathematics::LinearRGB TargetPeak = LampOn
+            ? Binding.BasePeakIntensityRgb
+            : Mathematics::LinearRGB{ 0.0f, 0.0f, 0.0f };
+        bool LampModified = false;
+        if (!NearlyEqualFloat(Radiator.PeakIntensityRgb.R, TargetPeak.R) ||
+            !NearlyEqualFloat(Radiator.PeakIntensityRgb.G, TargetPeak.G) ||
+            !NearlyEqualFloat(Radiator.PeakIntensityRgb.B, TargetPeak.B))
+        {
+            Radiator.PeakIntensityRgb = TargetPeak;
+            LampModified              = true;
+        }
+        if (RadEntry != nullptr)
+        {
+            const Mathematics::Axis3D NextPos{ RadEntry->PositionX, RadEntry->PositionY, RadEntry->PositionZ };
+            if (!NearlyEqualFloat(Radiator.PositionWorld.X, NextPos.X) ||
+                !NearlyEqualFloat(Radiator.PositionWorld.Y, NextPos.Y) ||
+                !NearlyEqualFloat(Radiator.PositionWorld.Z, NextPos.Z))
+            {
+                Radiator.PositionWorld = NextPos;
+                LampModified           = true;
+            }
+            Mathematics::Axis3D NextZeroAz {}, NextSide {}, NextUpAxis {};
+            Mathematics::EvaluateEulerZyxBasisDegrees(
+                { RadEntry->RotationX, RadEntry->RotationY, RadEntry->RotationZ },
+                NextZeroAz, NextSide, NextUpAxis);
+            const Mathematics::Axis3D NextBeam = NextUpAxis * -1.0f;
+            if (!NearlyEqualFloat(Radiator.BeamAxis.X, NextBeam.X) ||
+                !NearlyEqualFloat(Radiator.BeamAxis.Y, NextBeam.Y) ||
+                !NearlyEqualFloat(Radiator.BeamAxis.Z, NextBeam.Z) ||
+                !NearlyEqualFloat(Radiator.ZeroAzimuthAxis.X, NextZeroAz.X) ||
+                !NearlyEqualFloat(Radiator.ZeroAzimuthAxis.Y, NextZeroAz.Y) ||
+                !NearlyEqualFloat(Radiator.ZeroAzimuthAxis.Z, NextZeroAz.Z))
+            {
+                Radiator.BeamAxis        = NextBeam;
+                Radiator.ZeroAzimuthAxis = NextZeroAz;
+                LampModified             = true;
+            }
+        }
+        if (LampModified)
+        {
+            ++InOutBundle.Scene.DynamicLightGeneration;
+            if (Radiator.Mobility == LightMobility::Static)
+            {
+                ++InOutBundle.Scene.StaticLightGeneration;
+            }
+            Changed = true;
+        }
+        SyncCoupledDiffuserVisibility(Binding.CoupledDiffuserEntryIndex, LampOn, Binding.DiffuserSuppressedByLight);
+    }
+
+    if (AccelInvalidated && !DeferCpuAcceleration)
     {
         RebuildShowcaseSceneAcceleration(InOutBundle);
     }
@@ -1898,14 +2597,239 @@ bool SynchronizeShowcaseGalleryFromOutliner(
     return Changed;
 }
 
+bool PropagateShowcaseOutlinerHierarchyPoses(
+    OutlinerPanel&                  InOutOutliner,
+    ShowcaseWorldSceneBundle&       InOutBundle,
+    bool                            PhysicsOwnsRigidGeometry,
+    OutlinerSlotToken               GizmoDraggedRoot,
+    std::vector<OutlinerSlotToken>* OptionalOutMovedSlots)
+{
+    bool AnyChildMoved = false;
+
+    const auto EntriesView = InOutOutliner.QueryEntries();
+    if (EntriesView.empty())
+    {
+        InOutBundle.HierarchyPoseSnapshots.clear();
+        return false;
+    }
+
+    auto ComputeTreeDepth = [&](OutlinerSlotToken Tok) noexcept -> uint32_t
+    {
+        uint32_t Depth = 0u;
+        OutlinerSlotToken Cur = Tok;
+        while (Cur.Valid() && Depth < 16u)
+        {
+            const OutlinerRecordEntry* Rec = InOutOutliner.FindEntry(Cur);
+            if (Rec == nullptr || !Rec->EnclosingToken.Valid())
+            {
+                break;
+            }
+            Cur = Rec->EnclosingToken;
+            ++Depth;
+        }
+        return Depth;
+    };
+
+    auto HasAncestor = [&](OutlinerSlotToken Tok, OutlinerSlotToken Ancestor) noexcept -> bool
+    {
+        if (!Ancestor.Valid() || !Tok.Valid())
+        {
+            return false;
+        }
+        OutlinerSlotToken Cur = Tok;
+        uint32_t Guard = 0u;
+        while (Cur.Valid() && Guard++ < 16u)
+        {
+            if (Cur == Ancestor)
+            {
+                return true;
+            }
+            const OutlinerRecordEntry* Rec = InOutOutliner.FindEntry(Cur);
+            if (Rec == nullptr)
+            {
+                break;
+            }
+            Cur = Rec->EnclosingToken;
+        }
+        return false;
+    };
+
+    std::vector<OutlinerSlotToken> OrderedTokens {};
+    OrderedTokens.reserve(EntriesView.size());
+    for (const OutlinerRecordEntry& Rec : EntriesView)
+    {
+        if (Rec.Category == ConstructSlotCategory::Folder ||
+            Rec.Category == ConstructSlotCategory::LayerGroup ||
+            !Rec.Token.Valid())
+        {
+            continue;
+        }
+        OrderedTokens.push_back(Rec.Token);
+    }
+
+    std::sort(OrderedTokens.begin(), OrderedTokens.end(), [&](OutlinerSlotToken A, OutlinerSlotToken B) noexcept
+    {
+        const uint32_t Da = ComputeTreeDepth(A);
+        const uint32_t Db = ComputeTreeDepth(B);
+        return (Da != Db) ? (Da < Db) : (A.Identifier < B.Identifier);
+    });
+
+    auto FindSnapshot = [&](OutlinerSlotToken Tok) noexcept -> ShowcaseHierarchyPoseSnapshot*
+    {
+        for (ShowcaseHierarchyPoseSnapshot& Snap : InOutBundle.HierarchyPoseSnapshots)
+        {
+            if (Snap.Token == Tok)
+            {
+                return &Snap;
+            }
+        }
+        return nullptr;
+    };
+
+    for (const OutlinerSlotToken ParentTok : OrderedTokens)
+    {
+        const OutlinerRecordEntry* ParentRec = InOutOutliner.FindEntry(ParentTok);
+        if (ParentRec == nullptr)
+        {
+            continue;
+        }
+        const Mathematics::Axis3D CurPos { ParentRec->PositionX, ParentRec->PositionY, ParentRec->PositionZ };
+        const Mathematics::Axis3D CurRot { ParentRec->RotationX, ParentRec->RotationY, ParentRec->RotationZ };
+        const Mathematics::Axis3D CurScl {
+            std::max(0.02f, ParentRec->ScaleX),
+            std::max(0.02f, ParentRec->ScaleY),
+            std::max(0.02f, ParentRec->ScaleZ),
+        };
+
+        ShowcaseHierarchyPoseSnapshot* Snap = FindSnapshot(ParentTok);
+        if (Snap == nullptr)
+        {
+            InOutBundle.HierarchyPoseSnapshots.push_back(ShowcaseHierarchyPoseSnapshot {
+                ParentTok, CurPos, CurRot, CurScl,
+            });
+            continue;
+        }
+
+        const bool PosChanged =
+            !NearlyEqualFloat(Snap->Position.X, CurPos.X) ||
+            !NearlyEqualFloat(Snap->Position.Y, CurPos.Y) ||
+            !NearlyEqualFloat(Snap->Position.Z, CurPos.Z);
+        const bool RotChanged =
+            !NearlyEqualFloat(Snap->RotationDeg.X, CurRot.X) ||
+            !NearlyEqualFloat(Snap->RotationDeg.Y, CurRot.Y) ||
+            !NearlyEqualFloat(Snap->RotationDeg.Z, CurRot.Z);
+        const bool SclChanged =
+            !NearlyEqualFloat(Snap->Scale.X, CurScl.X) ||
+            !NearlyEqualFloat(Snap->Scale.Y, CurScl.Y) ||
+            !NearlyEqualFloat(Snap->Scale.Z, CurScl.Z);
+
+        if (!PosChanged && !RotChanged && !SclChanged)
+        {
+            continue;
+        }
+
+        const ShowcaseHierarchyPoseSnapshot OldParent = *Snap;
+        Snap->Position    = CurPos;
+        Snap->RotationDeg = CurRot;
+        Snap->Scale       = CurScl;
+
+        Mathematics::Axis3D OldX {}, OldY {}, OldZ {};
+        Mathematics::Axis3D NewX {}, NewY {}, NewZ {};
+        Mathematics::EvaluateEulerZyxBasisDegrees(OldParent.RotationDeg, OldX, OldY, OldZ);
+        Mathematics::EvaluateEulerZyxBasisDegrees(CurRot, NewX, NewY, NewZ);
+
+        const Mathematics::Axis3D ScaleRatio {
+            CurScl.X / std::max(0.02f, OldParent.Scale.X),
+            CurScl.Y / std::max(0.02f, OldParent.Scale.Y),
+            CurScl.Z / std::max(0.02f, OldParent.Scale.Z),
+        };
+        const float UniformRatio = std::cbrt(std::max(1.0e-4f, ScaleRatio.X * ScaleRatio.Y * ScaleRatio.Z));
+        const bool  GizmoOwnsSubtree = GizmoDraggedRoot.Valid() && HasAncestor(ParentTok, GizmoDraggedRoot);
+
+        for (const OutlinerSlotToken ChildTok : OrderedTokens)
+        {
+            OutlinerRecordEntry* ChildRec = InOutOutliner.AccessEntry(ChildTok);
+            if (ChildRec == nullptr || ChildRec->EnclosingToken != ParentTok)
+            {
+                continue;
+            }
+            if (PhysicsOwnsRigidGeometry && !GizmoOwnsSubtree &&
+                ChildRec->Category == ConstructSlotCategory::GeometryVolume)
+            {
+                continue;
+            }
+
+            const ShowcaseHierarchyPoseSnapshot* ChildSnap = FindSnapshot(ChildTok);
+            const Mathematics::Axis3D ChildOldPos = (ChildSnap != nullptr)
+                ? ChildSnap->Position
+                : Mathematics::Axis3D{ ChildRec->PositionX, ChildRec->PositionY, ChildRec->PositionZ };
+            const Mathematics::Axis3D ChildOldRot = (ChildSnap != nullptr)
+                ? ChildSnap->RotationDeg
+                : Mathematics::Axis3D{ ChildRec->RotationX, ChildRec->RotationY, ChildRec->RotationZ };
+
+            // Transform child offset: P_child_new = P_parent_new + R_new * diag(ScaleRatio) * R_old^T * (P_child_old - P_parent_old)
+            const Mathematics::Axis3D RelWorld = ChildOldPos - OldParent.Position;
+            const Mathematics::Axis3D LocalPos {
+                Mathematics::EvaluateDot(OldX, RelWorld) * ScaleRatio.X,
+                Mathematics::EvaluateDot(OldY, RelWorld) * ScaleRatio.Y,
+                Mathematics::EvaluateDot(OldZ, RelWorld) * ScaleRatio.Z,
+            };
+            const Mathematics::Axis3D ChildNewPos =
+                CurPos + NewX * LocalPos.X + NewY * LocalPos.Y + NewZ * LocalPos.Z;
+
+            // Compose child 3x3 orientation: R_child_new = R_parent_new * R_parent_old^T * R_child_old
+            Mathematics::Axis3D ChildOldX {}, ChildOldY {}, ChildOldZ {};
+            Mathematics::EvaluateEulerZyxBasisDegrees(ChildOldRot, ChildOldX, ChildOldY, ChildOldZ);
+            auto ReprojectBasisCol = [&](Mathematics::Axis3D Col) noexcept -> Mathematics::Axis3D
+            {
+                const float Lx = Mathematics::EvaluateDot(OldX, Col);
+                const float Ly = Mathematics::EvaluateDot(OldY, Col);
+                const float Lz = Mathematics::EvaluateDot(OldZ, Col);
+                return NewX * Lx + NewY * Ly + NewZ * Lz;
+            };
+            const Mathematics::Axis3D ChildNewRot = Mathematics::ExtractEulerZyxDegreesFromBasis(
+                ReprojectBasisCol(ChildOldX),
+                ReprojectBasisCol(ChildOldY),
+                ReprojectBasisCol(ChildOldZ));
+
+            ChildRec->PositionX = ChildNewPos.X;
+            ChildRec->PositionY = ChildNewPos.Y;
+            ChildRec->PositionZ = ChildNewPos.Z;
+            ChildRec->RotationX = ChildNewRot.X;
+            ChildRec->RotationY = ChildNewRot.Y;
+            ChildRec->RotationZ = ChildNewRot.Z;
+            if (SclChanged && std::fabs(UniformRatio - 1.0f) > 1.0e-4f)
+            {
+                ChildRec->ScaleX = std::max(0.02f, ChildRec->ScaleX * UniformRatio);
+                ChildRec->ScaleY = std::max(0.02f, ChildRec->ScaleY * UniformRatio);
+                ChildRec->ScaleZ = std::max(0.02f, ChildRec->ScaleZ * UniformRatio);
+            }
+            if (OptionalOutMovedSlots != nullptr)
+            {
+                OptionalOutMovedSlots->push_back(ChildTok);
+            }
+            AnyChildMoved = true;
+        }
+    }
+
+    return AnyChildMoved;
+}
+
 bool SynchronizeShowcaseGallerySceneLive(
     OutlinerPanel&            InOutOutliner,
     ShowcaseWorldSceneBundle& InOutBundle,
     bool&                     OutRequiresAccelerationRebuild,
-    bool                      DeferCpuAccelerationForGpuDynamic)
+    bool                      DeferCpuAccelerationForGpuDynamic,
+    bool                      PhysicsOwnsRigidGeometry,
+    OutlinerSlotToken         GizmoDraggedRoot)
 {
     OutRequiresAccelerationRebuild = false;
-    bool Changed                   = false;
+    bool Changed = PropagateShowcaseOutlinerHierarchyPoses(
+        InOutOutliner,
+        InOutBundle,
+        PhysicsOwnsRigidGeometry,
+        GizmoDraggedRoot,
+        nullptr);
 
     // 1. Adopt newly constructed geometry (CategoryOne) and LTC area lights (CategoryThree) from OutlinerPanel
     for (const OutlinerRecordEntry& Entry : InOutOutliner.QueryEntries())
@@ -1981,14 +2905,20 @@ bool SynchronizeShowcaseGallerySceneLive(
                     SpawnInst.UniformScale        = 1.0f;
                     SpawnInst.MaterialSlot        = MatSlot;
                     SpawnInst.TransparentGlass    = false;
+                    SpawnInst.RotationXDegrees    = Entry.RotationX;
+                    SpawnInst.RotationYDegrees    = Entry.RotationY;
                     SpawnInst.RotationZDegrees    = Entry.RotationZ;
                     SpawnInst.NonUniformScale     = { 1.0f, 1.0f, 1.0f };
                     SpawnInst.LocalHalfExtents    = { Dims.X * 0.5f, Dims.Y * 0.5f, Dims.Z * 0.5f };
                     SpawnInst.AnalyticalShapeCode = EncodeAnalyticalShapeCode(Shape);
-                    SpawnInst.LocalSdfVolume      = nullptr;
                     InOutBundle.Scene.ClusterInstances.push_back(SpawnInst);
                 }
                 InOutBundle.DynamicGeometryAssets.push_back(std::move(DynAsset));
+
+                if (OutlinerRecordEntry* MutEntry = InOutOutliner.AccessEntry(Entry.Token))
+                {
+                    MutEntry->BoundClusterInstanceOrdinal = InstanceIdx;
+                }
 
                 ShowcaseWorldAssetEntry NewObj {};
                 NewObj.Title                = Entry.Title;
@@ -1999,6 +2929,9 @@ bool SynchronizeShowcaseGallerySceneLive(
                 NewObj.CenterWorld          = SpawnCenter;
                 NewObj.DimensionsMeters     = Dims;
                 NewObj.AuthoredDimensions   = Dims;
+                NewObj.RotationXDegrees     = Entry.RotationX;
+                NewObj.RotationYDegrees     = Entry.RotationY;
+                NewObj.RotationZDegrees     = Entry.RotationZ;
                 NewObj.MaterialSlot         = MatSlot;
                 NewObj.ClusterInstanceIndex = InstanceIdx;
                 NewObj.GlassShell           = false;
@@ -2012,13 +2945,17 @@ bool SynchronizeShowcaseGallerySceneLive(
                 OutRequiresAccelerationRebuild = true;
             }
         }
-        else if (Entry.Category == ConstructSlotCategory::PointLuminaire)
+        else if (Entry.Category == ConstructSlotCategory::PointLuminaire && Entry.DomainTag.empty())
         {
-            const bool KnownLight = std::any_of(
+            const bool KnownAreaLight = std::any_of(
                 InOutBundle.AreaLightBindings.begin(),
                 InOutBundle.AreaLightBindings.end(),
                 [&](const ShowcaseAreaLightLink& L) { return L.SlotToken == Entry.Token; });
-            if (!KnownLight)
+            const bool KnownPhotometricLight = std::any_of(
+                InOutBundle.PhotometricLightBindings.begin(),
+                InOutBundle.PhotometricLightBindings.end(),
+                [&](const ShowcasePhotometricLightLink& L) { return L.SlotToken == Entry.Token; });
+            if (!KnownAreaLight && !KnownPhotometricLight)
             {
                 PolygonalAreaQuadLight NewQuad {};
                 NewQuad.CenterWorld = { Entry.PositionX, Entry.PositionY, Entry.PositionZ };
@@ -2042,46 +2979,19 @@ bool SynchronizeShowcaseGallerySceneLive(
                 NewQuad.EmittedRadiance  = { 5.8f, 5.4f, 4.8f };
                 const uint32_t LightIdx  = static_cast<uint32_t>(InOutBundle.Scene.AreaLights.size());
                 InOutBundle.Scene.AreaLights.push_back(NewQuad);
-                InOutBundle.AreaLightBindings.push_back({ Entry.Token, LightIdx, NewQuad.EmittedRadiance });
+                InOutBundle.AreaLightBindings.push_back({ Entry.Token, LightIdx, NewQuad.EmittedRadiance, -1, false });
                 Changed = true;
             }
         }
     }
 
-    // 2. Sync dynamic area light bindings (beyond index 0 Ceiling Softbox)
-    for (ShowcaseAreaLightLink& Binding : InOutBundle.AreaLightBindings)
-    {
-        if (Binding.SlotToken == InOutBundle.CeilingSoftboxToken ||
-            Binding.AreaLightIndex >= InOutBundle.Scene.AreaLights.size())
-        {
-            continue;
-        }
-        const OutlinerRecordEntry* LightEntry = InOutOutliner.FindEntry(Binding.SlotToken);
-        auto&                      Quad       = InOutBundle.Scene.AreaLights[Binding.AreaLightIndex];
-        const bool                 Active     = (LightEntry != nullptr) && InOutOutliner.QueryEffectiveVisibility(Binding.SlotToken);
-        const Mathematics::LinearRGB TargetRad = Active ? Binding.BaseEmittedRadiance : Mathematics::LinearRGB{ 0.0f, 0.0f, 0.0f };
-        if (!NearlyEqualFloat(Quad.EmittedRadiance.R, TargetRad.R))
-        {
-            Quad.EmittedRadiance = TargetRad;
-            Changed              = true;
-        }
-        if (LightEntry != nullptr)
-        {
-            const Mathematics::Axis3D NextPos{ LightEntry->PositionX, LightEntry->PositionY, LightEntry->PositionZ };
-            if (!NearlyEqualFloat(Quad.CenterWorld.X, NextPos.X) ||
-                !NearlyEqualFloat(Quad.CenterWorld.Y, NextPos.Y) ||
-                !NearlyEqualFloat(Quad.CenterWorld.Z, NextPos.Z))
-            {
-                Quad.CenterWorld = NextPos;
-                Changed          = true;
-            }
-        }
-    }
+    // 2. Sync dynamic area & photometric light bindings (handles visibility, deletion, transforms & coupled diffusers in step 4)
 
     // 3. Synchronize existing gallery & constructed objects + camera + sun + softbox
     bool AccelInvalidated = false;
-    for (ShowcaseWorldAssetEntry& Obj : InOutBundle.Objects)
+    for (std::size_t ObjIdx = 0u; ObjIdx < InOutBundle.Objects.size(); ++ObjIdx)
     {
+        ShowcaseWorldAssetEntry& Obj = InOutBundle.Objects[ObjIdx];
         if (!Obj.SlotToken.Valid() || Obj.ClusterInstanceIndex >= InOutBundle.Scene.ClusterInstances.size())
         {
             continue;
@@ -2089,26 +2999,50 @@ bool SynchronizeShowcaseGallerySceneLive(
         const OutlinerRecordEntry* Entry = InOutOutliner.FindEntry(Obj.SlotToken);
         auto&                      Inst  = InOutBundle.Scene.ClusterInstances[Obj.ClusterInstanceIndex];
 
-        const bool  EffectiveVis      = (Entry != nullptr) && InOutOutliner.QueryEffectiveVisibility(Obj.SlotToken);
-        const float AuthoredMaxExtent = std::max(0.05f, std::max({ Obj.AuthoredDimensions.X, Obj.AuthoredDimensions.Y, Obj.AuthoredDimensions.Z }));
-        float       UserScale         = 1.0f;
+        const bool  EffectiveVis      = (Entry != nullptr) &&
+                                        InOutOutliner.QueryEffectiveVisibility(Obj.SlotToken) &&
+                                        !QueryEntrySuppressedByHiddenLight(InOutOutliner, InOutBundle, ObjIdx);
+        if (Inst.VisibilityEnabled != EffectiveVis)
+        {
+            Inst.VisibilityEnabled = EffectiveVis;
+            Changed                = true;
+            AccelInvalidated       = true;
+        }
+        Mathematics::Axis3D TargetNonUniform { 1.0f, 1.0f, 1.0f };
         if (Entry != nullptr && Obj.AuthoredDimensions.X > 1.0e-4f)
         {
-            const float MaxDim = std::max(0.05f, std::max({ Entry->ScaleX, Entry->ScaleY, Entry->ScaleZ }));
-            UserScale          = std::clamp(MaxDim / AuthoredMaxExtent, 0.10f, 8.0f);
+            TargetNonUniform.X = std::clamp(Entry->ScaleX / std::max(0.02f, Obj.AuthoredDimensions.X), 0.05f, 16.0f);
+            TargetNonUniform.Y = std::clamp(Entry->ScaleY / std::max(0.02f, Obj.AuthoredDimensions.Y), 0.05f, 16.0f);
+            TargetNonUniform.Z = std::clamp(Entry->ScaleZ / std::max(0.02f, Obj.AuthoredDimensions.Z), 0.05f, 16.0f);
         }
-        const float TargetScale = EffectiveVis ? UserScale : 0.0f;
-        if (!NearlyEqualFloat(Inst.UniformScale, TargetScale))
+        const float TargetScale = EffectiveVis ? 1.0f : 0.0f;
+        if (!EffectiveVis)
+        {
+            TargetNonUniform = { 0.0f, 0.0f, 0.0f };
+        }
+        if (Inst.VisibilityEnabled != EffectiveVis)
+        {
+            Inst.VisibilityEnabled = EffectiveVis;
+            Changed                = true;
+            AccelInvalidated       = true;
+        }
+        if (!NearlyEqualFloat(Inst.UniformScale, TargetScale) ||
+            !NearlyEqualFloat(Inst.NonUniformScale.X, TargetNonUniform.X) ||
+            !NearlyEqualFloat(Inst.NonUniformScale.Y, TargetNonUniform.Y) ||
+            !NearlyEqualFloat(Inst.NonUniformScale.Z, TargetNonUniform.Z))
         {
             Inst.UniformScale    = TargetScale;
-            Inst.NonUniformScale = { TargetScale, TargetScale, TargetScale };
+            Inst.NonUniformScale = TargetNonUniform;
             Changed              = true;
             AccelInvalidated     = true;
         }
         if (Entry != nullptr)
         {
             const Mathematics::Axis3D NextPos{ Entry->PositionX, Entry->PositionY, Entry->PositionZ };
-            if (!NearlyEqualFloat(Inst.WorldTranslation.X, NextPos.X) ||
+            if (!NearlyEqualFloat(Obj.CenterWorld.X, NextPos.X) ||
+                !NearlyEqualFloat(Obj.CenterWorld.Y, NextPos.Y) ||
+                !NearlyEqualFloat(Obj.CenterWorld.Z, NextPos.Z) ||
+                !NearlyEqualFloat(Inst.WorldTranslation.X, NextPos.X) ||
                 !NearlyEqualFloat(Inst.WorldTranslation.Y, NextPos.Y) ||
                 !NearlyEqualFloat(Inst.WorldTranslation.Z, NextPos.Z))
             {
@@ -2118,13 +3052,41 @@ bool SynchronizeShowcaseGallerySceneLive(
                 Changed                  = true;
                 AccelInvalidated         = true;
             }
-            if (!NearlyEqualFloat(Obj.RotationZDegrees, Entry->RotationZ) ||
+            if (!NearlyEqualFloat(Obj.RotationXDegrees, Entry->RotationX) ||
+                !NearlyEqualFloat(Obj.RotationYDegrees, Entry->RotationY) ||
+                !NearlyEqualFloat(Obj.RotationZDegrees, Entry->RotationZ) ||
+                !NearlyEqualFloat(Inst.RotationXDegrees, Entry->RotationX) ||
+                !NearlyEqualFloat(Inst.RotationYDegrees, Entry->RotationY) ||
                 !NearlyEqualFloat(Inst.RotationZDegrees, Entry->RotationZ))
             {
+                Obj.RotationXDegrees  = Entry->RotationX;
+                Obj.RotationYDegrees  = Entry->RotationY;
                 Obj.RotationZDegrees  = Entry->RotationZ;
+                Inst.RotationXDegrees = Entry->RotationX;
+                Inst.RotationYDegrees = Entry->RotationY;
                 Inst.RotationZDegrees = Entry->RotationZ;
                 Changed               = true;
                 AccelInvalidated      = true;
+            }
+            if (Entry->DomainTag == "geom:primitive" && Obj.StableIdentifier.rfind("constructed-", 0u) == 0u)
+            {
+                const ShowcasePrimitiveShape DesiredShape = InferShapeFromRecord(*Entry);
+                if (DesiredShape != Obj.PrimitiveShape)
+                {
+                    const Mathematics::Scalar3D Dims = DefaultDimensionsForShape(DesiredShape);
+                    auto RebuiltAsset = std::make_unique<ShowcaseGeometryAsset>();
+                    BuildShapeGeometryAsset(*RebuiltAsset, DesiredShape, Dims);
+                    Inst.PyramidAsset        = &RebuiltAsset->Pyramid;
+                    Inst.LocalHalfExtents    = { Dims.X * 0.5f, Dims.Y * 0.5f, Dims.Z * 0.5f };
+                    Inst.AnalyticalShapeCode = EncodeAnalyticalShapeCode(DesiredShape);
+                    Obj.PrimitiveShape       = DesiredShape;
+                    Obj.SphericalPrimitive   = (DesiredShape == ShowcasePrimitiveShape::Sphere);
+                    Obj.AuthoredDimensions   = Dims;
+                    Obj.DimensionsMeters     = Dims;
+                    InOutBundle.DynamicGeometryAssets.push_back(std::move(RebuiltAsset));
+                    Changed                        = true;
+                    OutRequiresAccelerationRebuild = true;
+                }
             }
         }
     }
@@ -2135,7 +3097,7 @@ bool SynchronizeShowcaseGallerySceneLive(
         OutRequiresAccelerationRebuild = true;
     }
 
-    if (SynchronizeShowcaseGalleryFromOutliner(InOutOutliner, InOutBundle))
+    if (SynchronizeShowcaseGalleryFromOutliner(InOutOutliner, InOutBundle, DeferCpuAccelerationForGpuDynamic))
     {
         Changed = true;
     }
@@ -2197,9 +3159,9 @@ MaterialSpace::SurfaceMaterial BuildMaterialFromContentPreset(
     ColorRgba        PreviewTint) noexcept
 {
     const Mathematics::LinearRGB LinearTint {
-        SrgbByteToLinear(PreviewTint.Red),
-        SrgbByteToLinear(PreviewTint.Green),
-        SrgbByteToLinear(PreviewTint.Blue),
+        Frontier::ColourSpace::DecodeSrgbByteToLinear(PreviewTint.Red),
+        Frontier::ColourSpace::DecodeSrgbByteToLinear(PreviewTint.Green),
+        Frontier::ColourSpace::DecodeSrgbByteToLinear(PreviewTint.Blue),
     };
 
     MaterialSpace::SurfaceMaterial Mat{};
@@ -2358,9 +3320,9 @@ OutlinerSlotToken ConstructShowcaseModelInOutliner(
             if (Binding.SlotToken == Slot && Binding.AreaLightIndex < InOutBundle.Scene.AreaLights.size())
             {
                 const Mathematics::LinearRGB Rad {
-                    5.8f * std::max(0.25f, SrgbByteToLinear(PreviewTint.Red)),
-                    5.8f * std::max(0.25f, SrgbByteToLinear(PreviewTint.Green)),
-                    5.8f * std::max(0.25f, SrgbByteToLinear(PreviewTint.Blue)),
+                    5.8f * std::max(0.25f, Frontier::ColourSpace::DecodeSrgbByteToLinear(PreviewTint.Red)),
+                    5.8f * std::max(0.25f, Frontier::ColourSpace::DecodeSrgbByteToLinear(PreviewTint.Green)),
+                    5.8f * std::max(0.25f, Frontier::ColourSpace::DecodeSrgbByteToLinear(PreviewTint.Blue)),
                 };
                 Binding.BaseEmittedRadiance = Rad;
                 InOutBundle.Scene.AreaLights[Binding.AreaLightIndex].EmittedRadiance = Rad;
@@ -2488,9 +3450,9 @@ OutlinerSlotToken ConstructShowcaseModelInOutliner(
 
     MaterialSpace::SurfaceMaterial ModelMat{};
     ModelMat.Diffuse.BaseColor = {
-        SrgbByteToLinear(PreviewTint.Red),
-        SrgbByteToLinear(PreviewTint.Green),
-        SrgbByteToLinear(PreviewTint.Blue),
+        Frontier::ColourSpace::DecodeSrgbByteToLinear(PreviewTint.Red),
+        Frontier::ColourSpace::DecodeSrgbByteToLinear(PreviewTint.Green),
+        Frontier::ColourSpace::DecodeSrgbByteToLinear(PreviewTint.Blue),
     };
     ModelMat.Diffuse.BaseWeight       = 1.0f;
     ModelMat.Diffuse.DiffuseRoughness = 0.38f;
@@ -2549,9 +3511,9 @@ bool AssignShowcaseEntryBaseColor(
 
         MaterialSpace::SurfaceMaterial Updated = InOutBundle.Scene.MaterialRegister.InspectAuthoredMaterial(Obj.MaterialSlot);
         Updated.Diffuse.BaseColor = {
-            SrgbByteToLinear(SrgbSwatchColor.Red),
-            SrgbByteToLinear(SrgbSwatchColor.Green),
-            SrgbByteToLinear(SrgbSwatchColor.Blue),
+            Frontier::ColourSpace::DecodeSrgbByteToLinear(SrgbSwatchColor.Red),
+            Frontier::ColourSpace::DecodeSrgbByteToLinear(SrgbSwatchColor.Green),
+            Frontier::ColourSpace::DecodeSrgbByteToLinear(SrgbSwatchColor.Blue),
         };
         if (!SwatchAlias.empty())
         {
@@ -2587,11 +3549,59 @@ bool AssignShowcaseEntryBaseColor(
     return false;
 }
 
+OutlinerSlotToken PickShowcaseAreaLightAtUv(
+    const OutlinerPanel&            SourceOutliner,
+    const ShowcaseWorldSceneBundle& Bundle,
+    float                           NormalizedU,
+    float                           NormalizedV,
+    float                           MaxDistanceMeters,
+    float*                          OutHitDistanceMeters) noexcept
+{
+    Mathematics::Axis3D RayOrigin {}, RayDir {};
+    BuildCameraRay(Bundle.EditorCamera, NormalizedU, NormalizedV, RayOrigin, RayDir);
+
+    float             ClosestDistance = MaxDistanceMeters;
+    OutlinerSlotToken ClosestToken    {};
+
+    for (const ShowcaseAreaLightLink& LightBind : Bundle.AreaLightBindings)
+    {
+        if (!LightBind.SlotToken.Valid() ||
+            LightBind.AreaLightIndex >= Bundle.Scene.AreaLights.size() ||
+            !SourceOutliner.QueryEffectiveVisibility(LightBind.SlotToken))
+        {
+            continue;
+        }
+        const auto& Quad = Bundle.Scene.AreaLights[LightBind.AreaLightIndex];
+        float HitDist = 0.0f;
+        if (IntersectRayOrientedQuad(
+                RayOrigin,
+                RayDir,
+                Quad.CenterWorld,
+                Quad.RightTangent,
+                Quad.HalfWidthMeters,
+                Quad.UpBitangent,
+                Quad.HalfHeightMeters,
+                ClosestDistance,
+                HitDist))
+        {
+            ClosestDistance = HitDist;
+            ClosestToken    = LightBind.SlotToken;
+        }
+    }
+
+    if (OutHitDistanceMeters != nullptr)
+    {
+        *OutHitDistanceMeters = ClosestToken.Valid() ? ClosestDistance : 1.0e6f;
+    }
+    return ClosestToken;
+}
+
 OutlinerSlotToken PickShowcaseGalleryEntryAtUv(
     const OutlinerPanel&            SourceOutliner,
     const ShowcaseWorldSceneBundle& Bundle,
     float                           NormalizedU,
-    float                           NormalizedV) noexcept
+    float                           NormalizedV,
+    float*                          OutHitDistanceMeters) noexcept
 {
     Mathematics::Axis3D RayOrigin {}, RayDir {};
     BuildCameraRay(Bundle.EditorCamera, NormalizedU, NormalizedV, RayOrigin, RayDir);
@@ -2613,48 +3623,16 @@ OutlinerSlotToken PickShowcaseGalleryEntryAtUv(
         {
             continue;
         }
-        const float Scale = Bundle.Scene.ClusterInstances[Obj.ClusterInstanceIndex].UniformScale;
-        if (Scale <= 1.0e-4f)
-        {
-            continue;
-        }
-
+        const RigidClusterInstance& Inst = Bundle.Scene.ClusterInstances[Obj.ClusterInstanceIndex];
         float HitDist = 0.0f;
-        bool  Hit     = false;
-        if (Obj.PrimitiveShape == ShowcasePrimitiveShape::Sphere)
-        {
-            const float Radius = std::max(0.04f, 0.5f * Obj.DimensionsMeters.X * Scale);
-            Hit                = IntersectRaySphere(RayOrigin, RayDir, Obj.CenterWorld, Radius, HitDist);
-        }
-        else
-        {
-            const Mathematics::Scalar3D HalfExt{
-                std::max(0.04f, 0.5f * Obj.DimensionsMeters.X * Scale),
-                std::max(0.04f, 0.5f * Obj.DimensionsMeters.Y * Scale),
-                std::max(0.04f, 0.5f * Obj.DimensionsMeters.Z * Scale),
-            };
-            const float YawRad = Obj.RotationZDegrees * 0.01745329252f;
-            if (std::fabs(YawRad) > 1.0e-5f)
-            {
-                const float CosZ = std::cos(YawRad);
-                const float SinZ = std::sin(YawRad);
-                const Mathematics::Axis3D LocalOrig = RotateAroundZ(RayOrigin - Obj.CenterWorld, CosZ, -SinZ);
-                const Mathematics::Axis3D LocalDir  = RotateAroundZ(RayDir, CosZ, -SinZ);
-                Hit = IntersectRayAabb(LocalOrig, LocalDir, { 0.0f, 0.0f, 0.0f }, HalfExt, HitDist);
-            }
-            else
-            {
-                Hit = IntersectRayAabb(RayOrigin, RayDir, Obj.CenterWorld, HalfExt, HitDist);
-            }
-        }
-
-        if (Hit && HitDist < ClosestDistance)
+        if (IntersectClusterInstanceExactTriangles(Inst, &Obj, RayOrigin, RayDir, 0.05f, ClosestDistance, HitDist))
         {
             ClosestDistance = HitDist;
             ClosestToken    = Obj.SlotToken;
         }
     }
 
+    // Area light quad handles win ONLY if strictly closer than the frontmost triangle surface hit
     for (const ShowcaseAreaLightLink& LightBind : Bundle.AreaLightBindings)
     {
         if (!LightBind.SlotToken.Valid() ||
@@ -2664,20 +3642,27 @@ OutlinerSlotToken PickShowcaseGalleryEntryAtUv(
             continue;
         }
         const auto& Quad = Bundle.Scene.AreaLights[LightBind.AreaLightIndex];
-        float       HitDist = 0.0f;
-        if (IntersectRayAabb(
+        float HitDist = 0.0f;
+        if (IntersectRayOrientedQuad(
                 RayOrigin,
                 RayDir,
                 Quad.CenterWorld,
-                { std::max(0.10f, Quad.HalfWidthMeters), std::max(0.10f, Quad.HalfHeightMeters), 0.08f },
-                HitDist) &&
-            HitDist < ClosestDistance)
+                Quad.RightTangent,
+                Quad.HalfWidthMeters,
+                Quad.UpBitangent,
+                Quad.HalfHeightMeters,
+                ClosestDistance,
+                HitDist))
         {
             ClosestDistance = HitDist;
             ClosestToken    = LightBind.SlotToken;
         }
     }
 
+    if (OutHitDistanceMeters != nullptr)
+    {
+        *OutHitDistanceMeters = ClosestToken.Valid() ? ClosestDistance : 1.0e6f;
+    }
     return ClosestToken;
 }
 
@@ -2689,6 +3674,25 @@ Mathematics::Axis3D RaycastShowcasePlacementAtUv(
 {
     Mathematics::Axis3D RayOrigin {}, RayDir {};
     BuildCameraRay(Bundle.EditorCamera, NormalizedU, NormalizedV, RayOrigin, RayDir);
+
+    // Prefer exact triangle hit against visible scene geometry (floors, turntables, tables, ground decks)
+    float BestDist = 60.0f;
+    bool  HitSurface = false;
+    for (std::size_t Idx = 0u; Idx < Bundle.Scene.ClusterInstances.size(); ++Idx)
+    {
+        const RigidClusterInstance& Inst = Bundle.Scene.ClusterInstances[Idx];
+        float HitDist = 0.0f;
+        if (IntersectClusterInstanceExactTriangles(Inst, nullptr, RayOrigin, RayDir, 0.15f, BestDist, HitDist))
+        {
+            BestDist   = HitDist;
+            HitSurface = true;
+        }
+    }
+    if (HitSurface)
+    {
+        const Mathematics::Axis3D Hit = RayOrigin + RayDir * BestDist;
+        return { Hit.X, Hit.Y, Hit.Z + std::max(0.05f, HalfHeightMeters) };
+    }
 
     constexpr float GalleryFloorTopZ = -0.64f;
     if (std::fabs(RayDir.Z) > 1.0e-4f)
@@ -2705,6 +3709,528 @@ Mathematics::Axis3D RaycastShowcasePlacementAtUv(
         }
     }
     return { 0.0f, -0.85f, GalleryFloorTopZ + std::max(0.05f, HalfHeightMeters) };
+}
+
+namespace
+{
+[[nodiscard]] bool ContainsTokenInsensitive(std::string_view Haystack, std::string_view Needle) noexcept
+{
+    if (Needle.empty() || Needle.size() > Haystack.size())
+    {
+        return false;
+    }
+    for (std::size_t Start = 0u; Start + Needle.size() <= Haystack.size(); ++Start)
+    {
+        bool Matched = true;
+        for (std::size_t Offset = 0u; Offset < Needle.size(); ++Offset)
+        {
+            const unsigned char A = static_cast<unsigned char>(Haystack[Start + Offset]);
+            const unsigned char B = static_cast<unsigned char>(Needle[Offset]);
+            if (std::tolower(A) != std::tolower(B))
+            {
+                Matched = false;
+                break;
+            }
+        }
+        if (Matched)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+[[nodiscard]] ColorRgba LinearColorToSrgbTint(float RedLin, float GreenLin, float BlueLin) noexcept
+{
+    const float MaxChan = std::max({ RedLin, GreenLin, BlueLin, 0.0f });
+    float R = std::max(0.0f, RedLin);
+    float G = std::max(0.0f, GreenLin);
+    float B = std::max(0.0f, BlueLin);
+    if (MaxChan > 1.0f)
+    {
+        R /= MaxChan;
+        G /= MaxChan;
+        B /= MaxChan;
+    }
+    const auto ToByte = [](float Linear) noexcept -> uint8_t {
+        const float Srgb = std::pow(std::clamp(Linear, 0.0f, 1.0f), 1.0f / 2.2f);
+        return static_cast<uint8_t>(std::clamp(Srgb * 255.0f + 0.5f, 8.0f, 255.0f));
+    };
+    return ColorRgba { ToByte(R), ToByte(G), ToByte(B), 255u };
+}
+
+[[nodiscard]] uint32_t SelectGeometrySpecimenSubMode(
+    std::string_view Title,
+    uint32_t         AnalyticalShapeCode,
+    bool             EmissiveSurface) noexcept
+{
+    if (ContainsTokenInsensitive(Title, "coupe") ||
+        ContainsTokenInsensitive(Title, "tourer") ||
+        ContainsTokenInsensitive(Title, "sedan") ||
+        ContainsTokenInsensitive(Title, "suv") ||
+        ContainsTokenInsensitive(Title, "roadster") ||
+        ContainsTokenInsensitive(Title, "vehicle") ||
+        ContainsTokenInsensitive(Title, "hypercar") ||
+        ContainsTokenInsensitive(Title, "prototype") ||
+        ContainsTokenInsensitive(Title, "chassis") ||
+        ContainsTokenInsensitive(Title, "alpine gt") ||
+        ContainsTokenInsensitive(Title, "buggy") ||
+        ContainsTokenInsensitive(Title, "rally") ||
+        ContainsTokenInsensitive(Title, "car"))
+    {
+        return 5u; // Automotive Coupe
+    }
+    if (ContainsTokenInsensitive(Title, "camera"))
+    {
+        return 8u; // Cinema Camera / Medium Format Camera Rig
+    }
+    if (ContainsTokenInsensitive(Title, "fresnel") ||
+        ContainsTokenInsensitive(Title, "barn-door") ||
+        ContainsTokenInsensitive(Title, "spot"))
+    {
+        return 7u; // Studio Fresnel / Barn-Door Lamp
+    }
+    if (ContainsTokenInsensitive(Title, "cyclorama") ||
+        ContainsTokenInsensitive(Title, "cove") ||
+        ContainsTokenInsensitive(Title, "floor") ||
+        ContainsTokenInsensitive(Title, "stage") ||
+        ContainsTokenInsensitive(Title, "turntable") ||
+        ContainsTokenInsensitive(Title, "plinth") ||
+        ContainsTokenInsensitive(Title, "wall") ||
+        ContainsTokenInsensitive(Title, "deck"))
+    {
+        return 9u; // Cyclorama / Studio Stage
+    }
+    if (ContainsTokenInsensitive(Title, "diffuser") ||
+        ContainsTokenInsensitive(Title, "softbox") ||
+        ContainsTokenInsensitive(Title, "strobe") ||
+        ContainsTokenInsensitive(Title, "strip") ||
+        ContainsTokenInsensitive(Title, "panel") ||
+        ContainsTokenInsensitive(Title, "lightbar") ||
+        ContainsTokenInsensitive(Title, "banner"))
+    {
+        return 6u; // Studio Softbox / Emissive Panel
+    }
+    if (ContainsTokenInsensitive(Title, "tire") ||
+        ContainsTokenInsensitive(Title, "wheel") ||
+        ContainsTokenInsensitive(Title, "rim") ||
+        ContainsTokenInsensitive(Title, "torus") ||
+        ContainsTokenInsensitive(Title, "ring") ||
+        ContainsTokenInsensitive(Title, "arch"))
+    {
+        return 2u; // Torus / Wheel Ring
+    }
+    if (ContainsTokenInsensitive(Title, "column") ||
+        ContainsTokenInsensitive(Title, "pillar") ||
+        ContainsTokenInsensitive(Title, "lift") ||
+        ContainsTokenInsensitive(Title, "post") ||
+        ContainsTokenInsensitive(Title, "cylinder") ||
+        ContainsTokenInsensitive(Title, "bollard") ||
+        ContainsTokenInsensitive(Title, "pedestal") ||
+        ContainsTokenInsensitive(Title, "drum"))
+    {
+        return 4u; // Cylinder / Lift Column
+    }
+    if (ContainsTokenInsensitive(Title, "cone") ||
+        ContainsTokenInsensitive(Title, "tripod") ||
+        ContainsTokenInsensitive(Title, "stand") ||
+        ContainsTokenInsensitive(Title, "baffle") ||
+        ContainsTokenInsensitive(Title, "pyramid"))
+    {
+        return 3u; // Cone / Studio Stand
+    }
+    if (AnalyticalShapeCode == 1u ||
+        EmissiveSurface ||
+        ContainsTokenInsensitive(Title, "orb") ||
+        ContainsTokenInsensitive(Title, "sphere") ||
+        ContainsTokenInsensitive(Title, "globe") ||
+        ContainsTokenInsensitive(Title, "dome") ||
+        ContainsTokenInsensitive(Title, "ball"))
+    {
+        return 0u; // Studio Shader-Ball / Emissive Orb
+    }
+    return 1u; // Chamfered Box / Cabinet / Workbench
+}
+void MixFnv1a64(uint64_t& Hash, uint64_t Word) noexcept
+{
+    Hash ^= Word;
+    Hash *= 1099511628211ull;
+}
+
+void MixFnv1aFloat(uint64_t& Hash, float Value) noexcept
+{
+    uint32_t Bits = 0u;
+    std::memcpy(&Bits, &Value, sizeof(uint32_t));
+    MixFnv1a64(Hash, static_cast<uint64_t>(Bits));
+}
+
+[[nodiscard]] ThumbnailSheetRepository::ThumbnailMeshMaterial MakeThumbMaterialFromOpenPbr(
+    const MaterialSpace::SurfaceMaterial& Mat) noexcept
+{
+    ThumbnailSheetRepository::ThumbnailMeshMaterial Out {};
+    Out.BaseColorR         = std::clamp(Mat.Diffuse.BaseColor.R, 0.0f, 1.0f);
+    Out.BaseColorG         = std::clamp(Mat.Diffuse.BaseColor.G, 0.0f, 1.0f);
+    Out.BaseColorB         = std::clamp(Mat.Diffuse.BaseColor.B, 0.0f, 1.0f);
+    Out.Metallic           = std::clamp(Mat.Specular.Metalness, 0.0f, 1.0f);
+    Out.Roughness          = std::clamp(Mat.Specular.Roughness, 0.04f, 0.98f);
+    Out.Clearcoat          = std::clamp(Mat.Clearcoat.CoatWeight, 0.0f, 1.0f);
+    Out.Transmission       = std::clamp(Mat.Transmission.TransmissionWeight, 0.0f, 1.0f);
+    Out.EmissionNits       = std::max(0.0f, Mat.PorosityLight.EmissionLuminanceNits);
+    Out.EmissionColorR     = std::max(0.0f, Mat.PorosityLight.EmissionTint.R);
+    Out.EmissionColorG     = std::max(0.0f, Mat.PorosityLight.EmissionTint.G);
+    Out.EmissionColorB     = std::max(0.0f, Mat.PorosityLight.EmissionTint.B);
+    Out.ClearcoatRoughness = std::clamp(Mat.Clearcoat.CoatRoughness, 0.03f, 0.45f);
+    return Out;
+}
+
+struct PreparedMeshSnapshotPayload
+{
+    std::vector<ThumbnailSheetRepository::ThumbnailMeshVertex>   Vertices {};
+    std::vector<ThumbnailSheetRepository::ThumbnailMeshMaterial> Materials {};
+    ThumbnailSheetRepository::ThumbnailMeshSnapshotDesc          Desc {};
+};
+
+[[nodiscard]] bool PrepareShowcaseObjectMeshSnapshot(
+    const ShowcaseWorldSceneBundle& Bundle,
+    const ShowcaseWorldAssetEntry&  Bind,
+    PreparedMeshSnapshotPayload&    OutPayload)
+{
+    OutPayload = {};
+
+    Mathematics::Scalar3D Scale { 1.0f, 1.0f, 1.0f };
+    const SpatialAcceleration::ClusterPyramid* PyramidFallback = nullptr;
+    if (Bind.ClusterInstanceIndex < Bundle.Scene.ClusterInstances.size())
+    {
+        const auto& Inst = Bundle.Scene.ClusterInstances[Bind.ClusterInstanceIndex];
+        Scale.X = (std::fabs(Inst.NonUniformScale.X) > 1.0e-4f) ? std::fabs(Inst.NonUniformScale.X) : 1.0f;
+        Scale.Y = (std::fabs(Inst.NonUniformScale.Y) > 1.0e-4f) ? std::fabs(Inst.NonUniformScale.Y) : 1.0f;
+        Scale.Z = (std::fabs(Inst.NonUniformScale.Z) > 1.0e-4f) ? std::fabs(Inst.NonUniformScale.Z) : 1.0f;
+        PyramidFallback = Inst.PyramidAsset;
+    }
+    const Mathematics::Scalar3D InvScale {
+        1.0f / std::max(1.0e-4f, Scale.X),
+        1.0f / std::max(1.0e-4f, Scale.Y),
+        1.0f / std::max(1.0e-4f, Scale.Z),
+    };
+
+    std::unordered_map<uint16_t, uint32_t> SlotToLocalMat {};
+    auto ResolveLocalMaterialIndex = [&](uint16_t RawSlot) -> uint32_t {
+        const auto Found = SlotToLocalMat.find(RawSlot);
+        if (Found != SlotToLocalMat.end())
+        {
+            return Found->second;
+        }
+        const uint32_t NextIdx = static_cast<uint32_t>(OutPayload.Materials.size());
+        const MaterialSpace::SurfaceMaterial Authored =
+            Bundle.Scene.MaterialRegister.InspectAuthoredMaterial(RawSlot);
+        OutPayload.Materials.push_back(MakeThumbMaterialFromOpenPbr(Authored));
+        SlotToLocalMat.emplace(RawSlot, NextIdx);
+        return NextIdx;
+    };
+
+    // Always register the object's primary material slot at index 0
+    (void)ResolveLocalMaterialIndex(Bind.MaterialSlot);
+
+    float MinX =  std::numeric_limits<float>::max();
+    float MinY =  std::numeric_limits<float>::max();
+    float MinZ =  std::numeric_limits<float>::max();
+    float MaxX = -std::numeric_limits<float>::max();
+    float MaxY = -std::numeric_limits<float>::max();
+    float MaxZ = -std::numeric_limits<float>::max();
+
+    auto AppendVertex = [&](Mathematics::Axis3D LocalP, Mathematics::Axis3D LocalN, uint32_t LocalMatIdx) {
+        const float Px = LocalP.X * Scale.X;
+        const float Py = LocalP.Y * Scale.Y;
+        const float Pz = LocalP.Z * Scale.Z;
+        MinX = std::min(MinX, Px);
+        MinY = std::min(MinY, Py);
+        MinZ = std::min(MinZ, Pz);
+        MaxX = std::max(MaxX, Px);
+        MaxY = std::max(MaxY, Py);
+        MaxZ = std::max(MaxZ, Pz);
+
+        const Mathematics::Axis3D ScaledN = Mathematics::NormalizeAxis(
+            { LocalN.X * InvScale.X, LocalN.Y * InvScale.Y, LocalN.Z * InvScale.Z },
+            { 0.0f, 0.0f, 1.0f });
+
+        ThumbnailSheetRepository::ThumbnailMeshVertex V {};
+        V.PosX          = Px;
+        V.PosY          = Py;
+        V.PosZ          = Pz;
+        V.MaterialIndex = LocalMatIdx;
+        V.NormalX       = ScaledN.X;
+        V.NormalY       = ScaledN.Y;
+        V.NormalZ       = ScaledN.Z;
+        OutPayload.Vertices.push_back(V);
+    };
+
+    if (!Bind.LocalSmoothTriangles.empty())
+    {
+        OutPayload.Vertices.reserve(Bind.LocalSmoothTriangles.size() * 3u);
+        for (const CachedLocalSmoothTriangle& Tri : Bind.LocalSmoothTriangles)
+        {
+            const uint16_t RawSlot =
+                (Tri.MaterialSlotOverride != UnassignedMaterialOverride) ? Tri.MaterialSlotOverride : Bind.MaterialSlot;
+            const uint32_t MatIdx = ResolveLocalMaterialIndex(RawSlot);
+            AppendVertex(Tri.Corner0, Tri.Normal0, MatIdx);
+            AppendVertex(Tri.Corner1, Tri.Normal1, MatIdx);
+            AppendVertex(Tri.Corner2, Tri.Normal2, MatIdx);
+        }
+    }
+    else if (PyramidFallback != nullptr && !PyramidFallback->Clusters.empty() &&
+             !PyramidFallback->Triangles.empty() && !PyramidFallback->Positions.empty())
+    {
+        for (const auto& Cl : PyramidFallback->Clusters)
+        {
+            if (Cl.HierarchyLevel != 0u)
+            {
+                continue;
+            }
+            const uint32_t Start = Cl.TriangleStartOffset;
+            const uint32_t End   = std::min<uint32_t>(
+                Start + Cl.TriangleCount,
+                static_cast<uint32_t>(PyramidFallback->Triangles.size()));
+            for (uint32_t TriIdx = Start; TriIdx < End; ++TriIdx)
+            {
+                const auto& Tri = PyramidFallback->Triangles[TriIdx];
+                if (Tri.VertexIndex0 >= PyramidFallback->Positions.size() ||
+                    Tri.VertexIndex1 >= PyramidFallback->Positions.size() ||
+                    Tri.VertexIndex2 >= PyramidFallback->Positions.size())
+                {
+                    continue;
+                }
+                const Mathematics::Axis3D P0 = PyramidFallback->Positions[Tri.VertexIndex0];
+                const Mathematics::Axis3D P1 = PyramidFallback->Positions[Tri.VertexIndex1];
+                const Mathematics::Axis3D P2 = PyramidFallback->Positions[Tri.VertexIndex2];
+                const uint16_t RawSlot =
+                    (Tri.MaterialOrdinal != 0u) ? Tri.MaterialOrdinal : Bind.MaterialSlot;
+                const uint32_t MatIdx = ResolveLocalMaterialIndex(RawSlot);
+                const Mathematics::Axis3D N0 = SpatialAcceleration::UnpackClusterOctahedralUnitVector(Tri.PackedNormal0);
+                const Mathematics::Axis3D N1 = SpatialAcceleration::UnpackClusterOctahedralUnitVector(Tri.PackedNormal1);
+                const Mathematics::Axis3D N2 = SpatialAcceleration::UnpackClusterOctahedralUnitVector(Tri.PackedNormal2);
+                AppendVertex(P0, N0, MatIdx);
+                AppendVertex(P1, N1, MatIdx);
+                AppendVertex(P2, N2, MatIdx);
+            }
+        }
+    }
+    else
+    {
+        return false;
+    }
+
+    if (OutPayload.Vertices.empty() || OutPayload.Materials.empty() || MinX > MaxX)
+    {
+        return false;
+    }
+
+    const MaterialSpace::SurfaceMaterial BaseMat =
+        Bundle.Scene.MaterialRegister.InspectAuthoredMaterial(Bind.MaterialSlot);
+    const bool EmissiveSurface = (BaseMat.PorosityLight.EmissionLuminanceNits > 0.25f);
+    const ColorRgba Tint = EmissiveSurface
+        ? LinearColorToSrgbTint(
+              BaseMat.PorosityLight.EmissionTint.R,
+              BaseMat.PorosityLight.EmissionTint.G,
+              BaseMat.PorosityLight.EmissionTint.B)
+        : LinearColorToSrgbTint(
+              BaseMat.Diffuse.BaseColor.R,
+              BaseMat.Diffuse.BaseColor.G,
+              BaseMat.Diffuse.BaseColor.B);
+
+    // Deterministic content hash over geometry + bounds + material table so identical placed instances share 1 GPU capture
+    uint64_t Hash = 14695981039346656037ull;
+    MixFnv1a64(Hash, static_cast<uint64_t>(OutPayload.Vertices.size()));
+    MixFnv1a64(Hash, static_cast<uint64_t>(OutPayload.Materials.size()));
+    MixFnv1aFloat(Hash, MinX);
+    MixFnv1aFloat(Hash, MinY);
+    MixFnv1aFloat(Hash, MinZ);
+    MixFnv1aFloat(Hash, MaxX);
+    MixFnv1aFloat(Hash, MaxY);
+    MixFnv1aFloat(Hash, MaxZ);
+    for (const auto& M : OutPayload.Materials)
+    {
+        MixFnv1aFloat(Hash, M.BaseColorR);
+        MixFnv1aFloat(Hash, M.BaseColorG);
+        MixFnv1aFloat(Hash, M.BaseColorB);
+        MixFnv1aFloat(Hash, M.Metallic);
+        MixFnv1aFloat(Hash, M.Roughness);
+        MixFnv1aFloat(Hash, M.Clearcoat);
+        MixFnv1aFloat(Hash, M.Transmission);
+        MixFnv1aFloat(Hash, M.EmissionNits);
+        MixFnv1aFloat(Hash, M.EmissionColorR);
+        MixFnv1aFloat(Hash, M.EmissionColorG);
+        MixFnv1aFloat(Hash, M.EmissionColorB);
+    }
+    const std::size_t Stride = std::max<std::size_t>(1u, OutPayload.Vertices.size() / 64u);
+    for (std::size_t V = 0u; V < OutPayload.Vertices.size(); V += Stride)
+    {
+        const auto& Vert = OutPayload.Vertices[V];
+        MixFnv1aFloat(Hash, Vert.PosX);
+        MixFnv1aFloat(Hash, Vert.PosY);
+        MixFnv1aFloat(Hash, Vert.PosZ);
+        MixFnv1a64(Hash, static_cast<uint64_t>(Vert.MaterialIndex));
+    }
+
+    OutPayload.Desc.Vertices      = OutPayload.Vertices;
+    OutPayload.Desc.Materials     = OutPayload.Materials;
+    OutPayload.Desc.BoundsMin[0]  = MinX;
+    OutPayload.Desc.BoundsMin[1]  = MinY;
+    OutPayload.Desc.BoundsMin[2]  = MinZ;
+    OutPayload.Desc.BoundsMax[0]  = MaxX;
+    OutPayload.Desc.BoundsMax[1]  = MaxY;
+    OutPayload.Desc.BoundsMax[2]  = MaxZ;
+    OutPayload.Desc.FallbackTint  = Tint;
+    OutPayload.Desc.ContentHash64 = Hash;
+    return true;
+}
+} // namespace
+
+uint32_t BakeShowcaseOutlinerIcons(
+    OutlinerPanel&                  InOutOutliner,
+    const ShowcaseWorldSceneBundle& Bundle,
+    ThumbnailSheetRepository&       InOutRepository)
+{
+    InOutRepository.ClearEntries();
+
+    // Collect tokens first so AccessEntry mutations stay completely safe
+    std::vector<OutlinerSlotToken> Tokens;
+    Tokens.reserve(InOutOutliner.QueryEntries().size());
+    for (const OutlinerRecordEntry& Rec : InOutOutliner.QueryEntries())
+    {
+        Tokens.push_back(Rec.Token);
+    }
+
+    // Cache identical (mesh + material) GPU PBR screenshots so repeated identical props (e.g. 4 tripods) capture once
+    std::unordered_map<uint64_t, std::vector<uint8_t>> SnapshotCache {};
+    PreparedMeshSnapshotPayload Payload {};
+
+    uint32_t BakedCount = 0u;
+    for (const OutlinerSlotToken Token : Tokens)
+    {
+        OutlinerRecordEntry* Entry = InOutOutliner.AccessEntry(Token);
+        if (Entry == nullptr)
+        {
+            continue;
+        }
+        // Only placed scene geometry objects use GPU PBR mesh screenshots;
+        // lights, cameras, folders, layer groups, and environment items retain their crisp SVG vector icons.
+        if (Entry->Category != ConstructSlotCategory::GeometryVolume ||
+            Entry->DomainTag.starts_with("env:") ||
+            Entry->DomainTag.starts_with("world:"))
+        {
+            Entry->IconTileIndex = OutlinerNoIconTile;
+            continue;
+        }
+
+        const ShowcaseWorldAssetEntry* MatchedObj = nullptr;
+        for (const ShowcaseWorldAssetEntry& Bind : Bundle.Objects)
+        {
+            if (Bind.SlotToken == Token)
+            {
+                MatchedObj = &Bind;
+                break;
+            }
+        }
+
+        if (MatchedObj == nullptr)
+        {
+            Entry->IconTileIndex = OutlinerNoIconTile;
+            continue;
+        }
+
+        if (PrepareShowcaseObjectMeshSnapshot(Bundle, *MatchedObj, Payload))
+        {
+            const auto CachedIt = SnapshotCache.find(Payload.Desc.ContentHash64);
+            if (CachedIt != SnapshotCache.end() && !CachedIt->second.empty())
+            {
+                Entry->IconTileIndex = InOutRepository.RegisterPrebakedTileRgba(
+                    Entry->Title,
+                    ContentCategory::Geometry,
+                    Payload.Desc.FallbackTint,
+                    Payload.Desc.ContentHash64,
+                    CachedIt->second);
+            }
+            else
+            {
+                std::vector<uint8_t> CapturedRgba {};
+                Entry->IconTileIndex =
+                    InOutRepository.BakeAndRegisterMeshSnapshotTile(Entry->Title, Payload.Desc, &CapturedRgba);
+                if (!CapturedRgba.empty())
+                {
+                    SnapshotCache.emplace(Payload.Desc.ContentHash64, std::move(CapturedRgba));
+                }
+            }
+            ++BakedCount;
+        }
+        else
+        {
+            // Safety fallback if a GeometryVolume somehow has no triangles yet
+            const MaterialSpace::SurfaceMaterial Mat =
+                Bundle.Scene.MaterialRegister.InspectAuthoredMaterial(MatchedObj->MaterialSlot);
+            ThumbnailSheetRepository::ThumbnailGpuBakeDesc Desc {};
+            Desc.Category     = ContentCategory::Geometry;
+            Desc.SubMode      = SelectGeometrySpecimenSubMode(Entry->Title, MatchedObj->SphericalPrimitive ? 1u : 0u, Mat.PorosityLight.EmissionLuminanceNits > 0.25f);
+            Desc.Tint         = LinearColorToSrgbTint(Mat.Diffuse.BaseColor.R, Mat.Diffuse.BaseColor.G, Mat.Diffuse.BaseColor.B);
+            Desc.Metallic     = std::clamp(Mat.Specular.Metalness, 0.0f, 1.0f);
+            Desc.Roughness    = std::clamp(Mat.Specular.Roughness, 0.04f, 0.96f);
+            Desc.Clearcoat    = std::clamp(Mat.Clearcoat.CoatWeight, 0.0f, 1.0f);
+            Desc.Transmission = std::clamp(Mat.Transmission.TransmissionWeight, 0.0f, 1.0f);
+            Desc.Emission     = std::max(0.0f, Mat.PorosityLight.EmissionLuminanceNits);
+            Entry->IconTileIndex = InOutRepository.BakeAndRegisterSpecimenTile(Entry->Title, Desc);
+            ++BakedCount;
+        }
+    }
+
+    return BakedCount;
+}
+
+bool BakeSingleShowcaseOutlinerIcon(
+    OutlinerPanel&                  InOutOutliner,
+    const ShowcaseWorldSceneBundle& Bundle,
+    ThumbnailSheetRepository&       InOutRepository,
+    OutlinerSlotToken               TargetToken)
+{
+    OutlinerRecordEntry* Entry = InOutOutliner.AccessEntry(TargetToken);
+    if (Entry == nullptr)
+    {
+        return false;
+    }
+    if (Entry->Category != ConstructSlotCategory::GeometryVolume ||
+        Entry->DomainTag.starts_with("env:") ||
+        Entry->DomainTag.starts_with("world:"))
+    {
+        Entry->IconTileIndex = OutlinerNoIconTile;
+        return false;
+    }
+
+    const ShowcaseWorldAssetEntry* MatchedObj = nullptr;
+    for (const ShowcaseWorldAssetEntry& Bind : Bundle.Objects)
+    {
+        if (Bind.SlotToken == TargetToken)
+        {
+            MatchedObj = &Bind;
+            break;
+        }
+    }
+    if (MatchedObj == nullptr)
+    {
+        return false;
+    }
+
+    PreparedMeshSnapshotPayload Payload {};
+    if (!PrepareShowcaseObjectMeshSnapshot(Bundle, *MatchedObj, Payload))
+    {
+        return false;
+    }
+
+    if (Entry->IconTileIndex != OutlinerNoIconTile &&
+        InOutRepository.RebakeExistingMeshSnapshotTile(Entry->IconTileIndex, Payload.Desc))
+    {
+        return true;
+    }
+
+    Entry->IconTileIndex = InOutRepository.BakeAndRegisterMeshSnapshotTile(Entry->Title, Payload.Desc);
+    return Entry->IconTileIndex != OutlinerNoIconTile;
 }
 
 } // namespace Frontier::GeometricRaster

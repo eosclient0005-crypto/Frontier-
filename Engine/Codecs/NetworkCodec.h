@@ -36,10 +36,16 @@ struct NetworkSpaceConfiguration
     NetworkingSpace::RelayRegionCluster                       PreferredRelayCluster = NetworkingSpace::RelayRegionCluster::EuCentralFrankfurt; // [-] - Fallback relay cluster
     uint32_t                                                  SimulationTickRateHz  = 60u;                                             // [Hz] - Authoritative tick rate
     uint32_t                                                  MaximumRealPeers      = 8u;                                              // [count] - Real network peer cap
-    std::string                                               StunServerHostname    = "stun.frontier.invalid";                         // [-] - Public STUN endpoint host
-    uint16_t                                                  StunServerPort        = 3478u;                                           // [-] - Public STUN UDP port
-    bool                                                      AllowEncryptedRelay   = true;                                            // [-] - Permit ChaCha20-Poly1305 relay
-    std::vector<NetworkingSpace::ReplicationScheduleSpec> ReplicationContracts  {};                                                // [-] - Binary replication contracts
+    std::string                                               StunServerHostname          = "stun.frontier.invalid";                         // [-] - Public STUN endpoint host
+    uint16_t                                                  StunServerPort              = 3478u;                                           // [-] - Public STUN UDP port
+    bool                                                      AllowEncryptedRelay         = true;                                            // [-] - Permit ChaCha20-Poly1305 relay
+    std::string                                               EpicProductIdentifier       {};                                                // [-] - Non-secret EOS ProductId
+    std::string                                               EpicSandboxIdentifier       {};                                                // [-] - Non-secret EOS SandboxId
+    std::string                                               EpicDeploymentIdentifier    {};                                                // [-] - Non-secret EOS DeploymentId
+    std::string                                               EpicClientIdentifier        {};                                                // [-] - Non-secret EOS ClientId
+    std::string                                               PhotonApplicationIdentifier {};                                                // [-] - Non-secret Photon AppId
+    bool                                                      EnablePersistentAutoLogin   = true;                                            // [-] - Try PersistentAuth before Portal
+    std::vector<NetworkingSpace::ReplicationScheduleSpec>     ReplicationContracts        {};                                                // [-] - Binary replication contracts
 };
 
 //------------------------------------------------------------------------------------------------------------------------

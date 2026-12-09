@@ -11,6 +11,8 @@
 [[vk::binding(0, 1)]] Sampler2DArray         Matcaps;                                       // Layer k − 1 = matcap layer k
 // 📝 Section (Alt+S): [0] = (n, w), the kept side n·P + w ≥ 0; [1] = (eye, enabled flag).
 [[vk::binding(2, 0)]] StructuredBuffer<float4> Section;
+// 📝 Modular colour channels: [slot * 2] = (linear RGB, metallic), [slot * 2 + 1] = (roughness, emissive, 0, 0).
+[[vk::binding(3, 0)]] StructuredBuffer<float4> ColourChannels;
 
 //------------------------------------------------------------------------------------------------------------------------
 //                                                    INPUT/OUTPUT STRUCTURES
@@ -96,12 +98,33 @@ SurfaceTargets SketcherSurfaceFragment(SurfacePixel Pixel, bool FrontFacing : SV
     float  Rim    = pow(1.0 - saturate(View.z), 3.0);
     uint   State  = FaceStates[Pixel.Face];
     uint   Layer  = (State >> 8u) & 0xFFu;
+    uint   Slot   = (State >> StateColourChannelShift) & StateColourChannelMask;
     float3 Colour;
     if (Layer == 0u)
     {
-        float3 Albedo = float3(0.70, 0.72, 0.76);
-        Colour  = Albedo * (0.22 + 0.18 * Sky) + Albedo * Key * 0.62 + float3(0.62, 0.70, 0.82) * Fill * 0.16 + Rim * 0.10;
-        Colour += pow(saturate(dot(reflect(float3(0.0, 0.0, -1.0), View), normalize(float3(-0.45, 0.55, 0.70)))), 24.0) * 0.18;
+        if (Slot == 0u)
+        {
+            float3 Albedo = float3(0.70, 0.72, 0.76);
+            Colour  = Albedo * (0.22 + 0.18 * Sky) + Albedo * Key * 0.62 + float3(0.62, 0.70, 0.82) * Fill * 0.16 + Rim * 0.10;
+            Colour += pow(saturate(dot(reflect(float3(0.0, 0.0, -1.0), View), normalize(float3(-0.45, 0.55, 0.70)))), 24.0) * 0.18;
+        }
+        else
+        {
+            float4 RgbMetallic       = ColourChannels[Slot * 2u];
+            float4 RoughnessEmissive = ColourChannels[Slot * 2u + 1u];
+            float3 Albedo            = RgbMetallic.rgb;
+            float  Metallic          = saturate(RgbMetallic.w);
+            float  Roughness         = saturate(RoughnessEmissive.x);
+            float  Emissive          = max(RoughnessEmissive.y, 0.0);
+            float3 SpecularTint      = lerp(float3(1.0, 1.0, 1.0), Albedo, Metallic);
+            float  Exponent          = lerp(96.0, 6.0, Roughness * Roughness);
+            float  SpecularWeight    = lerp(0.55, 0.10, Roughness);
+            float  HalfSpec          = pow(saturate(dot(reflect(float3(0.0, 0.0, -1.0), View), normalize(float3(-0.45, 0.55, 0.70)))), Exponent);
+            Colour  = Albedo * (1.0 - 0.85 * Metallic) * ((0.22 + 0.18 * Sky) + Key * 0.62);
+            Colour += Albedo * float3(0.62, 0.70, 0.82) * Fill * 0.16 * (1.0 - 0.5 * Metallic);
+            Colour += SpecularTint * (HalfSpec * SpecularWeight + Rim * 0.10 * (1.0 - 0.6 * Roughness));
+            Colour += Albedo * Emissive;
+        }
     }
     else
     {
@@ -111,6 +134,14 @@ SurfaceTargets SketcherSurfaceFragment(SurfacePixel Pixel, bool FrontFacing : SV
         float  Reach  = length(Offset);
         if (Reach > 0.4975) Lookup = 0.5 + Offset * (0.4975 / Reach);
         Colour = Matcaps.Sample(float3(Lookup, float(Layer - 1u))).rgb;
+        if (Slot != 0u)
+        {
+            float4 RgbMetallic       = ColourChannels[Slot * 2u];
+            float4 RoughnessEmissive = ColourChannels[Slot * 2u + 1u];
+            // Neutral channel albedo (~0.72 linear) leaves the baked matcap unchanged; other channels recolour it in linear light.
+            Colour *= RgbMetallic.rgb * (1.0 / 0.72);
+            Colour += RgbMetallic.rgb * max(RoughnessEmissive.y, 0.0);
+        }
     }
     // 📝 Zebra (vehicle plan V8, ViewUp.w = stripe count): the view direction reflected in the normal, its angle to the
     //    camera up × count / π; stripe k covers phase [k, k + ½). Mirrors SketcherZebraPhase (SketcherScene.cpp).

@@ -8,6 +8,7 @@
 //------------------------------------------------------------------------------------------------------------------------
 
 #include "Engine/Workspaces/WorkspaceCapabilityRegister.h"
+#include "Engine/Serialization/Container/TextFormatPrimitives.h"
 
 #include <algorithm>
 #include <cctype>
@@ -18,15 +19,6 @@ namespace Frontier::Workspaces
 namespace
 {
 
-[[nodiscard]] std::string LowercaseAscii(std::string_view Text)
-{
-    std::string Out(Text);
-    for (char& Ch : Out)
-    {
-        Ch = static_cast<char>(std::tolower(static_cast<unsigned char>(Ch)));
-    }
-    return Out;
-}
 
 } // namespace
 
@@ -99,6 +91,13 @@ WorkspaceCapabilityRegister::WorkspaceCapabilityRegister()
         "Component Editor · ComponentClass assembly, Jolt constraints, 7-channel .slang inspection & VehicleDynamics",
         true,
     });
+    RegisteredEntries.push_back({
+        HostWorkspaceTarget::TexturePaintWorkspace,
+        "TexturePaintWorkspace",
+        "Open with Texture Paint",
+        "Texture Paint · Pure-GPU Vulkan 1.3 + .slang 3D/2D OpenPBR layer painting, decals, 3D gradients & stamps",
+        true,
+    });
 }
 
 std::span<const WorkspaceCapabilityEntry> WorkspaceCapabilityRegister::QueryAllCapabilities() const noexcept
@@ -108,7 +107,7 @@ std::span<const WorkspaceCapabilityEntry> WorkspaceCapabilityRegister::QueryAllC
 
 std::vector<WorkspaceCapabilityEntry> WorkspaceCapabilityRegister::QueryPermittedForPath(const std::filesystem::path& FilePath) const
 {
-    const std::string Ext = LowercaseAscii(FilePath.extension().string());
+    const std::string Ext = Frontier::Serialization::LowercaseAscii(FilePath.extension().string());
     std::vector<WorkspaceCapabilityEntry> Permitted {};
 
     if (Ext == ".solidarc" || Ext == ".sketch" || Ext == ".sketcher")
@@ -169,6 +168,23 @@ std::vector<WorkspaceCapabilityEntry> WorkspaceCapabilityRegister::QueryPermitte
         return Permitted;
     }
 
+    if (Ext == ".paintspace" || Ext == ".texturespace")
+    {
+        if (const auto* Paint = FindByTarget(HostWorkspaceTarget::TexturePaintWorkspace))
+        {
+            Permitted.push_back(*Paint);
+        }
+        if (const auto* Mat = FindByTarget(HostWorkspaceTarget::MaterialWorkspace))
+        {
+            Permitted.push_back(*Mat);
+        }
+        if (const auto* World = FindByTarget(HostWorkspaceTarget::FrontierWorld))
+        {
+            Permitted.push_back(*World);
+        }
+        return Permitted;
+    }
+
     if (Ext == ".vectorspace" || Ext == ".svg")
     {
         if (const auto* Pat = FindByTarget(HostWorkspaceTarget::PatternWorkspace))
@@ -179,6 +195,10 @@ std::vector<WorkspaceCapabilityEntry> WorkspaceCapabilityRegister::QueryPermitte
         {
             Permitted.push_back(*St);
         }
+        if (const auto* Paint = FindByTarget(HostWorkspaceTarget::TexturePaintWorkspace))
+        {
+            Permitted.push_back(*Paint);
+        }
         if (const auto* World = FindByTarget(HostWorkspaceTarget::FrontierWorld))
         {
             Permitted.push_back(*World);
@@ -188,10 +208,14 @@ std::vector<WorkspaceCapabilityEntry> WorkspaceCapabilityRegister::QueryPermitte
 
     if (Ext == ".uvspace" || Ext == ".obj" || Ext == ".geometryspace" || Ext == ".geometry")
     {
-        // Geometry & UV containers default to UVWorkspace and Baking Studio while allowing Frontier World inspection
+        // Geometry & UV containers default to UVWorkspace, Texture Paint, and Baking Studio while allowing Frontier World inspection
         if (const auto* Uv = FindByTarget(HostWorkspaceTarget::UVWorkspace))
         {
             Permitted.push_back(*Uv);
+        }
+        if (const auto* Paint = FindByTarget(HostWorkspaceTarget::TexturePaintWorkspace))
+        {
+            Permitted.push_back(*Paint);
         }
         if (const auto* Bake = FindByTarget(HostWorkspaceTarget::BakingWorkspace))
         {

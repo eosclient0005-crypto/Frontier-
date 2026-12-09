@@ -97,9 +97,26 @@ void VehicleTireDeformBridge::StepAllWheels(
 
         tel.Corner               = static_cast<WheelCornerOrdinal>(i);
         tel.ActiveTier           = tier;
-        const float tempRatio    = std::clamp(in.CarcassTempKelvin / refTemp, 0.75f, 1.65f);
-        tel.EffectivePressurePsi = std::clamp(in.ColdPressurePsi * tempRatio, 10.0f, 65.0f);
-        tel.NormalizedAxleLoad   = in.InContact ? std::clamp(in.VerticalLoadNewtons / refLoad, 0.0f, 3.0f) : 0.0f;
+        tel.SkippedViaSleepCache = false;
+        if (in.BlowoutActive)
+        {
+            tel.EffectivePressurePsi = 0.0f;
+        }
+        else if (in.LivePressurePsi >= 0.0f)
+        {
+            tel.EffectivePressurePsi = std::clamp(in.LivePressurePsi, 0.0f, 68.0f);
+        }
+        else
+        {
+            const float tempRatio    = std::clamp(in.CarcassTempKelvin / refTemp, 0.75f, 1.65f);
+            tel.EffectivePressurePsi = std::clamp(in.ColdPressurePsi * tempRatio, 10.0f, 65.0f);
+        }
+        tel.NormalizedAxleLoad = in.InContact ? std::clamp(in.VerticalLoadNewtons / refLoad, 0.0f, 3.0f) : 0.0f;
+
+        // Lateral sidewall shear deflection under drift / cornering load (softer at low PSI or hot carcass)
+        const float thermalSoften   = 1.0f + std::clamp((in.CarcassTempKelvin - 393.15f) / 220.0f, 0.0f, 0.45f);
+        const float latStiffNPerM   = std::max(3.2e4f, 1.45e5f * ((tel.EffectivePressurePsi + 8.0f) / 40.0f) / thermalSoften);
+        tel.SidewallShearMeters     = in.InContact ? std::clamp(in.LateralForceNewtons / latStiffNPerM, -0.055f, 0.055f) : 0.0f;
 
         if (tier == WheelSolverTier::BakedVatZeroCpu && SharedAtlas_ != nullptr && SharedAtlas_->Ready())
         {
@@ -109,12 +126,24 @@ void VehicleTireDeformBridge::StepAllWheels(
             tel.VatReading = slot.VatPlayer.AdvanceAndSamplePose(dtSeconds);
 
             // Analytic deflection & contact patch chord from radial load & inflation pressure
-            const float stiffnessNPerM = 1.6e5f * (tel.EffectivePressurePsi / 32.0f);
+            const float stiffnessNPerM = std::max(3.5e4f, 1.6e5f * ((tel.EffectivePressurePsi + 5.0f) / 37.0f) / thermalSoften);
             const float defl = in.InContact ? std::clamp(in.VerticalLoadNewtons / stiffnessNPerM, 0.0f, 0.14f) : 0.0f;
             const float outerR = 1.15f;
             tel.RadialDeflectionMeters   = defl;
             tel.ContactPatchLengthMeters = (defl > 1.0e-5f) ? 2.0f * std::sqrt(std::max(0.0f, 2.0f * outerR * defl - defl * defl)) : 0.0f;
-            tel.PeakStrain               = defl * 4.2f;
+            tel.PeakStrain               = defl * 4.2f + std::fabs(tel.SidewallShearMeters) * 2.5f;
+            continue;
+        }
+
+        const bool hasBump = in.RoadBumpHeightMeters > 0.01f;
+        // High-FPS Stationary Sleep Cache: skip redundant 1,080-tet FEM solves when wheel is parked & settled!
+        if (Policy_.AllowStationarySleepCache && slot.HasSolvedOnce && !hasBump && !in.BlowoutActive
+            && std::fabs(in.AngularVelocityRadS) < 0.08f
+            && std::fabs(in.VerticalLoadNewtons - slot.LastSolvedLoadN) < 45.0f
+            && std::fabs(tel.EffectivePressurePsi - slot.LastSolvedPsi) < 0.15f
+            && std::fabs(in.LateralForceNewtons - slot.LastSolvedFyN) < 80.0f)
+        {
+            tel.SkippedViaSleepCache = true;
             continue;
         }
 
@@ -122,10 +151,13 @@ void VehicleTireDeformBridge::StepAllWheels(
         DeformableSimulationConfiguration& cfg = (tier == WheelSolverTier::LiveFem3D) ? slot.FemConfig : slot.XpbdConfig;
 
         cfg.TirePressurePsi   = tel.EffectivePressurePsi;
-        cfg.TireAxleLoad      = tel.NormalizedAxleLoad;
+        cfg.TireAxleLoad      = tel.NormalizedAxleLoad * thermalSoften;
         cfg.TireSpinRadPerSec = std::clamp(in.AngularVelocityRadS, -24.0f, 24.0f);
+        if (Policy_.MaxRealtimeSubsteps > 0u)
+        {
+            cfg.Substeps = std::min(cfg.Substeps, Policy_.MaxRealtimeSubsteps);
+        }
 
-        const bool hasBump = in.RoadBumpHeightMeters > 0.01f;
         cfg.ColliderEnabled  = hasBump;
         body.Collider.Active = hasBump;
         if (hasBump)
@@ -136,7 +168,11 @@ void VehicleTireDeformBridge::StepAllWheels(
             body.Collider.CenterMeters[2] = 0.0f;
         }
 
-        XpbdConstraintSolver::Step(body, dtSeconds, cfg, simTimeSeconds, 0.0f);
+        XpbdConstraintSolver::Step(body, std::clamp(dtSeconds, 1.0f / 240.0f, 1.0f / 30.0f), cfg, simTimeSeconds, 0.0f);
+        slot.HasSolvedOnce   = true;
+        slot.LastSolvedLoadN = in.VerticalLoadNewtons;
+        slot.LastSolvedPsi   = tel.EffectivePressurePsi;
+        slot.LastSolvedFyN   = in.LateralForceNewtons;
 
         // Measure live radial deflection, contact patch length & peak 3D strain directly from simulated carcass
         float minY      = 1.0e9f;

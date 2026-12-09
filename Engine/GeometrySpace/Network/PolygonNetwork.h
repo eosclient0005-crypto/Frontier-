@@ -108,6 +108,7 @@ public:
     std::vector<Vertex>       Vertices        {};                    // [-]     - Contiguous 3D vertices
     std::vector<DirectedEdge> Edges           {};                    // [-]     - Contiguous directed half-edges
     std::vector<Face>         Faces           {};                    // [-]     - Contiguous polygonal faces
+    std::vector<Mathematics::UVAxes> SecondaryCornerUVs {};          // [uv]    - Optional UV1 (TEXCOORD_1) per-half-edge coordinates
     uint64_t                  NetworkRevision = 1ull;                // [count] - Incremented on vertex/edge/face edits
     uint64_t                  UVRevision      = 1ull;                // [count] - Incremented on ParameterUV / seam / pin edits
     uint64_t                  ShadingRevision = 1ull;                // [count] - Incremented on FaceShadingAssignment edits
@@ -123,6 +124,15 @@ public:
         const FaceShadingAssignment&         InitialShading       = {},
         uint16_t                             PriorityLayerOrdinal = 0u,
         uint16_t                             PartGroupOrdinal     = 0u);
+
+    void AssignSecondaryCornerUVLoop(
+        uint32_t                             FaceIndex,
+        std::span<const Mathematics::UVAxes> SecondaryUVLoop);
+
+    [[nodiscard]] bool HasSecondaryUVSet() const noexcept
+    {
+        return !Edges.empty() && SecondaryCornerUVs.size() == Edges.size();
+    }
 
     void LinkOppositeEdges(bool MarkUVDiscontinuitiesAsSeams = true);
     void RecomputeNormals();

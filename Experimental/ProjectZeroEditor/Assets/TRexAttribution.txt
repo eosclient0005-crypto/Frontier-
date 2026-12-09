@@ -1,7 +1,0 @@
-Model: Tyrannosaurus Rex skeleton
-Author: Rigsters (https://sketchfab.com/rigsters)
-Source: https://sketchfab.com/3d-models/tyrannosaurus-rex-skeleton-77e21c4e5d65468bbe11780ae0557b95
-License: CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
-Modifications: Decimated to 56,000 museum-grade triangles with UV chart preservation,
-aligned to Y-up/+Z-forward grounded at Y=0 (13.0m), rigged with 23 geodesic anatomical bones,
-and fitted with 16 telescoping hydraulic cylinders, 12 gimbals, 20 tension wires & 12 hoses.

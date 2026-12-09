@@ -29,6 +29,8 @@ public:
     void AttachSession(TexturePaintSession* TargetSession) noexcept;
     void AssignOpenBrushStudioCallback(std::function<void()> Callback) noexcept { OpenBrushStudioCallback = std::move(Callback); }
     void SetOpenBrushStudioCallback(std::function<void()> Callback) noexcept { OpenBrushStudioCallback = std::move(Callback); }
+    void AssignExportActionCallback(std::function<void()> Callback) noexcept { ExportActionCallback = std::move(Callback); }
+    void AssignImportActionCallback(std::function<void()> Callback) noexcept { ImportActionCallback = std::move(Callback); }
     void PresentInImGuiPane(double DeltaSeconds, float ScaleFactor);
 
     void Render(
@@ -43,14 +45,18 @@ public:
 private:
     TexturePaintSession*  Session                 = nullptr;
     std::function<void()> OpenBrushStudioCallback {};
+    std::function<void()> ExportActionCallback    {};
+    std::function<void()> ImportActionCallback    {};
     float                 ScrollOffsetY           = 0.0f;
     float                 MaxScrollY              = 0.0f;
     bool                  KindSectionOpen         = false;
     bool                  LayerSwitcherOpen       = false;
-    bool                  BlendDropdownOpen       = false;
-    bool                  PartDropdownOpen        = false;
-    bool                  MaskGenDropdownOpen     = false;
-    TextEditBuffer        LayerNameBuffer         {};
+    bool                  BlendDropdownOpen        = false;
+    bool                  PartDropdownOpen         = false;
+    bool                  MaskGenDropdownOpen      = false;
+    bool                  InspectorContextMenuOpen = false;
+    Point2D               InspectorContextMenuPos  {};
+    TextEditBuffer        LayerNameBuffer          {};
     TextEditBuffer        ChannelSearchBuffer     {};
     TextEditBuffer        StampTextBuffer         {};
 };

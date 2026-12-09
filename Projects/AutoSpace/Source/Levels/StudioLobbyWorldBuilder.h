@@ -51,19 +51,41 @@ struct StudioCameraPresetView
 [[nodiscard]] uint64_t HashStableId64(std::string_view Text) noexcept;
 
 [[nodiscard]] Frontier::GeometricRaster::PolygonalAreaQuadLight MakeAimedAreaQuadLight(
-    Frontier::Mathematics::Axis3D    CenterWorld,
-    Frontier::Mathematics::Axis3D    AimTargetWorld,
-    float                            WidthMeters,
-    float                            HeightMeters,
-    Frontier::Mathematics::LinearRGB Radiance,
-    bool                             TwoSided = false) noexcept;
+    Frontier::Mathematics::Axis3D            CenterWorld,
+    Frontier::Mathematics::Axis3D            AimTargetWorld,
+    float                                    WidthMeters,
+    float                                    HeightMeters,
+    Frontier::Mathematics::LinearRGB         Radiance,
+    bool                                     TwoSided        = false,
+    Frontier::GeometricRaster::LightMobility Mobility        = Frontier::GeometricRaster::LightMobility::Static,
+    uint32_t                                 LightRigGroupId = 0u) noexcept;
 
 [[nodiscard]] Frontier::GeometricRaster::PhotometricPointRadiator MakeAimedPhotometricSpotLight(
-    Frontier::Mathematics::Axis3D    PosWorld,
-    Frontier::Mathematics::Axis3D    TargetWorld,
-    Frontier::Mathematics::LinearRGB PeakRgb,
-    float                            RangeMeters,
-    uint32_t                         ProfileOrdinal = 2u) noexcept;
+    Frontier::Mathematics::Axis3D            PosWorld,
+    Frontier::Mathematics::Axis3D            TargetWorld,
+    Frontier::Mathematics::LinearRGB         PeakRgb,
+    float                                    RangeMeters,
+    uint32_t                                 ProfileOrdinal  = 2u,
+    Frontier::GeometricRaster::LightMobility Mobility        = Frontier::GeometricRaster::LightMobility::Static,
+    uint32_t                                 LightRigGroupId = 0u) noexcept;
+
+[[nodiscard]] Frontier::Mathematics::Axis3D ComputeAreaQuadEulerDegrees(
+    const Frontier::GeometricRaster::PolygonalAreaQuadLight& Quad) noexcept;
+
+[[nodiscard]] Frontier::Mathematics::Axis3D ComputePhotometricEulerDegrees(
+    const Frontier::GeometricRaster::PhotometricPointRadiator& Lamp) noexcept;
+
+void AppendSplitControlVehicleToLobby(
+    class IStudioLobbySceneBuilderContext& Ctx,
+    std::string_view                       StableIdPrefix,
+    std::string_view                       DisplayTitlePrefix,
+    std::string_view                       ChassisSubtitle,
+    Frontier::Mathematics::Axis3D          WorldOriginZUp,
+    const StudioMeshBakeTransform&         HtmlTransform,
+    uint16_t                               BodyPaintSlot,
+    uint16_t                               BrakeCaliperSlot,
+    Frontier::World::InstanceToken         EnclosingFolder,
+    bool                                   IncludeCockpitInterior = true);
 
 //------------------------------------------------------------------------------------------------------------------------
 //                                                       INTERFACE
@@ -92,7 +114,8 @@ public:
         Frontier::Mathematics::Axis3D        WorldTranslation,
         uint16_t                             FallbackMaterialSlot,
         Frontier::World::InstanceToken       EnclosingToken,
-        bool                                 CastShadows = true) = 0;
+        bool                                 CastShadows          = true,
+        Frontier::Mathematics::Axis3D        WorldRotationDegrees = {}) = 0;
 
     virtual Frontier::World::InstanceToken AppendLuminaireEntity(
         std::string_view                                     Title,
@@ -100,7 +123,8 @@ public:
         std::string_view                                     DomainTag,
         Frontier::Mathematics::Axis3D                        WorldPos,
         const Frontier::World::LuminaireInstanceParameters&  Params,
-        Frontier::World::InstanceToken                       EnclosingToken) = 0;
+        Frontier::World::InstanceToken                       EnclosingToken,
+        Frontier::Mathematics::Axis3D                        WorldRotationDegrees = {}) = 0;
 
     virtual Frontier::World::InstanceToken AppendCameraEntity(
         std::string_view                                  Title,
@@ -137,5 +161,6 @@ public:
 void BuildLobby1CycloramaLevel(IStudioLobbySceneBuilderContext& Ctx, const LobbyPolicy& Policy);
 void BuildLobby2ForestStageLevel(IStudioLobbySceneBuilderContext& Ctx, const LobbyPolicy& Policy);
 void BuildLobby3RacingGarageLevel(IStudioLobbySceneBuilderContext& Ctx, const LobbyPolicy& Policy);
+void BuildLobby4TrainingGroundLevel(IStudioLobbySceneBuilderContext& Ctx, const LobbyPolicy& Policy);
 
 } // namespace AutoSpace

@@ -4,6 +4,7 @@ EngineContent/FontsArchives/
 
 # Local transient scratchpad & shutdown logs
 _ClaudeScratch/
+.venv/
 Logs/
 
 # Build & packaged output directories
@@ -16,6 +17,8 @@ dist/
 
 # User project local caches/saves
 Projects/*/Saved/
+Saved/
+.cache/
 
 # Editor / OS / Python / Node transient artifacts
 imgui.ini
@@ -31,3 +34,10 @@ Thumbs.db
 .env.local
 _Build/
 Experimental/FrontierEditor/dist/
+
+# Local Project Details / EOS / Photon secrets must never enter source control
+**/ProjectSettings.local.toml
+**/*.secrets.toml
+**/*.local.ini
+google_drive/
+

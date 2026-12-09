@@ -44,6 +44,14 @@ public:
     void ConfigureLaunchPolicy(const Configuration::EngineConfiguration& Config) noexcept;
     void ConfigureRepositoryRoot(const std::filesystem::path& RepoRoot) noexcept;
     void AttachVulkanRasterizer(GeometricRaster::VectorCanvasRasterizer* TargetRasterizer) noexcept;
+    void AttachImGuiPresenter(GeometricRaster::ImGuiOverlayRasterization* TargetPresenter) noexcept
+    {
+        ToolHeaderPane.AttachImGuiPresenter(TargetPresenter);
+    }
+    void AssignExternalBridgeCallback(std::function<void(std::string_view CommandTag)> Callback) noexcept
+    {
+        ExternalBridgeCallback = std::move(Callback);
+    }
     void AttachContentBrowserPanel(ContentBrowserPanel* TargetPanel);
 #if FRONTIER_EDITOR_ENABLED
     void AttachContentBrowser(Editor::Explorer::ContentBrowser* TargetBrowser);
@@ -101,6 +109,7 @@ private:
     PatternStampInspectorPane                  InspectorPane      {};
     uint32_t                                   RegisteredTabCount = 0u;
     GeometricRaster::VectorCanvasRasterizer*   BoundRasterizer    = nullptr;
+    std::function<void(std::string_view CommandTag)> ExternalBridgeCallback {};
     ContentBrowserPanel*                       BoundBrowserPanel  = nullptr;
 #if FRONTIER_EDITOR_ENABLED
     Editor::Explorer::ContentBrowser*          BoundBrowser       = nullptr;

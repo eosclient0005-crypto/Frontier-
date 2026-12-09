@@ -21,45 +21,62 @@ void BuildLobby1CycloramaLevel(IStudioLobbySceneBuilderContext& Ctx, const Lobby
     using namespace Frontier::Mathematics;
     using namespace Frontier::World;
 
-    const auto& VehicleTemplate = Ctx.InspectControlVehicle();
     const auto& Palette         = Ctx.InspectMaterialPalette();
     auto&       Scene           = Ctx.AccessWorldScene();
 
     const Axis3D HeroAimHtml { 0.0f, 0.88f, -0.15f };
     const Axis3D HeroAimZUp  = ConvertHtmlPositionToWorldZUp(HeroAimHtml.X, HeroAimHtml.Y, HeroAimHtml.Z);
 
-    // 1. Vehicles Folder (3 vehicles matching StudioLobbyRows)
+    // 1. Vehicles Folder (3 vehicles matching StudioLobbyRows — each split into Chassis + 4 articulated Wheels)
     const InstanceToken VehiclesFolder = Ctx.CreateFolderEntry("Vehicles", "Studio vehicle lineup · 3 vehicles", {});
     {
         const uint16_t HeroPaint = RegisterVehicleBodyPaintMaterial(Scene.MaterialRegister, "ObsidianGloss", SrgbHexToLinearRgb(0x111319), 0.84f, 0.13f, 1.00f);
         const uint16_t HeroBrake = RegisterVehicleBodyPaintMaterial(Scene.MaterialRegister, "HeroCrimsonCaliper", SrgbHexToLinearRgb(0xb81d24), 0.35f, 0.20f, 0.85f);
-        (void)Ctx.AppendSurfaceEntity(
-            "vehicle-hero", "Hero Coupe · Cyclorama",
+        AppendSplitControlVehicleToLobby(
+            Ctx,
+            "vehicle-hero",
+            "Hero Coupe · Cyclorama",
             "ControlledIntegrator · Center hero vehicle under overhead softbox",
-            BuildAssembledControlVehicleSurface(VehicleTemplate, Palette, HeroPaint, HeroBrake, { 0.76f, -16.0f, 0.0f, 0.0f }, "HeroCoupeCyclorama"),
-            ConvertHtmlPositionToWorldZUp(0.0f, 0.026f, -0.15f), HeroPaint, VehiclesFolder, true);
+            ConvertHtmlPositionToWorldZUp(0.0f, 0.026f, -0.15f),
+            { 0.76f, -16.0f, 0.0f, 0.0f },
+            HeroPaint,
+            HeroBrake,
+            VehiclesFolder,
+            true);
         Ctx.IncrementVehicleCount();
 
         const uint16_t Gt3Paint = RegisterVehicleBodyPaintMaterial(Scene.MaterialRegister, "AlpineGT3White", SrgbHexToLinearRgb(0xeceff3), 0.18f, 0.16f, 0.98f);
-        (void)Ctx.AppendSurfaceEntity(
-            "vehicle-gt3", "Alpine GT · Outer Left Bay",
-            "ControlledIntegrator · Parked outside cyclorama on outer tiled floor",
-            BuildAssembledControlVehicleSurface(VehicleTemplate, Palette, Gt3Paint, HeroBrake, { 0.74f, -24.0f, 0.0f, 0.0f }, "AlpineGTOuterLeft"),
-            ConvertHtmlPositionToWorldZUp(-12.2f, 0.0f, 4.8f), Gt3Paint, VehiclesFolder, true);
+        AppendSplitControlVehicleToLobby(
+            Ctx,
+            "vehicle-gt3",
+            "Alpine GT · Outer Left Bay",
+            "ControlledIntegrator · Parked outside cyclorama on outer slate floor",
+            ConvertHtmlPositionToWorldZUp(-12.2f, 0.0f, 4.8f),
+            { 0.74f, -24.0f, 0.0f, 0.0f },
+            Gt3Paint,
+            HeroBrake,
+            VehiclesFolder,
+            true);
         Ctx.IncrementVehicleCount();
 
         const uint16_t TourerPaint = RegisterVehicleBodyPaintMaterial(Scene.MaterialRegister, "LiquidTitanium", SrgbHexToLinearRgb(0x9ca5b4), 0.92f, 0.18f, 0.96f);
         const uint16_t GoldBrake   = RegisterVehicleBodyPaintMaterial(Scene.MaterialRegister, "GoldCaliper", SrgbHexToLinearRgb(0xd49b24), 0.55f, 0.22f, 0.88f);
-        (void)Ctx.AppendSurfaceEntity(
-            "vehicle-tourer", "Liquid Tourer · Outer Right Bay",
-            "ControlledIntegrator · Parked outside cyclorama on outer tiled floor",
-            BuildAssembledControlVehicleSurface(VehicleTemplate, Palette, TourerPaint, GoldBrake, { 0.74f, -156.0f, 0.0f, 0.0f }, "LiquidTourerOuterRight"),
-            ConvertHtmlPositionToWorldZUp(12.2f, 0.0f, 4.8f), TourerPaint, VehiclesFolder, true);
+        AppendSplitControlVehicleToLobby(
+            Ctx,
+            "vehicle-tourer",
+            "Liquid Tourer · Outer Right Bay",
+            "ControlledIntegrator · Parked outside cyclorama on outer slate floor",
+            ConvertHtmlPositionToWorldZUp(12.2f, 0.0f, 4.8f),
+            { 0.74f, -156.0f, 0.0f, 0.0f },
+            TourerPaint,
+            GoldBrake,
+            VehiclesFolder,
+            true);
         Ctx.IncrementVehicleCount();
     }
 
     // 2. Studio Architecture Folder
-    const InstanceToken ArchFolder = Ctx.CreateFolderEntry("Studio Architecture", "Cyclorama cove, glossy tiled floor, ceiling truss", {});
+    const InstanceToken ArchFolder = Ctx.CreateFolderEntry("Studio Architecture", "Cyclorama cove, glossy slate floor, ceiling truss", {});
     {
         (void)Ctx.AppendSurfaceEntity(
             "studio-cyclorama", "Cyclorama Infinity Cove",
@@ -69,9 +86,9 @@ void BuildLobby1CycloramaLevel(IStudioLobbySceneBuilderContext& Ctx, const Lobby
             Palette.Resolve(StudioMaterialCode::Cyclorama), ArchFolder, true);
 
         (void)Ctx.AppendSurfaceEntity(
-            "studio-floor", "Glossy Tiled Studio Floor",
-            "Procedural studio.tiled_floor · dark reflective slate tiles",
-            BuildTiledFloorSurface({ 48.0f, 40.0f, 1.5f, true }, Palette),
+            "studio-floor", "Glossy Slate Studio Floor",
+            "Procedural studio.tiled_floor · uniform dark reflective slate floor",
+            BuildTiledFloorSurface({ 48.0f, 40.0f, 1.5f, false }, Palette),
             ConvertHtmlPositionToWorldZUp(0.0f, 0.0f, 0.0f),
             Palette.Resolve(StudioMaterialCode::TiledFloor), ArchFolder, false);
 
@@ -83,150 +100,156 @@ void BuildLobby1CycloramaLevel(IStudioLobbySceneBuilderContext& Ctx, const Lobby
             Palette.Resolve(StudioMaterialCode::CeilingRib), ArchFolder, false);
     }
 
-    // 3. Lighting Rigs Folder (5 physical rigs + 3 Area + 2 IES luminaires)
-    const InstanceToken LightingFolder = Ctx.CreateFolderEntry("Lighting Rigs", "Hierarchical procedural stands, modifiers & native lights", {});
+    // 3. Lighting Rigs Folder (5 physical SolidArc B-rep rigs + 3 Area + 2 IES luminaires)
+    const InstanceToken LightingFolder = Ctx.CreateFolderEntry("Lights", "Hierarchical SolidArc CAD stands, modifiers & native lights", {});
     if (Policy.EnableStudioLightingRigs)
     {
         // Overhead Softbox Bank -> Rect Area Light
         {
             const InstanceToken SbParentTok = Ctx.AppendSurfaceEntity(
                 "rig-softbox-fixture", "Overhead Softbox Bank",
-                "Procedural studio.light_fixture · suspended silk overhead softbox",
-                BuildLightFixtureSurface({ "Overhead Softbox", 7.2f, 4.0f, 0.30f, 0.0f, 28.0f, 16u, 2.88f }, Palette),
-                ConvertHtmlPositionToWorldZUp(0.0f, 4.22f, -0.25f),
+                "SolidArc B-rep CAD OverheadSoftboxBank.solidarc · suspended silk overhead softbox",
+                ConstructSolidArcEquipmentSurface("OverheadSoftboxBank.solidarc", Palette),
+                ConvertHtmlPositionToWorldZUp(0.0f, 3.98f, -0.25f),
                 Palette.Resolve(StudioMaterialCode::DarkMetal), LightingFolder, false);
 
             const Axis3D LightPos = ConvertHtmlPositionToWorldZUp(0.0f, 3.98f, -0.25f);
-            Scene.AreaLights.push_back(MakeAimedAreaQuadLight(
-                LightPos, ConvertHtmlPositionToWorldZUp(0.0f, 0.4f, -0.25f), 7.2f, 4.0f, { 0.95f, 1.00f, 1.08f }, false));
+            const auto OverheadQuad = MakeAimedAreaQuadLight(
+                LightPos, ConvertHtmlPositionToWorldZUp(0.0f, 0.4f, -0.25f), 7.2f, 4.0f, { 0.95f, 1.00f, 1.08f }, false);
+            Scene.AreaLights.push_back(OverheadQuad);
             (void)Ctx.AppendLuminaireEntity(
                 "Overhead Softbox Area Light", "Rect Area Light · 7.2 x 4.0 m suspended silk diffuser", "light:area",
-                LightPos, { 2u, 0.95f, 1.00f, 1.08f, 22.0f, 125.0f, true }, SbParentTok);
+                LightPos, { 2u, 0.95f, 1.00f, 1.08f, 22.0f, 125.0f, true }, SbParentTok,
+                ComputeAreaQuadEulerDegrees(OverheadQuad));
         }
 
-        // Key Fresnel Tripod -> Barn-Door Fresnel -> Key Fresnel IES Light
+        // Key Fresnel Stand -> Barn-Door Fresnel -> Key Fresnel IES Light
         {
             const Axis3D KeyTripodHtml { -3.65f, 0.0f, 1.55f };
-            TripodParams Tp { 1.58f, 0.34f, 27.0f, 0.017f, 3u, 0.0f, true, true, false, true };
-            const float MountH = ComputeTripodMountHeight(Tp);
+            constexpr float MountH = 1.86f;
             const HtmlAimAngles Aim = ComputeHtmlAimAngles({ KeyTripodHtml.X, MountH, KeyTripodHtml.Z }, HeroAimHtml);
-            Tp.HeadTiltDeg = Aim.PitchDeg;
+            const Axis3D RigEuler = ConvertHtmlBakeRotationToWorldEulerDegrees({ 1.0f, Aim.YawDeg, 0.0f, 0.0f });
 
             const InstanceToken TripodTok = Ctx.AppendSurfaceEntity(
                 "rig-key-tripod", "Key Fresnel Tripod",
-                "Shared procedural studio.tripod · wheeled studio light stand",
-                BuildTripodSurface(Tp, Palette, { 1.0f, Aim.YawDeg, 0.0f, 0.0f }),
+                "SolidArc B-rep CAD WheeledLightStand.solidarc · 3-riser wheeled junior light stand",
+                ConstructSolidArcEquipmentSurface("WheeledLightStand.solidarc", Palette),
                 ConvertHtmlPositionToWorldZUp(KeyTripodHtml.X, KeyTripodHtml.Y, KeyTripodHtml.Z),
-                Palette.Resolve(StudioMaterialCode::DarkMetal), LightingFolder, true);
+                Palette.Resolve(StudioMaterialCode::DarkMetal), LightingFolder, true, RigEuler);
 
             const Axis3D FixPos = ConvertHtmlPositionToWorldZUp(KeyTripodHtml.X, MountH, KeyTripodHtml.Z);
             const InstanceToken FixTok = Ctx.AppendSurfaceEntity(
                 "rig-key-fixture", "Barn-Door Fresnel Fixture",
-                "Procedural studio.light_fixture · articulated 4-leaf barn doors",
-                BuildLightFixtureSurface({ "Barn-Door Fresnel", 0.48f, 0.48f, 0.42f, Aim.PitchDeg, 34.0f, 12u, 0.0f }, Palette, { 1.0f, Aim.YawDeg, 0.0f, 0.0f }),
-                FixPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodTok, false);
+                "SolidArc B-rep CAD BarnDoorFresnel.solidarc · HMI Fresnel with 4-leaf barn doors",
+                ConstructSolidArcEquipmentSurface("BarnDoorFresnel.solidarc", Palette, Aim.PitchDeg, 0.34f),
+                FixPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodTok, false, RigEuler);
 
             const Axis3D AimDir  = NormalizeAxis(HeroAimZUp - FixPos, { 0.0f, 0.0f, -1.0f });
-            const Axis3D LampPos = FixPos + Axis3D{ 0.0f, 0.0f, 0.28f } + AimDir * 0.34f;
-            Scene.PhotometricRadiators.push_back(MakeAimedPhotometricSpotLight(LampPos, HeroAimZUp, { 16.5f, 15.2f, 13.4f }, 22.0f, 2u));
+            const Axis3D LampPos = FixPos + Axis3D{ 0.0f, 0.0f, 0.34f } + AimDir * 0.36f;
+            const auto KeyLamp   = MakeAimedPhotometricSpotLight(LampPos, HeroAimZUp, { 16.5f, 15.2f, 13.4f }, 22.0f, 2u);
+            Scene.PhotometricRadiators.push_back(KeyLamp);
             (void)Ctx.AppendLuminaireEntity(
                 "Key Fresnel IES Light", "IES Photometric · 5400 K Fresnel lobe aimed at Hero Coupe", "light:ies",
-                LampPos, { 3u, 16.5f, 15.2f, 13.4f, 22.0f, 46.0f, true }, FixTok);
+                LampPos, { 3u, 16.5f, 15.2f, 13.4f, 22.0f, 46.0f, true }, FixTok,
+                ComputePhotometricEulerDegrees(KeyLamp));
         }
 
-        // Umbrella Fill Tripod -> Parabolic Umbrella -> Umbrella Bounce Area Light
+        // Umbrella Fill Stand -> Parabolic Umbrella -> Umbrella Bounce Area Light
         {
             const Axis3D UmbTripodHtml { 3.45f, 0.0f, 1.85f };
-            TripodParams Tp { 1.56f, 0.32f, 28.0f, 0.016f, 3u, 0.0f, true, false, false, true };
-            const float MountH = ComputeTripodMountHeight(Tp);
+            constexpr float MountH = 1.86f;
             const HtmlAimAngles Aim = ComputeHtmlAimAngles({ UmbTripodHtml.X, MountH, UmbTripodHtml.Z }, HeroAimHtml);
-            Tp.HeadTiltDeg = Aim.PitchDeg;
+            const Axis3D RigEuler = ConvertHtmlBakeRotationToWorldEulerDegrees({ 1.0f, Aim.YawDeg, 0.0f, 0.0f });
 
             const InstanceToken TripodTok = Ctx.AppendSurfaceEntity(
                 "rig-umbrella-tripod", "Umbrella Fill Tripod",
-                "Shared procedural studio.tripod · silver umbrella stand",
-                BuildTripodSurface(Tp, Palette, { 1.0f, Aim.YawDeg, 0.0f, 0.0f }),
+                "SolidArc B-rep CAD WheeledLightStand.solidarc · wheeled silver fill stand",
+                ConstructSolidArcEquipmentSurface("WheeledLightStand.solidarc", Palette),
                 ConvertHtmlPositionToWorldZUp(UmbTripodHtml.X, UmbTripodHtml.Y, UmbTripodHtml.Z),
-                Palette.Resolve(StudioMaterialCode::DarkMetal), LightingFolder, true);
+                Palette.Resolve(StudioMaterialCode::DarkMetal), LightingFolder, true, RigEuler);
 
             const Axis3D FixPos = ConvertHtmlPositionToWorldZUp(UmbTripodHtml.X, MountH, UmbTripodHtml.Z);
             const InstanceToken FixTok = Ctx.AppendSurfaceEntity(
                 "rig-umbrella-fixture", "Parabolic Umbrella Modifier",
-                "Procedural studio.light_fixture · 16-rib silver bounce umbrella",
-                BuildLightFixtureSurface({ "Parabolic Umbrella", 1.48f, 1.48f, 0.48f, Aim.PitchDeg, 25.0f, 16u, 0.0f }, Palette, { 1.0f, Aim.YawDeg, 0.0f, 0.0f }),
-                FixPos, Palette.Resolve(StudioMaterialCode::UmbrellaSilver), TripodTok, false);
+                "SolidArc B-rep CAD ParabolicUmbrella.solidarc · 16-facet deep silver bounce modifier",
+                ConstructSolidArcEquipmentSurface("ParabolicUmbrella.solidarc", Palette, Aim.PitchDeg, 0.78f),
+                FixPos, Palette.Resolve(StudioMaterialCode::UmbrellaSilver), TripodTok, false, RigEuler);
 
             const Axis3D AimDir  = NormalizeAxis(HeroAimZUp - FixPos, { 0.0f, 0.0f, -1.0f });
-            const Axis3D LampPos = FixPos + Axis3D{ 0.0f, 0.0f, 0.24f } + AimDir * 0.28f;
-            Scene.AreaLights.push_back(MakeAimedAreaQuadLight(LampPos, HeroAimZUp, 1.55f, 1.55f, { 1.45f, 1.55f, 1.72f }, false));
+            const Axis3D LampPos = FixPos + Axis3D{ 0.0f, 0.0f, 0.72f } + AimDir * 0.34f;
+            const auto UmbQuad   = MakeAimedAreaQuadLight(LampPos, HeroAimZUp, 1.55f, 1.55f, { 1.45f, 1.55f, 1.72f }, false);
+            Scene.AreaLights.push_back(UmbQuad);
             (void)Ctx.AppendLuminaireEntity(
                 "Umbrella Bounce Area Light", "Rect Area Light · soft 5800 K silver parabolic bounce fill", "light:area",
-                LampPos, { 2u, 1.45f, 1.55f, 1.72f, 18.0f, 135.0f, true }, FixTok);
+                LampPos, { 2u, 1.45f, 1.55f, 1.72f, 18.0f, 135.0f, true }, FixTok,
+                ComputeAreaQuadEulerDegrees(UmbQuad));
         }
 
-        // Back-Left Rim Tripod -> Studio LED Panel -> Rim LED Area Light
+        // Back-Left Rim Stand -> Studio LED Panel -> Rim LED Area Light
         {
             const Axis3D RimTripodHtml { -4.35f, 0.0f, -2.65f };
-            TripodParams Tp { 1.72f, 0.38f, 26.0f, 0.017f, 3u, 0.0f, true, true, false, true };
-            const float MountH = ComputeTripodMountHeight(Tp);
+            constexpr float MountH = 1.86f;
             const HtmlAimAngles Aim = ComputeHtmlAimAngles({ RimTripodHtml.X, MountH, RimTripodHtml.Z }, HeroAimHtml);
-            Tp.HeadTiltDeg = Aim.PitchDeg;
+            const Axis3D RigEuler = ConvertHtmlBakeRotationToWorldEulerDegrees({ 1.0f, Aim.YawDeg, 0.0f, 0.0f });
 
             const InstanceToken TripodTok = Ctx.AppendSurfaceEntity(
                 "rig-rim-tripod", "Back-Left Rim Tripod",
-                "Shared procedural studio.tripod · wheeled rim stand",
-                BuildTripodSurface(Tp, Palette, { 1.0f, Aim.YawDeg, 0.0f, 0.0f }),
+                "SolidArc B-rep CAD WheeledLightStand.solidarc · wheeled rim light stand",
+                ConstructSolidArcEquipmentSurface("WheeledLightStand.solidarc", Palette),
                 ConvertHtmlPositionToWorldZUp(RimTripodHtml.X, RimTripodHtml.Y, RimTripodHtml.Z),
-                Palette.Resolve(StudioMaterialCode::DarkMetal), LightingFolder, true);
+                Palette.Resolve(StudioMaterialCode::DarkMetal), LightingFolder, true, RigEuler);
 
             const Axis3D FixPos = ConvertHtmlPositionToWorldZUp(RimTripodHtml.X, MountH, RimTripodHtml.Z);
             const InstanceToken FixTok = Ctx.AppendSurfaceEntity(
                 "rig-rim-fixture", "Rim LED Panel Fixture",
-                "Procedural studio.light_fixture · cool edge-separation LED",
-                BuildLightFixtureSurface({ "Studio LED Panel", 1.15f, 0.68f, 0.14f, Aim.PitchDeg, 24.0f, 12u, 0.0f }, Palette, { 1.0f, Aim.YawDeg, 0.0f, 0.0f }),
-                FixPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodTok, false);
+                "SolidArc B-rep CAD LedRimPanel.solidarc · RGBWW LED rim panel with louver & DMX",
+                ConstructSolidArcEquipmentSurface("LedRimPanel.solidarc", Palette, Aim.PitchDeg, 0.48f),
+                FixPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodTok, false, RigEuler);
 
             const Axis3D AimDir  = NormalizeAxis(HeroAimZUp - FixPos, { 0.0f, 0.0f, -1.0f });
-            const Axis3D LampPos = FixPos + Axis3D{ 0.0f, 0.0f, 0.34f } + AimDir * 0.22f;
-            Scene.AreaLights.push_back(MakeAimedAreaQuadLight(LampPos, HeroAimZUp, 1.15f, 0.68f, { 2.50f, 2.85f, 3.45f }, false));
+            const Axis3D LampPos = FixPos + Axis3D{ 0.0f, 0.0f, 0.48f } + AimDir * 0.24f;
+            const auto RimQuad   = MakeAimedAreaQuadLight(LampPos, HeroAimZUp, 1.15f, 0.68f, { 2.50f, 2.85f, 3.45f }, false);
+            Scene.AreaLights.push_back(RimQuad);
             (void)Ctx.AppendLuminaireEntity(
                 "Rim LED Area Light", "Rect Area Light · cool 6300 K contour rim separation", "light:area",
-                LampPos, { 2u, 2.50f, 2.85f, 3.45f, 18.0f, 110.0f, true }, FixTok);
+                LampPos, { 2u, 2.50f, 2.85f, 3.45f, 18.0f, 110.0f, true }, FixTok,
+                ComputeAreaQuadEulerDegrees(RimQuad));
         }
 
-        // Back-Right Accent Tripod -> Octa Softbox Strobe -> Accent Strobe IES Light
+        // Back-Right Accent Stand -> Octa Softbox Strobe -> Accent Strobe IES Light
         {
             const Axis3D AccTripodHtml { 4.55f, 0.0f, -2.40f };
-            TripodParams Tp { 1.66f, 0.36f, 26.0f, 0.016f, 3u, 0.0f, true, true, false, true };
-            const float MountH = ComputeTripodMountHeight(Tp);
+            constexpr float MountH = 1.86f;
             const HtmlAimAngles Aim = ComputeHtmlAimAngles({ AccTripodHtml.X, MountH, AccTripodHtml.Z }, HeroAimHtml);
-            Tp.HeadTiltDeg = Aim.PitchDeg;
+            const Axis3D RigEuler = ConvertHtmlBakeRotationToWorldEulerDegrees({ 1.0f, Aim.YawDeg, 0.0f, 0.0f });
 
             const InstanceToken TripodTok = Ctx.AppendSurfaceEntity(
                 "rig-accent-tripod", "Back-Right Accent Tripod",
-                "Shared procedural studio.tripod · wheeled accent strobe stand",
-                BuildTripodSurface(Tp, Palette, { 1.0f, Aim.YawDeg, 0.0f, 0.0f }),
+                "SolidArc B-rep CAD WheeledLightStand.solidarc · wheeled accent strobe stand",
+                ConstructSolidArcEquipmentSurface("WheeledLightStand.solidarc", Palette),
                 ConvertHtmlPositionToWorldZUp(AccTripodHtml.X, AccTripodHtml.Y, AccTripodHtml.Z),
-                Palette.Resolve(StudioMaterialCode::DarkMetal), LightingFolder, true);
+                Palette.Resolve(StudioMaterialCode::DarkMetal), LightingFolder, true, RigEuler);
 
             const Axis3D FixPos = ConvertHtmlPositionToWorldZUp(AccTripodHtml.X, MountH, AccTripodHtml.Z);
             const InstanceToken FixTok = Ctx.AppendSurfaceEntity(
                 "rig-accent-fixture", "Octa Softbox Strobe",
-                "Procedural studio.light_fixture · 8-sided studio octa modifier",
-                BuildLightFixtureSurface({ "Octa Softbox", 0.96f, 0.96f, 0.42f, Aim.PitchDeg, 25.0f, 8u, 0.0f }, Palette, { 1.0f, Aim.YawDeg, 0.0f, 0.0f }),
-                FixPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodTok, false);
+                "SolidArc B-rep CAD OctabankStrobe.solidarc · 8-sided studio octabank strobe",
+                ConstructSolidArcEquipmentSurface("OctabankStrobe.solidarc", Palette, Aim.PitchDeg, 0.56f),
+                FixPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodTok, false, RigEuler);
 
             const Axis3D AimDir  = NormalizeAxis(HeroAimZUp - FixPos, { 0.0f, 0.0f, -1.0f });
-            const Axis3D LampPos = FixPos + Axis3D{ 0.0f, 0.0f, 0.22f } + AimDir * 0.32f;
-            Scene.PhotometricRadiators.push_back(MakeAimedPhotometricSpotLight(LampPos, HeroAimZUp, { 12.5f, 13.0f, 14.5f }, 22.0f, 2u));
+            const Axis3D LampPos = FixPos + Axis3D{ 0.0f, 0.0f, 0.56f } + AimDir * 0.34f;
+            const auto AccLamp   = MakeAimedPhotometricSpotLight(LampPos, HeroAimZUp, { 12.5f, 13.0f, 14.5f }, 22.0f, 2u);
+            Scene.PhotometricRadiators.push_back(AccLamp);
             (void)Ctx.AppendLuminaireEntity(
                 "Accent Strobe IES Light", "IES Photometric · focused 5600 K cyclorama rim strobe", "light:ies",
-                LampPos, { 3u, 12.5f, 13.0f, 14.5f, 22.0f, 42.0f, true }, FixTok);
+                LampPos, { 3u, 12.5f, 13.0f, 14.5f, 22.0f, 42.0f, true }, FixTok,
+                ComputePhotometricEulerDegrees(AccLamp));
         }
     }
 
     // 4. Camera Rigs Folder
-    const InstanceToken CameraFolder = Ctx.CreateFolderEntry("Camera Rigs", "Editor camera & mounted studio cinema camera rigs", {});
+    const InstanceToken CameraFolder = Ctx.CreateFolderEntry("Camera Rigs", "Editor camera, fluid-head tripods & modular cinema dolly track rig", {});
     {
         (void)Ctx.AppendCameraEntity(
             "Editor Camera", "Permanent editor navigation camera · Orbit/Pan/Zoom",
@@ -234,49 +257,90 @@ void BuildLobby1CycloramaLevel(IStudioLobbySceneBuilderContext& Ctx, const Lobby
 
         if (Policy.EnableCameraRigs)
         {
+            // Cinema Fluid-Head Tripod A + Cinema Camera A (stage-left foreground)
             const Axis3D CamATripodHtml { -3.25f, 0.0f, 5.75f };
-            TripodParams TpA { 1.38f, 0.20f, 24.0f, 0.020f, 3u, 0.0f, true, false, true, true };
-            const float MountHA = ComputeTripodMountHeight(TpA);
+            constexpr float MountHA = 1.38f;
             const HtmlAimAngles AimA = ComputeHtmlAimAngles({ CamATripodHtml.X, MountHA, CamATripodHtml.Z }, HeroAimHtml);
-            TpA.HeadTiltDeg = AimA.PitchDeg;
+            const Axis3D CamAEuler = ConvertHtmlBakeRotationToWorldEulerDegrees({ 1.0f, AimA.YawDeg, 0.0f, 0.0f });
 
             const InstanceToken TripodATok = Ctx.AppendSurfaceEntity(
                 "rig-cam-a-tripod", "Cinema Tripod A",
-                "Shared procedural studio.tripod · heavy matte tripod + floor mat",
-                BuildTripodSurface(TpA, Palette, { 1.0f, AimA.YawDeg, 0.0f, 0.0f }),
+                "SolidArc B-rep CAD FluidHeadTripod.solidarc · twin-tube carbon tripod & fluid head",
+                ConstructSolidArcEquipmentSurface("FluidHeadTripod.solidarc", Palette),
                 ConvertHtmlPositionToWorldZUp(CamATripodHtml.X, CamATripodHtml.Y, CamATripodHtml.Z),
-                Palette.Resolve(StudioMaterialCode::DarkMetal), CameraFolder, true);
+                Palette.Resolve(StudioMaterialCode::DarkMetal), CameraFolder, true, CamAEuler);
 
             const Axis3D CamABodyPos = ConvertHtmlPositionToWorldZUp(CamATripodHtml.X, MountHA, CamATripodHtml.Z);
             const InstanceToken BodyATok = Ctx.AppendSurfaceEntity(
                 "rig-cam-a-body", "Cinema Camera A",
-                "Procedural studio.cinema_camera · twin-magazine cine camera",
-                BuildCinemaCameraSurface({ "Cinema Matte Box", 0.34f, 0.13f, true, true, AimA.PitchDeg }, Palette, { 1.0f, AimA.YawDeg, 0.0f, 0.0f }),
-                CamABodyPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodATok, true);
+                "SolidArc B-rep CAD CinemaCamera.solidarc · CNC cinema body, PL prime, matte box & SDI monitor",
+                ConstructSolidArcEquipmentSurface("CinemaCamera.solidarc", Palette, AimA.PitchDeg, 0.0f),
+                CamABodyPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodATok, true, CamAEuler);
 
             (void)Ctx.AppendCameraEntity(
                 "Car Configurator Camera", "Configurator camera · 6 automotive studio presets",
                 CamABodyPos, { 36.0f, 36.0f, 0.10f, 2000.0f, false }, BodyATok);
 
-            const Axis3D CamBTripodHtml { 2.55f, 0.0f, 5.65f };
-            TripodParams TpB { 1.24f, 0.18f, 25.0f, 0.018f, 3u, 0.0f, true, false, true, true };
-            const float MountHB = ComputeTripodMountHeight(TpB);
+            // Modular Cinema Dolly Track Rig: Straight + 45-deg Curved Twin-Rail Track + 4-Bogie Carriage + Cinema Camera
+            {
+                const Axis3D TrackOriginHtml { 1.45f, 0.0f, 4.55f };
+                constexpr float TrackYawDeg = 88.0f;
+                const StudioMeshBakeTransform TrackXf { 1.0f, TrackYawDeg, 0.0f, 0.0f };
+                const Axis3D TrackEuler     = ConvertHtmlBakeRotationToWorldEulerDegrees(TrackXf);
+                const Axis3D TrackOriginZUp = ConvertHtmlPositionToWorldZUp(TrackOriginHtml.X, TrackOriginHtml.Y, TrackOriginHtml.Z);
+
+                const InstanceToken StraightTrackTok = Ctx.AppendSurfaceEntity(
+                    "rig-dolly-track-straight", "Straight Cinema Dolly Track",
+                    "SolidArc B-rep CAD StraightDollyTrack.solidarc · 2.40 m Ø38 mm stainless twin-rail track",
+                    ConstructSolidArcEquipmentSurface("StraightDollyTrack.solidarc", Palette),
+                    TrackOriginZUp, Palette.Resolve(StudioMaterialCode::ChromeMetal), CameraFolder, true, TrackEuler);
+
+                const Axis3D CurvedJointZUp = TrackOriginZUp + ConvertHtmlYUpToWorldZUp({ 0.0f, 0.0f, -1.20f }, TrackXf);
+                (void)Ctx.AppendSurfaceEntity(
+                    "rig-dolly-track-curved", "Curved 45-Deg Cinema Dolly Track",
+                    "SolidArc B-rep CAD CurvedDollyTrack.solidarc · R=3.20 m 45-deg car-reveal twin-rail arc",
+                    ConstructSolidArcEquipmentSurface("CurvedDollyTrack.solidarc", Palette),
+                    CurvedJointZUp, Palette.Resolve(StudioMaterialCode::ChromeMetal), StraightTrackTok, true, TrackEuler);
+
+                const Axis3D CarriagePosZUp = TrackOriginZUp + ConvertHtmlYUpToWorldZUp({ 0.0f, 0.0f, -0.45f }, TrackXf);
+                const InstanceToken CarriageTok = Ctx.AppendSurfaceEntity(
+                    "rig-dolly-carriage", "4-Bogie Cinema Dolly Carriage & Bazooka",
+                    "SolidArc B-rep CAD TrackDollyCarriage.solidarc · 16-wheel V-groove skate bogies, push bar & bazooka column",
+                    ConstructSolidArcEquipmentSurface("TrackDollyCarriage.solidarc", Palette),
+                    CarriagePosZUp, Palette.Resolve(StudioMaterialCode::DarkMetal), StraightTrackTok, true, TrackEuler);
+
+                const Axis3D DollyCamPosZUp = CarriagePosZUp + Axis3D{ 0.0f, 0.0f, 0.90f };
+                const Axis3D DollyCamHtml   = ConvertVectorBetweenBases(
+                    DollyCamPosZUp, WorldCoordinateBasis::RightHandedZUp, WorldCoordinateBasis::RightHandedYUp);
+                const HtmlAimAngles DollyAim   = ComputeHtmlAimAngles(DollyCamHtml, HeroAimHtml);
+                const Axis3D        DollyEuler = ConvertHtmlBakeRotationToWorldEulerDegrees({ 1.0f, DollyAim.YawDeg, 0.0f, 0.0f });
+
+                (void)Ctx.AppendSurfaceEntity(
+                    "rig-dolly-camera", "Dolly Track Cinema Camera",
+                    "SolidArc B-rep CAD CinemaCamera.solidarc · rolling car-reveal production camera on bazooka riser",
+                    ConstructSolidArcEquipmentSurface("CinemaCamera.solidarc", Palette, DollyAim.PitchDeg, 0.0f),
+                    DollyCamPosZUp, Palette.Resolve(StudioMaterialCode::DarkMetal), CarriageTok, true, DollyEuler);
+            }
+
+            // Cinema Fluid-Head Tripod B + Cinema Camera B (stage-right foreground)
+            const Axis3D CamBTripodHtml { 3.95f, 0.0f, 5.75f };
+            constexpr float MountHB = 1.38f;
             const HtmlAimAngles AimB = ComputeHtmlAimAngles({ CamBTripodHtml.X, MountHB, CamBTripodHtml.Z }, HeroAimHtml);
-            TpB.HeadTiltDeg = AimB.PitchDeg;
+            const Axis3D CamBEuler = ConvertHtmlBakeRotationToWorldEulerDegrees({ 1.0f, AimB.YawDeg, 0.0f, 0.0f });
 
             const InstanceToken TripodBTok = Ctx.AppendSurfaceEntity(
                 "rig-cam-b-tripod", "Cinema Tripod B",
-                "Shared procedural studio.tripod · foreground tether camera tripod",
-                BuildTripodSurface(TpB, Palette, { 1.0f, AimB.YawDeg, 0.0f, 0.0f }),
+                "SolidArc B-rep CAD FluidHeadTripod.solidarc · foreground tether fluid-head tripod",
+                ConstructSolidArcEquipmentSurface("FluidHeadTripod.solidarc", Palette),
                 ConvertHtmlPositionToWorldZUp(CamBTripodHtml.X, CamBTripodHtml.Y, CamBTripodHtml.Z),
-                Palette.Resolve(StudioMaterialCode::DarkMetal), CameraFolder, true);
+                Palette.Resolve(StudioMaterialCode::DarkMetal), CameraFolder, true, CamBEuler);
 
             const Axis3D CamBBodyPos = ConvertHtmlPositionToWorldZUp(CamBTripodHtml.X, MountHB, CamBTripodHtml.Z);
             const InstanceToken BodyBTok = Ctx.AppendSurfaceEntity(
                 "rig-cam-b-body", "Medium Format Camera B",
-                "Procedural studio.cinema_camera · medium format studio camera",
-                BuildCinemaCameraSurface({ "Medium Format Tether", 0.24f, 0.08f, true, true, AimB.PitchDeg }, Palette, { 1.0f, AimB.YawDeg, 0.0f, 0.0f }),
-                CamBBodyPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodBTok, true);
+                "SolidArc B-rep CAD CinemaCamera.solidarc · secondary angle cinema camera",
+                ConstructSolidArcEquipmentSurface("CinemaCamera.solidarc", Palette, AimB.PitchDeg, 0.0f),
+                CamBBodyPos, Palette.Resolve(StudioMaterialCode::DarkMetal), TripodBTok, true, CamBEuler);
 
             (void)Ctx.AppendCameraEntity(
                 "Profile 65mm Camera", "Side elevation 65 mm optical study camera",
@@ -291,14 +355,16 @@ void BuildLobby1CycloramaLevel(IStudioLobbySceneBuilderContext& Ctx, const Lobby
         (void)Ctx.AppendSurfaceEntity(
             "prop-workstation", "Tether Workstation & Desk",
             "Procedural studio.workstation · hairpin desk, laptop & flight cases",
-            BuildWorkstationSurface({ 1.48f, 0.72f, 0.78f, true, true, true }, Palette, { 1.0f, -28.0f, 0.0f, 0.0f }),
-            ConvertHtmlPositionToWorldZUp(5.9f, 0.0f, 6.45f), Palette.Resolve(StudioMaterialCode::DarkMetal), PropsFolder, true);
+            BuildWorkstationSurface({ 1.48f, 0.72f, 0.78f, true, true, true }, Palette, { 1.0f, 0.0f, 0.0f, 0.0f }),
+            ConvertHtmlPositionToWorldZUp(5.9f, 0.0f, 6.45f), Palette.Resolve(StudioMaterialCode::DarkMetal), PropsFolder, true,
+            ConvertHtmlBakeRotationToWorldEulerDegrees({ 1.0f, -28.0f, 0.0f, 0.0f }));
 
         (void)Ctx.AppendSurfaceEntity(
             "prop-grip-cases", "Grip Cases & Floor Mats",
             "Procedural studio.workstation · stage-left Pelican cases & cables",
-            BuildWorkstationSurface({ 1.0f, 0.55f, 0.65f, false, true, true }, Palette, { 1.0f, 24.0f, 0.0f, 0.0f }),
-            ConvertHtmlPositionToWorldZUp(-6.4f, 0.0f, 6.25f), Palette.Resolve(StudioMaterialCode::PelicanCase), PropsFolder, true);
+            BuildWorkstationSurface({ 1.0f, 0.55f, 0.65f, false, true, true }, Palette, { 1.0f, 0.0f, 0.0f, 0.0f }),
+            ConvertHtmlPositionToWorldZUp(-6.4f, 0.0f, 6.25f), Palette.Resolve(StudioMaterialCode::PelicanCase), PropsFolder, true,
+            ConvertHtmlBakeRotationToWorldEulerDegrees({ 1.0f, 24.0f, 0.0f, 0.0f }));
     }
 
     // 6. World Atmosphere (Darkroom indoor stage)
@@ -310,6 +376,11 @@ void BuildLobby1CycloramaLevel(IStudioLobbySceneBuilderContext& Ctx, const Lobby
     Scene.Atmosphere.Medium.AtmosphereEnabled = false;
     Scene.Atmosphere.Solar.SolarEnabled       = false;
     Scene.Atmosphere.Clouds.CloudsEnabled     = false;
+    Scene.Atmosphere.Stars.StarfieldEnabled   = false;
+    for (auto& Moon : Scene.Atmosphere.Moons)
+    {
+        Moon.Visible = false;
+    }
     Scene.Sun.DirectionToSun                   = NormalizeAxis({ 0.25f, -0.45f, 0.85f }, { 0.0f, 0.0f, 1.0f });
     Scene.Sun.SolarIrradiance                  = { 0.0f, 0.0f, 0.0f };
     Scene.SkyRadiance                          = { 0.014f, 0.018f, 0.026f };

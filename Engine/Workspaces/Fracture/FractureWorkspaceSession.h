@@ -19,10 +19,12 @@
 #include "Engine/SimulationSpace/PhysicsSpace/FractureSimulationRunner.h"
 #include "Engine/Workspaces/Fracture/FractureIcons.h"
 #include "Engine/Workspaces/Fracture/FractureViewportRenderer.h"
+#include "Engine/Constants/PhysicsConstants.h"
 
 #include <array>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Frontier::Workspaces::Fracture
@@ -119,6 +121,13 @@ public:
 
     void ApplyPreset(uint32_t PresetIndex);
     void ApplyPrimitiveShape(FractureIcons::PrimitiveShapeId Shape);
+    [[nodiscard]] bool AttachPolygonNetwork(
+        const GeometrySpace::PolygonNetwork& Network,
+        std::string_view                    SourceLabel,
+        Mathematics::Axis3D                 InstanceScale = { 1.0f, 1.0f, 1.0f },
+        std::string*                        OutDiagnostic = nullptr,
+        Mathematics::Axis3D                 InstanceRotationDegrees = {},
+        Mathematics::Axis3D                 InstanceTranslation = {});
     void ApplySolverMethod(GeometrySpace::Fracture::FractureSolverMethod Method);
     void ApplyCameraView(uint32_t ViewIndex) noexcept;
     void RebuildSourceGeometry();
@@ -188,7 +197,7 @@ public:
     // Simulation recipe
     double                                         TransferRatio       = 0.72;
     double                                         ReleaseThresholdJ   = 5.0;
-    double                                         GravityMps2         = 9.81;
+    double                                         GravityMps2         = Frontier::Constants::StandardGravity;
     double                                         Restitution         = 0.14;
     double                                         Friction            = 0.78;
     bool                                           CollisionsEnabled   = true;
@@ -199,6 +208,13 @@ public:
     Mathematics::Scalar3D                          SolidScale          { 1.0f, 1.0f, 1.0f };
 
     // Geometry, Partition & Simulation Runtime
+    GeometrySpace::PolygonNetwork                  SourceNetwork       {}; // [-] - Owned copy of an attached Scene mesh (never a borrowed Showcase pointer)
+    bool                                           UsesExternalSourceNetwork = false;
+    std::string                                    SourceGeometryLabel  {};
+    Mathematics::Axis3D                            SourceSceneTranslationM{}; // [m] - Original Scene instance pivot; fracture geometry is rebased to its centroid
+    Mathematics::Axis3D                            SourceSceneRotationDeg{}; // [deg] - Baked Euler orientation of the attached Scene instance
+    Mathematics::Axis3D                            SourceSceneScale      { 1.0f, 1.0f, 1.0f }; // [-] - Baked total per-axis Scene instance scale
+    Mathematics::Axis3D                            SourceWorldCentroidM{}; // [m] - World-space centroid of the transformed source geometry
     GeometrySpace::Fracture::ConvexPolyhedron      SourceSolid         {};
     std::vector<GeometrySpace::Fracture::ConvexPolyhedron> SourceParts {};
     GeometrySpace::Fracture::FracturePartitionResult PartitionResult   {};

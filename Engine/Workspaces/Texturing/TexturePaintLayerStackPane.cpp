@@ -83,11 +83,13 @@ constexpr std::array<AddLayerOptionSpec, 8u> AddLayerCatalog {{
 }
 
 void ConstructLayerThumbnailTile(
-    PixelSpace&                 Surface,
-    const TexturePaintSession&  Session,
-    const PaintLayerEntry&      Layer,
-    Rectangle2D                 ThumbBounds,
-    const TexturingThemeColors& Theme) noexcept
+    PixelSpace&                                          Surface,
+    const TexturePaintSession&                           Session,
+    const PaintLayerEntry&                               Layer,
+    Rectangle2D                                          ThumbBounds,
+    const TexturingThemeColors&                          Theme,
+    const GeometricRaster::VulkanTexturePaintRasterizer* GpuRasterizer,
+    uint64_t                                             LayerStripNativeHandle) noexcept
 {
     if (Layer.Category == PaintLayerCategory::Folder)
     {
@@ -100,32 +102,27 @@ void ConstructLayerThumbnailTile(
         return;
     }
 
-    constexpr uint32_t GridN = 8u;
-    std::vector<uint8_t> ThumbRgba;
-    Session.RenderLayerThumbnailRgba8(Layer, GridN, ThumbRgba);
-
     Surface.FillRectangle(ThumbBounds, Theme.WellSurface, 6.0f);
-    const float CellW = (ThumbBounds.Width - 2.0f) / static_cast<float>(GridN);
-    const float CellH = (ThumbBounds.Height - 2.0f) / static_cast<float>(GridN);
-    for (uint32_t Gy = 0u; Gy < GridN; ++Gy)
+    float U0 = 0.0f;
+    float U1 = 1.0f;
+    if (LayerStripNativeHandle != 0ull && GpuRasterizer != nullptr && GpuRasterizer->QueryLayerStripUvRect(Layer.Id, U0, U1))
     {
-        for (uint32_t Gx = 0u; Gx < GridN; ++Gx)
-        {
-            const std::size_t Idx = (static_cast<std::size_t>(Gy) * GridN + Gx) * 4u;
-            const ColorRgba CellColor{
-                ThumbRgba[Idx + 0u],
-                ThumbRgba[Idx + 1u],
-                ThumbRgba[Idx + 2u],
-                255u
-            };
-            Surface.FillRectangle(
-                { ThumbBounds.X + 1.0f + static_cast<float>(Gx) * CellW,
-                  ThumbBounds.Y + 1.0f + static_cast<float>(Gy) * CellH,
-                  CellW + 0.4f,
-                  CellH + 0.4f },
-                CellColor,
-                (Gx == 0u || Gx + 1u == GridN || Gy == 0u || Gy + 1u == GridN) ? 1.5f : 0.0f);
-        }
+        Surface.FillTexturedRectangle(
+            { ThumbBounds.X + 1.0f, ThumbBounds.Y + 1.0f, ThumbBounds.Width - 2.0f, ThumbBounds.Height - 2.0f },
+            nullptr,
+            LayerStripNativeHandle,
+            ColorRgba{ 255u, 255u, 255u, 255u },
+            { U0, 0.0f },
+            { U1, 1.0f },
+            5.0f);
+    }
+    else
+    {
+        Surface.FillRectangle(
+            { ThumbBounds.X + 2.0f, ThumbBounds.Y + 2.0f, ThumbBounds.Width - 4.0f, ThumbBounds.Height - 4.0f },
+            Layer.PrimerTint,
+            5.0f);
+        (void)Session;
     }
     Surface.StrokeRectangle(ThumbBounds, Theme.BorderStrong, 6.0f, 1.0f);
 }
@@ -415,7 +412,26 @@ void TexturePaintLayerStackPane::Render(
         false);
     RowY += RowH + 2.0f;
 
-    // 4C. Layer Rows (Top of the stack first: rbegin -> rend)
+    // 4C. Layer Rows (Top of the stack first: rbegin -> rend) — zero-copy GPU LayerStripThumbImage
+    uint64_t LayerStripNativeHandle = 0ull;
+    if (GpuRasterizer != nullptr && GpuRasterizer->Ready())
+    {
+        if (LastThumbRevision != Session->ContentRevision || GpuRasterizer->QueryLayerStripView() == VK_NULL_HANDLE)
+        {
+            if (GpuRasterizer->RenderWorkspaceThumbnailsGpu(*Session, false))
+            {
+                LastThumbRevision = Session->ContentRevision;
+            }
+        }
+        if (ImGuiPresenter != nullptr && GpuRasterizer->QueryLayerStripView() != VK_NULL_HANDLE)
+        {
+            LayerStripNativeHandle = ImGuiPresenter->RegisterOrUpdateExternalImage(
+                0xF700'7001'0000'0004ull,
+                GpuRasterizer->QueryLayerStripGeneration(),
+                GpuRasterizer->QueryLayerStripView());
+        }
+    }
+
     const auto& ChannelReg = TexturePaintSession::QueryChannelRegistry();
     for (auto It = Session->Layers.rbegin(); It != Session->Layers.rend(); ++It)
     {
@@ -466,9 +482,10 @@ void TexturePaintLayerStackPane::Render(
 
         Rectangle2D IconSlotR {};
         const std::string SubtitleStr = Layer.FormatSubtitle();
+        const Rectangle2D RowBounds{ Bounds.X + 8.0f, RowY, Bounds.Width - 16.0f, RowH };
         const OutlinerRowInteraction RowAct = ConstructOutlinerTreeRow(
             Surface,
-            { Bounds.X + 8.0f, RowY, Bounds.Width - 16.0f, RowH },
+            RowBounds,
             DepthLevel,
             HasNested,
             IsExpanded,
@@ -485,11 +502,18 @@ void TexturePaintLayerStackPane::Render(
             Layer.Visible ? 1 : 0,
             Theme,
             Cursor,
-            AllowTreeClicks && Pressed,
-            AllowTreeClicks && Input.DoubleClicked,
+            AllowTreeClicks && !LayerContextMenuOpen && Pressed,
+            AllowTreeClicks && !LayerContextMenuOpen && Input.DoubleClicked,
             &IconSlotR);
 
-        ConstructLayerThumbnailTile(Surface, *Session, Layer, IconSlotR, Theme);
+        if (AllowTreeClicks && Input.SecondaryReleased && RowBounds.Contains(Cursor))
+        {
+            Session->SelectedLayerId = Layer.Id;
+            LayerContextMenuOpen     = true;
+            LayerContextMenuPos      = Cursor;
+        }
+
+        ConstructLayerThumbnailTile(Surface, *Session, Layer, IconSlotR, Theme, GpuRasterizer, LayerStripNativeHandle);
 
         if (RenamingLayerId == Layer.Id)
         {
@@ -932,6 +956,78 @@ void TexturePaintLayerStackPane::Render(
         if (Pressed && !SheetR.Contains(Cursor) && !FilterBtnR.Contains(Cursor))
         {
             FilterSheetOpen = false;
+        }
+    }
+
+    if (Input.EscapePressed && LayerContextMenuOpen)
+    {
+        LayerContextMenuOpen = false;
+    }
+    if (!LayerContextMenuOpen && Input.SecondaryReleased && Bounds.Contains(Cursor) && !AddLayerSheetOpen && !FooterAddSheetOpen && !FilterSheetOpen)
+    {
+        LayerContextMenuOpen = true;
+        LayerContextMenuPos  = Cursor;
+    }
+
+    if (LayerContextMenuOpen)
+    {
+        constexpr float MenuW = 196.0f;
+        constexpr float MenuH = 238.0f;
+        const Rectangle2D MenuR{
+            std::clamp(LayerContextMenuPos.X, Bounds.X + 6.0f, std::max(Bounds.X + 6.0f, Bounds.Right()  - MenuW - 6.0f)),
+            std::clamp(LayerContextMenuPos.Y, Bounds.Y + 6.0f, std::max(Bounds.Y + 6.0f, Bounds.Bottom() - MenuH - 6.0f)),
+            MenuW,
+            MenuH
+        };
+        WorkspaceAppearance::AppendOverlayPointerShield(Surface.ToPhysical(MenuR));
+
+        Surface.FillRectangle(MenuR, Theme.NestedSurface, 10.0f);
+        Surface.StrokeRectangle(MenuR, Theme.BorderStrong, 10.0f, 1.0f);
+
+        struct LayerMenuAction { const char* Label; uint32_t Code; };
+        constexpr std::array<LayerMenuAction, 9u> Actions {{
+            { "Duplicate Selected Layer", 1u },
+            { "Clear Selected Layer Paint", 2u },
+            { "Toggle Layer Visibility", 3u },
+            { "Toggle / Create Layer Mask", 4u },
+            { "Move Layer Up", 5u },
+            { "Move Layer Down", 6u },
+            { "+ Add Paint Layer", 7u },
+            { "+ Add Fill / Material Layer", 8u },
+            { "Delete Selected Layer", 9u },
+        }};
+
+        float My = MenuR.Y + 6.0f;
+        for (const auto& Act : Actions)
+        {
+            const Rectangle2D RowR{ MenuR.X + 5.0f, My, MenuW - 10.0f, 24.0f };
+            const bool Hover = RowR.Contains(Cursor);
+            if (Hover)
+            {
+                Surface.FillRectangle(RowR, Theme.HoverSurface, 6.0f);
+            }
+            WorkspaceAppearance::ConstructTruncatedText(
+                Surface, FontWeightClass::Medium, { RowR.X + 8.0f, RowR.Y + 4.5f }, RowR.Width - 14.0f, 9.0f,
+                Act.Code == 9u ? ColorRgba{ 245u, 118u, 112u, 255u } : Theme.TextPrimary, Act.Label);
+            if (Pressed && Hover)
+            {
+                if (Act.Code == 1u)      Session->DuplicateSelectedLayer();
+                else if (Act.Code == 2u) Session->ClearSelectedLayerPaint();
+                else if (Act.Code == 3u) { if (auto* L = Session->AccessSelectedLayer()) { L->Visible = !L->Visible; Session->MarkContentModified(); } }
+                else if (Act.Code == 4u) Session->ToggleOrCreateMaskOnSelectedLayer();
+                else if (Act.Code == 5u) (void)Session->MoveSelectedLayerUp();
+                else if (Act.Code == 6u) (void)Session->MoveSelectedLayerDown();
+                else if (Act.Code == 7u) Session->AddLayer(PaintLayerCategory::Paint);
+                else if (Act.Code == 8u) Session->AddLayer(PaintLayerCategory::Material);
+                else if (Act.Code == 9u) Session->DeleteSelectedLayer();
+                LayerContextMenuOpen = false;
+                break;
+            }
+            My += 25.0f;
+        }
+        if ((Pressed || Input.SecondaryPressed) && !MenuR.Contains(Cursor))
+        {
+            LayerContextMenuOpen = false;
         }
     }
 

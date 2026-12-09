@@ -1,0 +1,111 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Frontier Hyena Container Converter"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "MechaHyenaScene",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "MechaHyena",
+      "mesh": 0
+    }
+  ],
+  "materials": [
+    {
+      "name": "MechaHyenaArmor",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.8,
+          0.72,
+          0.58,
+          1
+        ],
+        "metallicFactor": 0.28,
+        "roughnessFactor": 0.46
+      }
+    }
+  ],
+  "meshes": [
+    {
+      "name": "MechaHyena",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 0,
+          "mode": 4
+        }
+      ]
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 3006420,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 3006420,
+      "byteLength": 3006420,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 6012840,
+      "byteLength": 2999928,
+      "target": 34963
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 250535,
+      "type": "VEC3",
+      "min": [
+        -0.4668726325035095,
+        0.00011652708053588867,
+        -1.3823074102401733
+      ],
+      "max": [
+        0.3765397369861603,
+        0.981380820274353,
+        0.7164977192878723
+      ]
+    },
+    {
+      "bufferView": 1,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 250535,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "byteOffset": 0,
+      "componentType": 5125,
+      "count": 749982,
+      "type": "SCALAR"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "MechaHyena.bin",
+      "byteLength": 9012768
+    }
+  ]
+}

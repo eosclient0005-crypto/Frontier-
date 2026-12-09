@@ -47,6 +47,7 @@ void PolygonNetwork::Reset()
     Vertices.clear();
     Edges.clear();
     Faces.clear();
+    SecondaryCornerUVs.clear();
     ++NetworkRevision;
     ++UVRevision;
     ++ShadingRevision;
@@ -127,10 +128,44 @@ uint32_t PolygonNetwork::AppendFace(
     NewFace.PartGroupOrdinal      = PartGroupOrdinal;
     Faces.push_back(NewFace);
 
+    if (!SecondaryCornerUVs.empty())
+    {
+        SecondaryCornerUVs.resize(Edges.size(), Mathematics::UVAxes{});
+    }
+
     ++NetworkRevision;
     ++UVRevision;
     ++ShadingRevision;
     return FaceIndex;
+}
+
+void PolygonNetwork::AssignSecondaryCornerUVLoop(
+    uint32_t                             FaceIndex,
+    std::span<const Mathematics::UVAxes> SecondaryUVLoop)
+{
+    if (FaceIndex >= Faces.size())
+    {
+        return;
+    }
+    if (SecondaryCornerUVs.size() < Edges.size())
+    {
+        SecondaryCornerUVs.resize(Edges.size(), Mathematics::UVAxes{});
+        for (std::size_t E = 0u; E < Edges.size(); ++E)
+        {
+            SecondaryCornerUVs[E] = Edges[E].ParameterUV;
+        }
+    }
+    const Face& TargetFace = Faces[FaceIndex];
+    uint32_t Walk = TargetFace.BoundaryLoopEdgeIndex;
+    for (uint16_t Step = 0u; Step < TargetFace.CornerCount && Walk < Edges.size(); ++Step)
+    {
+        if (Step < SecondaryUVLoop.size())
+        {
+            SecondaryCornerUVs[Walk] = SecondaryUVLoop[Step];
+        }
+        Walk = Edges[Walk].NextEdgeIndex;
+    }
+    ++UVRevision;
 }
 
 void PolygonNetwork::LinkOppositeEdges(bool MarkUVDiscontinuitiesAsSeams)

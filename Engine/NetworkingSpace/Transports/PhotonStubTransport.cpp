@@ -9,8 +9,29 @@
 
 #include "Engine/NetworkingSpace/Transports/PhotonRealtimeTransport.h"
 
+#include <unordered_map>
+#include <utility>
+
 namespace Frontier::NetworkingSpace
 {
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                                 STUB RUNTIME INSTANCE
+//------------------------------------------------------------------------------------------------------------------------
+
+struct PhotonRealtimeTransport::SdkRuntimeInstance
+{
+    std::unordered_map<uint32_t, int32_t> EndpointToParticipant {};
+};
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                           LIFECYCLE & AUTHENTICATION HYGIENE
+//------------------------------------------------------------------------------------------------------------------------
+
+PhotonRealtimeTransport::PhotonRealtimeTransport()
+    : Sdk(std::make_unique<SdkRuntimeInstance>())
+{
+}
 
 PhotonRealtimeTransport::~PhotonRealtimeTransport() noexcept
 {
@@ -18,25 +39,39 @@ PhotonRealtimeTransport::~PhotonRealtimeTransport() noexcept
     ScrubIdentityToken();
 }
 
+PhotonRealtimeTransport::PhotonRealtimeTransport(PhotonRealtimeTransport&& Other) noexcept            = default;
+PhotonRealtimeTransport& PhotonRealtimeTransport::operator=(PhotonRealtimeTransport&& Other) noexcept = default;
+
 bool PhotonRealtimeTransport::QuerySdkCompiled() noexcept
 {
     return false;
 }
 
+bool PhotonRealtimeTransport::VerifySdkClientConstruction(
+    [[maybe_unused]] std::string_view ApplicationIdentifier,
+    std::string&                      OutRedactedDiagnostic) noexcept
+{
+    OutRedactedDiagnostic = "photon=stub_no_sdk";
+    return false;
+}
+
 bool PhotonRealtimeTransport::ConfigureRoomAuthentication(const PhotonRoomConfiguration& Candidate)
 {
+    CloseChannel();
     ScrubIdentityToken();
     if (Candidate.ApplicationIdentifier.empty() || !VerifyJwtTokenCharacters(Candidate.EpicIdentityJwtToken))
     {
         AuthConfigured     = false;
+        RoomPhase          = PhotonRoomPhase::Unconfigured;
         RedactedDiagnostic = "photon=stub_rejected_missing_appid_or_malformed_jwt";
         return false;
     }
 
     Configuration      = Candidate;
     AuthConfigured     = true;
+    RoomPhase          = PhotonRoomPhase::ConfiguredReady;
     RedactedDiagnostic = RedactCredentialText(
-        "photon=stub_validated; region=" + std::string(InspectRelayClusterCode(Configuration.BoundRegionCluster)) +
+        "photon=stub_validated; region=" + std::string(ResolvePhotonRegionCode(Configuration.BoundRegionCluster)) +
         "; id_token=" + Configuration.EpicIdentityJwtToken);
     return true;
 }
@@ -47,6 +82,38 @@ void PhotonRealtimeTransport::AttachSimulatedBridgeSwitch(LoopbackPacketSwitch* 
     LocalEndpoint   = (LocalEndpointIdentifier != 0u) ? LocalEndpointIdentifier : 1u;
 }
 
+bool PhotonRealtimeTransport::InjectSimulatedRoomFailure() noexcept
+{
+    if (SimulatedBridge == nullptr)
+    {
+        return false;
+    }
+    ChannelOpen            = false;
+    LocalParticipantNumber = 0;
+    RoomParticipantCount   = 0u;
+    ActiveRoomName.clear();
+    RoomPhase              = PhotonRoomPhase::Failed;
+    RedactedDiagnostic     = "photon=simulated_room_failure";
+    return true;
+}
+
+void PhotonRealtimeTransport::RegisterParticipantNumber(uint32_t EndpointIdentifier, int32_t RoomParticipantNumber) noexcept
+{
+    if (EndpointIdentifier == 0u || RoomParticipantNumber <= 0 || !Sdk)
+    {
+        return;
+    }
+    Sdk->EndpointToParticipant[EndpointIdentifier] = RoomParticipantNumber;
+}
+
+void PhotonRealtimeTransport::ClearParticipantNumbers() noexcept
+{
+    if (Sdk)
+    {
+        Sdk->EndpointToParticipant.clear();
+    }
+}
+
 void PhotonRealtimeTransport::ScrubIdentityToken() noexcept
 {
     if (!Configuration.EpicIdentityJwtToken.empty())
@@ -55,7 +122,15 @@ void PhotonRealtimeTransport::ScrubIdentityToken() noexcept
         Configuration.EpicIdentityJwtToken.clear();
     }
     AuthConfigured = false;
+    if (!ChannelOpen)
+    {
+        RoomPhase = PhotonRoomPhase::Unconfigured;
+    }
 }
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                           CHANNEL TRANSPORT & FAILOVER ROUTING
+//------------------------------------------------------------------------------------------------------------------------
 
 bool PhotonRealtimeTransport::OpenChannel() noexcept
 {
@@ -63,13 +138,22 @@ bool PhotonRealtimeTransport::OpenChannel() noexcept
     {
         return false;
     }
-    ChannelOpen = true;
+    ChannelOpen            = true;
+    RoomPhase              = PhotonRoomPhase::ActiveInRoom;
+    LocalParticipantNumber = static_cast<int32_t>(LocalEndpoint);
+    RoomParticipantCount   = 1u;
+    ActiveRoomName         = Configuration.RoomName.empty() ? "FrontierSessionRoom" : Configuration.RoomName;
     return true;
 }
 
 void PhotonRealtimeTransport::CloseChannel() noexcept
 {
-    ChannelOpen = false;
+    ChannelOpen            = false;
+    LocalParticipantNumber = 0;
+    RoomParticipantCount   = 0u;
+    MeasuredRoundTripMs    = 0;
+    ActiveRoomName.clear();
+    RoomPhase = AuthConfigured ? PhotonRoomPhase::ConfiguredReady : PhotonRoomPhase::Unconfigured;
 }
 
 void PhotonRealtimeTransport::AdvanceChannel([[maybe_unused]] double Δt) noexcept

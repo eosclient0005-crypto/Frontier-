@@ -151,6 +151,21 @@ class MarkdownStudioHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "Font not found"})
             return
 
+        if route.startswith("/Exhibits/Images/"):
+            images_root = (REPO_ROOT / "Exhibits" / "Images").resolve()
+            rel_image = urllib.parse.unquote(route[len("/Exhibits/Images/"):])
+            image_file = (images_root / rel_image).resolve()
+            try:
+                image_file.relative_to(images_root)
+            except ValueError:
+                self._send_json(HTTPStatus.FORBIDDEN, {"error": "Invalid image path"})
+                return
+            if image_file.is_file() and image_file.suffix.lower() == ".png":
+                self._send_bytes(HTTPStatus.OK, "image/png", image_file.read_bytes())
+                return
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "Evidence image not found"})
+            return
+
         if route == "/favicon.ico":
             self._send_bytes(HTTPStatus.NO_CONTENT, "image/x-icon", b"")
             return

@@ -18,6 +18,7 @@
 #include "Engine/GeometrySpace/Parametric/Sketch/SketchProfile.h"
 #include "Engine/GeometrySpace/Parametric/Sketch/SketchSpline.h"
 #include "Engine/GeometrySpace/Parametric/Tessellation/BodyTessellation.h"
+#include "Engine/Constants/EngineConstants.h"
 
 #include <algorithm>
 #include <atomic>
@@ -116,11 +117,11 @@ struct BodyTessellationEntry
 [[nodiscard]] uint64_t FingerprintBody(const ModelPartition& Partition, BodyToken Body, const TessellationSettings& Settings,
                                        size_t& OutFaces, size_t& OutEdges)
 {
-    uint64_t Hash = 14695981039346656037ull;
+    uint64_t Hash = Frontier::Constants::Fnv1a64OffsetBasis;
     const auto MixWord = [&](uint64_t Value) noexcept
     {
         Hash ^= Value;
-        Hash *= 1099511628211ull;
+        Hash *= Frontier::Constants::Fnv1a64Prime;
     };
     const auto MixReal = [&](double Value) noexcept
     {
@@ -570,11 +571,27 @@ std::vector<uint32_t> ComposeSketcherMatcapLayers(const SketcherScene& Scene, co
     {
         const SketcherSceneFace& Face = Scene.Faces[Index];
         const std::string&       Key  = Face.Body < Scene.Bodies.size() ? Scene.Bodies[Face.Body].Key : std::string{};
-        const bool CustomAssigned     = Appearance.FaceMatcaps.contains(Face.Name) || Appearance.BodyMatcaps.contains(Key);
+        const bool CustomAssigned     = Appearance.FaceMatcaps.contains(Face.Name) || Appearance.BodyMatcaps.contains(Key) ||
+                                        Appearance.FaceColourChannels.contains(Face.Name) || Appearance.BodyColourChannels.contains(Key);
         if (!CustomAssigned && Appearance.LiveCutters.contains(Key)) Layers[Index] = CutterDefault << SketcherMatcapLayerShift;
-        else Layers[Index] = SketcherMatcapLayer(Library, SketcherFaceMatcap(Appearance, Key, Face.Name)) << SketcherMatcapLayerShift;
+        else
+        {
+            const uint32_t Layer = SketcherMatcapLayer(Library, SketcherFaceMatcap(Appearance, Key, Face.Name));
+            const uint32_t Slot  = SketcherColourChannelSlot(Appearance, SketcherFaceColourChannel(Appearance, Key, Face.Name));
+            Layers[Index] = (Layer << SketcherMatcapLayerShift) | (Slot << SketcherColourChannelShift);
+        }
     }
     return Layers;
+}
+
+std::vector<SketcherColourChannelBlock> ComposeSketcherColourChannelBlocks(const SketcherAppearance& Appearance)
+{
+    std::vector<SketcherColourChannelBlock> Blocks;
+    Blocks.push_back(SketcherColourChannelBlock {});
+    const size_t Limit = std::min<size_t>(Appearance.ColourChannels.size(), SketcherColourChannelLimit);
+    Blocks.reserve(Limit + 1u);
+    for (size_t Index = 0; Index < Limit; ++Index) Blocks.push_back(PackSketcherColourChannelBlock(Appearance.ColourChannels[Index]));
+    return Blocks;
 }
 
 size_t CountDanglingMatcaps(const SketcherScene& Scene, const SketcherAppearance& Appearance)

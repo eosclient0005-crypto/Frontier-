@@ -57,8 +57,12 @@ VehicleChassisCouplingInput VehicleReadingConverter::ConvertFromPhysicsReading(
         dstInput.SuspensionCompressionM = corner.SuspensionCompressionM;
         dstInput.DynamicCamberRad       = corner.DynamicCamberRad;
         dstInput.SteerAngleRad          = corner.SteerAngleRad;
-        dstInput.CarcassTempKelvin      = std::clamp(corner.CarcassTempKelvin, 230.0f, 480.0f);
-        dstInput.ColdPressurePsi        = settings.ColdTirePressurePsi;
+        dstInput.CarcassTempKelvin        = std::clamp(corner.CarcassTempKelvin, 230.0f, 750.0f);
+        dstInput.ColdPressurePsi          = settings.ColdTirePressurePsi;
+        dstInput.LivePressurePsi          = corner.InflationPressurePsi;
+        dstInput.LateralForceNewtons      = corner.LateralForceN;
+        dstInput.LongitudinalForceNewtons = corner.LongitudinalForceN;
+        dstInput.BlowoutActive            = corner.BlowoutActive;
 
         // Derive local curb/bump elevation above road plane directly from Jolt contact hit height
         const float contactElevation = corner.InContact

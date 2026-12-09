@@ -35,6 +35,11 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     int3 cell = int3(dispatchThreadId);
     if (!CellInsideDense(uParams.Volume, cell)) return;
+    if (SolidAtCell(uParams.Volume, cell))
+    {
+        gOutput[cell] = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
 
     float dt          = uParams.MacCormackParams.x;
     float dissipation = uParams.MacCormackParams.y;
@@ -42,8 +47,10 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
 
     float3 centre   = float3(cell) + 0.5;
     float3 velocity = FetchCellDense(gVelocity, uParams.Volume, cell).xyz;
+    if (any(isnan(velocity) || isinf(velocity))) velocity = float3(0.0, 0.0, 0.0);
     float3 midpoint = centre - 0.5 * dt * velocity / cellSize;
-    float3 origin   = centre - dt * SampleVolumeDense(gVelocity, gLinearClamp, uParams.Volume, midpoint).xyz / cellSize;
+    float3 origin   = centre - dt * SampleVolumeDenseOpenAware(gVelocity, gLinearClamp, uParams.Volume, midpoint).xyz / cellSize;
+    float  inflowW  = EvaluateOpenBoundaryInflowWeight(uParams.Volume, origin);
 
     float4 forward   = FetchCellDense(gForward,  uParams.Volume, cell);
     float4 backward  = FetchCellDense(gBackward, uParams.Volume, cell);
@@ -52,8 +59,8 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
 
     float3 gridMax = float3(uParams.Volume.GridBoundary.xyz) - float3(1.0, 1.0, 1.0);
     int3 base = int3(floor(clamp(origin - 0.5, float3(0.0, 0.0, 0.0), gridMax)));
-    float4 lo = float4( 1.0e9,  1.0e9,  1.0e9,  1.0e9);
-    float4 hi = float4(-1.0e9, -1.0e9, -1.0e9, -1.0e9);
+    float4 lo = (inflowW < 0.999) ? float4(0.0, 0.0, 0.0, 0.0) : float4( 1.0e9,  1.0e9,  1.0e9,  1.0e9);
+    float4 hi = (inflowW < 0.999) ? float4(0.0, 0.0, 0.0, 0.0) : float4(-1.0e9, -1.0e9, -1.0e9, -1.0e9);
 
     for (int z = 0; z < 2; ++z)
     {
@@ -72,5 +79,7 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
     bool overshoot = any(corrected < lo) || any(corrected > hi);
     float courant  = length(velocity) * dt / cellSize;
     float4 result  = overshoot ? forward : lerp(forward, corrected, 1.0 - smoothstep(1.0, 2.0, courant));
-    gOutput[cell]  = clamp(result, lo, hi);
+    float4 clamped = clamp(result, lo, hi) * inflowW;
+    if (any(isnan(clamped) || isinf(clamped))) clamped = float4(0.0, 0.0, 0.0, 0.0);
+    gOutput[cell]  = clamped;
 }

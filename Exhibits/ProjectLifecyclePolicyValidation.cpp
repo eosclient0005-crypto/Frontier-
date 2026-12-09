@@ -356,7 +356,9 @@ int main()
         RuntimeLifecycle Loop{};
         bool Ok = Loop.InitializeWithPolicy(LeanPolicy) &&
                   Loop.AccessExecutionChannels() == nullptr &&
-                  Loop.AccessAssetStreamThread() == nullptr;
+                  Loop.AccessAssetStreamThread() == nullptr &&
+                  Loop.AccessNetworking() == nullptr &&
+                  !Loop.InspectReading().CadenceMetrics.NetworkingActive;
 
         // Feed 2.5 fixed steps of wall time -> must execute 2 fixed steps and carry 0.5 alpha!
         auto FixedFn = [](double /*Dt*/, uint64_t /*Ord*/, void* Ptr)
@@ -401,15 +403,22 @@ int main()
 
         // Suspend must pause simulation steps cleanly; Resume restores stepping
         Ok = Ok && FirstRun == 12u && Session.Suspend();
+        Ok = Ok && Session.AccessRuntimeLoop().InspectNetworking() != nullptr &&
+             Session.AccessRuntimeLoop().InspectNetworking()->QueryExtensionSuspended();
         (void)Session.RunBoundedTicks(4u, 1.0 / 60.0);
         const auto SuspendedMetrics = Session.InspectMetrics();
         Ok = Ok && (SuspendedMetrics.TotalFixedStepsExecuted == Mid.TotalFixedStepsExecuted);
 
-        Ok = Ok && Session.Resume();
+        Ok = Ok && Session.Resume() &&
+             !Session.AccessRuntimeLoop().InspectNetworking()->QueryExtensionSuspended();
         const uint32_t SecondRun = Session.RunBoundedTicks(8u, 1.0 / 60.0);
         CapturedMetrics          = Session.InspectMetrics();
 
+        const auto* BootedNet = Session.AccessRuntimeLoop().InspectNetworking();
         Ok = Ok && SecondRun == 8u &&
+             BootedNet != nullptr &&
+             BootedNet->InspectActiveConfiguration().EpicProductIdentifier == "fbf3442817da41bda43997bd3d87e875" &&
+             BootedNet->InspectActiveConfiguration().PhotonApplicationIdentifier == "08ec2e74-b472-42d4-942e-27894128e8fb" &&
              CapturedMetrics.TotalFixedStepsExecuted == 20ull &&
              CapturedMetrics.DirectivesAccepted == 20ull &&
              CapturedMetrics.DirectivesRejected == 0ull &&
@@ -417,7 +426,8 @@ int main()
              CapturedMetrics.LastWorldAlignmentHash != 0ull &&
              CapturedMetrics.BootLoadedFromDisk &&
              CapturedMetrics.WorkerChannelsRunning &&
-             CapturedMetrics.AssetStreamRunning;
+             CapturedMetrics.AssetStreamRunning &&
+             CapturedMetrics.NetworkingRunning;
 
         Session.Finalize();
 

@@ -57,6 +57,36 @@ float EvaluateReleaseSourceMask(int index, float3 world)
         float radial = length(r - n * dot(r, n));
         mask = (1.0 - smoothstep(radius - edge, radius, radial)) * (1.0 - smoothstep(edge * 0.6, edge * 1.4, along));
     }
+    else if (shape == 3)
+    {
+        // Two flame seats share one of the six source slots without changing the 560-byte uniform layout.
+        // Orientation is a half-separation in metres, not a unit normal, for this shape only.
+        float FirstMask  = 1.0 - smoothstep(radius - edge, radius, length(r - d.xyz));
+        float SecondMask = 1.0 - smoothstep(radius - edge, radius, length(r + d.xyz));
+        mask = FirstMask * 0.6 + SecondMask * 0.4;
+    }
+    else if (shape == 4)
+    {
+        // Half-open swept capsule along (prevPos - currPos): tapers the already-emitted prevPos endcap so
+        // consecutive solver steps join seamlessly without double-stamping periodic knots along the track!
+        float3 seg     = d.xyz;
+        float  segLen2 = dot(seg, seg);
+        float  proj    = dot(r, seg);
+        float  tSeg    = (segLen2 > 1.0e-6) ? saturate(proj / segLen2) : 0.0;
+        float  dist    = length(r - seg * tSeg);
+        float  srcSeed = float(index) * 17.13;
+        float  wobble  = (c.z > 0.0 && dist < radius * 1.25)
+            ? ((ValueNoise(world * (0.95 / radius) + float3(srcSeed + uParams.InjectTiming.w * 0.83, -uParams.InjectTiming.w * 1.19, srcSeed * 0.61)) - 0.5) * radius * 0.16 * clamp(c.z, 0.0, 1.0))
+            : 0.0;
+        float  tailFade = 1.0;
+        if (segLen2 > 1.0e-4)
+        {
+            float segLen = sqrt(segLen2);
+            float overlapSpan = min(radius * 0.70, segLen * 0.48);
+            tailFade = 1.0 - smoothstep(segLen2 - segLen * overlapSpan, segLen2 + segLen * 0.18, proj);
+        }
+        mask = (1.0 - smoothstep(radius - edge, radius, max(0.0, dist + wobble))) * tailFade;
+    }
     else
     {
         float3 q = abs(r) - float3(radius, radius, radius);
@@ -66,10 +96,12 @@ float EvaluateReleaseSourceMask(int index, float3 world)
 
     float simTime = uParams.InjectTiming.w;
     float jitter  = c.z;
-    if (jitter > 0.0)
+    if (mask > 0.0 && jitter > 0.0)
     {
-        float n = ValueNoise(world * (2.2 / radius) + float3(0.0, simTime * 1.6, simTime * 0.9));
-        mask *= lerp(1.0, smoothstep(0.25, 0.8, n) * 1.4, clamp(jitter, 0.0, 1.0));
+        float srcPhase = float(index) * 11.71;
+        float n = ValueNoise(world * (1.45 / radius) + float3(srcPhase, simTime * 1.27, -simTime * 0.79 + srcPhase * 0.37));
+        float mod = (shape == 4) ? (0.80 + 0.40 * smoothstep(0.20, 0.82, n)) : (smoothstep(0.25, 0.8, n) * 1.4);
+        mask *= lerp(1.0, mod, clamp(jitter, 0.0, 1.0));
     }
 
     float pulse = d.w;
@@ -92,6 +124,11 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     int3 cell = int3(dispatchThreadId);
     if (!CellInsideDense(uParams.Volume, cell)) return;
+    if (SolidAtCell(uParams.Volume, cell))
+    {
+        gOutput[cell] = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
 
     float3 world    = WorldFromCell(uParams.Volume, float3(cell) + 0.5);
     float4 value    = FetchCellDense(gTarget, uParams.Volume, cell);
@@ -100,6 +137,8 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
     float dt        = uParams.InjectTiming.z;
     float blend     = min(1.0, dt * 10.0);
 
+    float simTime   = uParams.InjectTiming.w;
+
     for (int i = 0; i < sourceCount; ++i)
     {
         float mask = EvaluateReleaseSourceMask(i, world);
@@ -107,17 +146,36 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
         {
             float4 b = uParams.SourceVelDensity[i];
             float4 c = uParams.SourceTempFuelShape[i];
+            float4 d = uParams.SourceOrientPulse[i];
+            float  sweptGain = (int(c.w + 0.5) == 4) ? clamp(1.0 + length(d.xyz) * 3.8, 1.0, 3.6) : 1.0;
+            float  effBlend  = min(1.0, blend * sweptGain);
+
+            // Non-repeating multi-scale baroclinic thermal plume columns (breaks floor-vacuum sheet suction so
+            // lateral air entrainment feeds genuinely varied, fast-rising convective smoke clouds!)
+            float nCoarse          = ValueNoise(world * 0.46 + float3(float(i) * 7.31, -simTime * 0.58, simTime * 0.37));
+            float nMed             = ValueNoise(world * 1.28 + float3(-simTime * 0.91, float(i) * 13.17, -simTime * 0.53));
+            float thermalPuff      = clamp(nCoarse * 0.64 + nMed * 0.36, 0.0, 1.0);
+            float plumeLift        = smoothstep(0.36, 0.64, thermalPuff);
+            bool  smokePlumeActive = (c.y <= 0.01 && c.x > 0.04);
+
             if (mode == 0)
             {
                 if (dot(b.xyz, b.xyz) > 0.0)
                 {
-                    value.xyz = lerp(value.xyz, b.xyz, mask * blend);
+                    float3 targetVel = b.xyz;
+                    if (smokePlumeActive && targetVel.y > 0.0)
+                    {
+                        targetVel.y *= (0.42 + 1.30 * plumeLift);
+                    }
+                    value.xyz = lerp(value.xyz, targetVel, min(1.0, mask * effBlend));
                 }
             }
             else
             {
-                value.x = min(value.x + mask * b.w * dt * 6.0, max(value.x, b.w * 1.5));
-                value.y = lerp(value.y, max(value.y, c.x), mask * blend);
+                float densRate = b.w * (smokePlumeActive ? (0.76 + 0.48 * plumeLift) : 1.0);
+                float tempVal  = c.x * (smokePlumeActive ? (0.42 + 0.94 * plumeLift) : 1.0);
+                value.x = min(value.x + mask * densRate * dt * 6.0, max(value.x, densRate * 1.5));
+                value.y = lerp(value.y, max(value.y, tempVal), min(1.0, mask * effBlend));
                 value.z = min(value.z + mask * c.y * dt * 6.0, max(value.z, c.y * 1.5));
             }
         }

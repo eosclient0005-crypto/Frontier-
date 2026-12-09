@@ -63,7 +63,8 @@ void PresentHostWindowImGuiDockRegion(
     float                                          SurfaceHeightPx,
     bool                                           RebuildLayout,
     const std::vector<ImGuiPanePresentationEntry> &PanesInWindow,
-    uint32_t                                      *OutAddButtonClickedCount)
+    uint32_t                                      *OutAddButtonClickedCount,
+    bool                                           RespectMainViewportWorkArea)
 {
     if (SurfaceWidthPx <= 1.0f || SurfaceHeightPx <= 1.0f)
         return;
@@ -76,8 +77,20 @@ void PresentHostWindowImGuiDockRegion(
     char RootWindowName[96]{};
     FormatWindowRootLabel(RootWindowName, sizeof(RootWindowName), DomainToken, WindowToken);
 
-    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(SurfaceWidthPx, SurfaceHeightPx), ImGuiCond_Always);
+    ImVec2 RootPosition { 0.0f, 0.0f };
+    ImVec2 RootSize { SurfaceWidthPx, SurfaceHeightPx };
+    if (RespectMainViewportWorkArea)
+    {
+        if (const ImGuiViewport* MainViewport = ImGui::GetMainViewport();
+            MainViewport != nullptr && MainViewport->WorkSize.x > 1.0f && MainViewport->WorkSize.y > 1.0f)
+        {
+            RootPosition = MainViewport->WorkPos;
+            RootSize     = MainViewport->WorkSize;
+        }
+    }
+
+    ImGui::SetNextWindowPos(RootPosition, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(RootSize, ImGuiCond_Always);
 
     constexpr ImGuiWindowFlags RootHostWindowMask =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize |
@@ -97,7 +110,7 @@ void PresentHostWindowImGuiDockRegion(
     {
         ImGui::DockBuilderRemoveNode(RootDockId);
         ImGui::DockBuilderAddNode(RootDockId, ImGuiDockNodeFlags_DockSpace);
-        ImGui::DockBuilderSetNodeSize(RootDockId, ImVec2(SurfaceWidthPx, SurfaceHeightPx));
+        ImGui::DockBuilderSetNodeSize(RootDockId, RootSize);
 
         ImGuiID RemainingCenterId = RootDockId;
         ImGuiID LeftRegionId      = 0;
@@ -184,13 +197,13 @@ void PresentHostWindowImGuiDockRegion(
 
         ImGui::DockBuilderFinish(RootDockId);
     }
-    else if (std::abs(ExistingRootRegion->Size.x - SurfaceWidthPx) > 0.5f ||
-             std::abs(ExistingRootRegion->Size.y - SurfaceHeightPx) > 0.5f)
+    else if (std::abs(ExistingRootRegion->Size.x - RootSize.x) > 0.5f ||
+             std::abs(ExistingRootRegion->Size.y - RootSize.y) > 0.5f)
     {
-        ImGui::DockBuilderSetNodeSize(RootDockId, ImVec2(SurfaceWidthPx, SurfaceHeightPx));
+        ImGui::DockBuilderSetNodeSize(RootDockId, RootSize);
     }
 
-    ImGui::DockSpace(RootDockId, ImVec2(SurfaceWidthPx, SurfaceHeightPx), ImGuiDockNodeFlags_None, &ApplicationDockClass);
+    ImGui::DockSpace(RootDockId, RootSize, ImGuiDockNodeFlags_None, &ApplicationDockClass);
     ImGui::End();
 
     uint32_t ClickedAddTotal = 0u;

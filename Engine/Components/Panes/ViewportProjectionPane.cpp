@@ -276,21 +276,51 @@ void ViewportProjectionPane::Render(
             static_cast<uint32_t>(std::max(0.0f, Rect2D.Height)));
     }
 
-    // 4. Present GPU Framebuffers via upstream PixelSpace::FillTexturedRectangle
-    if (Rect2D.Width >= 16.0f && Rect2D.Height >= 16.0f && Slices.Planar2D.RgbaPixels != nullptr)
+    // 4. Present GPU Framebuffers via upstream PixelSpace::FillTexturedRectangle (zero-copy VkImageView preferred)
+    if (Rect2D.Width >= 16.0f && Rect2D.Height >= 16.0f &&
+        (Slices.Planar2D.NativeTextureHandle != 0ull || Slices.Planar2D.RgbaPixels != nullptr))
     {
-        UploadTexturePixels(PlanarTexture, Slices.Planar2D);
-        Surface.FillTexturedRectangle(Rect2D, &PlanarTexture, { 0.0f, 0.0f }, { 1.0f, 1.0f }, 5.0f);
+        if (Slices.Planar2D.NativeTextureHandle != 0ull)
+        {
+            Surface.FillTexturedRectangle(
+                Rect2D,
+                nullptr,
+                Slices.Planar2D.NativeTextureHandle,
+                { 255u, 255u, 255u, 255u },
+                { 0.0f, 0.0f },
+                { 1.0f, 1.0f },
+                5.0f);
+        }
+        else
+        {
+            UploadTexturePixels(PlanarTexture, Slices.Planar2D);
+            Surface.FillTexturedRectangle(Rect2D, &PlanarTexture, { 0.0f, 0.0f }, { 1.0f, 1.0f }, 5.0f);
+        }
         Surface.StrokeRectangle(Rect2D, BorderCol, 5.0f, 1.2f);
         const float TagWidth = std::max(140.0f, Surface.MeasureTextWidth(10.5f, PlanarIndicatorTitle.c_str()) + 22.0f);
         Surface.FillRectangle({ Rect2D.X + 10.0f, Rect2D.Y + 10.0f, TagWidth, 22.0f }, { 18, 20, 25, 215 }, 4.0f);
         Surface.Text({ Rect2D.X + 18.0f, Rect2D.Y + 14.0f }, 10.5f, IvoryText, PlanarIndicatorTitle.c_str());
     }
 
-    if (Rect3D.Width >= 16.0f && Rect3D.Height >= 16.0f && Slices.Spatial3D.RgbaPixels != nullptr)
+    if (Rect3D.Width >= 16.0f && Rect3D.Height >= 16.0f &&
+        (Slices.Spatial3D.NativeTextureHandle != 0ull || Slices.Spatial3D.RgbaPixels != nullptr))
     {
-        UploadTexturePixels(SpatialTexture, Slices.Spatial3D);
-        Surface.FillTexturedRectangle(Rect3D, &SpatialTexture, { 0.0f, 0.0f }, { 1.0f, 1.0f }, 5.0f);
+        if (Slices.Spatial3D.NativeTextureHandle != 0ull)
+        {
+            Surface.FillTexturedRectangle(
+                Rect3D,
+                nullptr,
+                Slices.Spatial3D.NativeTextureHandle,
+                { 255u, 255u, 255u, 255u },
+                { 0.0f, 0.0f },
+                { 1.0f, 1.0f },
+                5.0f);
+        }
+        else
+        {
+            UploadTexturePixels(SpatialTexture, Slices.Spatial3D);
+            Surface.FillTexturedRectangle(Rect3D, &SpatialTexture, { 0.0f, 0.0f }, { 1.0f, 1.0f }, 5.0f);
+        }
         Surface.StrokeRectangle(Rect3D, BorderCol, 5.0f, 1.2f);
         const float TagWidth = std::max(160.0f, Surface.MeasureTextWidth(10.5f, SpatialIndicatorTitle.c_str()) + 22.0f);
         Surface.FillRectangle({ Rect3D.X + 10.0f, Rect3D.Y + 10.0f, TagWidth, 22.0f }, { 18, 20, 25, 215 }, 4.0f);
@@ -402,16 +432,46 @@ void ViewportProjectionPane::RenderViewportCanvas(
 
     const bool SplitActive = (QueryEffectiveSplitMode() == Editor::ViewportSplitMode::SplitPlanarSpatial);
 
-    if (Rect2D.Width >= 16.0f && Rect2D.Height >= 16.0f && Slices.Planar2D.RgbaPixels != nullptr)
+    if (Rect2D.Width >= 16.0f && Rect2D.Height >= 16.0f &&
+        (Slices.Planar2D.NativeTextureHandle != 0ull || Slices.Planar2D.RgbaPixels != nullptr))
     {
-        UploadTexturePixels(PlanarTexture, Slices.Planar2D);
-        Surface.FillTexturedRectangle(Rect2D, &PlanarTexture, { 0.0f, 0.0f }, { 1.0f, 1.0f }, SplitActive ? 8.0f : 10.0f);
+        if (Slices.Planar2D.NativeTextureHandle != 0ull)
+        {
+            Surface.FillTexturedRectangle(
+                Rect2D,
+                nullptr,
+                Slices.Planar2D.NativeTextureHandle,
+                { 255u, 255u, 255u, 255u },
+                { 0.0f, 0.0f },
+                { 1.0f, 1.0f },
+                SplitActive ? 8.0f : 10.0f);
+        }
+        else
+        {
+            UploadTexturePixels(PlanarTexture, Slices.Planar2D);
+            Surface.FillTexturedRectangle(Rect2D, &PlanarTexture, { 0.0f, 0.0f }, { 1.0f, 1.0f }, SplitActive ? 8.0f : 10.0f);
+        }
     }
 
-    if (Rect3D.Width >= 16.0f && Rect3D.Height >= 16.0f && Slices.Spatial3D.RgbaPixels != nullptr)
+    if (Rect3D.Width >= 16.0f && Rect3D.Height >= 16.0f &&
+        (Slices.Spatial3D.NativeTextureHandle != 0ull || Slices.Spatial3D.RgbaPixels != nullptr))
     {
-        UploadTexturePixels(SpatialTexture, Slices.Spatial3D);
-        Surface.FillTexturedRectangle(Rect3D, &SpatialTexture, { 0.0f, 0.0f }, { 1.0f, 1.0f }, SplitActive ? 8.0f : 10.0f);
+        if (Slices.Spatial3D.NativeTextureHandle != 0ull)
+        {
+            Surface.FillTexturedRectangle(
+                Rect3D,
+                nullptr,
+                Slices.Spatial3D.NativeTextureHandle,
+                { 255u, 255u, 255u, 255u },
+                { 0.0f, 0.0f },
+                { 1.0f, 1.0f },
+                SplitActive ? 8.0f : 10.0f);
+        }
+        else
+        {
+            UploadTexturePixels(SpatialTexture, Slices.Spatial3D);
+            Surface.FillTexturedRectangle(Rect3D, &SpatialTexture, { 0.0f, 0.0f }, { 1.0f, 1.0f }, SplitActive ? 8.0f : 10.0f);
+        }
     }
 
     if (SplitActive)

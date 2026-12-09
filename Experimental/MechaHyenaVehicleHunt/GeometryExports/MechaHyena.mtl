@@ -1,0 +1,8 @@
+# Frontier Hyena Container Converter MTL
+newmtl MechaHyenaArmor
+Ka 0.1600 0.1450 0.1200
+Kd 0.8000 0.7200 0.5800
+Ks 0.3400 0.3200 0.2800
+Ns 48.0
+d 1.0
+illum 2

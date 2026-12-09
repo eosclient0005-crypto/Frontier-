@@ -224,7 +224,7 @@ jobs:
         shell: pwsh
         run: |
           $Output = & cmake --build Build/Windows --parallel 4 --target `
-            Frontier FrontierSketcher AutoSpace `
+            Frontier FrontierSketcher FrontierTexturePaint FrontierStamp FrontierPattern AutoSpace `
             FrontierEngineRuntimeDll FrontierWorkspaceUiDll 2>&1
           $Result = $LASTEXITCODE
           $Output | ForEach-Object { Write-Output "$_" }
@@ -250,6 +250,9 @@ jobs:
             "$Payload/Binaries/Win64" | Out-Null
           Copy-Item 'Build/Windows/Frontier.exe' "$Payload/Frontier.exe"
           Copy-Item 'Build/Windows/FrontierSketcher.exe' "$Payload/SolidArc.exe"
+          Copy-Item 'Build/Windows/FrontierTexturePaint.exe' "$Payload/FrontierTexturePaint.exe"
+          Copy-Item 'Build/Windows/FrontierStamp.exe' "$Payload/FrontierStamp.exe"
+          Copy-Item 'Build/Windows/FrontierPattern.exe' "$Payload/FrontierPattern.exe"
           Copy-Item 'Build/Windows/Projects/AutoSpace/AutoSpace.exe' "$Payload/AutoSpace.exe"
           Copy-Item 'Build/Windows/Binaries/Win64/*' "$Payload/Binaries/Win64/" -Recurse -Force
           Copy-Item 'Build/Windows/CompiledShaders/*' "$Payload/CompiledShaders/" -Recurse -Force
@@ -259,8 +262,12 @@ jobs:
           $RequiredPayload = @(
             "$Payload/Frontier.exe",
             "$Payload/SolidArc.exe",
+            "$Payload/FrontierTexturePaint.exe",
+            "$Payload/FrontierStamp.exe",
+            "$Payload/FrontierPattern.exe",
             "$Payload/AutoSpace.exe",
             "$Payload/CompiledShaders/WorldViewportRadiometricCompute.comp.spv",
+            "$Payload/CompiledShaders/TexturePaintSpatialResolveCompute.comp.spv",
             "$Payload/EngineContent/FontsArchives/FontRepository.FontSpace",
             "$Payload/EngineContent/FontsArchives/Inter/Inter-Regular.otf",
             "$Payload/Content/Environment/Skies/ClearSkyDaylight.VolumetricSpace",
@@ -275,21 +282,24 @@ jobs:
           }
           Push-Location $Payload
           try {
-            & "$Payload/AutoSpace.exe" --headless --verify
+            & "$Payload/AutoSpace.exe" --verify --frames=1 --width=320 --height=180 --no-gpu
             if ($LASTEXITCODE -ne 0) {
-              Write-Error "Packaged AutoSpace.exe headless verification failed with exit code $LASTEXITCODE"
+              Write-Error "Packaged AutoSpace.exe Game Mode verification failed with exit code $LASTEXITCODE"
               exit $LASTEXITCODE
             }
           } finally {
             Pop-Location
           }
           @'
-          Frontier, SolidArc & AutoSpace for Windows x64
+          Frontier, SolidArc, TexturePaint, Stamp, Pattern & AutoSpace for Windows x64
 
           Executables included:
-            - Frontier.exe  : Project Browser, 3D World Editor & Integrated Workspaces
-            - SolidArc.exe  : Standalone Parametric B-Rep CAD & Sketching Studio
-            - AutoSpace.exe : Standalone AutoSpace Runtime (Sun & Clear Sky blank world)
+            - Frontier.exe             : Project Browser, 3D World Editor & Integrated Workspaces
+            - SolidArc.exe             : Standalone Parametric B-Rep CAD & Sketching Studio
+            - FrontierTexturePaint.exe : Standalone 3D/2D OpenPBR Texture Paint Studio
+            - FrontierStamp.exe        : Standalone Vector & PBR Decal Stamp Studio
+            - FrontierPattern.exe      : Standalone Seamless Vector & PBR Pattern Studio
+            - AutoSpace.exe            : Standalone AutoSpace Game Mode (Cyclorama, Forest Stage & Racing Garage)
 
           Keep CompiledShaders, EngineContent, Content, Projects, and Binaries/Win64 beside the executables.
           A Windows Vulkan 1.2+ graphics driver is required.

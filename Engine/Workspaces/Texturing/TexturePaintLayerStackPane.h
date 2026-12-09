@@ -12,6 +12,8 @@
 #include "Engine/Components/Controls/TextInputField.h"
 #include "Engine/Components/Panes/WorkspaceAppearance.h"
 #include "Engine/Components/PixelSpace.h"
+#include "Engine/GeometricRaster/Rasterization/ImGuiOverlayRasterization.h"
+#include "Engine/GeometricRaster/Texturing/VulkanTexturePaintRasterizer.h"
 #include "Engine/Workspaces/Texturing/TexturePaintSession.h"
 
 #include <cstdint>
@@ -26,6 +28,8 @@ public:
     ~TexturePaintLayerStackPane() noexcept;
 
     void AttachSession(TexturePaintSession* TargetSession) noexcept;
+    void AttachGpuRasterizer(GeometricRaster::VulkanTexturePaintRasterizer* TargetRasterizer) noexcept { GpuRasterizer = TargetRasterizer; }
+    void AttachImGuiPresenter(GeometricRaster::ImGuiOverlayRasterization* TargetPresenter) noexcept   { ImGuiPresenter = TargetPresenter; }
     void PresentInImGuiPane(double DeltaSeconds, float ScaleFactor);
 
     void Render(
@@ -43,11 +47,16 @@ public:
     void AssignScrollOffsetY(float OffsetY) noexcept { ScrollOffsetY = OffsetY; }
 
 private:
-    TexturePaintSession* Session            = nullptr;
-    bool                 AddLayerSheetOpen  = false;
-    bool                 FooterAddSheetOpen = false;
-    bool                 FilterSheetOpen    = false;
-    float                ScrollOffsetY      = 0.0f;
+    TexturePaintSession*                           Session            = nullptr;
+    GeometricRaster::VulkanTexturePaintRasterizer* GpuRasterizer      = nullptr;
+    GeometricRaster::ImGuiOverlayRasterization*    ImGuiPresenter     = nullptr;
+    uint64_t                                       LastThumbRevision  = 0ull;
+    bool                                           AddLayerSheetOpen  = false;
+    bool                 FooterAddSheetOpen   = false;
+    bool                 FilterSheetOpen      = false;
+    bool                 LayerContextMenuOpen = false;
+    Point2D              LayerContextMenuPos  {};
+    float                ScrollOffsetY        = 0.0f;
     float                MaxScrollY         = 0.0f;
     uint32_t             RenamingLayerId    = 0u;
     TextEditBuffer       SearchBuffer       {};

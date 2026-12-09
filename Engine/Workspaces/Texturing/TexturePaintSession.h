@@ -13,9 +13,15 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
+
+namespace Frontier::GeometricRaster
+{
+class VulkanTexturePaintRasterizer;
+}
 
 namespace Frontier::Workspaces
 {
@@ -244,31 +250,145 @@ struct BrushLibraryPresetDescriptor
 
 struct PaintStrokeDabSpec
 {
-    float     U          = 0.50f;
-    float     V          = 0.50f;
-    float     RadiusUv   = 0.07f;
-    float     Hardness   = 0.72f;
-    float     Opacity    = 1.0f;
-    ColorRgba Tint       { 232u, 194u, 122u, 255u };
-    float     Roughness  = 0.32f;
-    float     Metalness  = 0.0f;
-    float     HeightGain = 0.15f;
-    bool      EraserMode = false;
+    float         U             = 0.50f;
+    float         V             = 0.50f;
+    float         RadiusUv      = 0.07f;
+    float         Hardness      = 0.72f;
+    float         Opacity       = 1.0f;
+    ColorRgba     Tint          { 232u, 194u, 122u, 255u };
+    float         Roughness     = 0.32f;
+    float         Metalness     = 0.0f;
+    float         HeightGain    = 0.15f;
+    bool          EraserMode    = false;
+    bool          ThreeDProj    = false;
+    float         WorldX        = 0.0f;
+    float         WorldY        = 0.0f;
+    float         WorldZ        = 0.0f;
+    float         NormalX       = 0.0f;
+    float         NormalY       = 0.0f;
+    float         NormalZ       = 1.0f;
+    float         WorldRadius   = 0.0f;
+    BrushTipShape TipShape      = BrushTipShape::Round;
+    float         TipAngleDeg   = 0.0f;
+    float         TipRoundness  = 1.0f;
+    float         GrainDepth    = 0.0f;
+    float         GrainScale    = 8.0f;
+    float         EraseStrength = 1.0f;
+    int32_t       PartFilter            = -1;
+    bool          UseCustomTip          = false;
+    bool          HasCameraProjection   = false;
+    bool          DepthOcclusionEnabled = true;
+    float         CameraEyeX            = 0.0f;
+    float         CameraEyeY            = -2.0f;
+    float         CameraEyeZ            = 0.5f;
+    float         CameraRightX          = 1.0f;
+    float         CameraRightY          = 0.0f;
+    float         CameraRightZ          = 0.0f;
+    float         CameraUpX             = 0.0f;
+    float         CameraUpY             = 0.0f;
+    float         CameraUpZ             = 1.0f;
+    float         CameraForwardX        = 0.0f;
+    float         CameraForwardY        = 1.0f;
+    float         CameraForwardZ        = 0.0f;
+    float         CameraTanHalfFov      = 0.37887f;
+    float         CameraAspect          = 1.0f;
+    float         ScreenCenterNormX     = 0.5f;
+    float         ScreenCenterNormY     = 0.5f;
+    float         ScreenHalfSpanNormX   = 0.05f;
+    float         ScreenHalfSpanNormY   = 0.05f;
+    uint32_t      ViewportWidthPx       = 512u;
+    uint32_t      ViewportHeightPx      = 512u;
 };
 
 struct PaintStampPlacement
 {
-    uint32_t    Id          = 1u;
-    std::string Name        = "Warning Seal";
-    bool        Visible     = true;
-    bool        ThreeDProj  = false;
-    float       U           = 0.50f;
-    float       V           = 0.50f;
-    float       Scale       = 0.28f;
-    float       RotationDeg = 0.0f;
-    float       Opacity     = 1.0f;
-    float       HeightGain  = 0.35f;
-    ColorRgba   TintColor   { 54u, 211u, 196u, 255u };
+    uint32_t    Id              = 1u;
+    std::string Name            = "Round";
+    bool        Visible         = true;
+    bool        ThreeDProj      = true;
+    float       U               = 0.50f;
+    float       V               = 0.50f;
+    float       WorldX          = 0.0f;
+    float       WorldY          = 0.0f;
+    float       WorldZ          = 0.45f;
+    float       NormalX         = 0.0f;
+    float       NormalY         = -1.0f;
+    float       NormalZ         = 0.0f;
+    float       TangentX        = 1.0f;
+    float       TangentY        = 0.0f;
+    float       TangentZ        = 0.0f;
+    float       WorldRadius     = 0.18f;
+    float       Scale           = 0.28f;
+    float       AspectRatio     = 1.0f;
+    float       RotationDeg     = 0.0f;
+    float       Opacity         = 1.0f;
+    float       HeightGain      = 0.35f;
+    float       Roughness       = 0.32f;
+    float       Metalness       = 0.0f;
+    ColorRgba   TintColor       { 54u, 211u, 196u, 255u };
+    uint32_t    ShapeOrdinal    = 0u; // 0..15 Stamp Studio preset
+    uint32_t    SourceKind      = 0u; // 0 = Preset16, 1 = CustomGpuStamp, 2 = GlyphStamp
+    std::string GlyphText       {};
+    uint32_t    TextFontIndex   = 0u;
+    uint32_t    TextWeightIndex = 2u;
+    uint32_t    TextAlignIndex  = 1u;
+    bool        TextItalic      = false;
+    bool        HasCameraProjection   = false;
+    bool        DepthOcclusionEnabled = true;
+    float       CameraEyeX            = 0.0f;
+    float       CameraEyeY            = -2.0f;
+    float       CameraEyeZ            = 0.5f;
+    float       CameraRightX          = 1.0f;
+    float       CameraRightY          = 0.0f;
+    float       CameraRightZ          = 0.0f;
+    float       CameraUpX             = 0.0f;
+    float       CameraUpY             = 0.0f;
+    float       CameraUpZ             = 1.0f;
+    float       CameraForwardX        = 0.0f;
+    float       CameraForwardY        = 1.0f;
+    float       CameraForwardZ        = 0.0f;
+    float       CameraTanHalfFov      = 0.37887f;
+    float       CameraAspect          = 1.0f;
+    float       ScreenCenterNormX     = 0.5f;
+    float       ScreenCenterNormY     = 0.5f;
+    float       ScreenHalfSpanNormX   = 0.08f;
+    float       ScreenHalfSpanNormY   = 0.08f;
+    uint32_t    ViewportWidthPx       = 512u;
+    uint32_t    ViewportHeightPx      = 512u;
+};
+
+struct PaintFloodFillCommand
+{
+    PaintFillScope Scope         = PaintFillScope::WholeStudy;
+    uint32_t       TargetOrdinal = 0u;
+    bool           UseGrain      = false;
+    float          GrainScale    = 8.0f;
+    ColorRgba      Tint          { 232u, 194u, 122u, 255u };
+    float          Opacity       = 1.0f;
+    float          Roughness     = 0.35f;
+    float          Metalness     = 0.0f;
+    float          Height        = 0.50f;
+};
+
+struct PaintSurfaceHitReading
+{
+    bool     Hit           = false;
+    float    U             = 0.5f;
+    float    V             = 0.5f;
+    float    WorldX        = 0.0f;
+    float    WorldY        = 0.0f;
+    float    WorldZ        = 0.45f;
+    float    NormalX       = 0.0f;
+    float    NormalY       = -1.0f;
+    float    NormalZ       = 0.0f;
+    float    TangentX      = 1.0f;
+    float    TangentY      = 0.0f;
+    float    TangentZ      = 0.0f;
+    uint32_t PartOrdinal   = 0u;
+    uint32_t IslandOrdinal = 0u;
+    float    ScreenNormX   = 0.5f;
+    float    ScreenNormY   = 0.5f;
+    bool     FromThreeDView = false;
 };
 
 struct PaintGradientPointSpec
@@ -326,9 +446,16 @@ struct PaintLayerEntry
     PaintSurfaceChannel                 InspectedChannel    = PaintSurfaceChannel::Albedo;
 
     // Fill & Pattern parameters
+    uint32_t           FillPatternMode     = 0u; // 0=Solid, 1=Linear, 2=Radial, 3=Checker, 4=Grid, 5=Stripes, 6=Dots
+    ColorRgba          SecondaryFillTint   { 47u, 109u, 117u, 255u };
+    bool               UseCustomPattern    = false;
     int32_t            PatternRepeats      = 4;
     float              PatternRotationDeg  = 0.0f;
     float              PatternHeightGain   = 0.35f;
+    float              LayerOffsetU        = 0.0f;
+    float              LayerOffsetV        = 0.0f;
+    float              LayerScaleUv        = 1.0f;
+    float              LayerRotationDeg    = 0.0f;
 
     // Material preset parameters
     uint32_t           PresetIndex         = 0u;
@@ -360,8 +487,9 @@ struct PaintLayerEntry
     float                               GradientBackgroundHeight    = 0.00f;
     float                               GradientFalloff             = 1.00f;
 
-    // Hand-painted stroke dabs
-    std::vector<PaintStrokeDabSpec> StrokeDabs {};
+    // Hand-painted stroke dabs & flood fills (dispatched incrementally to GPU persistent RGBA16F layer slices)
+    std::vector<PaintStrokeDabSpec>    StrokeDabs {};
+    std::vector<PaintFloodFillCommand> FloodFills {};
 
     PaintMaskConfig Mask {};
 
@@ -380,6 +508,7 @@ struct PaintBrushProfile
     static constexpr std::size_t ChannelCount = static_cast<std::size_t>(PaintSurfaceChannel::Count);
 
     uint32_t                       ActivePresetIndex     = 6u; // Hog Bristle Flat #12
+    uint32_t                       LibraryCategoryFilter = 0u; // 0=All, 1..5=Category filter
     BrushTipShape                  TipShape              = BrushTipShape::Chisel;
     ColorRgba                      InkColor              { 232u, 194u, 122u, 255u };
     ColorRgba                      SecondaryColor        { 47u, 109u, 117u, 255u };
@@ -425,14 +554,25 @@ struct PaintBrushProfile
     float                          EraserHardness        = 0.70f;
     bool                           EraseWithBrush        = false;
     PaintFillScope                 FillScope             = PaintFillScope::AssetPart;
+    bool                           FillUseGrain          = false;
     int32_t                        FillTolerance         = 18;
     int32_t                        FillFeatherPx         = 1;
-    std::string                    ActiveStampName       = "Warning Seal";
+    std::string                    ActiveStampName       = "Round";
+    uint32_t                       ActiveStampOrdinal    = 0u;
+    bool                           UseCustomGpuStamp     = false;
+    std::string                    CustomStampTitle      {};
+    bool                           UseCustomGpuPattern   = false;
+    std::string                    CustomPatternTitle    {};
+    bool                           StampThreeDProj        = true;
+    bool                           CameraOcclusionEnabled = true;
     ColorRgba                      StampTint             { 70u, 210u, 103u, 255u };
     int32_t                        StampSizePx           = 84;
     float                          StampRotationDeg      = 0.0f;
     std::string                    TextContent           = "Frontier";
     uint32_t                       TextFontIndex         = 0u;
+    uint32_t                       TextWeightIndex       = 2u; // 0:300, 1:400, 2:600, 3:800
+    bool                           TextItalic            = false;
+    uint32_t                       TextAlignIndex        = 1u; // 0:Left, 1:Center, 2:Right
     int32_t                        TextSizePx            = 64;
     int32_t                        TextLetterSpacingPx   = 0;
     float                          TextArcDeg            = 0.0f;
@@ -451,10 +591,11 @@ struct PaintBrushProfile
 
 struct PaintDocumentSnapshot
 {
-    std::vector<PaintLayerEntry> Layers          {};
-    uint32_t                     SelectedLayerId = 1u;
-    uint32_t                     NextLayerId     = 3u;
-    uint32_t                     ResolutionPx    = 512u;
+    std::vector<PaintLayerEntry> Layers           {};
+    uint32_t                     SelectedLayerId  = 1u;
+    uint32_t                     NextLayerId      = 3u;
+    uint32_t                     ResolutionPx     = 512u;
+    uint32_t                     ActiveUvSetIndex = 0u;
 };
 
 struct PaintGeometryCacheStorage;
@@ -471,6 +612,7 @@ public:
 
     std::string                  DocumentName      = "Teapot Paint";
     uint32_t                     ResolutionPx      = 512u;
+    uint32_t                     ActiveUvSetIndex  = 0u; // 0 = UV0 (Primary), 1 = UV1 (Secondary Multi-Island)
     PaintStudyAsset              Study             = PaintStudyAsset::UtahTeapot;
     PaintViewportLayout          ViewportLayout    = PaintViewportLayout::ThreeDOnly;
     uint32_t                     ViewChannelIndex  = 0u; // 0 = Lit PBR, 1..22 = individual channel
@@ -489,13 +631,24 @@ public:
     // Collapsible group folds in Layer Inspector (Core, Surface, Coat, Optics, Emission)
     std::array<bool, 5u>         ChannelGroupOpen  { true, false, false, false, false };
 
-    // 3D Orbit Camera
+    // 3D Orbit Camera & 2D UV Pan/Zoom
     float                        CameraYawRadians     = 0.68f;
     float                        CameraPitchRadians   = 0.34f;
     float                        CameraDistanceMeters = 2.10f;
     float                        CameraPivotX         = 0.0f;
     float                        CameraPivotY         = 0.0f;
     float                        CameraPivotZ         = 0.44f;
+    float                        UvZoomFraction       = 1.0f;
+    float                        UvPanOffsetU         = 0.0f;
+    float                        UvPanOffsetV         = 0.0f;
+    float                        LightAzimuthRadians  = 0.0f;
+    std::filesystem::path        CustomStudyMeshPath  {};
+
+    // Live GPU Surface Cursor Hit & 3D Curve Control Points
+    PaintSurfaceHitReading       HoverSurfaceHit      {};
+    PaintSurfaceHitReading       PreviousStrokeHit    {};
+    bool                         StrokeActive         = false;
+    std::vector<PaintSurfaceHitReading> ActiveCurvePoints3D {};
 
     std::vector<PaintLayerEntry> Layers            {};
     uint32_t                     SelectedLayerId   = 2u;
@@ -503,10 +656,22 @@ public:
     uint32_t                     NextStampId       = 1u;
     uint32_t                     NextGradientPtId  = 3u;
     uint64_t                     ContentRevision   = 1u;
+    uint64_t                     UndoEpoch         = 1u;
     PaintBrushProfile            Brush             {};
 
     std::vector<PaintDocumentSnapshot> UndoHistory {};
     std::vector<PaintDocumentSnapshot> RedoHistory {};
+
+    void AttachGpuRasterizer(GeometricRaster::VulkanTexturePaintRasterizer* TargetRasterizer) noexcept
+    {
+        AttachedGpuRasterizer = TargetRasterizer;
+    }
+    [[nodiscard]] GeometricRaster::VulkanTexturePaintRasterizer* QueryAttachedGpuRasterizer() const noexcept
+    {
+        return AttachedGpuRasterizer;
+    }
+    bool CommitActiveCurve3DStroke() noexcept;
+    void ClearActiveCurve3DStroke() noexcept { ActiveCurvePoints3D.clear(); }
 
     TexturePaintSession() noexcept;
     ~TexturePaintSession() noexcept;
@@ -517,6 +682,7 @@ public:
     void ResetDefaults() noexcept;
     void SelectTool(PaintToolCategory Tool) noexcept;
     void SelectStudy(PaintStudyAsset NextStudy) noexcept;
+    void SelectActiveUvSet(uint32_t NextUvSetIndex) noexcept;
     void AssignResolution(uint32_t NextResPx) noexcept;
     void SelectBrushPreset(uint32_t PresetIndex) noexcept;
     void SelectTextFont(uint32_t FontIndex) noexcept;
@@ -524,6 +690,7 @@ public:
     void AddLayer(PaintLayerCategory Category) noexcept;
     void DuplicateSelectedLayer() noexcept;
     void DeleteSelectedLayer() noexcept;
+    void ClearSelectedLayerPaint() noexcept;
     bool MoveSelectedLayerUp() noexcept;
     bool MoveSelectedLayerDown() noexcept;
     void ToggleOrCreateMaskOnSelectedLayer() noexcept;
@@ -609,7 +776,8 @@ public:
 private:
     void EnsureStudyGeometryPrepared();
 
-    std::unique_ptr<PaintGeometryCacheStorage> GeometryCache {};
+    GeometricRaster::VulkanTexturePaintRasterizer* AttachedGpuRasterizer = nullptr;
+    std::unique_ptr<PaintGeometryCacheStorage>     GeometryCache         {};
 };
 
 } // namespace Frontier::Workspaces

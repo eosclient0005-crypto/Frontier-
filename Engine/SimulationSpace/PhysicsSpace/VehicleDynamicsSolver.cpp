@@ -10,6 +10,8 @@
 #include "Engine/SimulationSpace/PhysicsSpace/VehicleDynamicsSolver.h"
 #include "Engine/Constants/MathConstants.h"
 #include "Engine/Constants/PhysicsConstants.h"
+#include "Engine/Mathematics/CoordinateSpace.h"
+#include "Engine/Mathematics/ScalarMath.h"
 
 #include <algorithm>
 #include <chrono>
@@ -66,18 +68,14 @@ namespace
     const Mathematics::Axis3D& A,
     const Mathematics::Axis3D& B) noexcept
 {
-    return {
-        A.Y * B.Z - A.Z * B.Y,
-        A.Z * B.X - A.X * B.Z,
-        A.X * B.Y - A.Y * B.X,
-    };
+    return Mathematics::EvaluateCross(A, B);
 }
 
 [[nodiscard]] inline float DotAxis(
     const Mathematics::Axis3D& A,
     const Mathematics::Axis3D& B) noexcept
 {
-    return A.X * B.X + A.Y * B.Y + A.Z * B.Z;
+    return Mathematics::EvaluateDot(A, B);
 }
 
 [[nodiscard]] inline Mathematics::Axis3D AddAxis(
@@ -101,10 +99,6 @@ namespace
     return { V.X * S, V.Y * S, V.Z * S };
 }
 
-[[nodiscard]] inline float LerpScalar(float A, float B, float T) noexcept
-{
-    return A + (B - A) * std::clamp(T, 0.0f, 1.0f);
-}
 
 [[nodiscard]] inline float MoveToward(float Current, float Target, float MaxStep) noexcept
 {
@@ -476,7 +470,7 @@ void VehicleDynamicsSolver::StepPowertrain(
     const float BrakeForce  = (Brake * MaxBrakeTorque) / TyreRadius;
     const float AeroDrag    = 0.5f * AirDensity * Settings.DragCoefficient * Settings.FrontalAreaM2 * InOutTelemetry.SpeedMps * InOutTelemetry.SpeedMps;
     const float DownforceN  = 0.5f * AirDensity * Settings.AeroLiftAreaM2 * InOutTelemetry.SpeedMps * InOutTelemetry.SpeedMps;
-    const float NormalLoadN = Mass * static_cast<float>(Constants::StandardGravity) + DownforceN;
+    const float NormalLoadN = Mass * Constants::StandardGravityFloat + DownforceN;
     const float RollingDrag = RollingCoeff * NormalLoadN;
 
     const float NetForce = DriveForce - AeroDrag - RollingDrag - (InOutTelemetry.SpeedMps > 0.05f ? BrakeForce : 0.0f);
@@ -626,7 +620,9 @@ VehicleRigSpecification VehiclePhysicsRig::ConstructSpecificationFromControlVehi
                 }
                 else if (Header.Title == "RearWingConstraint")
                 {
-                    Spec.Aerodynamics.RearWingAttached = C->DockConnected;
+                    Spec.Aerodynamics.RearWingAttached         = C->DockConnected;
+                    Spec.Aerodynamics.RearWingBreakForceN      = std::max(C->BreakForceNewtons, 200.0f);
+                    Spec.Aerodynamics.RearWingLocalMountMeters = Header.LocalTransform.LocationMeters;
                 }
             }
         }
@@ -643,29 +639,52 @@ VehicleRigSpecification VehiclePhysicsRig::ConstructSpecificationFromControlVehi
     const float InitialFuelMassKg = Spec.FuelDelivery.InitialFuelLiters * Spec.FuelDelivery.Fuel.DensityKgPerLiter;
     Spec.DryChassisMassKg = std::max(AuthoredTotalMassKg - InitialFuelMassKg, 500.0f);
 
-    // Apply GT3/sport suspension architectures & street-super-sticky Pacejka MF6.1 tires
+    // Apply SultanAladin/GRIT LoadGT3Preset (Nissan GT-R Nismo) suspension architectures & Pacejka MF6.1 tires
     for (uint32_t I = 0u; I < MaxVehicleWheelCorners; ++I)
     {
+        const float AuthoredFreqHz   = Spec.Corners[I].Suspension.NaturalFrequencyHz;
+        const float AuthoredBumpZeta = Spec.Corners[I].Suspension.DampingRatioBump;
+        const float AuthoredRebZeta  = Spec.Corners[I].Suspension.DampingRatioRebound;
+        const float AuthoredMaxBump  = Spec.Corners[I].Suspension.MaxBumpMeters;
+        const float AuthoredMaxDroop = Spec.Corners[I].Suspension.MaxDroopMeters;
+
         VehicleRigSpecification::ApplySuspensionArchitectureDefaults(
             Spec.Corners[I].Suspension,
             Spec.Corners[I].FrontAxle
                 ? SuspensionArchitectureCategory::DoubleWishbone
                 : SuspensionArchitectureCategory::MultiLink);
-        Spec.Corners[I].Suspension.CurveCategory = SpringCurveCategory::Progressive;
+        Spec.Corners[I].Suspension.CurveCategory       = SpringCurveCategory::Progressive;
+        Spec.Corners[I].Suspension.NaturalFrequencyHz  = AuthoredFreqHz;
+        Spec.Corners[I].Suspension.DampingRatioBump    = AuthoredBumpZeta;
+        Spec.Corners[I].Suspension.DampingRatioRebound = AuthoredRebZeta;
+        Spec.Corners[I].Suspension.MaxBumpMeters       = AuthoredMaxBump;
+        Spec.Corners[I].Suspension.MaxDroopMeters      = AuthoredMaxDroop;
+        Spec.Corners[I].Suspension.HardeningFactor     = Spec.Corners[I].FrontAxle ? 1.10f : 1.60f;
         VehicleRigSpecification::ApplyTirePreset(Spec.Corners[I].Tire, TirePresetCategory::Gt3SlickDry);
         Spec.Corners[I].Tire.OuterRadiusMeters = AuthoredTyreRadius;
         Spec.Corners[I].Tire.WheelInertiaKgM2  = 0.5f * Spec.Corners[I].Tire.WheelMassKg * AuthoredTyreRadius * AuthoredTyreRadius * 0.55f;
         Spec.Corners[I].Tire.CompileCoefficients();
     }
 
-    // Center & axle differentials (AWD 40/60 sport bias with rear LSD)
-    Spec.DrivetrainLayout              = DrivetrainLayoutCategory::AllWheelDrive;
-    Spec.CenterDifferential.Category   = DifferentialCategory::LimitedSlip;
-    Spec.CenterDifferential.BiasSplit  = 0.40f; // 40% front / 60% rear
-    Spec.FrontDifferential.Category    = DifferentialCategory::LimitedSlip;
+    // GRIT LoadGT3Preset anti-roll bars (60 kN/m front / 95 kN/m rear) & ATTESA E-TS AWD (38/62 rear-biased LSD)
+    Spec.FrontAntiRollbar.Enabled        = true;
+    Spec.FrontAntiRollbar.StiffnessNPerM = 60000.0f;
+    Spec.FrontAntiRollbar.DampingNsPerM  = 1800.0f;
+    Spec.RearAntiRollbar.Enabled         = true;
+    Spec.RearAntiRollbar.StiffnessNPerM  = 95000.0f;
+    Spec.RearAntiRollbar.DampingNsPerM   = 2000.0f;
+
+    Spec.DrivetrainLayout                  = DrivetrainLayoutCategory::AllWheelDrive;
+    Spec.CenterDifferential.Category       = DifferentialCategory::LimitedSlip;
+    Spec.CenterDifferential.BiasSplit      = 0.38f;
+    Spec.FrontDifferential.Category        = DifferentialCategory::LimitedSlip;
     Spec.FrontDifferential.PowerLockFactor = 0.30f;
-    Spec.RearDifferential.Category     = DifferentialCategory::LimitedSlip;
+    Spec.RearDifferential.Category         = DifferentialCategory::LimitedSlip;
     Spec.RearDifferential.PowerLockFactor  = 0.55f;
+
+    // Scale ventilated Brembo 6-piston rotor radii proportionally to authored wheel/rim diameter
+    Spec.Braking.DiskOuterRadiusM = std::max(0.185f, AuthoredTyreRadius * 0.56f);
+    Spec.Braking.DiskInnerRadiusM = std::max(0.105f, AuthoredTyreRadius * 0.32f);
 
     VehicleRigSpecification::PopulateDefaultCurves(Spec);
     return Spec;
@@ -673,7 +692,7 @@ VehicleRigSpecification VehiclePhysicsRig::ConstructSpecificationFromControlVehi
 
 void VehiclePhysicsRig::CalibrateSuspensionSprings() noexcept
 {
-    const float Gravity = static_cast<float>(Constants::StandardGravity);
+    const float Gravity = Constants::StandardGravityFloat;
     const float TotalMassKg = std::max(LiveTotalMassKg, 300.0f);
 
     // Compute exact static corner sprung masses via longitudinal + lateral weight distribution
@@ -805,8 +824,9 @@ bool VehiclePhysicsRig::Initialize(
     for (uint32_t I = 0u; I < MaxVehicleWheelCorners; ++I)
     {
         Wheels[I] = InternalWheelRuntime{};
-        Wheels[I].TreadDepthMm    = Specification.Corners[I].Tire.InitialTreadDepthMm;
-        Wheels[I].HubLocalMeters  = Specification.Corners[I].LocalMountMeters;
+        Wheels[I].TreadDepthMm         = Specification.Corners[I].Tire.InitialTreadDepthMm;
+        Wheels[I].InflationPressurePsi = Specification.Corners[I].Tire.ColdInflationPsi;
+        Wheels[I].HubLocalMeters       = Specification.Corners[I].LocalMountMeters;
     }
 
     // Spawn Jolt rigid body representing the sprung chassis hull (optional baked CompoundHull/ConvexHull or analytical Box)
@@ -855,6 +875,11 @@ bool VehiclePhysicsRig::Initialize(
         return false;
     }
 
+    if (Specification.BindAttachmentConstraints)
+    {
+        BindAttachmentConstraintRig(Physics, SpawnPositionMeters, SpawnOrientation);
+    }
+
     CalibrateSuspensionSprings();
     Initialized = true;
 
@@ -864,27 +889,306 @@ bool VehiclePhysicsRig::Initialize(
     if (Specification.EnableDebugLogging)
     {
         const char* ContactLabel =
-            (Specification.WheelContactMode == WheelContactQueryMode::SingleRay)        ? "SingleRay" :
-            (Specification.WheelContactMode == WheelContactQueryMode::MultiRayArc)      ? "MultiRayArc(5)" :
-                                                                                          "CylinderShapeCast";
+            (Specification.WheelContactMode == WheelContactQueryMode::SingleRay)           ? "SingleRay" :
+            (Specification.WheelContactMode == WheelContactQueryMode::MultiRayArc)         ? "MultiRayArc(5)" :
+            (Specification.WheelContactMode == WheelContactQueryMode::HeroThreeLaneFanArc) ? "HeroThreeLaneFanArc(3x5)" :
+            (Specification.WheelContactMode == WheelContactQueryMode::SphereShapeCast)     ? "SphereShapeCast" :
+                                                                                             "CylinderShapeCast";
         PhysicsDebugLog::AccessSharedJournal().AppendFormatted(
             0.0,
             PhysicsLogDomain::Vehicle,
             PhysicsLogSeverity::Event,
-            "Vehicle init: mass=%.1fkg hull=%s contact=%s fuel=%.1fL",
+            "Vehicle init: mass=%.1fkg hull=%s contact=%s constraints=%u fuel=%.1fL",
             LiveTotalMassKg,
             HullModeLabel,
             ContactLabel,
+            ActiveConstraintCount,
             FuelLiters);
     }
     return true;
 }
 
+void VehiclePhysicsRig::BindAttachmentConstraintRig(
+    PhysicsExtension&                 Physics,
+    const Mathematics::Axis3D&        SpawnPositionMeters,
+    const RigidOrientationQuaternion& SpawnOrientation) noexcept
+{
+    ReleaseAttachmentConstraintRig(Physics);
+    if (!ChassisBody.Valid())
+    {
+        return;
+    }
+
+    const Mathematics::Axis3D AxisUp = Mathematics::NormalizeAxis(
+        RotateByQuaternion(SpawnOrientation, { 0.0f, 1.0f, 0.0f }),
+        { 0.0f, 1.0f, 0.0f });
+
+    auto SpawnAttachmentProxy = [&](const Mathematics::Axis3D& LocalOffset, float MassKg) -> RigidBodyToken
+    {
+        RigidBodyDescriptor Desc {};
+        Desc.Shape.ShapeCategory  = CollisionShapeCategory::Sphere;
+        Desc.Shape.RadiusMeters   = 0.02f;
+        Desc.MotionCategory       = RigidMotionCategory::Dynamic;
+        Desc.ExplicitMassKg       = MassKg;
+        Desc.LinearDamping        = 0.15f;
+        Desc.AngularDamping       = 0.15f;
+        Desc.AllowSleep           = false;
+        Desc.IsTriggerSensor      = true;
+        Desc.ColliderProxyEnabled = false;
+        Desc.CollisionChannel     = static_cast<uint16_t>(CollisionLayerChannel::SensorTrigger);
+        Desc.CollideWithMask      = 0u;
+        Desc.PositionMeters       = AddAxis(SpawnPositionMeters, RotateByQuaternion(SpawnOrientation, LocalOffset));
+        Desc.Orientation          = SpawnOrientation;
+        return Physics.IssueRigidBody(Desc);
+    };
+
+    uint32_t BoundCount = 0u;
+    for (uint32_t I = 0u; I < MaxVehicleWheelCorners; ++I)
+    {
+        const auto& Corner = Specification.Corners[I];
+        auto&       W      = Wheels[I];
+
+        W.CarrierBody = SpawnAttachmentProxy(Corner.LocalMountMeters, 1.0f);
+        if (W.CarrierBody.Valid())
+        {
+            const Mathematics::Axis3D AnchorWorld =
+                AddAxis(SpawnPositionMeters, RotateByQuaternion(SpawnOrientation, Corner.LocalMountMeters));
+            ConstraintDescriptor SpringDesc {};
+            SpringDesc.Category              = ConstraintCategory::Spring;
+            SpringDesc.FirstBody             = ChassisBody;
+            SpringDesc.SecondBody            = W.CarrierBody;
+            SpringDesc.AnchorWorldMeters     = AnchorWorld;
+            SpringDesc.AxisUnit              = AxisUp;
+            SpringDesc.MinLimit              = -std::max(Corner.Suspension.MaxDroopMeters, 0.05f);
+            SpringDesc.MaxLimit              =  std::max(Corner.Suspension.MaxBumpMeters, 0.05f);
+            SpringDesc.SpringFrequencyHz     = 8.0f;
+            SpringDesc.SpringDampingRatio    = 0.90f;
+            SpringDesc.MotorDriveEnabled     = true;
+            SpringDesc.MotorVelocityMode     = false;
+            SpringDesc.MaxMotorTorqueOrForce = 2500.0f;
+            SpringDesc.DisableSelfCollide    = true;
+            SpringDesc.DriveCategory         = ConstraintDriveCategory::Hold;
+            SpringDesc.NormalizedPose        = 0.50f;
+            SpringDesc.ComponentInstanceTag  = 0x100ull + I;
+            W.SuspensionSpring = Physics.IssueConstraint(SpringDesc);
+            if (W.SuspensionSpring.Valid())
+            {
+                ++BoundCount;
+                W.ConstraintAnchorW   = AnchorWorld;
+                W.ConstraintAttachedW = AnchorWorld;
+                W.ConstraintIntact    = true;
+            }
+        }
+
+        if (Corner.Steerable)
+        {
+            const Mathematics::Axis3D KnuckleOffset {
+                Corner.LocalMountMeters.X,
+                Corner.LocalMountMeters.Y,
+                Corner.LocalMountMeters.Z,
+            };
+            W.SteerKnuckleBody = SpawnAttachmentProxy(KnuckleOffset, 1.0f);
+            if (W.SteerKnuckleBody.Valid())
+            {
+                const Mathematics::Axis3D AnchorWorld =
+                    AddAxis(SpawnPositionMeters, RotateByQuaternion(SpawnOrientation, KnuckleOffset));
+                ConstraintDescriptor SteerDesc {};
+                SteerDesc.Category              = ConstraintCategory::Hinge;
+                SteerDesc.FirstBody             = ChassisBody;
+                SteerDesc.SecondBody            = W.SteerKnuckleBody;
+                SteerDesc.AnchorWorldMeters     = AnchorWorld;
+                SteerDesc.AxisUnit              = AxisUp;
+                SteerDesc.MinLimit              = -std::max(Specification.SteeringRack.MaxSteerAngleRad, 0.35f);
+                SteerDesc.MaxLimit              =  std::max(Specification.SteeringRack.MaxSteerAngleRad, 0.35f);
+                SteerDesc.MotorDriveEnabled     = true;
+                SteerDesc.MotorVelocityMode     = false;
+                SteerDesc.MaxMotorTorqueOrForce = 240.0f;
+                SteerDesc.TargetMotorCoordinate = 0.0f;
+                SteerDesc.DisableSelfCollide    = true;
+                SteerDesc.DriveCategory         = ConstraintDriveCategory::Steer;
+                SteerDesc.ComponentInstanceTag  = 0x200ull + I;
+                W.SteerHinge = Physics.IssueConstraint(SteerDesc);
+                if (W.SteerHinge.Valid())
+                {
+                    ++BoundCount;
+                }
+            }
+        }
+    }
+
+    // RearWing breakable Dock constraint (replaces socket attachment and couples rupture into AeroRearDownforceN)
+    RearWingBody = SpawnAttachmentProxy(Specification.Aerodynamics.RearWingLocalMountMeters, 1.0f);
+    if (RearWingBody.Valid())
+    {
+        const Mathematics::Axis3D WingAnchorW =
+            AddAxis(SpawnPositionMeters, RotateByQuaternion(SpawnOrientation, Specification.Aerodynamics.RearWingLocalMountMeters));
+        ConstraintDescriptor DockDesc {};
+        DockDesc.Category               = ConstraintCategory::Dock;
+        DockDesc.FirstBody              = ChassisBody;
+        DockDesc.SecondBody             = RearWingBody;
+        DockDesc.AnchorWorldMeters      = WingAnchorW;
+        DockDesc.AxisUnit               = AxisUp;
+        DockDesc.BreakForceN            = std::max(Specification.Aerodynamics.RearWingBreakForceN, 200.0f);
+        DockDesc.SnapRadiusMeters       = 0.30f;
+        DockDesc.DockKeyHash            = ConstraintSolver::ComputeDockKeyHash("wing");
+        DockDesc.DockKeyMatched         = true;
+        DockDesc.DockInitiallyConnected = Specification.Aerodynamics.RearWingAttached;
+        DockDesc.DisableSelfCollide     = true;
+        DockDesc.DriveCategory          = ConstraintDriveCategory::AeroLoad;
+        DockDesc.ComponentInstanceTag   = 0x400ull;
+        RearWingDock = Physics.IssueConstraint(DockDesc);
+        if (RearWingDock.Valid())
+        {
+            ++BoundCount;
+            RearWingWorldPosM   = WingAnchorW;
+            RearWingWorldOrient = SpawnOrientation;
+        }
+    }
+
+    ActiveConstraintCount = BoundCount;
+}
+
+void VehiclePhysicsRig::StepAttachmentConstraintRig(
+    PhysicsExtension&          Physics,
+    const RigidBodyReading&    Body,
+    const Mathematics::Axis3D& /*AxisForward*/,
+    const Mathematics::Axis3D& /*AxisUp*/,
+    const Mathematics::Axis3D& /*AxisRight*/) noexcept
+{
+    if (!Specification.BindAttachmentConstraints)
+    {
+        ActiveConstraintCount = 0u;
+        return;
+    }
+
+    uint32_t IntactCount = 0u;
+    for (uint32_t I = 0u; I < MaxVehicleWheelCorners; ++I)
+    {
+        auto&       W      = Wheels[I];
+        const auto& Corner = Specification.Corners[I];
+
+        if (W.SuspensionSpring.Valid())
+        {
+            const float TravelMin = -std::max(Corner.Suspension.MaxDroopMeters, 0.05f);
+            const float TravelMax =  std::max(Corner.Suspension.MaxBumpMeters, 0.05f);
+            const float HubDeltaY = std::clamp(W.HubLocalMeters.Y - Corner.LocalMountMeters.Y, TravelMin, TravelMax);
+            (void)Physics.AssignConstraintMotorTarget(W.SuspensionSpring, HubDeltaY);
+
+            const ConstraintReading SpringRead = Physics.InspectConstraintReading(W.SuspensionSpring);
+            if (SpringRead.Resident)
+            {
+                W.ConstraintAnchorW   = SpringRead.AnchorWorldMeters;
+                W.ConstraintAttachedW = SpringRead.AttachedWorldMeters;
+                W.ConstraintIntact    = SpringRead.Intact;
+                if (SpringRead.Intact)
+                {
+                    ++IntactCount;
+                }
+            }
+        }
+
+        if (W.SteerHinge.Valid())
+        {
+            (void)Physics.AssignConstraintMotorTarget(W.SteerHinge, W.SteerAngleRad);
+            const ConstraintReading SteerRead = Physics.InspectConstraintReading(W.SteerHinge);
+            if (SteerRead.Resident && SteerRead.Intact)
+            {
+                ++IntactCount;
+            }
+        }
+    }
+
+    if (RearWingDock.Valid())
+    {
+        const ConstraintReading WingRead = Physics.InspectConstraintReading(RearWingDock);
+        if (WingRead.Resident)
+        {
+            RearWingWorldPosM   = WingRead.AttachedWorldMeters;
+            RearWingWorldOrient = WingRead.JointWorldOrientation;
+            RearWingDockStrain  = WingRead.StrainRatio;
+            if (WingRead.Intact)
+            {
+                ++IntactCount;
+            }
+            // Synchronize RearWing Dock release/re-latch directives with aerodynamic package
+            if (!Specification.Aerodynamics.RearWingAttached && WingRead.Intact)
+            {
+                ConstraintDirective ReleaseDir {};
+                ReleaseDir.Category    = ConstraintDirectiveCategory::ReleaseDock;
+                ReleaseDir.TargetToken = RearWingDock;
+                (void)Physics.SubmitConstraintDirective(ReleaseDir);
+            }
+            else if (Specification.Aerodynamics.RearWingAttached && !WingRead.Intact)
+            {
+                ConstraintDirective LatchDir {};
+                LatchDir.Category      = ConstraintDirectiveCategory::EngageDock;
+                LatchDir.TargetToken   = RearWingDock;
+                LatchDir.ToggleEnabled = true;
+                (void)Physics.SubmitConstraintDirective(LatchDir);
+            }
+        }
+    }
+    else
+    {
+        RearWingWorldPosM   = AddAxis(Body.PositionMeters, RotateByQuaternion(Body.Orientation, Specification.Aerodynamics.RearWingLocalMountMeters));
+        RearWingWorldOrient = Body.Orientation;
+        RearWingDockStrain  = 0.0f;
+    }
+
+    ActiveConstraintCount = IntactCount;
+}
+
+void VehiclePhysicsRig::ReleaseAttachmentConstraintRig(PhysicsExtension& Physics) noexcept
+{
+    for (uint32_t I = 0u; I < MaxVehicleWheelCorners; ++I)
+    {
+        auto& W = Wheels[I];
+        if (W.SteerHinge.Valid())
+        {
+            (void)Physics.ReclaimConstraint(W.SteerHinge);
+            W.SteerHinge = ConstraintToken{};
+        }
+        if (W.SuspensionSpring.Valid())
+        {
+            (void)Physics.ReclaimConstraint(W.SuspensionSpring);
+            W.SuspensionSpring = ConstraintToken{};
+        }
+        if (W.SteerKnuckleBody.Valid())
+        {
+            (void)Physics.ReclaimRigidBody(W.SteerKnuckleBody);
+            W.SteerKnuckleBody = RigidBodyToken{};
+        }
+        if (W.CarrierBody.Valid())
+        {
+            (void)Physics.ReclaimRigidBody(W.CarrierBody);
+            W.CarrierBody = RigidBodyToken{};
+        }
+        W.ConstraintIntact = false;
+    }
+
+    if (RearWingDock.Valid())
+    {
+        (void)Physics.ReclaimConstraint(RearWingDock);
+        RearWingDock = ConstraintToken{};
+    }
+    if (RearWingBody.Valid())
+    {
+        (void)Physics.ReclaimRigidBody(RearWingBody);
+        RearWingBody = RigidBodyToken{};
+    }
+    ActiveConstraintCount = 0u;
+    RearWingDockStrain    = 0.0f;
+}
+
 void VehiclePhysicsRig::Finalize(PhysicsExtension& Physics) noexcept
 {
-    if (Initialized && ChassisBody.Valid())
+    if (Initialized)
     {
-        (void)Physics.ReclaimRigidBody(ChassisBody);
+        ReleaseAttachmentConstraintRig(Physics);
+        if (ChassisBody.Valid())
+        {
+            (void)Physics.ReclaimRigidBody(ChassisBody);
+        }
     }
     ChassisBody = RigidBodyToken{};
     Initialized = false;
@@ -913,6 +1217,177 @@ RigidBodyToken VehiclePhysicsRig::QueryChassisBodyToken() const noexcept
 bool VehiclePhysicsRig::QueryInitialized() const noexcept
 {
     return Initialized;
+}
+
+void VehiclePhysicsRig::AssignActivePortals(const std::vector<World::PortalPairSpecification>& Portals) noexcept
+{
+    ActivePortals = Portals;
+    for (auto& P : ActivePortals)
+    {
+        P.NormalizeAxes();
+    }
+}
+
+namespace
+{
+
+[[nodiscard]] RigidOrientationQuaternion BuildQuaternionFromOrthonormalBasis(
+    const Mathematics::Axis3D& AxisX,
+    const Mathematics::Axis3D& AxisY,
+    const Mathematics::Axis3D& AxisZ) noexcept
+{
+    // Columns are AxisX (col 0), AxisY (col 1), AxisZ (col 2)
+    const float M00 = AxisX.X, M01 = AxisY.X, M02 = AxisZ.X;
+    const float M10 = AxisX.Y, M11 = AxisY.Y, M12 = AxisZ.Y;
+    const float M20 = AxisX.Z, M21 = AxisY.Z, M22 = AxisZ.Z;
+    const float Trace = M00 + M11 + M22;
+    RigidOrientationQuaternion Q {};
+    if (Trace > 0.0f)
+    {
+        const float S = std::sqrt(Trace + 1.0f) * 2.0f;
+        Q.W = 0.25f * S;
+        Q.X = (M21 - M12) / S;
+        Q.Y = (M02 - M20) / S;
+        Q.Z = (M10 - M01) / S;
+    }
+    else if (M00 > M11 && M00 > M22)
+    {
+        const float S = std::sqrt(std::max(1.0e-6f, 1.0f + M00 - M11 - M22)) * 2.0f;
+        Q.W = (M21 - M12) / S;
+        Q.X = 0.25f * S;
+        Q.Y = (M01 + M10) / S;
+        Q.Z = (M02 + M20) / S;
+    }
+    else if (M11 > M22)
+    {
+        const float S = std::sqrt(std::max(1.0e-6f, 1.0f + M11 - M00 - M22)) * 2.0f;
+        Q.W = (M02 - M20) / S;
+        Q.X = (M01 + M10) / S;
+        Q.Y = 0.25f * S;
+        Q.Z = (M12 + M21) / S;
+    }
+    else
+    {
+        const float S = std::sqrt(std::max(1.0e-6f, 1.0f + M22 - M00 - M11)) * 2.0f;
+        Q.W = (M10 - M01) / S;
+        Q.X = (M02 + M20) / S;
+        Q.Y = (M12 + M21) / S;
+        Q.Z = 0.25f * S;
+    }
+    const float Len = std::sqrt(Q.X * Q.X + Q.Y * Q.Y + Q.Z * Q.Z + Q.W * Q.W);
+    if (Len > 1.0e-6f)
+    {
+        const float InvL = 1.0f / Len;
+        Q.X *= InvL; Q.Y *= InvL; Q.Z *= InvL; Q.W *= InvL;
+    }
+    return Q;
+}
+
+} // namespace
+
+RayCastHitReading VehiclePhysicsRig::ExecutePortalAwareWheelRayCast(
+    PhysicsExtension&   Physics,
+    const RayCastQuery& RayYUp,
+    uint32_t            CornerIdx,
+    float&              OutPortalGripScale) noexcept
+{
+    OutPortalGripScale = 1.0f;
+    if (ActivePortals.empty())
+    {
+        if (CornerIdx < MaxVehicleWheelCorners)
+        {
+            WheelPortalSide[CornerIdx] = 0u;
+        }
+        return Physics.ExecuteRayCastIgnoringBody(RayYUp, ChassisBody);
+    }
+
+    const Mathematics::Axis3D OriginZUp = Mathematics::ConvertVectorBetweenBases(
+        RayYUp.OriginMeters,
+        Mathematics::WorldCoordinateBasis::RightHandedYUp,
+        Mathematics::WorldCoordinateBasis::RightHandedZUp);
+    const Mathematics::Axis3D DirZUp = Mathematics::ConvertVectorBetweenBases(
+        RayYUp.DirectionUnit,
+        Mathematics::WorldCoordinateBasis::RightHandedYUp,
+        Mathematics::WorldCoordinateBasis::RightHandedZUp);
+
+    for (const auto& Portal : ActivePortals)
+    {
+        if (!Portal.Enabled)
+        {
+            continue;
+        }
+        const uint32_t EndpointCount = Portal.Bidirectional ? 2u : 1u;
+        for (uint32_t Side = 0u; Side < EndpointCount; ++Side)
+        {
+            const auto& Src = (Side == 0u) ? Portal.Entry : Portal.Exit;
+            const auto& Dst = (Side == 0u) ? Portal.Exit  : Portal.Entry;
+
+            const Mathematics::Axis3D Rel = OriginZUp - Src.CenterWorld;
+            const float LocalU  = Mathematics::EvaluateDot(Rel, Src.RightAxisWorld);
+            const float LocalV  = Mathematics::EvaluateDot(Rel, Src.UpAxisWorld);
+            const float SignedW = Mathematics::EvaluateDot(Rel, Src.NormalAxisWorld);
+
+            // If this wheel corner has crossed behind the source portal plane inside the 2D aperture,
+            // query its suspension & tyre contact strictly against the destination world across the portal!
+            if (SignedW < 0.0f && SignedW > -3.5f && Portal.EvaluateShapeSignedDistance2D(LocalU, LocalV) <= 0.40f)
+            {
+                const Mathematics::Axis3D TransportedOriginZUp = (Side == 0u)
+                    ? Portal.TransformPointEntryToExit(OriginZUp)
+                    : Portal.TransformPointExitToEntry(OriginZUp);
+                const Mathematics::Axis3D TransportedDirZUp = (Side == 0u)
+                    ? Portal.TransformVectorEntryToExit(DirZUp)
+                    : Portal.TransformVectorExitToEntry(DirZUp);
+
+                RayCastQuery TransportedRay = RayYUp;
+                TransportedRay.OriginMeters = Mathematics::ConvertVectorBetweenBases(
+                    TransportedOriginZUp,
+                    Mathematics::WorldCoordinateBasis::RightHandedZUp,
+                    Mathematics::WorldCoordinateBasis::RightHandedYUp);
+                TransportedRay.DirectionUnit = Mathematics::NormalizeAxis(
+                    Mathematics::ConvertVectorBetweenBases(
+                        TransportedDirZUp,
+                        Mathematics::WorldCoordinateBasis::RightHandedZUp,
+                        Mathematics::WorldCoordinateBasis::RightHandedYUp),
+                    RayYUp.DirectionUnit);
+
+                RayCastHitReading DstHit = Physics.ExecuteRayCastIgnoringBody(TransportedRay, ChassisBody);
+                OutPortalGripScale = std::clamp(Dst.SurfaceFrictionMultiplier, 0.15f, 2.0f);
+                if (CornerIdx < MaxVehicleWheelCorners)
+                {
+                    WheelPortalSide[CornerIdx] = Dst.WorldRegionOrdinal;
+                }
+                if (DstHit.HitDetected)
+                {
+                    // Transform World-B contact normal & contact point back into World-A rigid-body frame
+                    const Mathematics::Axis3D HitNrmDstZUp = Mathematics::ConvertVectorBetweenBases(
+                        DstHit.SurfaceNormal,
+                        Mathematics::WorldCoordinateBasis::RightHandedYUp,
+                        Mathematics::WorldCoordinateBasis::RightHandedZUp);
+                    const Mathematics::Axis3D HitNrmSrcZUp = (Side == 0u)
+                        ? Portal.TransformVectorExitToEntry(HitNrmDstZUp)
+                        : Portal.TransformVectorEntryToExit(HitNrmDstZUp);
+                    DstHit.SurfaceNormal = Mathematics::NormalizeAxis(
+                        Mathematics::ConvertVectorBetweenBases(
+                            HitNrmSrcZUp,
+                            Mathematics::WorldCoordinateBasis::RightHandedZUp,
+                            Mathematics::WorldCoordinateBasis::RightHandedYUp),
+                        { 0.0f, 1.0f, 0.0f });
+                    DstHit.WorldPoint = AddAxis(RayYUp.OriginMeters, ScaleAxis(RayYUp.DirectionUnit, DstHit.DistanceMeters));
+                }
+                return DstHit;
+            }
+            if (SignedW >= 0.0f && SignedW < 25.0f && std::fabs(LocalU) < 25.0f)
+            {
+                OutPortalGripScale = std::clamp(Src.SurfaceFrictionMultiplier, 0.15f, 2.0f);
+                if (CornerIdx < MaxVehicleWheelCorners)
+                {
+                    WheelPortalSide[CornerIdx] = Src.WorldRegionOrdinal;
+                }
+            }
+        }
+    }
+
+    return Physics.ExecuteRayCastIgnoringBody(RayYUp, ChassisBody);
 }
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -985,7 +1460,45 @@ void VehiclePhysicsRig::ApplyDirective(const VehicleControlDirective& Directive)
             Specification.Assists.TcsCategory = Directive.TcsCategory;
             Specification.Assists.EscEnabled  = Directive.EscEnabled;
             break;
+
+        case VehicleDirectiveCategory::AssignVehicleLighting:
+            LightingHeadlightMode = Directive.HeadlightMode;
+            LightingFogEnabled    = Directive.FogLightsEnabled;
+            break;
     }
+}
+
+//------------------------------------------------------------------------------------------------------------------------
+//                            EXTERIOR LIGHTING (PER-CAR BEAM / FOG / TAIL / BRAKE LAMPS)
+//------------------------------------------------------------------------------------------------------------------------
+
+void VehiclePhysicsRig::UpdateVehicleLighting(float DeltaSeconds) noexcept
+{
+    // Lamp output targets: dipped beam is deliberately softer than main beam; tail (position) lamps
+    // accompany any beam mode; brake lamps are driven purely by pedal / handbrake application so the
+    // rear of the car signals braking exactly like the real lamp switch circuit.
+    const float HeadlightTarget = (LightingHeadlightMode == VehicleHeadlightMode::HighBeam) ? 1.0f
+                                : (LightingHeadlightMode == VehicleHeadlightMode::LowBeam)  ? 0.7f
+                                                                                             : 0.0f;
+    const float FogTarget       = LightingFogEnabled ? 1.0f : 0.0f;
+    const float TailTarget      = (LightingHeadlightMode != VehicleHeadlightMode::Off) ? 1.0f : 0.0f;
+
+    BrakeLightsActive           = (InputBrake > 0.04f) || (InputHandbrake > 0.04f);
+    const float BrakeTarget     = BrakeLightsActive ? 1.0f : 0.0f;
+
+    // First-order lamp ramps: brake lamps snap on in ~25 ms (safety signal), beams/fog strike in ~90 ms,
+    // all extinguish slightly slower than they strike (filament/LED driver decay, no popping).
+    auto RampLamp = [DeltaSeconds](float Current, float Target, float RiseRatePerSec, float FallRatePerSec) noexcept -> float
+    {
+        const float Rate  = (Target > Current) ? RiseRatePerSec : FallRatePerSec;
+        const float Blend = std::clamp(Rate * DeltaSeconds, 0.0f, 1.0f);
+        return Current + (Target - Current) * Blend;
+    };
+
+    HeadlightIntensity01  = RampLamp(HeadlightIntensity01,  HeadlightTarget, 11.0f, 14.0f);
+    FogLightIntensity01   = RampLamp(FogLightIntensity01,   FogTarget,       11.0f, 14.0f);
+    TailLightIntensity01  = RampLamp(TailLightIntensity01,  TailTarget,      12.0f, 16.0f);
+    BrakeLightIntensity01 = RampLamp(BrakeLightIntensity01, BrakeTarget,     42.0f, 26.0f);
 }
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -1000,7 +1513,7 @@ void VehiclePhysicsRig::SolveSuspensionKinematics(
     const Mathematics::Axis3D& AxisRight,
     float                      DeltaSeconds) noexcept
 {
-    const float Gravity = static_cast<float>(Constants::StandardGravity);
+    const float Gravity = Constants::StandardGravityFloat;
     const Mathematics::Axis3D DownDir = ScaleAxis(AxisUp, -1.0f);
 
     float MinFloorClearance = 1.5f;
@@ -1032,22 +1545,26 @@ void VehiclePhysicsRig::SolveSuspensionKinematics(
         float               GroundDistM    = FullDroopReach;
         uint16_t            HitMatId       = 0u;
         uint8_t             HitCount       = 0u;
+        uint8_t             LaneHitMask    = 0u;
         Mathematics::Axis3D ContactPoint   { 0.0f, 0.0f, 0.0f };
         Mathematics::Axis3D ContactNormal  = AxisUp;
+        const uint32_t      TraceChanMask  = ~BroadphaseSolver::ChannelBit(CollisionLayerChannel::SensorTrigger);
 
+        float               PortalGripScale = 1.0f;
         if (Specification.WheelContactMode == WheelContactQueryMode::SingleRay)
         {
             RayCastQuery Ray {};
             Ray.OriginMeters      = StrutTopWorld;
             Ray.DirectionUnit     = DownDir;
             Ray.MaxDistanceMeters = FullDroopReach;
-            Ray.ChannelMask       = 0xFFFFFFFFu;
+            Ray.ChannelMask       = TraceChanMask;
 
-            const RayCastHitReading Hit = Physics.ExecuteRayCastIgnoringBody(Ray, ChassisBody);
+            const RayCastHitReading Hit = ExecutePortalAwareWheelRayCast(Physics, Ray, I, PortalGripScale);
             if (Hit.HitDetected)
             {
                 HasContact     = true;
                 HitCount       = 1u;
+                LaneHitMask    = 0x02u; // Center lane
                 GroundDistM    = Hit.DistanceMeters;
                 RawCompression = FullDroopReach - Hit.DistanceMeters;
                 ContactPoint   = Hit.WorldPoint;
@@ -1055,83 +1572,148 @@ void VehiclePhysicsRig::SolveSuspensionKinematics(
                 HitMatId       = Hit.HitMaterialId;
             }
         }
-        else if (Specification.WheelContactMode == WheelContactQueryMode::MultiRayArc)
+        else if (Specification.WheelContactMode == WheelContactQueryMode::MultiRayArc
+              || Specification.WheelContactMode == WheelContactQueryMode::HeroThreeLaneFanArc)
         {
-            // 5-ray circumferential lower tire arc (-28, -14, 0, +14, +28 deg) along steered forward plane.
-            // Leading rays climb curbs ahead of the axle, eliminating single-ray step discontinuities while
-            // staying strictly faster than 3D convex cylinder sweeping.
-            static constexpr float ArcSin[5] = { -0.46947156f, -0.24192190f, 0.0f, 0.24192190f, 0.46947156f };
-            static constexpr float ArcCos[5] = {  0.88294759f,  0.97029573f, 1.0f, 0.97029573f, 0.88294759f };
+            // 5-ray +-40 deg circumferential lower tire fan/arc (-40, -20, 0, +20, +40 deg).
+            // - MultiRayArc         : 1 center lane (5 rays/wheel) for traffic/AI vehicles.
+            // - HeroThreeLaneFanArc : 3 lateral lanes across tire width (Left -0.40W, Center 0, Right +0.40W)
+            //                         x 5 rays = 15 rays/wheel (3x 1-lane), catching shoulder curbs, ruts,
+            //                         camber crests & slopes without expensive Jolt 3D convex cylinder sweeps.
+            static constexpr float ArcSin[5] = { -0.64278761f, -0.34202014f, 0.0f, 0.34202014f, 0.64278761f };
+            static constexpr float ArcCos[5] = {  0.76604444f,  0.93969262f, 1.0f, 0.93969262f, 0.76604444f };
 
             const float Cs = VehicleFastMath::FastCos(W.SteerAngleRad);
             const float Sn = VehicleFastMath::FastSin(W.SteerAngleRad);
-            const Mathematics::Axis3D SteeredFwd = AddAxis(ScaleAxis(AxisForward, Cs), ScaleAxis(AxisRight, Sn));
+            const Mathematics::Axis3D SteeredFwd   = AddAxis(ScaleAxis(AxisForward, Cs), ScaleAxis(AxisRight, Sn));
+            const Mathematics::Axis3D SteeredRight = AddAxis(ScaleAxis(AxisForward, -Sn), ScaleAxis(AxisRight, Cs));
+
+            const bool  IsThreeLane  = (Specification.WheelContactMode == WheelContactQueryMode::HeroThreeLaneFanArc);
+            const float HalfShoulder = std::max(0.04f, 0.40f * TireSpec.WidthMeters);
+            const int   LaneStart    = IsThreeLane ? 0 : 1;
+            const int   LaneEnd      = IsThreeLane ? 3 : 2;
+            const float LaneZ[3]     = { -HalfShoulder, 0.0f, HalfShoulder };
 
             float               BestComp   = -1.0e6f;
             float               BestDist   = FullDroopReach;
             Mathematics::Axis3D BestPoint  { 0.0f, 0.0f, 0.0f };
             uint16_t            BestMatId  = 0u;
-            float               RayComp[5] { -1.0e6f, -1.0e6f, -1.0e6f, -1.0e6f, -1.0e6f };
-            Mathematics::Axis3D RayNrm[5]  {};
-            bool                RayHit[5]  { false, false, false, false, false };
+            float               RayComp[15] {};
+            Mathematics::Axis3D RayNrm[15]  {};
+            bool                RayHit[15]  {};
+            int                 SampleCount = 0;
 
             const float TireR = TireSpec.OuterRadiusMeters;
-            for (int K = 0; K < 5; ++K)
+            for (int Lane = LaneStart; Lane < LaneEnd; ++Lane)
             {
-                const float OffsetX  = TireR * ArcSin[K];
-                const float RayReach = SuspSpec.RestLengthMeters + StaticSagM + TireR * ArcCos[K];
-
-                RayCastQuery Ray {};
-                Ray.OriginMeters      = AddAxis(StrutTopWorld, ScaleAxis(SteeredFwd, OffsetX));
-                Ray.DirectionUnit     = DownDir;
-                Ray.MaxDistanceMeters = RayReach;
-                Ray.ChannelMask       = 0xFFFFFFFFu;
-
-                const RayCastHitReading Hit = Physics.ExecuteRayCastIgnoringBody(Ray, ChassisBody);
-                if (!Hit.HitDetected)
+                const Mathematics::Axis3D LaneOrigin = AddAxis(StrutTopWorld, ScaleAxis(SteeredRight, LaneZ[Lane]));
+                for (int K = 0; K < 5; ++K)
                 {
-                    continue;
-                }
-                ++HitCount;
-                RayHit[K]  = true;
-                RayComp[K] = RayReach - Hit.DistanceMeters;
-                RayNrm[K]  = Mathematics::NormalizeAxis(Hit.SurfaceNormal, AxisUp);
+                    const int   Idx      = SampleCount++;
+                    const float OffsetX  = TireR * ArcSin[K];
+                    const float RayReach = SuspSpec.RestLengthMeters + StaticSagM + TireR * ArcCos[K];
 
-                if (RayComp[K] > BestComp)
-                {
-                    BestComp  = RayComp[K];
-                    BestDist  = Hit.DistanceMeters + TireR * (1.0f - ArcCos[K]);
-                    BestPoint = Hit.WorldPoint;
-                    BestMatId = Hit.HitMaterialId;
+                    RayCastQuery Ray {};
+                    Ray.OriginMeters      = AddAxis(LaneOrigin, ScaleAxis(SteeredFwd, OffsetX));
+                    Ray.DirectionUnit     = DownDir;
+                    Ray.MaxDistanceMeters = RayReach;
+                    Ray.ChannelMask       = TraceChanMask;
+
+                    float SampleGrip = 1.0f;
+                    const RayCastHitReading Hit = ExecutePortalAwareWheelRayCast(Physics, Ray, I, SampleGrip);
+                    if (!Hit.HitDetected)
+                    {
+                        RayHit[Idx]  = false;
+                        RayComp[Idx] = -1.0e6f;
+                        continue;
+                    }
+                    PortalGripScale = SampleGrip;
+                    ++HitCount;
+                    LaneHitMask |= static_cast<uint8_t>(1u << Lane);
+                    RayHit[Idx]  = true;
+                    RayComp[Idx] = RayReach - Hit.DistanceMeters;
+                    RayNrm[Idx]  = Mathematics::NormalizeAxis(Hit.SurfaceNormal, AxisUp);
+
+                    if (RayComp[Idx] > BestComp)
+                    {
+                        BestComp  = RayComp[Idx];
+                        BestDist  = Hit.DistanceMeters + TireR * (1.0f - ArcCos[K]);
+                        BestPoint = Hit.WorldPoint;
+                        BestMatId = Hit.HitMaterialId;
+                    }
                 }
             }
 
             if (HitCount > 0u)
             {
                 HasContact     = true;
-                RawCompression = BestComp;
-                GroundDistM    = BestDist;
+                // Tyre-patch enveloping: soft-max weighted mean of the fan compressions (10 mm temperature).
+                // A hard max hands over between rays at road-segment joints as a step input; the weighted
+                // patch average is what a real 200 mm contact patch actually feels.
+                float EnvelopWeightSum = 0.0f;
+                float EnvelopWeightedCompression = 0.0f;
+                for (int Idx = 0; Idx < SampleCount; ++Idx)
+                {
+                    if (!RayHit[Idx]) continue;
+                    const float EnvelopWeight = std::exp(-(BestComp - RayComp[Idx]) / 0.010f);
+                    EnvelopWeightSum += EnvelopWeight;
+                    EnvelopWeightedCompression += EnvelopWeight * RayComp[Idx];
+                }
+                RawCompression = (EnvelopWeightSum > 1.0e-6f)
+                    ? (EnvelopWeightedCompression / EnvelopWeightSum) : BestComp;
+                GroundDistM    = FullDroopReach - RawCompression;
                 ContactPoint   = BestPoint;
                 HitMatId       = BestMatId;
 
-                // Blend normals of rays within 1.5 cm of peak compression for smooth curb climb transition
+                // Blend normals of rays within 1.5 cm of peak compression for smooth curb & shoulder transition
                 Mathematics::Axis3D BlendedNrm { 0.0f, 0.0f, 0.0f };
-                for (int K = 0; K < 5; ++K)
+                for (int Idx = 0; Idx < SampleCount; ++Idx)
                 {
-                    if (RayHit[K] && (BestComp - RayComp[K]) <= 0.015f)
+                    if (RayHit[Idx] && (BestComp - RayComp[Idx]) <= 0.015f)
                     {
-                        const float Weight = 1.0f / (1.0f + 40.0f * std::max(0.0f, BestComp - RayComp[K]));
-                        BlendedNrm = AddAxis(BlendedNrm, ScaleAxis(RayNrm[K], Weight));
+                        const float Weight = 1.0f / (1.0f + 40.0f * std::max(0.0f, BestComp - RayComp[Idx]));
+                        BlendedNrm = AddAxis(BlendedNrm, ScaleAxis(RayNrm[Idx], Weight));
                     }
                 }
                 ContactNormal = Mathematics::NormalizeAxis(BlendedNrm, AxisUp);
+            }
+        }
+        else if (Specification.WheelContactMode == WheelContactQueryMode::SphereShapeCast)
+        {
+            // Native Jolt 3D wheel sphere sweep along suspension travel axis
+            const Mathematics::Axis3D SweepStartLocal {
+                CornerSpec.LocalMountMeters.X,
+                CornerSpec.LocalMountMeters.Y + SuspSpec.MaxBumpMeters,
+                CornerSpec.LocalMountMeters.Z,
+            };
+            const Mathematics::Axis3D SweepStartWorld = AddAxis(Body.PositionMeters, RotateByQuaternion(Body.Orientation, SweepStartLocal));
+
+            ShapeCastQuery Query {};
+            Query.ShapeCategory      = CollisionShapeCategory::Sphere;
+            Query.StartMeters        = SweepStartWorld;
+            Query.Orientation        = Body.Orientation;
+            Query.DisplacementMeters = ScaleAxis(DownDir, TotalStrokeM);
+            Query.RadiusMeters       = TireSpec.OuterRadiusMeters;
+            Query.ChannelMask        = TraceChanMask;
+
+            const ShapeCastHitReading Hit = Physics.ExecuteShapeCastIgnoringBody(Query, ChassisBody);
+            if (Hit.HitDetected)
+            {
+                HasContact     = true;
+                HitCount       = 1u;
+                LaneHitMask    = 0x02u;
+                RawCompression = TotalStrokeM * (1.0f - Hit.Fraction);
+                GroundDistM    = FullDroopReach - RawCompression;
+                ContactPoint   = Hit.WorldPoint;
+                ContactNormal  = Mathematics::NormalizeAxis(Hit.SurfaceNormal, AxisUp);
+                HitMatId       = Hit.HitMaterialId;
             }
         }
         else // WheelContactQueryMode::CylinderShapeCast
         {
             // Native Jolt 3D wheel cylinder sweep: Jolt CylinderShape axis is local +Y; rotate +90 deg around
             // local +X so cylinder axis aligns with axle (+Z), then apply steering yaw around +Y, then chassis quat.
-            const RigidOrientationQuaternion AlignAxleQ = FromAxisAngleQuat({ 1.0f, 0.0f, 0.0f }, 1.57079632679f);
+            const RigidOrientationQuaternion AlignAxleQ = FromAxisAngleQuat({ 1.0f, 0.0f, 0.0f }, Frontier::Constants::HalfPiFloat);
             const RigidOrientationQuaternion SteerQ     = FromAxisAngleQuat({ 0.0f, 1.0f, 0.0f }, W.SteerAngleRad);
             const RigidOrientationQuaternion WheelWorldQ = MultiplyQuat(Body.Orientation, MultiplyQuat(SteerQ, AlignAxleQ));
 
@@ -1149,13 +1731,14 @@ void VehiclePhysicsRig::SolveSuspensionKinematics(
             Query.DisplacementMeters = ScaleAxis(DownDir, TotalStrokeM);
             Query.RadiusMeters       = TireSpec.OuterRadiusMeters;
             Query.HalfHeightMeters   = std::max(0.04f, 0.5f * TireSpec.WidthMeters);
-            Query.ChannelMask        = 0xFFFFFFFFu;
+            Query.ChannelMask        = TraceChanMask;
 
             const ShapeCastHitReading Hit = Physics.ExecuteShapeCastIgnoringBody(Query, ChassisBody);
             if (Hit.HitDetected)
             {
                 HasContact     = true;
                 HitCount       = 1u;
+                LaneHitMask    = 0x07u;
                 RawCompression = TotalStrokeM * (1.0f - Hit.Fraction);
                 GroundDistM    = FullDroopReach - RawCompression;
                 ContactPoint   = Hit.WorldPoint;
@@ -1168,7 +1751,11 @@ void VehiclePhysicsRig::SolveSuspensionKinematics(
         {
             W.InContact          = false;
             W.ContactRayHits     = 0u;
+            W.ContactLaneMask    = 0u;
             W.CompressionM       = 0.0f;
+            W.TyreDeflectionM    = 0.0f;
+            W.PrevTyreDeflectionM = 0.0f;
+            W.CompressionVelFilteredMps = 0.0f;
             W.CompressionVelMps  = 0.0f;
             W.SpringForceN       = 0.0f;
             W.DamperForceN       = 0.0f;
@@ -1184,13 +1771,16 @@ void VehiclePhysicsRig::SolveSuspensionKinematics(
 
         W.InContact          = true;
         W.ContactRayHits     = HitCount;
+        W.ContactLaneMask    = LaneHitMask;
         W.ContactPointWorldM = ContactPoint;
         W.ContactNormalWorld = ContactNormal;
         W.SurfaceMaterialId  = HitMatId;
 
         const PhysicsMaterialSpecification SurfaceMat = Physics.InspectPhysicsMaterial(HitMatId);
-        W.SurfaceGripScale    = std::clamp(SurfaceMat.TireGripScale, 0.12f, 2.0f);
-        W.SurfaceRollingScale = std::clamp(SurfaceMat.RollingResistScale, 0.5f, 6.0f);
+        WheelPortalGripScale[I] = PortalGripScale;
+        W.SurfaceCategory       = SurfaceMat.Category;
+        W.SurfaceGripScale      = std::clamp(SurfaceMat.TireGripScale * PortalGripScale, 0.12f, 2.0f);
+        W.SurfaceRollingScale   = std::clamp(SurfaceMat.RollingResistScale, 0.5f, 6.0f);
 
         if (Specification.EnableDebugLogging && I == 0u && W.PrevSurfaceMatId != HitMatId && CompletedSteps > 2ull)
         {
@@ -1206,15 +1796,40 @@ void VehiclePhysicsRig::SolveSuspensionKinematics(
         }
         W.PrevSurfaceMatId = HitMatId;
 
-        W.CompressionM = std::clamp(RawCompression, 0.0f, TotalStrokeM);
+        // Series compliance split: geometric penetration = suspension travel + tyre carcass deflection.
+        // A rigid tyre would feed every millimetre of road step straight into the spring (phantom bumps on
+        // straight segmented roads); the carcass absorbs short-wavelength steps like a real tyre.
+        const float PenetrationM = std::clamp(RawCompression, 0.0f, TotalStrokeM + 0.05f);
+        const float TyreStiffness = std::max(TireSpec.VerticalStiffnessNPerM, 10000.0f);
+        float SuspTravelM = std::clamp(W.CompressionM, 0.0f, TotalStrokeM);
+        for (int Iter = 0; Iter < 4; ++Iter)
+        {
+            float IterForce = EvaluateSpringForceFromSpec(SuspSpec, SuspTravelM);
+            const float IterBumpThreshold = TotalStrokeM * SuspSpec.BumpStopEngagement;
+            if (SuspTravelM > IterBumpThreshold)
+            {
+                const float IterExcess = SuspTravelM - IterBumpThreshold;
+                IterForce += SuspSpec.BumpStopStiffness * IterExcess * (1.0f + 12.0f * IterExcess);
+            }
+            SuspTravelM = std::clamp(PenetrationM - IterForce / TyreStiffness, 0.0f, TotalStrokeM);
+        }
+        W.PrevTyreDeflectionM = W.TyreDeflectionM;
+        W.TyreDeflectionM     = std::clamp(PenetrationM - SuspTravelM, 0.0f, 0.060f);
+        W.CompressionM = SuspTravelM;
 
         // Compute contact-point chassis vertical velocity for low-noise damper velocity
         const Mathematics::Axis3D MountWorld = AddAxis(Body.PositionMeters, RotateByQuaternion(Body.Orientation, CornerSpec.LocalMountMeters));
         const Mathematics::Axis3D ArmWorld   = SubAxis(MountWorld, Body.PositionMeters);
         const Mathematics::Axis3D MountVel   = AddAxis(Body.LinearVelocity, CrossAxis(Body.AngularVelocity, ArmWorld));
         const float ChassisRelVelIntoGround  = -DotAxis(MountVel, AxisUp);
-        const float FiniteDiffVel            = (W.CompressionM - W.PrevCompressionM) / std::max(DeltaSeconds, 1.0e-4f);
-        W.CompressionVelMps                  = 0.5f * ChassisRelVelIntoGround + 0.5f * std::clamp(FiniteDiffVel, -6.0f, 6.0f);
+        // The finite-difference travel rate must be low-passed (25 ms): at cruise the car advances ~0.2 m per
+        // tick, so raw differencing turns every road-segment joint into a one-tick velocity spike and the
+        // damper answers with a force impulse (phantom bump on a straight road).
+        const float FiniteDiffVel            = std::clamp(
+            (W.CompressionM - W.PrevCompressionM) / std::max(DeltaSeconds, 1.0e-4f), -6.0f, 6.0f);
+        W.CompressionVelFilteredMps         += (FiniteDiffVel - W.CompressionVelFilteredMps) *
+            std::min(1.0f, DeltaSeconds / 0.025f);
+        W.CompressionVelMps                  = 0.5f * ChassisRelVelIntoGround + 0.5f * W.CompressionVelFilteredMps;
 
         // True underbody floor clearance above ground at this corner
         const float CornerFloorHeight = std::max(
@@ -1255,9 +1870,13 @@ void VehiclePhysicsRig::SolveSuspensionKinematics(
             DamperF = SuspSpec.DerivedReboundDamperNsPerM * V;
         }
 
+        const float TyreDeflectionRateMps = std::clamp(
+            (W.TyreDeflectionM - W.PrevTyreDeflectionM) / std::max(DeltaSeconds, 1.0e-4f), -3.0f, 3.0f);
+        const float TyreDampingF = TireSpec.VerticalDampingNsPerM * TyreDeflectionRateMps;
+
         W.SpringForceN = SpringF;
         W.DamperForceN = DamperF;
-        W.VerticalLoadN = ClampFinite(SpringF + DamperF, 0.0f, W.SprungMassKg * Gravity * 6.0f);
+        W.VerticalLoadN = ClampFinite(SpringF + DamperF + TyreDampingF, 0.0f, W.SprungMassKg * Gravity * 6.0f);
     }
 
     FloorClearanceM = (MinFloorClearance < 1.49f) ? MinFloorClearance : 0.60f;
@@ -1394,19 +2013,21 @@ void VehiclePhysicsRig::ComputeSteeringRack(
     {
         const float Span = std::max(Rack.VariableRatioMaxMps - Rack.VariableRatioStartMps, 1.0f);
         const float T    = VehicleFastMath::SmoothUnitStep((SpeedAbs - Rack.VariableRatioStartMps) / Span);
-        SpeedAuthority   = LerpScalar(1.0f, Rack.VariableRatioMinScale, T);
+        SpeedAuthority   = Frontier::Mathematics::InterpolateScalar(1.0f, Rack.VariableRatioMinScale, T);
     }
 
-    // Layer 2: Body slip-angle stability limiter (only attenuates over-steer-inducing turn-in, preserves counter-steer)
+    // Layer 2: Body slip-angle stability limiter (only attenuates severe same-sign oversteer turn-in, never collapses held lock or counter-steer)
     float StabilityAuthority = 1.0f;
-    if (Rack.EnableStabilityLimiter && SpeedAbs > 6.0f)
+    if (Rack.EnableStabilityLimiter && SpeedAbs > 12.0f && std::fabs(InputSteering) > 1.0e-3f)
     {
+        // In Jolt Y-up (X=Fwd, Y=Up, Z=Right), right-turn oversteer produces negative LateralSpeedMpsIn (tail sliding right -> nose yawing right, velocity left).
         const float BodySlipRad = std::atan2(LateralSpeedMpsIn, SpeedAbs);
-        const float SlipAbs     = std::fabs(BodySlipRad);
-        if (SlipAbs > 0.04f)
+        const bool  IsCounterSteering = (InputSteering * BodySlipRad) > 0.0f;
+        const float SlipAbs = std::fabs(BodySlipRad);
+        if (!IsCounterSteering && SlipAbs > Rack.CriticalBodySlipRad)
         {
-            const float T = VehicleFastMath::SmoothUnitStep(SlipAbs / std::max(Rack.CriticalBodySlipRad, 0.05f));
-            StabilityAuthority = LerpScalar(1.0f, Rack.StabilityMinAuthority, T);
+            const float T = VehicleFastMath::SmoothUnitStep((SlipAbs - Rack.CriticalBodySlipRad) / std::max(Rack.CriticalBodySlipRad, 0.10f));
+            StabilityAuthority = Frontier::Mathematics::InterpolateScalar(1.0f, Rack.StabilityMinAuthority, T);
         }
     }
 
@@ -1427,8 +2048,8 @@ void VehiclePhysicsRig::ComputeSteeringRack(
         const float InnerRad = std::atan2(L, std::max(TurnRadiusM - 0.5f * T, 0.35f));
         const float OuterRad = std::atan2(L, TurnRadiusM + 0.5f * T);
 
-        const float BlendedInner = LerpScalar(AbsSteer, InnerRad, Rack.AckermannBlend);
-        const float BlendedOuter = LerpScalar(AbsSteer, OuterRad, Rack.AckermannBlend);
+        const float BlendedInner = Frontier::Mathematics::InterpolateScalar(AbsSteer, InnerRad, Rack.AckermannBlend);
+        const float BlendedOuter = Frontier::Mathematics::InterpolateScalar(AbsSteer, OuterRad, Rack.AckermannBlend);
         if (Sign > 0.0f)
         {
             // Turning right: Right wheel is inner, Left wheel is outer
@@ -1488,7 +2109,7 @@ void VehiclePhysicsRig::ComputeBodyAxisAerodynamics(
     {
         const float T = (FloorClearanceM - Aero.RideHeightCriticalMeters)
                       / std::max(Aero.RideHeightOptimumMeters - Aero.RideHeightCriticalMeters, 0.005f);
-        GroundMult = LerpScalar(0.60f, 1.0f, T);
+        GroundMult = Frontier::Mathematics::InterpolateScalar(0.60f, 1.0f, T);
     }
     else
     {
@@ -1578,7 +2199,7 @@ void VehiclePhysicsRig::ComputeForcedInduction(
             (FuelOctane - TSpec.BaseTuneOctane) / std::max(TSpec.RaceTuneOctane - TSpec.BaseTuneOctane, 1.0f),
             0.0f,
             1.0f);
-        const float WastegateCeilingBar = LerpScalar(TSpec.WastegateMaxBoostBaseBar, TSpec.WastegateMaxBoostRaceBar, OctaneAlpha);
+        const float WastegateCeilingBar = Frontier::Mathematics::InterpolateScalar(TSpec.WastegateMaxBoostBaseBar, TSpec.WastegateMaxBoostRaceBar, OctaneAlpha);
 
         // Active proportional wastegate controller
         const float BoostError = TurboBoostBar - (WastegateCeilingBar - 0.12f);
@@ -1590,7 +2211,7 @@ void VehiclePhysicsRig::ComputeForcedInduction(
         const float EffectiveThrot  = FuelStarved ? 0.0f : Throttle;
         const float RawExhaustFlow  = MaxFlowKgS * (0.16f + 0.84f * EffectiveThrot);
         const float TurbineFlowKgS  = RawExhaustFlow * (1.0f - 0.82f * WastegatePos);
-        const float ExhaustTempK    = LerpScalar(573.15f, MaxExhTempK, EffectiveThrot);
+        const float ExhaustTempK    = Frontier::Mathematics::InterpolateScalar(573.15f, MaxExhTempK, EffectiveThrot);
 
         float TurboOmega = TurboShaftRpm * VehicleRpmToRadPerSec;
 
@@ -1643,7 +2264,7 @@ void VehiclePhysicsRig::ComputeForcedInduction(
             BovPos = MoveToward(BovPos, 0.0f, 10.0f * DeltaSeconds);
             const float CappedPotential = std::min(TSpec.BoostPressureCurveBar.EvaluateLinear(TurboShaftRpm), WastegateCeilingBar);
             const float LagRate         = 4.5f + 6.0f * SpeedFrac;
-            TurboBoostBar = LerpScalar(TurboBoostBar, CappedPotential * (0.20f + 0.80f * EffectiveThrot), std::min(1.0f, LagRate * DeltaSeconds));
+            TurboBoostBar = Frontier::Mathematics::InterpolateScalar(TurboBoostBar, CappedPotential * (0.20f + 0.80f * EffectiveThrot), std::min(1.0f, LagRate * DeltaSeconds));
         }
 
         TurboBoostBar           = std::clamp(TurboBoostBar, 0.0f, WastegateCeilingBar);
@@ -1667,7 +2288,7 @@ void VehiclePhysicsRig::ComputeForcedInduction(
             (FuelOctane - SSpec.BaseTuneOctane) / std::max(SSpec.RaceTuneOctane - SSpec.BaseTuneOctane, 1.0f),
             0.0f,
             1.0f);
-        const float MaxBoostBar = LerpScalar(SSpec.MaxBoostBaseBar, SSpec.MaxBoostRaceBar, OctaneAlpha);
+        const float MaxBoostBar = Frontier::Mathematics::InterpolateScalar(SSpec.MaxBoostBaseBar, SSpec.MaxBoostRaceBar, OctaneAlpha);
 
         SuperchargerRpm = std::min(EngineRpmIn * SSpec.DriveRatio, SSpec.MaxChargerRpm);
         const float NormSpeed = std::clamp(SuperchargerRpm / std::max(SSpec.MaxChargerRpm, 1000.0f), 0.0f, 1.0f);
@@ -1714,7 +2335,7 @@ void VehiclePhysicsRig::ComputeForcedInduction(
         const float DriveScale = (SSpec.DriveCategory == SuperchargerDriveCategory::Centrifugal)
                                ? (0.45f + 0.55f * NormSpeed)
                                : ((SSpec.DriveCategory == SuperchargerDriveCategory::Roots) ? 1.12f : 1.0f);
-        SuperchargerDragNm     = FullDragNm * DriveScale * LerpScalar(SSpec.BypassDragFraction, 1.0f, 1.0f - SuperchargerBypass);
+        SuperchargerDragNm     = FullDragNm * DriveScale * Frontier::Mathematics::InterpolateScalar(SSpec.BypassDragFraction, 1.0f, 1.0f - SuperchargerBypass);
         SuperTargetMult        = SSpec.TorqueMultiplierCurve.EvaluateLinear(SuperchargerBoostBar);
 
         if (!RunTurbo)
@@ -1765,7 +2386,7 @@ void VehiclePhysicsRig::ComputeForcedInduction(
     else
     {
         // Intake manifold vacuum under part/closed throttle (32 kPa idle vacuum -> 101.325 kPa WOT)
-        ManifoldPressureKPa = LerpScalar(32.0f, StandardAtmosphereKPa, Throttle);
+        ManifoldPressureKPa = Frontier::Mathematics::InterpolateScalar(32.0f, StandardAtmosphereKPa, Throttle);
         BoostTorqueMult     = 1.0f;
     }
 }
@@ -1791,25 +2412,30 @@ void VehiclePhysicsRig::SolveBrakeHydraulics(
     EscIntervening = false;
 
     // ESC yaw-rate error computation (positive YawRateRadS = right turn, matching positive CurrentSteerAngleRad)
+    // Clamp kinematic bicycle DesiredYawRate to physical road-tyre lateral grip envelope so ESC only intervenes on genuine oversteer spin-out!
     float EscExtraTorque[MaxVehicleWheelCorners] { 0.0f, 0.0f, 0.0f, 0.0f };
     if (Assists.EscEnabled && std::fabs(ForwardSpeedMpsIn) > 8.0f)
     {
-        const float DesiredYawRate = (ForwardSpeedMpsIn / std::max(Specification.WheelbaseMeters, 1.5f))
+        const float MaxGripYawRate = (1.18f * Constants::StandardGravityFloat) / std::max(std::fabs(ForwardSpeedMpsIn), 4.0f);
+        const float RawDesiredYaw  = (ForwardSpeedMpsIn / std::max(Specification.WheelbaseMeters, 1.5f))
                                    * std::tan(CurrentSteerAngleRad);
-        const float YawError       = YawRateRadS - DesiredYawRate; // >0 = oversteering right (or understeering left)
-        if (std::fabs(YawError) > Assists.EscYawErrorDeadbandRadS)
+        const float DesiredYawRate = std::clamp(RawDesiredYaw, -MaxGripYawRate, MaxGripYawRate);
+        const float YawError       = YawRateRadS - DesiredYawRate;
+        const bool  Oversteering   = (std::fabs(YawRateRadS) > std::fabs(DesiredYawRate) + Assists.EscYawErrorDeadbandRadS) &&
+                                     ((YawRateRadS * DesiredYawRate >= 0.0f) || std::fabs(DesiredYawRate) < 0.08f);
+        if (Oversteering && std::fabs(YawError) > Assists.EscYawErrorDeadbandRadS)
         {
             EscIntervening = true;
             const float ExcessYaw = std::fabs(YawError) - Assists.EscYawErrorDeadbandRadS;
-            const float CorrTorque= std::clamp(ExcessYaw * Assists.EscBrakeGainNmPerRadS, 0.0f, 2200.0f);
+            const float CorrTorque= std::clamp(ExcessYaw * Assists.EscBrakeGainNmPerRadS, 0.0f, 1600.0f);
             if (YawError > 0.0f)
             {
-                // Too much rightward yaw -> brake outer-left front (FL) to produce leftward counter-moment
+                // Oversteering right -> brake outer-left front (FL) to produce leftward stabilizing yaw moment
                 EscExtraTorque[0u] = CorrTorque;
             }
             else
             {
-                // Too much leftward yaw -> brake outer-right front (FR) to produce rightward counter-moment
+                // Oversteering left -> brake outer-right front (FR) to produce rightward stabilizing yaw moment
                 EscExtraTorque[1u] = CorrTorque;
             }
         }
@@ -1833,14 +2459,19 @@ void VehiclePhysicsRig::SolveBrakeHydraulics(
         {
             if (W.LongSlipKappa < Assists.AbsReleaseSlipRatio)
             {
-                TargetPa *= 0.15f;
+                // Deep-slip / locked wheel: dump line pressure entirely. A fixed 15% floor still exceeds the
+                // tyre reaction torque with high-capacity brakes, so the wheel could never spin back up and
+                // the car slid on locked tyres at kinetic friction. Pressure rebuilds at the rise rate as
+                // soon as slip recovers past the target, cycling around peak grip like a real ABS.
+                TargetPa = 0.0f;
                 AbsIntervening = true;
             }
             else if (W.LongSlipKappa < Assists.AbsTargetSlipRatio)
             {
-                const float T = (W.LongSlipKappa - Assists.AbsTargetSlipRatio)
-                              / std::min(Assists.AbsReleaseSlipRatio - Assists.AbsTargetSlipRatio, -0.01f);
-                TargetPa *= LerpScalar(1.0f, 0.25f, std::clamp(T, 0.0f, 1.0f));
+                // Hold phase (real ABS apply / hold / dump): between target and release slip, freeze line
+                // pressure instead of re-applying full pedal pressure. Bang-bang apply/dump spends most of
+                // each cycle under-braked while pressure slews back, wasting stopping distance.
+                TargetPa = W.BrakePressurePa;
                 AbsIntervening = true;
             }
         }
@@ -1858,7 +2489,7 @@ void VehiclePhysicsRig::SolveBrakeHydraulics(
         else if (W.BrakeTempK > BSpec.FadeStartTempK)
         {
             const float T = (W.BrakeTempK - BSpec.FadeStartTempK) / std::max(BSpec.FadeEndTempK - BSpec.FadeStartTempK, 1.0f);
-            PadMu = LerpScalar(BSpec.FrictionCoeffCold, BSpec.FrictionCoeffHot, T);
+            PadMu = Frontier::Mathematics::InterpolateScalar(BSpec.FrictionCoeffCold, BSpec.FrictionCoeffHot, T);
         }
 
         // Brake torque on both faces of ventilated disk + ESC selective braking
@@ -2020,7 +2651,7 @@ void VehiclePhysicsRig::SolveDrivetrainTorque(
 
     // Cold oil increases viscous friction slightly until warm
     const float OilWarmAlpha   = std::clamp((OilTempK - StandardAmbientKelvin) / std::max(Specification.EngineOil.OptimalTempK - StandardAmbientKelvin, 1.0f), 0.0f, 1.0f);
-    const float OilViscFactor  = LerpScalar(Specification.EngineOil.ColdViscosityMult, 1.0f, OilWarmAlpha);
+    const float OilViscFactor  = Frontier::Mathematics::InterpolateScalar(Specification.EngineOil.ColdViscosityMult, 1.0f, OilWarmAlpha);
     EngineBrakingNm            = (ESpec.EngineBrakingLinearNmS * EngineOmega + ESpec.EngineBrakingQuadNmS2 * EngineOmega * EngineOmega) * OilViscFactor;
 
     // Soft-cut rev limiter & thermal overheat derating
@@ -2067,7 +2698,15 @@ void VehiclePhysicsRig::SolveDrivetrainTorque(
     {
         const float RpmAlpha   = VehicleFastMath::SmoothUnitStep((EngineRpm - ESpec.IdleRpm) / std::max(CSpec.LaunchLockRpmDelta, 100.0f));
         const float ThrotAlpha = VehicleFastMath::SmoothUnitStep((InputThrottle - 0.02f) / 0.28f);
-        TargetEngagement       = std::clamp(LerpScalar(CSpec.LaunchBiteEngagement, 1.0f, RpmAlpha) * ThrotAlpha, 0.0f, 1.0f);
+        TargetEngagement       = std::clamp(Frontier::Mathematics::InterpolateScalar(CSpec.LaunchBiteEngagement, 1.0f, RpmAlpha) * ThrotAlpha, 0.0f, 1.0f);
+    }
+    else if (InputBrake > 0.30f && InputThrottle < 0.05f)
+    {
+        // Braking declutch (every real automatic / DCT): with the pedal down and throttle closed the clutch
+        // opens so ABS owns the wheels outright. A locked clutch under braking lets each wheel-lock event
+        // dump flywheel energy back into the tyre (drive torque fighting the brakes) and stall-drags the
+        // engine at crawl speed. Brake-boost launches keep the clutch (throttle is open there).
+        TargetEngagement = 0.0f;
     }
     else if ((InputBrake > 0.10f && std::fabs(ForwardSpeedMpsIn) < CSpec.LaunchSpeedThresholdMps && InputThrottle < 0.05f)
           || (EngineRpm < ESpec.IdleRpm + 180.0f && InputThrottle < 0.05f))
@@ -2092,14 +2731,52 @@ void VehiclePhysicsRig::SolveDrivetrainTorque(
 
     if (CapacityNm > 1.0e-3f)
     {
+        // Implicit clutch solve: the saturating slip-torque curve is a stiff damping coupling between the crank
+        // (small inertia) and the driven wheels reflected through the gear ratio. Integrated explicitly it is
+        // ~40x past the stability limit at 120 Hz and slams drive torque +-2,400 Nm at Nyquist (visible straight-
+        // road buzz through the whole chassis). Solve T so the post-step slip is consistent with T itself.
         const float BreakawayRadS = std::max(CSpec.BreakawaySlipRpm * VehicleRpmToRadPerSec, 1.0f);
-        const float Sat           = SlipOmega / std::sqrt(SlipOmega * SlipOmega + BreakawayRadS * BreakawayRadS);
-        ClutchTorqueNm            = CapacityNm * Sat;
+        const float EngineInertia = std::max(ESpec.EngineInertiaKgM2, 0.08f);
+        float DrivenInertiaKgM2 = 0.02f; // [kg*m^2] - Gearbox / shaft allowance on the engine side of the clutch
+        float ReflectedRoadTorqueNm = 0.0f;
+        for (uint32_t I = 0u; I < MaxVehicleWheelCorners; ++I)
+        {
+            if (!Specification.Corners[I].Driven) continue;
+            DrivenInertiaKgM2 += Specification.Corners[I].Tire.WheelInertiaKgM2 /
+                std::max(TotalRatioAbs * TotalRatioAbs, 0.01f);
+            ReflectedRoadTorqueNm += Wheels[I].FxTransientN * Specification.Corners[I].Tire.OuterRadiusMeters /
+                std::max(TotalRatioAbs, 0.01f) * ((TotalRatio >= 0.0f) ? 1.0f : -1.0f);
+        }
+        const float InvInertiaSum = 1.0f / EngineInertia + 1.0f / std::max(DrivenInertiaKgM2, 0.005f);
+        const auto PredictPostStepSlip = [&](float TorqueCandidateNm) noexcept -> float
+        {
+            return SlipOmega + DeltaSeconds * ((EngineTorqueNm - TorqueCandidateNm) / EngineInertia -
+                (TorqueCandidateNm - ReflectedRoadTorqueNm) / std::max(DrivenInertiaKgM2, 0.005f));
+        };
+
+        float SolvedTorqueNm = ClutchTorqueNm;
         if (ClutchLocked)
         {
-            // When locked, blend direct flywheel torque smoothly with elastic slip damping
-            ClutchTorqueNm = std::clamp(EngineTorqueNm + SlipOmega * 12.0f, -CapacityNm, CapacityNm);
+            // Locked: choose the torque that drives post-step slip to zero, clamped to plate capacity.
+            SolvedTorqueNm = (SlipOmega / std::max(DeltaSeconds, 1.0e-4f) +
+                EngineTorqueNm / EngineInertia + ReflectedRoadTorqueNm / std::max(DrivenInertiaKgM2, 0.005f)) /
+                InvInertiaSum;
         }
+        else
+        {
+            for (int Iter = 0; Iter < 4; ++Iter)
+            {
+                const float PostSlip = PredictPostStepSlip(SolvedTorqueNm);
+                const float SatValue = PostSlip / std::sqrt(PostSlip * PostSlip + BreakawayRadS * BreakawayRadS);
+                const float Residual = SolvedTorqueNm - CapacityNm * SatValue;
+                if (std::fabs(Residual) < 0.05f) break;
+                const float SatSlope = (BreakawayRadS * BreakawayRadS) /
+                    std::pow(PostSlip * PostSlip + BreakawayRadS * BreakawayRadS, 1.5f);
+                const float Derivative = 1.0f + CapacityNm * SatSlope * DeltaSeconds * InvInertiaSum;
+                SolvedTorqueNm -= Residual / std::max(Derivative, 1.0e-3f);
+            }
+        }
+        ClutchTorqueNm = std::clamp(SolvedTorqueNm, -CapacityNm, CapacityNm);
     }
     else
     {
@@ -2115,7 +2792,7 @@ void VehiclePhysicsRig::SolveDrivetrainTorque(
     if (ClutchLocked && TotalRatioAbs > 0.01f)
     {
         // Softly track reflected drivetrain speed to avoid numerical drift
-        NextEngineOmega = LerpScalar(NextEngineOmega, std::max(TransInputOmega, ESpec.IdleRpm * VehicleRpmToRadPerSec), std::min(1.0f, 18.0f * DeltaSeconds));
+        NextEngineOmega = Frontier::Mathematics::InterpolateScalar(NextEngineOmega, std::max(TransInputOmega, ESpec.IdleRpm * VehicleRpmToRadPerSec), std::min(1.0f, 18.0f * DeltaSeconds));
     }
     const float MinRpm = FuelStarved ? 0.0f : (ESpec.IdleRpm * 0.85f);
     EngineRpm = std::clamp(NextEngineOmega * VehicleRadPerSecToRpm, MinRpm, ESpec.RedlineRpm * 1.02f);
@@ -2280,7 +2957,7 @@ float VehiclePhysicsRig::EvaluatePacejkaPureFy(
     const float MuY        = std::max(0.25f, (Tire.Compiled.PDy1Scaled + Tire.PDy2 * Dfz) * (1.0f - Tire.PDy3 * CamberRad * CamberRad) * LoadFactor * GripScale);
     const float Dy         = MuY * FzN;
     const float Cy         = Tire.Compiled.CyScaled;
-    const float Ky         = FzN * (Tire.PBy1 + Tire.PBy2 * Dfz) * std::exp(-0.12f * Dfz);
+    const float Ky         = FzN * (Tire.PBy1 + Tire.PBy2 * Dfz) * std::exp(Tire.StiffnessLoadDecayLat * Dfz);
     const float By         = Ky / std::max(Cy * Dy, 1.0f);
     const float Ey         = std::min(0.98f, (Tire.PEy1 + Tire.PEy2 * Dfz) * (1.0f - Tire.PEy3 * ((AlphaRad >= 0.0f) ? 1.0f : -1.0f)));
 
@@ -2332,7 +3009,7 @@ void VehiclePhysicsRig::SolveTireTraction(
 {
     (void)ForwardSpeedMpsIn;
     (void)AxisUp;
-    const float Gravity = static_cast<float>(Constants::StandardGravity);
+    const float Gravity = Constants::StandardGravityFloat;
 
     for (uint32_t I = 0u; I < MaxVehicleWheelCorners; ++I)
     {
@@ -2357,28 +3034,60 @@ void VehiclePhysicsRig::SolveTireTraction(
             W.AppliedFxN          = 0.0f;
             W.AppliedFyN          = 0.0f;
             W.AppliedMzNm         = 0.0f;
+            W.SlipSpeedMps        = 0.0f;
+            W.GroundSlipVelWorld  = { 0.0f, 0.0f, 0.0f };
+            W.ContactPatchAreaM2  = 0.0f;
+            W.ContactPatchKPa     = 0.0f;
+            W.FlashTempK          = std::max(StandardAmbientKelvin, W.FlashTempK - (W.FlashTempK - StandardAmbientKelvin) * std::min(1.0f, DeltaSeconds * 1.4f));
+            W.SmokeEmissionRate   = std::max(W.TireFireIntensity01 * 0.85f, W.SmokeEmissionRate * std::max(0.0f, 1.0f - DeltaSeconds * 6.0f));
+            W.FireFuelRate        = W.TireFireIntensity01 * 0.90f;
             W.FrictionRegime      = FrictionRegimeCategory::Kinetic;
             continue;
         }
 
-        // 1. Tire thermal & wear grip multiplier
+        // 1. Live Ideal-Gas cavity pressure + pressure-coupled contact patch + thermal/wear/blowout grip multiplier
+        constexpr float kPsiToKPa       = 6.894757f;
+        constexpr float kAtmGaugeOffset = 14.6959f; // [psi] - 1 atm absolute offset for Ideal Gas law
+        if (W.BlowoutActive)
+        {
+            W.InflationPressurePsi = std::max(0.0f, W.InflationPressurePsi - 45.0f * DeltaSeconds);
+        }
+        else
+        {
+            const float ColdAbsPsi = std::max(1.0f, TireSpec.ColdInflationPsi) + kAtmGaugeOffset;
+            const float HotAbsPsi  = ColdAbsPsi * (std::max(200.0f, W.GasTempK) / StandardAmbientKelvin);
+            W.InflationPressurePsi = std::clamp(HotAbsPsi - kAtmGaugeOffset, 8.0f, 68.0f);
+        }
+
+        const float PressureKPa   = W.InflationPressurePsi * kPsiToKPa + TireSpec.CarcassStructuralKPa;
+        const float RawPatchArea  = std::max(W.VerticalLoadN, 250.0f) / std::max(PressureKPa * 1000.0f, 35000.0f);
+        W.ContactPatchAreaM2      = std::clamp(RawPatchArea, 0.008f, 0.095f);
+        W.ContactPatchKPa         = (W.VerticalLoadN / std::max(W.ContactPatchAreaM2, 0.008f)) * 0.001f;
+
+        // Pressure deviation grip parabola (under-inflated -> squirm, over-inflated -> crowned narrow patch)
+        const float PsiDelta         = (W.InflationPressurePsi - TireSpec.OptimalInflationPsi) / std::max(TireSpec.OptimalInflationPsi, 10.0f);
+        const float PressureGripMult = W.BlowoutActive
+            ? 0.24f
+            : std::clamp(1.0f - 0.32f * PsiDelta * PsiDelta, 0.72f, 1.0f);
+
         float ThermalGripScale = 1.0f;
-        if (W.TreadTempK < TireSpec.OptimalTempK)
+        const float EffGripTempK = 0.75f * W.TreadTempK + 0.25f * W.FlashTempK;
+        if (EffGripTempK < TireSpec.OptimalTempK)
         {
             const float WarmFrac = std::clamp(
-                (W.TreadTempK - StandardAmbientKelvin) / std::max(TireSpec.OptimalTempK - StandardAmbientKelvin, 1.0f),
+                (EffGripTempK - StandardAmbientKelvin) / std::max(TireSpec.OptimalTempK - StandardAmbientKelvin, 1.0f),
                 0.0f,
                 1.0f);
-            ThermalGripScale = LerpScalar(TireSpec.ColdGripFloor, 1.0f, WarmFrac);
+            ThermalGripScale = Frontier::Mathematics::InterpolateScalar(TireSpec.ColdGripFloor, 1.0f, WarmFrac);
         }
-        else if (W.TreadTempK > TireSpec.OverheatTempK)
+        else if (EffGripTempK > TireSpec.OverheatTempK)
         {
-            const float ExcessK = W.TreadTempK - TireSpec.OverheatTempK;
-            ThermalGripScale = std::max(0.68f, 1.0f - 0.006f * ExcessK);
+            const float ExcessK = EffGripTempK - TireSpec.OverheatTempK;
+            ThermalGripScale = std::max(0.54f, 1.0f - 0.0045f * ExcessK);
         }
         const float WornMm       = std::max(0.0f, TireSpec.InitialTreadDepthMm - W.TreadDepthMm);
-        const float WearGripMult = std::max(0.70f, 1.0f - WornMm * TireSpec.GripLossPerMmWear);
-        const float GripScale    = ThermalGripScale * WearGripMult * W.SurfaceGripScale;
+        const float WearGripMult = std::max(0.62f, 1.0f - WornMm * TireSpec.GripLossPerMmWear);
+        const float GripScale    = ThermalGripScale * WearGripMult * PressureGripMult * W.SurfaceGripScale;
 
         // 2. Contact-patch ground velocity in steered wheel basis (projected onto contact surface plane)
         const float Cs = VehicleFastMath::FastCos(W.SteerAngleRad);
@@ -2470,11 +3179,22 @@ void VehiclePhysicsRig::SolveTireTraction(
         float Kappa = W.LongSlipKappa;
         float Alpha = W.SlipAngleAlphaRad;
 
-        // Effective wheel torque: brake opposes current wheel spin without flipping sign past zero
-        const float BrakeOpposingNm = (std::fabs(W.AngularVelocityRadS) > 0.05f)
-                                    ? (W.BrakeTorqueNm * ((W.AngularVelocityRadS > 0.0f) ? 1.0f : -1.0f))
-                                    : std::clamp(W.DriveTorqueNm, -W.BrakeTorqueNm, W.BrakeTorqueNm);
-        const float NetTorqueNm = W.DriveTorqueNm - BrakeOpposingNm;
+        // Implicit wheel angular-speed predictor matching Step 7's exact caliper-lock zero-crossing clamp
+        // (prevents locked brakes from erroneously releasing torque at low speed on steep slopes).
+        const float MaxBrakeDelta = (W.BrakeTorqueNm > 1.0f) ? (W.BrakeTorqueNm * InvI * DeltaSeconds) : 0.0f;
+        auto PredictWheelOmega = [&](float FxCandidate) noexcept -> float
+        {
+            const float DriveOnly = W.AngularVelocityRadS + (W.DriveTorqueNm - FxCandidate * R) * InvI * DeltaSeconds;
+            if (MaxBrakeDelta > 0.0f)
+            {
+                if (std::fabs(DriveOnly) <= MaxBrakeDelta)
+                {
+                    return 0.0f;
+                }
+                return DriveOnly - ((DriveOnly > 0.0f) ? MaxBrakeDelta : -MaxBrakeDelta);
+            }
+            return DriveOnly;
+        };
 
         constexpr float Eps           = 1.0e-4f;
         constexpr uint32_t MaxIter    = 8u;
@@ -2496,7 +3216,7 @@ void VehiclePhysicsRig::SolveTireTraction(
             float MzEval = 0.0f;
             EvaluatePacejkaCombined(I, KSafe, ASafe, W.DynamicCamberRad, GripScale, FxEval, FyEval, MzEval);
 
-            const float OmegaPred   = W.AngularVelocityRadS + (NetTorqueNm - FxEval * R) * InvI * DeltaSeconds;
+            const float OmegaPred   = PredictWheelOmega(FxEval);
             const float WheelSpdPred= OmegaPred * R;
             const float Denom       = std::max({ std::fabs(VxBase), std::fabs(WheelSpdPred), MinSpeedGuard });
             const float KappaTarget = (WheelSpdPred - VxBase) / Denom;
@@ -2515,7 +3235,7 @@ void VehiclePhysicsRig::SolveTireTraction(
             float MzPert = 0.0f;
             EvaluatePacejkaCombined(I, KPlus, ASafe, W.DynamicCamberRad, GripScale, FxPert, FyPert, MzPert);
 
-            const float OmegaPert   = W.AngularVelocityRadS + (NetTorqueNm - FxPert * R) * InvI * DeltaSeconds;
+            const float OmegaPert   = PredictWheelOmega(FxPert);
             const float SpdPert     = OmegaPert * R;
             const float DenomPert   = std::max({ std::fabs(VxBase), std::fabs(SpdPert), MinSpeedGuard });
             const float KTargetPert = (SpdPert - VxBase) / DenomPert;
@@ -2543,8 +3263,8 @@ void VehiclePhysicsRig::SolveTireTraction(
 
         const float BlendLong = std::clamp(DeltaSeconds / std::max(TauLong, DeltaSeconds), 0.0f, 1.0f);
         const float BlendLat  = std::clamp(DeltaSeconds / std::max(TauLat,  DeltaSeconds), 0.0f, 1.0f);
-        W.FxTransientN = LerpScalar(W.FxTransientN, FxSteady, BlendLong);
-        W.FyTransientN = LerpScalar(W.FyTransientN, FySteady, BlendLat);
+        W.FxTransientN = Frontier::Mathematics::InterpolateScalar(W.FxTransientN, FxSteady, BlendLong);
+        W.FyTransientN = Frontier::Mathematics::InterpolateScalar(W.FyTransientN, FySteady, BlendLat);
 
         // Rolling resistance opposing wheel ground travel (scaled by PhysicsMaterial)
         const float RollingResistN = W.VerticalLoadN
@@ -2577,26 +3297,116 @@ void VehiclePhysicsRig::SolveTireTraction(
         W.AngularVelocityRadS = std::clamp(NextOmega, -220.0f, 220.0f);
         W.SpinAngleRad       += W.AngularVelocityRadS * DeltaSeconds;
 
-        // 8. Tire two-node thermal (tread + carcass) & wear integration from slip power
+        // 8. Complete 4-Node Tyre Thermal (Flash Skin -> Bulk Tread -> Carcass -> Cavity Gas), Pyrolysis Smoke & Fire!
         const float Vsx       = W.AngularVelocityRadS * R - VxBase;
+        const float Vsy       = -VyBase;
+        W.SlipSpeedMps        = std::sqrt(Vsx * Vsx + Vsy * Vsy);
+        // World-space tangential rubber-eject velocity (direction tarmac scrapes hot smoke & sparks out of contact patch)
+        W.GroundSlipVelWorld  = AddAxis(ScaleAxis(WheelForward, -Vsx), ScaleAxis(WheelRight, -Vsy));
+
         const float SlipPowW  = std::fabs(W.FxTransientN * Vsx) + std::fabs(W.FyTransientN * VyBase);
-        const float PatchArea = TireSpec.WidthMeters * 0.22f;
-        const float CoolConvW = TireSpec.SurfaceConvectionWPerM2K * (1.0f + 0.08f * GroundSpeedMps) * PatchArea
-                              * (W.TreadTempK - StandardAmbientKelvin);
-        const float CondToCarcassW = TireSpec.TreadToCarcassWPerK * (W.TreadTempK - W.CarcassTempK);
+        // Contact pressure concentrates friction energy per unit patch area (higher PSI/load -> sharper flash heat spike)
+        const float PressureConcScale = std::clamp(W.ContactPatchKPa / 240.0f, 0.55f, 1.85f);
+        // Cyclic sidewall hysteresis flexing power (increases when under-inflated or heavily loaded)
+        const float UnderInflateMult  = std::clamp(TireSpec.OptimalInflationPsi / std::max(W.InflationPressurePsi, 12.0f), 0.75f, 2.2f);
+        const float HysteresisPowW    = 0.0085f * W.VerticalLoadN * std::fabs(VxBase) * UnderInflateMult;
+        // Self-sustaining burning rubber radiates heat back into the tread & flash skin
+        const float FireSelfHeatW     = W.TireFireIntensity01 * 5200.0f;
 
+        const float AirFlowMult       = 1.0f + 0.085f * GroundSpeedMps + 0.03f * std::fabs(W.AngularVelocityRadS * R);
+        const float ExposedAreaM2     = std::max(W.ContactPatchAreaM2 * 3.8f, TireSpec.WidthMeters * 0.24f);
+        const float FlashCoolConvW    = TireSpec.SurfaceConvectionWPerM2K * AirFlowMult * (ExposedAreaM2 * 0.45f)
+                                      * (W.FlashTempK - StandardAmbientKelvin);
+        const float TreadCoolConvW    = TireSpec.SurfaceConvectionWPerM2K * AirFlowMult * ExposedAreaM2
+                                      * (W.TreadTempK - StandardAmbientKelvin);
+        const float FlashToTreadW     = TireSpec.FlashToTreadWPerK * (W.FlashTempK - W.TreadTempK);
+        const float TreadToCarcassW   = TireSpec.TreadToCarcassWPerK * (W.TreadTempK - W.CarcassTempK);
+        const float CarcassToGasW     = TireSpec.CarcassToGasWPerK * (W.CarcassTempK - W.GasTempK);
+        const float BrakeToGasW       = 0.95f * std::max(0.0f, W.BrakeTempK - W.GasTempK);
+
+        // Node 1: Contact-patch rubber flash skin (fast drift/burnout heating!)
+        const float FlashHeatInW = SlipPowW * 0.34f * PressureConcScale + FireSelfHeatW * 0.55f;
+        W.FlashTempK = std::clamp(
+            W.FlashTempK + ((FlashHeatInW - FlashCoolConvW - FlashToTreadW) / std::max(TireSpec.FlashThermalMassJPerK, 8.0f)) * DeltaSeconds,
+            StandardAmbientKelvin,
+            840.0f);
+
+        // Node 2: Bulk tread rubber
+        const float TreadHeatInW = SlipPowW * 0.28f + FlashToTreadW + FireSelfHeatW * 0.45f;
         W.TreadTempK = std::clamp(
-            W.TreadTempK + ((SlipPowW * 0.45f - CoolConvW - CondToCarcassW) / std::max(TireSpec.TreadThermalMassJPerK, 50.0f)) * DeltaSeconds,
+            W.TreadTempK + ((TreadHeatInW - TreadCoolConvW - TreadToCarcassW) / std::max(TireSpec.TreadThermalMassJPerK, 50.0f)) * DeltaSeconds,
             StandardAmbientKelvin,
-            460.0f);
-        W.CarcassTempK = std::clamp(
-            W.CarcassTempK + ((CondToCarcassW - 8.0f * (W.CarcassTempK - StandardAmbientKelvin)) / std::max(TireSpec.CarcassThermalMassJPerK, 100.0f)) * DeltaSeconds,
-            StandardAmbientKelvin,
-            430.0f);
+            760.0f);
 
+        // Node 3: Structural carcass
+        const float CarcassCoolW = 9.0f * (1.0f + 0.04f * GroundSpeedMps) * (W.CarcassTempK - StandardAmbientKelvin);
+        W.CarcassTempK = std::clamp(
+            W.CarcassTempK + ((TreadToCarcassW + HysteresisPowW - CarcassCoolW - CarcassToGasW) / std::max(TireSpec.CarcassThermalMassJPerK, 100.0f)) * DeltaSeconds,
+            StandardAmbientKelvin,
+            640.0f);
+
+        // Node 4: Enclosed cavity air gas (drives live Ideal-Gas PSI!)
+        W.GasTempK = std::clamp(
+            W.GasTempK + ((CarcassToGasW + BrakeToGasW - 3.5f * (W.GasTempK - StandardAmbientKelvin)) / std::max(TireSpec.GasThermalMassJPerK, 25.0f)) * DeltaSeconds,
+            StandardAmbientKelvin,
+            520.0f);
+
+        // Rubber pyrolysis smoke vapor flux driven by (T_flash, T_tread, ContactPatchPressureKPa, SlipSpeed, Fz)
+        const float PyroTempK     = 0.65f * W.FlashTempK + 0.35f * W.TreadTempK;
+        const float PyroRamp      = std::clamp(
+            (PyroTempK - TireSpec.SmokeOnsetTempK) / std::max(TireSpec.SmokeFullTempK - TireSpec.SmokeOnsetTempK, 20.0f),
+            0.0f,
+            1.65f);
+        const float SlipGate      = std::clamp((W.SlipSpeedMps - 0.65f) / 3.8f, 0.0f, 1.45f);
+        const float LoadNorm      = std::clamp(W.VerticalLoadN / 3800.0f, 0.0f, 1.85f);
+        const float PressDrive    = std::clamp(W.ContactPatchKPa / 230.0f, 0.45f, 1.65f);
+        const float SlipSmokeFlux = PyroRamp * SlipGate * LoadNorm * PressDrive;
+        const float FireSmokeFlux = W.TireFireIntensity01 * 0.95f;
+        const float TargetSmoke   = std::clamp(SlipSmokeFlux + FireSmokeFlux, 0.0f, 2.0f);
+        W.SmokeEmissionRate      += (TargetSmoke - W.SmokeEmissionRate) * std::min(1.0f, DeltaSeconds * 9.0f);
+
+        // Self-sustaining rubber auto-ignition: a 4 s sustained-exposure integral at ignition temperature, never an
+        // instant threshold crossing (brief hot flashes in ordinary cornering decay away at twice the build rate).
+        const float PeakRubberTempK = std::max(W.FlashTempK, W.TreadTempK);
+        if (PeakRubberTempK >= TireSpec.IgnitionTempK && W.SlipSpeedMps > 1.5f)
+        {
+            W.FireExposureSeconds = std::min(W.FireExposureSeconds + DeltaSeconds, 8.0f);
+        }
+        else
+        {
+            W.FireExposureSeconds = std::max(W.FireExposureSeconds - DeltaSeconds * 2.0f, 0.0f);
+        }
+        if ((W.FireExposureSeconds >= 4.0f && PeakRubberTempK >= TireSpec.IgnitionTempK) ||
+            (W.TireFireIntensity01 > 0.05f && PeakRubberTempK >= TireSpec.IgnitionTempK && W.SlipSpeedMps > 1.5f))
+        {
+            const float IgniteRate = 0.42f + 0.008f * (PeakRubberTempK - TireSpec.IgnitionTempK);
+            W.TireFireIntensity01  = std::min(1.0f, W.TireFireIntensity01 + IgniteRate * DeltaSeconds);
+        }
+        else if (W.TireFireIntensity01 > 0.0f)
+        {
+            // High-speed airflow can slowly knock back a small ember; intense tyre fires stay self-sustaining until rubber depletes
+            const float DecayRate = (W.TireFireIntensity01 < 0.25f)
+                ? (0.14f + 0.010f * GroundSpeedMps)
+                : (0.025f + 0.002f * GroundSpeedMps);
+            W.TireFireIntensity01 = std::max(0.0f, W.TireFireIntensity01 - DecayRate * DeltaSeconds);
+        }
+        W.FireFuelRate = (W.TireFireIntensity01 > 0.01f)
+            ? std::clamp(W.TireFireIntensity01 * (0.95f + 0.35f * SlipGate) * (0.45f + 0.55f * PressDrive), 0.0f, 2.0f)
+            : 0.0f;
+
+        // Accelerated wear + structural carcass blowout on extreme fire / cord depletion
         const float SlipEnergyMJ = SlipPowW * DeltaSeconds * 1.0e-6f;
-        const float ThermalWear  = (W.TreadTempK > TireSpec.OverheatTempK) ? 2.5f : 1.0f;
-        W.TreadDepthMm = std::max(0.0f, W.TreadDepthMm - SlipEnergyMJ * TireSpec.WearRateMmPerMJ * ThermalWear);
+        const float ThermalWear  = (W.TreadTempK > TireSpec.OverheatTempK)
+            ? (2.5f + 2.0f * W.TireFireIntensity01)
+            : 1.0f;
+        W.TreadDepthMm = std::max(
+            0.0f,
+            W.TreadDepthMm - SlipEnergyMJ * TireSpec.WearRateMmPerMJ * ThermalWear - W.TireFireIntensity01 * 0.045f * DeltaSeconds);
+        if (!W.BlowoutActive && W.VerticalLoadN > 800.0f
+            && (W.TreadDepthMm <= 0.12f || W.CarcassTempK >= TireSpec.BlowoutTempK))
+        {
+            W.BlowoutActive = true;
+        }
 
         // 9. Apply tire forces at contact patch (with anti-dive/anti-squat vertical offset) & self-aligning torque to Jolt
         const Mathematics::Axis3D WorldTireForce = AddAxis(
@@ -2624,8 +3434,8 @@ void VehiclePhysicsRig::SolveFuelThermalBalance(
 
     // 1. Boost-dependent AFR & thermal efficiency
     const float BoostFrac  = std::clamp(CombinedBoostBar / 1.2f, 0.0f, 1.0f);
-    ActiveAfr              = LerpScalar(FSpec.StoichiometricAfr, FSpec.FullBoostTargetAfr, BoostFrac);
-    const float ThermalEff = std::max(0.18f, LerpScalar(ESpec.BaseThermalEfficiency, ESpec.BoostedThermalEfficiency, BoostFrac));
+    ActiveAfr              = Frontier::Mathematics::InterpolateScalar(FSpec.StoichiometricAfr, FSpec.FullBoostTargetAfr, BoostFrac);
+    const float ThermalEff = std::max(0.18f, Frontier::Mathematics::InterpolateScalar(ESpec.BaseThermalEfficiency, ESpec.BoostedThermalEfficiency, BoostFrac));
 
     // 2. Fuel mass flow (with DFCO overrun cut & idle combustion floor)
     const bool DecelCut = FDel.EnableDecelFuelCut && (InputThrottle < 0.01f) && (EngineRpm > ESpec.IdleRpm + 350.0f);
@@ -2760,46 +3570,78 @@ void VehiclePhysicsRig::PublishReading(
             Out.GroundEffectMultiplier   = GroundEffectMult;
             Out.RearWingAttached         = Specification.Aerodynamics.RearWingAttached;
 
-            Out.FrontArchitecture        = Specification.Corners[0u].Suspension.Architecture;
-            Out.RearArchitecture         = Specification.Corners[2u].Suspension.Architecture;
-            Out.WheelContactMode         = Specification.WheelContactMode;
-            Out.AbsIntervening           = AbsIntervening;
-            Out.TcsIntervening           = TcsIntervening;
-            Out.EscIntervening           = EscIntervening;
+            Out.FrontArchitecture           = Specification.Corners[0u].Suspension.Architecture;
+            Out.RearArchitecture            = Specification.Corners[2u].Suspension.Architecture;
+            Out.WheelContactMode            = Specification.WheelContactMode;
+            Out.RearWingDockToken           = RearWingDock;
+            Out.RearWingWorldPositionM      = RearWingWorldPosM;
+            Out.RearWingWorldOrientation    = RearWingWorldOrient;
+            Out.RearWingDockStrainRatio     = RearWingDockStrain;
+            Out.ActiveAttachmentConstraints = ActiveConstraintCount;
+            Out.AbsIntervening              = AbsIntervening;
+            Out.TcsIntervening              = TcsIntervening;
+            Out.EscIntervening              = EscIntervening;
+
+            Out.HeadlightMode               = LightingHeadlightMode;
+            Out.FogLightsEnabled            = LightingFogEnabled;
+            Out.BrakeLightsActive           = BrakeLightsActive;
+            Out.HeadlightIntensity01        = HeadlightIntensity01;
+            Out.FogLightIntensity01         = FogLightIntensity01;
+            Out.TailLightIntensity01        = TailLightIntensity01;
+            Out.BrakeLightIntensity01       = BrakeLightIntensity01;
 
             for (uint32_t I = 0u; I < MaxVehicleWheelCorners; ++I)
             {
                 const auto& W = Wheels[I];
                 auto&       R = Out.Corners[I];
-                R.InContact              = W.InContact;
-                R.SuspensionCompressionM = W.CompressionM;
-                R.SuspensionVelocityMps  = W.CompressionVelMps;
-                R.SpringForceNewtons     = W.SpringForceN;
-                R.DamperForceNewtons     = W.DamperForceN;
-                R.AntiRollForceNewtons   = W.AntiRollForceN;
-                R.VerticalLoadNewtons    = W.VerticalLoadN;
-                R.DynamicCamberRad       = W.DynamicCamberRad;
-                R.DynamicBumpToeRad      = W.DynamicBumpToeRad;
-                R.SteerAngleRad          = W.SteerAngleRad;
-                R.AngularVelocityRadS    = W.AngularVelocityRadS;
-                R.SpinAngleRad           = W.SpinAngleRad;
-                R.LongitudinalSlip       = W.LongSlipKappa;
-                R.SlipAngleRad           = W.SlipAngleAlphaRad;
-                R.LongitudinalForceN     = W.AppliedFxN;
-                R.LateralForceN          = W.AppliedFyN;
-                R.SelfAligningTorqueNm   = W.AppliedMzNm;
-                R.DriveTorqueNm          = W.DriveTorqueNm;
-                R.BrakeTorqueNm          = W.BrakeTorqueNm;
-                R.BrakeTempKelvin        = W.BrakeTempK;
-                R.TreadTempKelvin        = W.TreadTempK;
-                R.CarcassTempKelvin      = W.CarcassTempK;
-                R.TreadDepthMm           = W.TreadDepthMm;
-                R.FrictionRegime         = W.FrictionRegime;
-                R.SurfaceMaterialId      = W.SurfaceMaterialId;
-                R.SurfaceGripScale       = W.SurfaceGripScale;
-                R.ContactRayHits         = W.ContactRayHits;
-                R.ContactPointWorldM     = W.ContactPointWorldM;
-                R.WheelHubLocalMeters    = W.HubLocalMeters;
+                R.InContact                 = W.InContact;
+                R.SuspensionCompressionM    = W.CompressionM;
+                R.TyreDeflectionM           = W.TyreDeflectionM;
+                R.SuspensionVelocityMps     = W.CompressionVelMps;
+                R.SpringForceNewtons        = W.SpringForceN;
+                R.DamperForceNewtons        = W.DamperForceN;
+                R.AntiRollForceNewtons      = W.AntiRollForceN;
+                R.VerticalLoadNewtons       = W.VerticalLoadN;
+                R.DynamicCamberRad          = W.DynamicCamberRad;
+                R.DynamicBumpToeRad         = W.DynamicBumpToeRad;
+                R.SteerAngleRad             = W.SteerAngleRad;
+                R.AngularVelocityRadS       = W.AngularVelocityRadS;
+                R.SpinAngleRad              = W.SpinAngleRad;
+                R.LongitudinalSlip          = W.LongSlipKappa;
+                R.SlipAngleRad              = W.SlipAngleAlphaRad;
+                R.LongitudinalForceN        = W.AppliedFxN;
+                R.LateralForceN             = W.AppliedFyN;
+                R.SelfAligningTorqueNm      = W.AppliedMzNm;
+                R.DriveTorqueNm             = W.DriveTorqueNm;
+                R.BrakeTorqueNm             = W.BrakeTorqueNm;
+                R.BrakeTempKelvin           = W.BrakeTempK;
+                R.FlashTempKelvin           = W.FlashTempK;
+                R.TreadTempKelvin           = W.TreadTempK;
+                R.CarcassTempKelvin         = W.CarcassTempK;
+                R.GasTempKelvin             = W.GasTempK;
+                R.InflationPressurePsi      = W.InflationPressurePsi;
+                R.ContactPatchAreaM2        = W.ContactPatchAreaM2;
+                R.ContactPatchPressureKPa   = W.ContactPatchKPa;
+                R.SlipSpeedMps              = W.SlipSpeedMps;
+                R.SmokeEmissionRate         = W.SmokeEmissionRate;
+                R.FireFuelRate              = W.FireFuelRate;
+                R.TireFireIntensity01       = W.TireFireIntensity01;
+                R.BlowoutActive             = W.BlowoutActive;
+                R.TreadDepthMm              = W.TreadDepthMm;
+                R.FrictionRegime            = W.FrictionRegime;
+                R.SurfaceMaterialId         = W.SurfaceMaterialId;
+                R.SurfaceCategory           = W.SurfaceCategory;
+                R.SurfaceGripScale          = W.SurfaceGripScale;
+                R.ContactRayHits            = W.ContactRayHits;
+                R.ContactLaneMask           = W.ContactLaneMask;
+                R.ContactPointWorldM        = W.ContactPointWorldM;
+                R.GroundSlipVelocityWorldMps= W.GroundSlipVelWorld;
+                R.WheelHubLocalMeters       = W.HubLocalMeters;
+                R.SuspensionConstraintToken = W.SuspensionSpring;
+                R.SteerConstraintToken      = W.SteerHinge;
+                R.ConstraintWorldAnchorM    = W.ConstraintAnchorW;
+                R.ConstraintAttachedWorldM  = W.ConstraintAttachedW;
+                R.ConstraintIntact          = W.ConstraintIntact;
             }
 
             Out.CompletedSteps          = CompletedSteps;
@@ -2909,8 +3751,138 @@ void VehiclePhysicsRig::StepOnPhysicsThread(PhysicsExtension& Physics, double Fi
         ApplyDirective(Dir);
     });
 
-    // 1. Read authoritative Jolt chassis pose & populate ALL body-axis derived kinematics (fixes GRIT zero-kinematics bug)
-    const RigidBodyReading Body = Physics.InspectBodyReading(ChassisBody);
+    // 1. Read authoritative Jolt chassis pose & check seamless multi-world portal CoM transit
+    RigidBodyReading Body = Physics.InspectBodyReading(ChassisBody);
+    PortalTransitCooldownS = std::max(0.0f, PortalTransitCooldownS - Dt);
+    if (!ActivePortals.empty())
+    {
+        const Mathematics::Axis3D CurrPosZUp = Mathematics::ConvertVectorBetweenBases(
+            Body.PositionMeters,
+            Mathematics::WorldCoordinateBasis::RightHandedYUp,
+            Mathematics::WorldCoordinateBasis::RightHandedZUp);
+
+        if (HasPrevChassisPosZUp && PortalTransitCooldownS <= 0.0f)
+        {
+            for (const auto& Portal : ActivePortals)
+            {
+                if (!Portal.Enabled)
+                {
+                    continue;
+                }
+                const uint32_t EndpointCount = Portal.Bidirectional ? 2u : 1u;
+                bool Teleported = false;
+                for (uint32_t Side = 0u; Side < EndpointCount; ++Side)
+                {
+                    const auto& Src = (Side == 0u) ? Portal.Entry : Portal.Exit;
+                    const float PrevW = Mathematics::EvaluateDot(PrevChassisPosZUp - Src.CenterWorld, Src.NormalAxisWorld);
+                    const float CurrW = Mathematics::EvaluateDot(CurrPosZUp - Src.CenterWorld, Src.NormalAxisWorld);
+                    if (PrevW >= 0.0f && CurrW < 0.0f && (PrevW - CurrW) < 4.0f)
+                    {
+                        const Mathematics::Axis3D Rel = CurrPosZUp - Src.CenterWorld;
+                        const float LocalU = Mathematics::EvaluateDot(Rel, Src.RightAxisWorld);
+                        const float LocalV = Mathematics::EvaluateDot(Rel, Src.UpAxisWorld);
+                        if (Portal.EvaluateShapeSignedDistance2D(LocalU, LocalV) <= 0.35f)
+                        {
+                            // Exact rigid-body frame transport across portal (preserves momentum, yaw, roll, pitch, spin)
+                            const Mathematics::Axis3D NewPosZUp = (Side == 0u)
+                                ? Portal.TransformPointEntryToExit(CurrPosZUp)
+                                : Portal.TransformPointExitToEntry(CurrPosZUp);
+
+                            const Mathematics::Axis3D FwdY  = Mathematics::NormalizeAxis(RotateByQuaternion(Body.Orientation, { 1.0f, 0.0f, 0.0f }), { 1.0f, 0.0f, 0.0f });
+                            const Mathematics::Axis3D UpY   = Mathematics::NormalizeAxis(RotateByQuaternion(Body.Orientation, { 0.0f, 1.0f, 0.0f }), { 0.0f, 1.0f, 0.0f });
+                            const Mathematics::Axis3D RgtY  = Mathematics::NormalizeAxis(RotateByQuaternion(Body.Orientation, { 0.0f, 0.0f, 1.0f }), { 0.0f, 0.0f, 1.0f });
+
+                            auto TransportDirYUp = [&](const Mathematics::Axis3D& DirY) -> Mathematics::Axis3D
+                            {
+                                const auto DZ = Mathematics::ConvertVectorBetweenBases(
+                                    DirY, Mathematics::WorldCoordinateBasis::RightHandedYUp, Mathematics::WorldCoordinateBasis::RightHandedZUp);
+                                const auto TZ = (Side == 0u)
+                                    ? Portal.TransformVectorEntryToExit(DZ)
+                                    : Portal.TransformVectorExitToEntry(DZ);
+                                return Mathematics::ConvertVectorBetweenBases(
+                                    TZ, Mathematics::WorldCoordinateBasis::RightHandedZUp, Mathematics::WorldCoordinateBasis::RightHandedYUp);
+                            };
+
+                            const Mathematics::Axis3D NewFwdY = Mathematics::NormalizeAxis(TransportDirYUp(FwdY), { 1.0f, 0.0f, 0.0f });
+                            const Mathematics::Axis3D NewUpY  = Mathematics::NormalizeAxis(TransportDirYUp(UpY),  { 0.0f, 1.0f, 0.0f });
+                            const Mathematics::Axis3D NewRgtY = Mathematics::NormalizeAxis(TransportDirYUp(RgtY), { 0.0f, 0.0f, 1.0f });
+                            const RigidOrientationQuaternion NewOrient = BuildQuaternionFromOrthonormalBasis(NewFwdY, NewUpY, NewRgtY);
+
+                            const Mathematics::Axis3D OldChassisPosY = Body.PositionMeters;
+                            const Mathematics::Axis3D NewPosY = Mathematics::ConvertVectorBetweenBases(
+                                NewPosZUp, Mathematics::WorldCoordinateBasis::RightHandedZUp, Mathematics::WorldCoordinateBasis::RightHandedYUp);
+                            const Mathematics::Axis3D NewLinVelY = TransportDirYUp(Body.LinearVelocity);
+                            const Mathematics::Axis3D NewAngVelY = TransportDirYUp(Body.AngularVelocity);
+
+                            auto TransportWorldPointYUp = [&](const Mathematics::Axis3D& PtY) noexcept -> Mathematics::Axis3D
+                            {
+                                return NewPosY + TransportDirYUp(PtY - OldChassisPosY);
+                            };
+                            auto TeleportAttachedBody = [&](RigidBodyToken PartTok) noexcept
+                            {
+                                if (!PartTok.Valid())
+                                {
+                                    return;
+                                }
+                                const RigidBodyReading PartRead = Physics.InspectBodyReading(PartTok);
+                                if (!PartRead.Token.Valid())
+                                {
+                                    return;
+                                }
+                                const Mathematics::Axis3D NewPartPosY = TransportWorldPointYUp(PartRead.PositionMeters);
+                                const Mathematics::Axis3D PFwdY       = RotateByQuaternion(PartRead.Orientation, { 1.0f, 0.0f, 0.0f });
+                                const Mathematics::Axis3D PUpY        = RotateByQuaternion(PartRead.Orientation, { 0.0f, 1.0f, 0.0f });
+                                const Mathematics::Axis3D PRgtY       = RotateByQuaternion(PartRead.Orientation, { 0.0f, 0.0f, 1.0f });
+                                const RigidOrientationQuaternion NewPartOrient = BuildQuaternionFromOrthonormalBasis(
+                                    Mathematics::NormalizeAxis(TransportDirYUp(PFwdY), { 1.0f, 0.0f, 0.0f }),
+                                    Mathematics::NormalizeAxis(TransportDirYUp(PUpY),  { 0.0f, 1.0f, 0.0f }),
+                                    Mathematics::NormalizeAxis(TransportDirYUp(PRgtY), { 0.0f, 0.0f, 1.0f }));
+                                Physics.TeleportBody(PartTok, NewPartPosY, NewPartOrient);
+                                Physics.AssignBodyVelocity(
+                                    PartTok,
+                                    TransportDirYUp(PartRead.LinearVelocity),
+                                    TransportDirYUp(PartRead.AngularVelocity));
+                            };
+
+                            Physics.TeleportBody(ChassisBody, NewPosY, NewOrient);
+                            Physics.AssignBodyVelocity(ChassisBody, NewLinVelY, NewAngVelY);
+                            for (uint32_t I = 0u; I < MaxVehicleWheelCorners; ++I)
+                            {
+                                TeleportAttachedBody(Wheels[I].CarrierBody);
+                                TeleportAttachedBody(Wheels[I].SteerKnuckleBody);
+                                Wheels[I].ContactPointWorldM  = TransportWorldPointYUp(Wheels[I].ContactPointWorldM);
+                                Wheels[I].ContactNormalWorld  = Mathematics::NormalizeAxis(TransportDirYUp(Wheels[I].ContactNormalWorld), { 0.0f, 1.0f, 0.0f });
+                                Wheels[I].ConstraintAnchorW   = TransportWorldPointYUp(Wheels[I].ConstraintAnchorW);
+                                Wheels[I].ConstraintAttachedW = TransportWorldPointYUp(Wheels[I].ConstraintAttachedW);
+                            }
+                            TeleportAttachedBody(RearWingBody);
+                            RearWingWorldPosM = TransportWorldPointYUp(RearWingWorldPosM);
+
+                            Body = Physics.InspectBodyReading(ChassisBody);
+                            PrevChassisPosZUp      = NewPosZUp;
+                            PortalTransitCooldownS = 0.25f;
+                            ++PortalTransitCount;
+                            Teleported = true;
+                            break;
+                        }
+                    }
+                }
+                if (Teleported)
+                {
+                    break;
+                }
+            }
+        }
+        if (!HasPrevChassisPosZUp || PortalTransitCooldownS <= 0.24f)
+        {
+            PrevChassisPosZUp = Mathematics::ConvertVectorBetweenBases(
+                Body.PositionMeters,
+                Mathematics::WorldCoordinateBasis::RightHandedYUp,
+                Mathematics::WorldCoordinateBasis::RightHandedZUp);
+            HasPrevChassisPosZUp = true;
+        }
+    }
+
     const Mathematics::Axis3D AxisForward = Mathematics::NormalizeAxis(RotateByQuaternion(Body.Orientation, { 1.0f, 0.0f, 0.0f }), { 1.0f, 0.0f, 0.0f });
     const Mathematics::Axis3D AxisUp      = Mathematics::NormalizeAxis(RotateByQuaternion(Body.Orientation, { 0.0f, 1.0f, 0.0f }), { 0.0f, 1.0f, 0.0f });
     const Mathematics::Axis3D AxisRight   = Mathematics::NormalizeAxis(RotateByQuaternion(Body.Orientation, { 0.0f, 0.0f, 1.0f }), { 0.0f, 0.0f, 1.0f });
@@ -2923,12 +3895,12 @@ void VehiclePhysicsRig::StepOnPhysicsThread(PhysicsExtension& Physics, double Fi
     PitchRateRadPerSec =  DotAxis(Body.AngularVelocity, AxisRight);
     RollRateRadPerSec  =  DotAxis(Body.AngularVelocity, AxisForward);
 
-    const float InvG      = 1.0f / static_cast<float>(Constants::StandardGravity);
+    const float InvG      = 1.0f / Constants::StandardGravityFloat;
     const float RawLongG  = ((ForwardSpeedMps - PrevForwardSpeedMps) / Dt) * InvG;
     const float RawLatG   = ((LateralSpeedMps - PrevLateralSpeedMps) / Dt + ForwardSpeedMps * YawRateRadPerSec) * InvG;
     const float SmoothAlp = std::min(1.0f, 14.0f * Dt);
-    SmoothedLongG         = LerpScalar(SmoothedLongG, ClampFinite(RawLongG, -5.0f, 5.0f), SmoothAlp);
-    SmoothedLatG          = LerpScalar(SmoothedLatG,  ClampFinite(RawLatG,  -5.0f, 5.0f), SmoothAlp);
+    SmoothedLongG         = Frontier::Mathematics::InterpolateScalar(SmoothedLongG, ClampFinite(RawLongG, -5.0f, 5.0f), SmoothAlp);
+    SmoothedLatG          = Frontier::Mathematics::InterpolateScalar(SmoothedLatG,  ClampFinite(RawLatG,  -5.0f, 5.0f), SmoothAlp);
     PrevForwardSpeedMps   = ForwardSpeedMps;
     PrevLateralSpeedMps   = LateralSpeedMps;
     DistanceTraveledM    += GroundSpeedMps * Dt;
@@ -2937,12 +3909,52 @@ void VehiclePhysicsRig::StepOnPhysicsThread(PhysicsExtension& Physics, double Fi
     ComputeSteeringRack(ForwardSpeedMps, LateralSpeedMps, Dt);
     SolveSuspensionKinematics(Physics, Body, AxisForward, AxisUp, AxisRight, Dt);
     ComputeAntiRollForces();
+
+    // Split-portal exposed-half gravity/body-force coupling: world forces act ONLY on the half exposed on each portal side
+    if (!ActivePortals.empty())
+    {
+        const Mathematics::Axis3D PosZUp = Mathematics::ConvertVectorBetweenBases(
+            Body.PositionMeters,
+            Mathematics::WorldCoordinateBasis::RightHandedYUp,
+            Mathematics::WorldCoordinateBasis::RightHandedZUp);
+        const Mathematics::Axis3D FwdZUp = Mathematics::ConvertVectorBetweenBases(
+            AxisForward,
+            Mathematics::WorldCoordinateBasis::RightHandedYUp,
+            Mathematics::WorldCoordinateBasis::RightHandedZUp);
+        const float YawZDeg = std::atan2(FwdZUp.Y, FwdZUp.X) * Constants::RadToDegFloat;
+        const auto Overlap = World::EvaluateVehiclePortalOverlap(
+            ActivePortals,
+            PosZUp,
+            YawZDeg,
+            2.35f,
+            0.96f,
+            0.68f);
+        if (Overlap.OverlapActive && Overlap.PortalPairIndex < ActivePortals.size())
+        {
+            const auto& P   = ActivePortals[Overlap.PortalPairIndex];
+            const auto& Src = Overlap.EnteredFromExitSide ? P.Exit  : P.Entry;
+            const auto& Dst = Overlap.EnteredFromExitSide ? P.Entry : P.Exit;
+            const float EffGravityScale = Src.GravityScale * Overlap.ExposedFractionSrc
+                                        + Dst.GravityScale * Overlap.ExposedFractionDst;
+            const float DeltaG = (EffGravityScale - 1.0f) * Constants::StandardGravityFloat;
+            if (std::fabs(DeltaG) > 1.0e-3f)
+            {
+                const float TotalMassKg = std::max(500.0f, LiveTotalMassKg);
+                // Apply differential gravity at the centroid of the emerging half (creates realistic nose-lift/dip torque!)
+                const float HalfArmM = (Overlap.ExposedFractionDst > 0.01f) ? (1.15f * Overlap.ExposedFractionSrc) : 0.0f;
+                const Mathematics::Axis3D ApplyPt = AddAxis(Body.PositionMeters, ScaleAxis(AxisForward, HalfArmM));
+                Physics.ApplyForceAtPoint(ChassisBody, { 0.0f, -TotalMassKg * DeltaG, 0.0f }, ApplyPt);
+            }
+        }
+    }
     ComputeBodyAxisAerodynamics(ForwardSpeedMps, LateralSpeedMps, VerticalSpeedMps, InputBrake, AxisForward, AxisUp, AxisRight, Physics, Body);
+    StepAttachmentConstraintRig(Physics, Body, AxisForward, AxisUp, AxisRight);
     ComputeForcedInduction(EngineRpm, InputThrottle, Dt);
     SolveBrakeHydraulics(ForwardSpeedMps, YawRateRadPerSec, Dt);
     SolveDrivetrainTorque(ForwardSpeedMps, SmoothedLatG, Dt);
     SolveTireTraction(Physics, Body, AxisForward, AxisUp, AxisRight, ForwardSpeedMps, Dt);
     SolveFuelThermalBalance(Physics, EngineRpm * VehicleRpmToRadPerSec, EngineTorqueNm, GroundSpeedMps, Dt);
+    UpdateVehicleLighting(Dt);
 
     ++CompletedSteps;
     SimulatedSeconds += static_cast<double>(Dt);

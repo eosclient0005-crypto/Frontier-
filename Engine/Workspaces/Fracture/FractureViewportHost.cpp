@@ -183,6 +183,12 @@ void FractureViewportHost::AttachRenderer(FractureViewportRenderer* TargetRender
     InvalidateRenderCache();
 }
 
+void FractureViewportHost::ConfigureWorkspaceSwitchCallback(WorkspaceSwitchCallback Callback)
+{
+    WorkspaceSelectionCallback = std::move(Callback);
+    WorkspaceDropdownOpen = false;
+}
+
 void FractureViewportHost::InvalidateRenderCache() noexcept
 {
     CachedSignature = 0ull;
@@ -227,7 +233,7 @@ void FractureViewportHost::Render(
     PixelSpace&               Surface,
     Rectangle2D               Bounds,
     FractureWorkspaceSession& Session,
-    const ControlPointer&     Pointer,
+    const ControlPointer&     PointerInput,
     float                     WheelDeltaY) noexcept
 {
     if (Bounds.Width < 260.0f || Bounds.Height < 220.0f)
@@ -235,29 +241,77 @@ void FractureViewportHost::Render(
         return;
     }
 
+    const bool WorkspaceDropdownOpenAtEntry = WorkspaceDropdownOpen;
+    ControlPointer Pointer = PointerInput;
+    if (WorkspaceDropdownOpenAtEntry)
+    {
+        Pointer.Enabled  = false;
+        Pointer.Down     = false;
+        Pointer.Pressed  = false;
+        Pointer.Released = false;
+        WheelDeltaY = 0.0f;
+    }
+
     Surface.FillRectangle(Bounds, ColorRgba { 18u, 18u, 18u, 255u }, 0.0f);
 
     const auto& Prims = FractureWorkspaceSession::InspectPrimitives();
     const auto& ActivePrim = Prims[static_cast<uint32_t>(Session.ActiveShape) % FractureWorkspaceSession::PrimitiveCount];
+    const char* ActiveSourceTitle = Session.UsesExternalSourceNetwork
+        ? Session.SourceGeometryLabel.c_str()
+        : ActivePrim.Title;
+    static constexpr std::array<const char*, 2u> WorkspaceOptions {{ "Scene", "Fracture" }};
 
     // 1. Port-8091 2-Row Viewport Bar (vp-bar)
     const float Row1Y = Bounds.Y + 4.0f;
     const float Row2Y = Bounds.Y + 52.0f;
     {
-        // Row 1 Left: [Primitive SVG] Title / Sub + [LIVE FRACTURE / BAKED / SIMULATED] badge
-        FractureIcons::DrawPrimitiveIcon(Surface, { Bounds.X + 14.0f, Row1Y + 11.0f, 26.0f, 26.0f }, Session.ActiveShape, 1.0f);
-        Surface.Text({ Bounds.X + 49.0f, Row1Y + 9.0f }, 12.2f, ColorRgba { 226u, 226u, 226u, 255u }, ActivePrim.Title);
+        // Row 1 Left: active workspace dropdown followed by source geometry identity.
+        float SourceIdentityX = Bounds.X + 14.0f;
+        WorkspaceButtonBounds = {};
+        if (WorkspaceSelectionCallback)
+        {
+            WorkspaceButtonBounds = { Bounds.X + 12.0f, Row1Y + 9.0f, 180.0f, 31.0f };
+            if (DropdownSelector::ConstructButton(
+                    Surface,
+                    WorkspaceButtonBounds,
+                    "Workspace: Fracture",
+                    WorkspaceDropdownOpen,
+                    PointerInput,
+                    1.0f,
+                    ControlIcon::Count,
+                    OptionalTooltip::FromTitled("Workspace", "Switch between the Scene and Fracture workspaces.")).Pressed)
+            {
+                WorkspaceDropdownOpen = !WorkspaceDropdownOpen;
+                if (WorkspaceDropdownOpen)
+                {
+                    Session.ShadingDropdownOpen = false;
+                    Session.DebugDropdownOpen   = false;
+                }
+            }
+            SourceIdentityX = WorkspaceButtonBounds.Right() + 10.0f;
+        }
+        else
+        {
+            WorkspaceDropdownOpen = false;
+        }
+
+        FractureIcons::DrawPrimitiveIcon(
+            Surface,
+            { SourceIdentityX, Row1Y + 11.0f, 26.0f, 26.0f },
+            Session.UsesExternalSourceNetwork ? FractureIcons::PrimitiveShapeId::Box : Session.ActiveShape,
+            1.0f);
+        Surface.Text({ SourceIdentityX + 35.0f, Row1Y + 9.0f }, 12.2f, ColorRgba { 226u, 226u, 226u, 255u }, ActiveSourceTitle);
 
         char SubStr[96] {};
         std::snprintf(SubStr, sizeof(SubStr), "%zu fragments · %s · %s",
             Session.PartitionResult.Fragments.size(),
             Session.ActiveMaterialSpec().ShortLabel,
             Session.FormatPrimitiveSubtitle().c_str());
-        Surface.Text({ Bounds.X + 49.0f, Row1Y + 25.5f }, 8.8f, ColorRgba { 105u, 105u, 105u, 255u }, SubStr);
+        Surface.Text({ SourceIdentityX + 35.0f, Row1Y + 25.5f }, 8.8f, ColorRgba { 105u, 105u, 105u, 255u }, SubStr);
 
         const float SubW   = Surface.MeasureTextWidth(8.8f, SubStr);
-        const float TitleW = Surface.MeasureTextWidth(12.2f, ActivePrim.Title);
-        const float BadgeX = Bounds.X + 58.0f + std::max(TitleW, SubW);
+        const float TitleW = Surface.MeasureTextWidth(12.2f, ActiveSourceTitle);
+        const float BadgeX = SourceIdentityX + 44.0f + std::max(TitleW, SubW);
 
         const bool IsSim = (Session.ExecutionPhase != ExecutionStripPhase::Edit);
         char BadgeBuf[40] {};
@@ -818,6 +872,32 @@ void FractureViewportHost::Render(
             !ControlAppearance::QueryPointerOver(DebugDropRect, Pointer))
         {
             Session.DebugDropdownOpen = false;
+        }
+    }
+
+    if (WorkspaceDropdownOpen && WorkspaceSelectionCallback)
+    {
+        const Rectangle2D WorkspaceSheetBounds = DropdownSelector::QuerySheetBounds(
+            Surface, WorkspaceButtonBounds, WorkspaceOptions.data(), static_cast<uint32_t>(WorkspaceOptions.size()));
+        uint32_t ChosenWorkspace = 1u;
+        const ControlContact Choice = DropdownSelector::ConstructOptionSheet(
+            Surface,
+            WorkspaceButtonBounds,
+            WorkspaceOptions.data(),
+            static_cast<uint32_t>(WorkspaceOptions.size()),
+            1u,
+            PointerInput,
+            ChosenWorkspace);
+        if (Choice.Clicked && ChosenWorkspace < WorkspaceOptions.size())
+        {
+            WorkspaceDropdownOpen = false;
+            WorkspaceSelectionCallback(ChosenWorkspace);
+        }
+        else if (PointerInput.Pressed &&
+                 !WorkspaceSheetBounds.Contains({ PointerInput.X, PointerInput.Y }) &&
+                 !WorkspaceButtonBounds.Contains({ PointerInput.X, PointerInput.Y }))
+        {
+            WorkspaceDropdownOpen = false;
         }
     }
 

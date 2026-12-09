@@ -17,6 +17,7 @@
 #include <imgui.h>
 
 #include <cstdint>
+#include <functional>
 
 namespace Frontier::Workspaces::Fracture
 {
@@ -28,6 +29,8 @@ namespace Frontier::Workspaces::Fracture
 class FractureViewportHost
 {
 public:
+    using WorkspaceSwitchCallback = std::function<void(uint32_t WorkspaceIndex)>;
+
     FractureViewportHost() = default;
     ~FractureViewportHost() noexcept;
 
@@ -35,13 +38,15 @@ public:
     FractureViewportHost& operator=(const FractureViewportHost&) = delete;
 
     void AttachRenderer(FractureViewportRenderer* TargetRenderer) noexcept;
+    void ConfigureWorkspaceSwitchCallback(WorkspaceSwitchCallback Callback);
     void InvalidateRenderCache() noexcept;
+    [[nodiscard]] bool QueryDragCaptureActive() const noexcept { return OrbitDragging || ExplodeSliderDrag || WorkspaceDropdownOpen; }
 
     void Render(
         PixelSpace&               Surface,
         Rectangle2D               Bounds,
         FractureWorkspaceSession& Session,
-        const ControlPointer&     Pointer,
+        const ControlPointer&     PointerInput,
         float                     WheelDeltaY = 0.0f) noexcept;
 
 private:
@@ -54,6 +59,9 @@ private:
     uint32_t                  CachedWidthPx     = 0u;
     uint32_t                  CachedHeightPx    = 0u;
     bool                      OrbitDragging     = false;
+    bool                      WorkspaceDropdownOpen       = false;
+    Rectangle2D               WorkspaceButtonBounds       {};
+    WorkspaceSwitchCallback   WorkspaceSelectionCallback {};
     float                     LastDragX         = 0.0f;
     float                     LastDragY         = 0.0f;
     bool                      ExplodeSliderDrag = false;

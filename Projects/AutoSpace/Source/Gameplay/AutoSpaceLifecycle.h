@@ -43,6 +43,7 @@ struct AutoSpaceLoopMetrics
     bool                    MainWorldLoaded          = false;// [-]     - True when Content/Worlds/MainWorld.WorldSpace loaded cleanly
     bool                    WorkerChannelsRunning    = false;// [-]     - True when opt-in ExecutionChannels are active
     bool                    AssetStreamRunning       = false;// [-]     - True when opt-in AssetStreamThread is active
+    bool                    NetworkingRunning        = false;// [-]     - True when opt-in NetworkingExtension (EOS + Photon + UDP) is active
     LobbyLifecycleTelemetry LobbyTelemetry           {};   // [-]     - Active LobbyPolicy geometry, lights, particles & Outliner counts
 };
 
@@ -69,6 +70,7 @@ public:
     [[nodiscard]] bool SelectStudioLobby(StudioLobbyId Lobby, std::string& OutDiagnostic);
 
     uint32_t RunBoundedTicks(uint32_t MaximumOuterTicks, double WallStepSeconds = 1.0 / 60.0) noexcept;
+    [[nodiscard]] bool ExecuteInteractiveTick(double WallStepSeconds) noexcept;
 
     [[nodiscard]] bool VerifyProjectContracts(std::string& OutDiagnostic) const;
 
@@ -78,6 +80,7 @@ public:
 
     [[nodiscard]] AutoSpaceLoopMetrics                   InspectMetrics() const noexcept;
     [[nodiscard]] const AutoSpacePolicyBundle&           InspectPolicies() const noexcept { return Policies; }
+    [[nodiscard]] const std::filesystem::path&           InspectRepositoryRoot() const noexcept { return RepositoryRoot; }
     [[nodiscard]] LobbyLifecycle&                        AccessLobbyLifecycle() noexcept { return Lobby; }
     [[nodiscard]] const LobbyLifecycle&                  InspectLobbyLifecycle() const noexcept { return Lobby; }
     [[nodiscard]] Frontier::Lifecycle::RuntimeLifecycle& AccessRuntimeLoop() noexcept { return RuntimeLoop; }

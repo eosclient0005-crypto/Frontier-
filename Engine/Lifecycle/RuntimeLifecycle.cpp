@@ -135,13 +135,65 @@ bool RuntimeLifecycle::InitializeWithPolicy(
         }
     }
 
+    // Spin up opt-in NetworkingExtension (EOS + Photon + Sovereign UDP + Loopback) if requested by policy
+    if (QueryDomainEnabled(ActivePolicy.EnabledDomains, RuntimeDomainMask::Networking))
+    {
+        auto Networking = std::make_unique<NetworkingSpace::NetworkingExtension>();
+
+        Codecs::NetworkSpaceConfiguration NetConfig{};
+        NetConfig.SessionProfileName          = !ActivePolicy.ProjectTitle.empty() ? ActivePolicy.ProjectTitle : "FrontierSession";
+        NetConfig.SimulationTickRateHz        = static_cast<uint32_t>(std::lround(1.0 / std::max(0.001, ActivePolicy.FixedStepSeconds)));
+        NetConfig.EpicProductIdentifier       = "fbf3442817da41bda43997bd3d87e875";
+        NetConfig.EpicSandboxIdentifier       = "p-ewz29ujngay2pm7t5twt8drcvbr8ru";
+        NetConfig.EpicDeploymentIdentifier    = "bb5140b152114e8b92021b0afd8c9df1";
+        NetConfig.EpicClientIdentifier        = "xyza7891AKjtZj8wTzcmI5F3oc1zLU4s";
+        NetConfig.PhotonApplicationIdentifier = "08ec2e74-b472-42d4-942e-27894128e8fb";
+        NetConfig.EnablePersistentAutoLogin   = true;
+
+        if (!StorageMountRoot.empty())
+        {
+            std::error_code       FsError{};
+            const auto            NetworkSpacePath = StorageMountRoot / "Content" / "Networking" / "MainSession.NetworkSpace";
+            std::string           DecodeDiagnostic{};
+            if (std::filesystem::is_regular_file(NetworkSpacePath, FsError) && !FsError)
+            {
+                Codecs::NetworkSpaceConfiguration LoadedConfig{};
+                if (Codecs::NetworkDecoder::DecodeFromFile(NetworkSpacePath, LoadedConfig, DecodeDiagnostic))
+                {
+                    NetConfig = std::move(LoadedConfig);
+                }
+            }
+        }
+
+        if (NetworkingSpace::QueryPremiumMultiplayerEnvironmentEnabled())
+        {
+            NetConfig.AccessTier = NetworkingSpace::EntitlementAccessTier::PremiumAccess;
+        }
+
+        Networking->ConfigureNetworkSpace(NetConfig, 1u);
+        std::string CredentialDiagnostic{};
+        (void)Networking->ConfigureEpicLoginFromDirectory(StorageMountRoot, CredentialDiagnostic);
+
+        if (Networking->Initialize())
+        {
+            if (NetworkingSpace::EpicOnlineTransport::QuerySdkCompiled() &&
+                Networking->InspectEpicTransport().QueryIdentityPhase() == NetworkingSpace::EpicIdentityPhase::PlatformReady &&
+                (!ActiveConfig.PreferHeadlessWindow || NetworkingSpace::QueryAutoStartEpicLoginEnvironmentEnabled()))
+            {
+                (void)Networking->BeginEpicAuthentication();
+            }
+            NetworkParticipant = std::move(Networking);
+        }
+    }
+
     return true;
 }
 
 bool RuntimeLifecycle::BootFromProjectRoot(
     const std::filesystem::path& ProjectRootPath,
     std::string&                 OutDiagnostic,
-    bool                         ForceHeadlessWindow)
+    bool                         ForceHeadlessWindow,
+    RuntimeDomainMask            AdditionalDomains)
 {
     Serialization::ResolvedBootConfiguration LoadedBoot{};
     if (!Serialization::BootConfigurationLoader::LoadFromRepositoryRoot(ProjectRootPath, LoadedBoot, OutDiagnostic))
@@ -151,6 +203,7 @@ bool RuntimeLifecycle::BootFromProjectRoot(
 
     ProjectExecutionPolicy Policy = ProjectExecutionPolicyCodec::ConstructFromBootConfiguration(LoadedBoot);
     Policy.PreferHeadlessWindow   = ForceHeadlessWindow;
+    Policy.EnabledDomains         = Policy.EnabledDomains | AdditionalDomains;
 
     if (!InitializeWithPolicy(Policy, ProjectRootPath))
     {
@@ -204,6 +257,10 @@ bool RuntimeLifecycle::ExecuteSingleTick(double Δt) noexcept
         {
             if (DomainSequence.QueryPhase() == LifecyclePhase::Active && DomainSequence.Suspend())
             {
+                if (NetworkParticipant)
+                {
+                    NetworkParticipant->Suspend();
+                }
                 AutoSuspendedByWindow = true;
             }
         }
@@ -211,6 +268,10 @@ bool RuntimeLifecycle::ExecuteSingleTick(double Δt) noexcept
         {
             if (DomainSequence.Resume())
             {
+                if (NetworkParticipant)
+                {
+                    NetworkParticipant->Resume();
+                }
                 AutoSuspendedByWindow = false;
             }
         }
@@ -218,6 +279,10 @@ bool RuntimeLifecycle::ExecuteSingleTick(double Δt) noexcept
         const double MaxStep  = ActiveConfig.MaximumStepSeconds > 0.0 ? ActiveConfig.MaximumStepSeconds : 0.100;
         const double SafeStep = (std::isfinite(Δt) && Δt > 0.0) ? std::min(Δt, MaxStep) : 0.0;
         DomainSequence.Tick(SafeStep);
+        if (NetworkParticipant && DomainSequence.QueryPhase() == LifecyclePhase::Active)
+        {
+            NetworkParticipant->Tick(SafeStep);
+        }
     }
 
 #if !defined(__ANDROID__)
@@ -280,6 +345,10 @@ bool RuntimeLifecycle::ExecuteFixedCadenceTick(
         {
             if (DomainSequence.QueryPhase() == LifecyclePhase::Active && DomainSequence.Suspend())
             {
+                if (NetworkParticipant)
+                {
+                    NetworkParticipant->Suspend();
+                }
                 AutoSuspendedByWindow = true;
             }
         }
@@ -287,6 +356,10 @@ bool RuntimeLifecycle::ExecuteFixedCadenceTick(
         {
             if (DomainSequence.Resume())
             {
+                if (NetworkParticipant)
+                {
+                    NetworkParticipant->Resume();
+                }
                 AutoSuspendedByWindow = false;
             }
         }
@@ -309,6 +382,10 @@ bool RuntimeLifecycle::ExecuteFixedCadenceTick(
                 ++LastSubstepCount;
 
                 DomainSequence.Tick(FixedStep);
+                if (NetworkParticipant)
+                {
+                    NetworkParticipant->Tick(FixedStep);
+                }
                 if (OnFixedStep != nullptr)
                 {
                     OnFixedStep(FixedStep, FixedSubstepCounter, UserPayload);
@@ -389,7 +466,12 @@ bool RuntimeLifecycle::Suspend() noexcept
         return false;
     }
     AutoSuspendedByWindow = false;
-    return DomainSequence.Suspend();
+    const bool Suspended  = DomainSequence.Suspend();
+    if (Suspended && NetworkParticipant)
+    {
+        NetworkParticipant->Suspend();
+    }
+    return Suspended;
 }
 
 bool RuntimeLifecycle::Resume() noexcept
@@ -399,7 +481,12 @@ bool RuntimeLifecycle::Resume() noexcept
         return false;
     }
     AutoSuspendedByWindow = false;
-    return DomainSequence.Resume();
+    const bool Resumed    = DomainSequence.Resume();
+    if (Resumed && NetworkParticipant)
+    {
+        NetworkParticipant->Resume();
+    }
+    return Resumed;
 }
 
 void RuntimeLifecycle::RequestTermination() noexcept
@@ -412,6 +499,11 @@ void RuntimeLifecycle::Finalize() noexcept
     if (!Initialized)
     {
         DomainSequence.Finalize();
+        if (NetworkParticipant)
+        {
+            NetworkParticipant->Finalize();
+            NetworkParticipant.reset();
+        }
         if (StreamWorker)
         {
             StreamWorker->Finalize();
@@ -425,9 +517,14 @@ void RuntimeLifecycle::Finalize() noexcept
         return;
     }
 
-    // 🔴 CRITICAL: Tear down domain participants first, then opt-in workers, then input exchange, then OS window surface.
+    // 🔴 CRITICAL: Tear down domain participants first, then opt-in networking/workers, then input exchange, then OS window surface.
     DomainSequence.Finalize();
 
+    if (NetworkParticipant)
+    {
+        NetworkParticipant->Finalize();
+        NetworkParticipant.reset();
+    }
     if (StreamWorker)
     {
         StreamWorker->Finalize();
@@ -474,6 +571,9 @@ RuntimeLoopReading RuntimeLifecycle::InspectReading() const noexcept
     Reading.CadenceMetrics.InterpolationAlpha   = LastInterpolation;
     Reading.CadenceMetrics.WorkerChannelsActive = (WorkerCluster != nullptr && WorkerCluster->QueryActive());
     Reading.CadenceMetrics.AssetStreamActive    = (StreamWorker != nullptr && StreamWorker->InspectReading().ThreadRunning);
+    Reading.CadenceMetrics.NetworkingActive     = (NetworkParticipant != nullptr &&
+                                                   NetworkParticipant->QueryActiveTransportCategory() != NetworkingSpace::TransportChannelCategory::None &&
+                                                   !NetworkParticipant->QueryExtensionSuspended());
 
     if (Initialized)
     {

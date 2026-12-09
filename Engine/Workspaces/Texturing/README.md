@@ -1,6 +1,6 @@
-# 🧩 `Engine/Workspaces/Texturing/` — Pattern, Stamp & Baking Studios
+# 🧩 `Engine/Workspaces/Texturing/` — Texture Paint, Pattern, Stamp & Baking Studios
 
-> **TL;DR**: `Engine/Workspaces/Texturing/` hosts three workspaces: **`PatternWorkspace`** (`FrontierPattern`), **`StampWorkspace`** (`FrontierStamp`) sharing the ThorVG/Vulkan 2D vector stack + 8 GPU modifiers + 22 OpenPBR channels, and **`BakingWorkspace`** (`FrontierBaking`), a pure-GPU GTX BVH4 & RTX RayQuery 18-target PBR & 3D Volume SDF baker.
+> **TL;DR**: `Engine/Workspaces/Texturing/` hosts four pure-GPU Vulkan 1.3 + `.slang` texturing studios: **`TexturePaintWorkspace`** (`FrontierTexturePaint`), **`PatternWorkspace`** (`FrontierPattern`), **`StampWorkspace`** (`FrontierStamp`), and **`BakingWorkspace`** (`FrontierBaking`), unified across 22 OpenPBR 1.1 surface channels, zero-copy `VkImageView` viewport presentation, and direct GPU `VkImage` transfers (`Stamp`/`Pattern`/`Baking` -> `TexturePaint`).
 
 ---
 
@@ -8,7 +8,8 @@
 
 | Workspace | Files | Core Capabilities |
 | :--- | :--- | :--- |
-| **`PatternWorkspace` & `StampWorkspace`** | `PatternStampWorkspaceHost.{h,cpp}`, `PatternWorkspaceHost.h`, `StampWorkspaceHost.h`, `PatternStampStackSession.{h,cpp}`, `PatternStampToolHeaderPane.{h,cpp}`, `PatternStampLayerStackPane.{h,cpp}`, `PatternStampInspectorPane.{h,cpp}`, `VectorViewportInteractor.{h,cpp}` | Seamless 2D vector authoring (`Pattern`), alpha-cutout decal/stencil authoring (`Stamp`), SVG clipboard import, 8 GPU modifiers, 22 OpenPBR output channels, 2×2 seamless tiling preview |
+| **`TexturePaintWorkspace`** | `TexturePaintWorkspaceHost.{h,cpp}`, `TexturePaintSession.{h,cpp}`, `TexturePaintLayerStackPane.{h,cpp}`, `TexturePaintViewportPane.{h,cpp}`, `TexturePaintInspectorPane.{h,cpp}` + `Engine/GeometricRaster/Texturing/VulkanTexturePaintRasterizer.{h,cpp}` | 100% GPU Vulkan 1.3 + `.slang` 3D surface & 2D UV texture painting across 22 OpenPBR 1.1 channels, persistent `RGBA16F` GPU layer arrays, 8 layer types, 10 tools (`Brush`, `Eraser`, `Fill`, `Stamp`, `Curve3D`, `Gradient3D`, `Text`, `Clone`, `Smudge`, `Eyedropper`), zero-copy GPU `SpatialViewport` / `UvViewport` / `StampSheet` / `LayerStrip` presentation, `.PaintSpace` / `.TextureSpace` / PNG persistence |
+| **`PatternWorkspace` & `StampWorkspace`** | `PatternStampWorkspaceHost.{h,cpp}`, `PatternWorkspaceHost.h`, `StampWorkspaceHost.h`, `PatternStampStackSession.{h,cpp}`, `PatternStampToolHeaderPane.{h,cpp}`, `PatternStampLayerStackPane.{h,cpp}`, `PatternStampInspectorPane.{h,cpp}`, `VectorViewportInteractor.{h,cpp}` | Zero-copy GPU 2D vector authoring (`Pattern`), alpha-cutout decal/stencil authoring (`Stamp`), `.slang` `VectorGuideOverlay` LinearGradient gizmos, SVG clipboard import, 8 GPU modifiers, 22 OpenPBR output channels, direct GPU `"bridge.paint_stamp"` / `"bridge.paint_pattern"` transfers |
 | **`BakingWorkspace`** | `BakingWorkspaceHost.{h,cpp}`, `BakingWorkspaceSession.{h,cpp}`, `BakingTargetsPane.{h,cpp}`, `BakingViewportPane.{h,cpp}`, `BakingInspectorPane.{h,cpp}` | High-to-low cage raytracing (`GTX BVH4` / `RTX RayQuery`), 18 PBR baked targets + Float32 `VolumeSdf`, 2D/3D/High-Wire/Cage viewport inspection, edge dilation padding |
 | **Shared Appearance** | `TexturingPaneAppearance.h` | Shared dark/light theme tokens, header/footer helpers |
 

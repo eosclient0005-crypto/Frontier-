@@ -40,6 +40,8 @@ public:
 
     void AttachContentBrowserPanel(ContentBrowserPanel* TargetPanel) noexcept;
 
+    void Tick(double DeltaSeconds);
+
     void RenderStudio(
         PixelSpace&                       Surface,
         Rectangle2D                       WindowBounds,

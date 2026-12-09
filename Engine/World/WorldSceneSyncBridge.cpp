@@ -121,6 +121,8 @@ uint32_t WorldSceneSyncBridge::FlushRebuiltTransformsToScene(
             Transforms.PositionMetersY[TransformSlot],
             Transforms.PositionMetersZ[TransformSlot]
         };
+        Cluster.RotationXDegrees = Transforms.RotationDegreesX[TransformSlot];
+        Cluster.RotationYDegrees = Transforms.RotationDegreesY[TransformSlot];
         Cluster.RotationZDegrees = Transforms.RotationDegreesZ[TransformSlot];
         const float ScaleX       = Transforms.ScaleScalarX[TransformSlot];
         const float ScaleY       = Transforms.ScaleScalarY[TransformSlot];
@@ -285,6 +287,24 @@ bool WorldSceneSyncBridge::SynchronizeAtmosphereToScene(
     }
 
     return SceneMutated;
+}
+
+void WorldSceneSyncBridge::NotifyLightModified(GeometricRaster::LightMobility Mobility) noexcept
+{
+    if (Mobility == GeometricRaster::LightMobility::Static)
+    {
+        ++StaticLightGeneration;
+    }
+    else
+    {
+        ++DynamicLightGeneration;
+    }
+}
+
+void WorldSceneSyncBridge::SynchronizeLightGenerationsToScene(GeometricRaster::WorldSceneSpecification& TargetScene) const noexcept
+{
+    TargetScene.StaticLightGeneration  = StaticLightGeneration;
+    TargetScene.DynamicLightGeneration = DynamicLightGeneration;
 }
 
 } // namespace Frontier::World

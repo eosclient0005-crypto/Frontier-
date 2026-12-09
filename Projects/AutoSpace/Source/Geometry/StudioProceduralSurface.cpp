@@ -9,15 +9,21 @@
 
 #include "Source/Geometry/StudioProceduralSurface.h"
 
+#include "Engine/Codecs/SolidArcContainerCodec.h"
 #include "Engine/ColourSpace/TransferFunction.h"
 #include "Engine/Constants/MathConstants.h"
 #include "Engine/GeometrySpace/Primitives/AnalyticPrimitives.h"
 #include "Engine/Mathematics/CoordinateSpace.h"
+#include "Engine/Workspaces/ParametricSketcher/Document/SketcherDocumentCodec.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
 #include <string>
+#include <unordered_map>
 
 namespace AutoSpace
 {
@@ -275,6 +281,20 @@ public:
                 PushTri(Pts[0], Pts[1], Pts[2], FlatN, FlatN, FlatN, MatCode, Uvs[0], Uvs[1], Uvs[2]);
             }
         }
+
+        // Emit an exact un-voxelized analytical tapered capsule for sub-voxel tubular geometry
+        // (tripod legs, spreaders, rubber feet, casters, stand columns, umbrella shafts, cables)
+        const float WorldR0 = std::max(0.004f, R0 * BakeTransform.UniformScale);
+        const float WorldR1 = std::max(0.004f, R1 * BakeTransform.UniformScale);
+        if (std::max(WorldR0, WorldR1) <= 0.12f)
+        {
+            Frontier::SpatialAcceleration::AnalyticalCapsuleRecord Cap {};
+            Cap.JointStart  = ConvertHtmlYUpToWorldZUp(P0, BakeTransform);
+            Cap.RadiusStart = WorldR0;
+            Cap.JointEnd    = ConvertHtmlYUpToWorldZUp(P1, BakeTransform);
+            Cap.RadiusEnd   = WorldR1;
+            Built.LocalAnalyticalCapsules.push_back(Cap);
+        }
     }
 
     void AddSphere(
@@ -376,6 +396,22 @@ Axis3D ConvertHtmlYUpToWorldZUp(
         Rotated,
         Frontier::Mathematics::WorldCoordinateBasis::RightHandedYUp,
         Frontier::Mathematics::WorldCoordinateBasis::RightHandedZUp);
+}
+
+Axis3D ConvertHtmlBakeRotationToWorldEulerDegrees(
+    const StudioMeshBakeTransform& Transform) noexcept
+{
+    using Frontier::Mathematics::WorldCoordinateBasis;
+    const Axis3D BasisX = ConvertHtmlYUpNormalToWorldZUp(
+        Frontier::Mathematics::ConvertVectorBetweenBases({ 1.0f, 0.0f, 0.0f }, WorldCoordinateBasis::RightHandedZUp, WorldCoordinateBasis::RightHandedYUp),
+        Transform);
+    const Axis3D BasisY = ConvertHtmlYUpNormalToWorldZUp(
+        Frontier::Mathematics::ConvertVectorBetweenBases({ 0.0f, 1.0f, 0.0f }, WorldCoordinateBasis::RightHandedZUp, WorldCoordinateBasis::RightHandedYUp),
+        Transform);
+    const Axis3D BasisZ = ConvertHtmlYUpNormalToWorldZUp(
+        Frontier::Mathematics::ConvertVectorBetweenBases({ 0.0f, 0.0f, 1.0f }, WorldCoordinateBasis::RightHandedZUp, WorldCoordinateBasis::RightHandedYUp),
+        Transform);
+    return Frontier::Mathematics::ExtractEulerZyxDegreesFromBasis(BasisX, BasisY, BasisZ);
 }
 
 Axis3D ConvertHtmlYUpNormalToWorldZUp(
@@ -498,14 +534,25 @@ void RegisterStudioBaseMaterials(
         Reg(StudioMaterialCode::RubberMat, "StudioRubberMat", M);
     }
 
-    // Luminous studio softbox silk diffuser
+    // Luminous studio softbox silk diffuser (~11,500 nits -> crisp studio white diffuser & glossy specular highlight)
     {
         SurfaceMaterial M {};
-        M.Diffuse.BaseColor                        = { 0.95f, 0.96f, 0.99f };
-        M.Specular.Roughness                       = 0.55f;
-        M.PorosityLight.EmissionLuminanceNits      = 3.4f;
+        M.Diffuse.BaseColor                        = { 0.96f, 0.97f, 1.00f };
+        M.Specular.Roughness                       = 0.52f;
+        M.PorosityLight.EmissionLuminanceNits      = 11500.0f;
         M.PorosityLight.BlackbodyTemperatureKelvin = 5600.0f;
         Reg(StudioMaterialCode::EmissiveDiffuser, "StudioEmissiveDiffuser", M);
+    }
+
+    // Dynamic moving & color-cycling emissive GI orb (initial cyan ~65,000 nits -> ~22.7 linear HDR)
+    {
+        SurfaceMaterial M {};
+        M.Diffuse.BaseColor                        = { 0.08f, 0.88f, 1.00f };
+        M.Specular.Roughness                       = 0.16f;
+        M.PorosityLight.EmissionLuminanceNits      = 65000.0f;
+        M.PorosityLight.BlackbodyTemperatureKelvin = 0.0f;
+        M.PorosityLight.EmissionTint               = { 0.08f, 0.88f, 1.00f };
+        Reg(StudioMaterialCode::DynamicEmissiveOrb, "DynamicEmissiveOrb", M);
     }
 
     // Parabolic umbrella reflective silver fabric
@@ -517,13 +564,14 @@ void RegisterStudioBaseMaterials(
         Reg(StudioMaterialCode::UmbrellaSilver, "StudioUmbrellaSilver", M);
     }
 
-    // Calibrated tether laptop & telemetry monitor LCD
+    // Calibrated tether laptop, DMX ballast OLED & cinema camera director monitor (13,500 nits glowing studio OLED)
     {
         SurfaceMaterial M {};
         M.Diffuse.BaseColor                        = SrgbHexToLinearRgb(0x224c78);
         M.Specular.Roughness                       = 0.12f;
-        M.PorosityLight.EmissionLuminanceNits      = 0.95f;
+        M.PorosityLight.EmissionLuminanceNits      = 13500.0f;
         M.PorosityLight.BlackbodyTemperatureKelvin = 6500.0f;
+        M.PorosityLight.EmissionTint               = { 0.36f, 0.76f, 1.00f };
         Reg(StudioMaterialCode::TetherScreen, "StudioTetherScreen", M);
     }
 
@@ -541,8 +589,9 @@ void RegisterStudioBaseMaterials(
         SurfaceMaterial M {};
         M.Diffuse.BaseColor                        = SrgbHexToLinearRgb(0x2d4c36);
         M.Specular.Roughness                       = 0.35f;
-        M.PorosityLight.EmissionLuminanceNits      = 4.50f;
+        M.PorosityLight.EmissionLuminanceNits      = 1600.0f;
         M.PorosityLight.BlackbodyTemperatureKelvin = 5300.0f;
+        M.PorosityLight.EmissionTint               = { 0.42f, 0.72f, 0.48f };
         Reg(StudioMaterialCode::ForestBackdrop, "StudioForestBackdrop", M);
     }
 
@@ -641,8 +690,9 @@ void RegisterStudioBaseMaterials(
         SurfaceMaterial M {};
         M.Diffuse.BaseColor                        = SrgbHexToLinearRgb(0x88b8ea);
         M.Specular.Roughness                       = 0.90f;
-        M.PorosityLight.EmissionLuminanceNits      = 0.90f;
+        M.PorosityLight.EmissionLuminanceNits      = 1600.0f;
         M.PorosityLight.BlackbodyTemperatureKelvin = 6200.0f;
+        M.PorosityLight.EmissionTint               = { 0.58f, 0.78f, 1.00f };
         Reg(StudioMaterialCode::StadiumSkyDome, "StudioStadiumSkyDome", M);
     }
 
@@ -674,12 +724,12 @@ void RegisterStudioBaseMaterials(
     {
         SurfaceMaterial M {};
         M.Diffuse.BaseColor               = SrgbHexToLinearRgb(0x0c141d);
-        M.Specular.Roughness              = 0.04f;
+        M.Specular.Roughness              = 0.035f;
         M.Specular.DielectricIOR          = 1.52f;
         M.Specular.SpecularWeight         = 0.95f;
         M.Clearcoat.CoatWeight            = 1.0f;
         M.Clearcoat.CoatRoughness         = 0.02f;
-        M.Transmission.TransmissionWeight = 0.38f;
+        M.Transmission.TransmissionWeight = 0.78f;
         Reg(StudioMaterialCode::VehicleGlass, "VehicleGlass", M);
     }
     {
@@ -711,16 +761,19 @@ void RegisterStudioBaseMaterials(
         M.Clearcoat.CoatWeight                     = 1.00f;
         M.Clearcoat.CoatRoughness                  = 0.02f;
         M.Transmission.TransmissionWeight          = 0.28f;
-        M.PorosityLight.EmissionLuminanceNits      = 0.18f;
+        M.PorosityLight.EmissionLuminanceNits      = 42000.0f;
         M.PorosityLight.BlackbodyTemperatureKelvin = 5900.0f;
         Reg(StudioMaterialCode::VehicleHeadlightOptic, "VehicleHeadlightOptic", M);
     }
     {
         SurfaceMaterial M {};
         M.Diffuse.BaseColor                        = SrgbHexToLinearRgb(0xa81012);
-        M.Specular.Roughness                       = 0.08f;
-        M.PorosityLight.EmissionLuminanceNits      = 0.42f;
+        M.Specular.Roughness                       = 0.06f;
+        M.Clearcoat.CoatWeight                     = 0.88f;
+        M.Clearcoat.CoatRoughness                  = 0.035f;
+        M.PorosityLight.EmissionLuminanceNits      = 22000.0f;
         M.PorosityLight.BlackbodyTemperatureKelvin = 2200.0f;
+        M.PorosityLight.EmissionTint               = { 1.00f, 0.08f, 0.04f };
         Reg(StudioMaterialCode::VehicleTaillightOptic, "VehicleTaillightOptic", M);
     }
     {
@@ -730,6 +783,36 @@ void RegisterStudioBaseMaterials(
         M.Specular.Metalness   = 0.35f;
         M.Clearcoat.CoatWeight = 0.85f;
         Reg(StudioMaterialCode::VehicleBrakeCaliper, "VehicleBrakeCaliper", M);
+    }
+    {
+        SurfaceMaterial M {};
+        M.Diffuse.BaseColor       = SrgbHexToLinearRgb(0x1a1d24);
+        M.Specular.Roughness      = 0.36f;
+        M.Specular.Metalness      = 0.14f;
+        M.Specular.SpecularWeight = 0.55f;
+        M.Clearcoat.CoatWeight    = 0.28f;
+        M.Clearcoat.CoatRoughness = 0.24f;
+        Reg(StudioMaterialCode::CockpitCarbonTrim, "CockpitCarbonTrim", M);
+    }
+    {
+        SurfaceMaterial M {};
+        M.Diffuse.BaseColor                  = { 0.01f, 0.012f, 0.016f };
+        M.Specular.Roughness                 = 0.08f;
+        M.Specular.SpecularWeight            = 0.65f;
+        M.Clearcoat.CoatWeight               = 0.50f;
+        M.Clearcoat.CoatRoughness            = 0.04f;
+        M.PorosityLight.DynamicDisplaySlot   = 1u;
+        Reg(StudioMaterialCode::CockpitHmiDisplay, "CockpitHmiDisplay", M);
+    }
+    {
+        SurfaceMaterial M {};
+        M.Diffuse.BaseColor                  = { 0.01f, 0.012f, 0.016f };
+        M.Specular.Roughness                 = 0.08f;
+        M.Specular.SpecularWeight            = 0.55f;
+        M.Clearcoat.CoatWeight               = 0.45f;
+        M.Clearcoat.CoatRoughness            = 0.04f;
+        M.PorosityLight.DynamicDisplaySlot   = 2u;
+        Reg(StudioMaterialCode::CockpitClusterDisplay, "CockpitClusterDisplay", M);
     }
 }
 
@@ -914,10 +997,8 @@ StudioBuiltMesh BuildTiledFloorSurface(
         {
             const float Z0 = StartZ + static_cast<float>(Iz) * Dz;
             const float Z1 = Z0 + Dz;
-            const StudioMaterialCode TileMat =
-                (Params.CheckerTiles && (((Ix + Iz) & 1) != 0))
-                    ? StudioMaterialCode::TiledFloorAlt
-                    : StudioMaterialCode::TiledFloor;
+            (void)Params.CheckerTiles;
+            const StudioMaterialCode TileMat = StudioMaterialCode::TiledFloor;
             B.PushTri({ X0, 0.0f, Z1 }, { X1, 0.0f, Z1 }, { X1, 0.0f, Z0 }, UpN, UpN, UpN, TileMat, { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f });
             B.PushTri({ X0, 0.0f, Z1 }, { X1, 0.0f, Z0 }, { X0, 0.0f, Z0 }, UpN, UpN, UpN, TileMat, { 0.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f });
         }
@@ -1044,6 +1125,12 @@ StudioBuiltMesh BuildTripodSurface(
     B.AddBox({ 0.0f, ColTopY + 0.035f, 0.0f }, { 0.068f, 0.038f, 0.068f }, StudioMaterialCode::DarkMetal, HeadTilt, 0.0f, 0.0f);
     B.AddTube({ 0.05f, ColTopY + 0.03f, -0.02f }, { 0.07f, ColTopY - 0.09f, -0.28f }, 0.008f, 0.011f, 8u, StudioMaterialCode::DarkMetal);
 
+    // Clamp-on DMX ballast pack on riser column with luminous OLED channel display & active tally LED
+    const float BallastY = ApexY + (StandH - (ApexY - BaseY)) * 0.45f;
+    B.AddBox({ 0.0f, BallastY, -0.068f }, { 0.062f, 0.095f, 0.042f }, StudioMaterialCode::DarkMetal);
+    B.AddBox({ 0.0f, BallastY + 0.018f, -0.112f }, { 0.046f, 0.034f, 0.005f }, StudioMaterialCode::TetherScreen);
+    B.AddBox({ 0.0f, BallastY - 0.042f, -0.112f }, { 0.036f, 0.009f, 0.005f }, StudioMaterialCode::VehicleTaillightOptic);
+
     if (Params.PowerCable)
     {
         const std::array<Axis3D, 7u> CablePts {{
@@ -1062,6 +1149,7 @@ StudioBuiltMesh BuildTripodSurface(
         if (Params.Casters)
         {
             B.AddBox({ 0.24f, 0.055f, -0.58f }, { 0.11f, 0.055f, 0.075f }, StudioMaterialCode::PelicanCase, 0.0f, 0.3f, 0.0f);
+            B.AddBox({ 0.24f, 0.113f, -0.58f }, { 0.065f, 0.005f, 0.038f }, StudioMaterialCode::TetherScreen, 0.0f, 0.3f, 0.0f);
         }
     }
 
@@ -1097,16 +1185,28 @@ StudioBuiltMesh BuildCinemaCameraSurface(
         }
         B.AddTube(AimPt(-0.115f, 0.16f, 0.04f), AimPt(-0.155f, 0.16f, 0.04f), 0.045f, 0.045f, 14u, StudioMaterialCode::RubberMat);
         B.AddTube(AimPt(-0.07f, 0.21f, -0.18f), AimPt(-0.09f, 0.22f, -0.32f), 0.026f, 0.036f, 12u, StudioMaterialCode::RubberMat);
+
+        // Rear camera telemetry OLED + side operator timecode OLED + articulated 5.5" SDI director monitor
+        B.AddBox(AimPt(0.015f, 0.165f, -0.204f), { 0.068f, 0.052f, 0.006f }, StudioMaterialCode::TetherScreen, Tilt, 0.0f, 0.0f);
+        B.AddBox(AimPt(0.114f, 0.175f, -0.02f),  { 0.006f, 0.046f, 0.078f }, StudioMaterialCode::TetherScreen, Tilt, 0.0f, 0.0f);
+        B.AddTube(AimPt(0.10f, 0.25f, 0.02f), AimPt(0.19f, 0.31f, 0.00f), 0.009f, 0.009f, 8u, StudioMaterialCode::ChromeMetal);
+        B.AddBox(AimPt(0.22f, 0.33f, -0.01f),  { 0.092f, 0.058f, 0.012f }, StudioMaterialCode::DarkMetal,             Tilt - 0.14f, -0.38f, 0.0f);
+        B.AddBox(AimPt(0.215f, 0.33f, -0.024f),{ 0.082f, 0.048f, 0.005f }, StudioMaterialCode::TetherScreen,          Tilt - 0.14f, -0.38f, 0.0f);
+        B.AddBox(AimPt(0.225f, 0.33f,  0.004f),{ 0.076f, 0.042f, 0.005f }, StudioMaterialCode::TetherScreen,          Tilt - 0.14f, -0.38f, 0.0f);
+        B.AddBox(AimPt(0.22f, 0.394f, -0.01f), { 0.042f, 0.007f, 0.014f }, StudioMaterialCode::VehicleTaillightOptic, Tilt - 0.14f, -0.38f, 0.0f);
     }
     else if (Params.CameraStyle == "Medium Format Tether")
     {
-        B.AddBox(AimPt(0.0f, 0.15f, -0.01f),  { 0.095f, 0.095f, 0.11f },  StudioMaterialCode::DarkMetal,    Tilt, 0.0f, 0.0f);
-        B.AddBox(AimPt(0.0f, 0.26f, -0.04f),  { 0.065f, 0.035f, 0.075f }, StudioMaterialCode::DarkMetal,    Tilt, 0.0f, 0.0f);
-        B.AddBox(AimPt(0.0f, 0.15f, -0.125f), { 0.065f, 0.045f, 0.008f }, StudioMaterialCode::TetherScreen, Tilt, 0.0f, 0.0f);
+        B.AddBox(AimPt(0.0f, 0.15f, -0.01f),  { 0.095f, 0.095f, 0.11f },  StudioMaterialCode::DarkMetal,             Tilt, 0.0f, 0.0f);
+        B.AddBox(AimPt(0.0f, 0.26f, -0.04f),  { 0.065f, 0.035f, 0.075f }, StudioMaterialCode::DarkMetal,             Tilt, 0.0f, 0.0f);
+        B.AddBox(AimPt(0.0f, 0.15f, -0.125f), { 0.065f, 0.045f, 0.008f }, StudioMaterialCode::TetherScreen,          Tilt, 0.0f, 0.0f);
+        B.AddBox(AimPt(0.0f, 0.302f, -0.04f), { 0.028f, 0.007f, 0.014f }, StudioMaterialCode::VehicleTaillightOptic, Tilt, 0.0f, 0.0f);
     }
     else
     {
-        B.AddBox(AimPt(0.0f, 0.12f, 0.0f), { 0.075f, 0.065f, 0.055f }, StudioMaterialCode::DarkMetal, Tilt, 0.0f, 0.0f);
+        B.AddBox(AimPt(0.0f, 0.12f, 0.0f),    { 0.075f, 0.065f, 0.055f }, StudioMaterialCode::DarkMetal,             Tilt, 0.0f, 0.0f);
+        B.AddBox(AimPt(0.0f, 0.12f, -0.060f), { 0.056f, 0.040f, 0.006f }, StudioMaterialCode::TetherScreen,          Tilt, 0.0f, 0.0f);
+        B.AddBox(AimPt(0.0f, 0.192f, 0.0f),   { 0.024f, 0.006f, 0.012f }, StudioMaterialCode::VehicleTaillightOptic, Tilt, 0.0f, 0.0f);
     }
 
     constexpr float LensStartZ = 0.14f;
@@ -1120,10 +1220,12 @@ StudioBuiltMesh BuildCinemaCameraSurface(
         const float Mz = LensEndZ + 0.045f;
         B.AddBox(AimPt(0.0f, 0.16f, Mz), { 0.13f, 0.095f, 0.045f }, StudioMaterialCode::DarkMetal, Tilt, 0.0f, 0.0f);
         B.AddBox(AimPt(0.0f, 0.265f, Mz + 0.055f), { 0.135f, 0.006f, 0.065f }, StudioMaterialCode::DarkMetal, Tilt - 0.35f, 0.0f, 0.0f);
+        B.AddBox(AimPt(0.088f, 0.245f, Mz + 0.046f), { 0.024f, 0.008f, 0.010f }, StudioMaterialCode::VehicleTaillightOptic, Tilt, 0.0f, 0.0f);
     }
     if (Params.TopHandle)
     {
         B.AddTube(AimPt(0.0f, 0.29f, -0.09f), AimPt(0.0f, 0.29f, 0.10f), 0.014f, 0.014f, 10u, StudioMaterialCode::DarkMetal);
+        B.AddBox(AimPt(0.0f, 0.308f, -0.095f), { 0.018f, 0.008f, 0.018f }, StudioMaterialCode::VehicleTaillightOptic, Tilt, 0.0f, 0.0f);
     }
 
     return B.Finish();
@@ -1236,6 +1338,12 @@ StudioBuiltMesh BuildLightFixtureSurface(
         const Axis3D LensPt { 0.0f, FrontPt.Y + Fwd.Y * 0.018f, FrontPt.Z + Fwd.Z * 0.018f };
         B.AddTube(FrontPt, LensPt, Radius * 0.82f, Radius * 0.82f, 18u, StudioMaterialCode::EmissiveDiffuser);
 
+        // Rear DMX OLED panel & active lamp tally on Fresnel housing backplate
+        const Axis3D RearPlate { 0.0f, BackPt.Y - Fwd.Y * 0.014f, BackPt.Z - Fwd.Z * 0.014f };
+        B.AddBox(RearPlate, { Radius * 0.42f, Radius * 0.28f, 0.008f }, StudioMaterialCode::TetherScreen, Tilt, 0.0f, 0.0f);
+        const Axis3D RearTally { 0.0f, RearPlate.Y + Up.Y * (Radius * 0.42f), RearPlate.Z + Up.Z * (Radius * 0.42f) };
+        B.AddBox(RearTally, { Radius * 0.26f, 0.010f, 0.009f }, StudioMaterialCode::VehicleTaillightOptic, Tilt, 0.0f, 0.0f);
+
         const float LeafLen = Radius * 1.15f;
         for (const float Sy : { -1.0f, 1.0f })
         {
@@ -1273,7 +1381,15 @@ StudioBuiltMesh BuildLightFixtureSurface(
         const Axis3D Tip   { 0.0f, Cy - Fwd.Y * (BowlDepth + 0.12f), -Fwd.Z * (BowlDepth + 0.12f) };
         const Axis3D Mouth { 0.0f, Cy + Fwd.Y * 0.14f,                Fwd.Z * 0.14f };
         B.AddTube(Tip, Mouth, 0.009f, 0.009f, 8u, StudioMaterialCode::ChromeMetal);
-        B.AddSphere({ 0.0f, Cy + Fwd.Y * 0.04f, Fwd.Z * 0.04f }, 0.065f, 10u, 12u, StudioMaterialCode::EmissiveDiffuser);
+        B.AddSphere({ 0.0f, Cy + Fwd.Y * 0.04f, Fwd.Z * 0.04f }, 0.092f, 12u, 12u, StudioMaterialCode::EmissiveDiffuser);
+
+        // Rear monolight strobe pack + glowing OLED power display & ready tally behind umbrella apex
+        const Axis3D PackPos { 0.0f, Tip.Y + Fwd.Y * 0.06f, Tip.Z + Fwd.Z * 0.06f };
+        B.AddBox(PackPos, { 0.072f, 0.068f, 0.088f }, StudioMaterialCode::DarkMetal, Tilt, 0.0f, 0.0f);
+        const Axis3D PackScreen { 0.0f, PackPos.Y - Fwd.Y * 0.092f, PackPos.Z - Fwd.Z * 0.092f };
+        B.AddBox(PackScreen, { 0.052f, 0.036f, 0.006f }, StudioMaterialCode::TetherScreen, Tilt, 0.0f, 0.0f);
+        const Axis3D PackTally { 0.0f, PackScreen.Y + Up.Y * 0.050f, PackScreen.Z + Up.Z * 0.050f };
+        B.AddBox(PackTally, { 0.032f, 0.009f, 0.007f }, StudioMaterialCode::VehicleTaillightOptic, Tilt, 0.0f, 0.0f);
 
         constexpr uint32_t Rings = 5u;
         std::vector<std::vector<Axis3D>> InnerPts(Rings + 1u);
@@ -1335,6 +1451,9 @@ StudioBuiltMesh BuildLightFixtureSurface(
         const float SinT = std::sin(Tilt);
         const float FaceOff = Depth * 0.46f;
         B.AddBox({ 0.0f, Cy - SinT * FaceOff, CosT * FaceOff }, { Hw * 0.92f, Hh * 0.9f, 0.008f }, StudioMaterialCode::EmissiveDiffuser, Tilt, 0.0f, 0.0f);
+        // Rear V-mount DMX controller OLED screen & status tally on back of LED panel
+        B.AddBox({ 0.0f, Cy + SinT * FaceOff, -CosT * FaceOff }, { Hw * 0.34f, Hh * 0.28f, 0.008f }, StudioMaterialCode::TetherScreen, Tilt, 0.0f, 0.0f);
+        B.AddBox({ 0.0f, Cy + SinT * FaceOff + CosT * (Hh * 0.42f), -CosT * FaceOff + SinT * (Hh * 0.42f) }, { Hw * 0.22f, 0.011f, 0.009f }, StudioMaterialCode::VehicleTaillightOptic, Tilt, 0.0f, 0.0f);
         return B.Finish();
     }
 
@@ -1348,6 +1467,12 @@ StudioBuiltMesh BuildLightFixtureSurface(
     const Axis3D Back  { 0.0f, Cy - Fwd.Y * Depth * 0.65f, -Fwd.Z * Depth * 0.65f };
     const Axis3D Front { 0.0f, Cy + Fwd.Y * Depth * 0.35f,  Fwd.Z * Depth * 0.35f };
     B.AddBox({ 0.0f, 0.08f, 0.0f }, { 0.06f, 0.08f, 0.09f }, StudioMaterialCode::DarkMetal, Tilt, 0.0f, 0.0f);
+    const Axis3D OctaPack { 0.0f, Back.Y - Fwd.Y * 0.065f, Back.Z - Fwd.Z * 0.065f };
+    B.AddBox(OctaPack, { 0.075f, 0.072f, 0.065f }, StudioMaterialCode::DarkMetal, Tilt, 0.0f, 0.0f);
+    const Axis3D OctaOled { 0.0f, OctaPack.Y - Fwd.Y * 0.068f, OctaPack.Z - Fwd.Z * 0.068f };
+    B.AddBox(OctaOled, { 0.054f, 0.038f, 0.006f }, StudioMaterialCode::TetherScreen, Tilt, 0.0f, 0.0f);
+    const Axis3D OctaTally { 0.0f, OctaOled.Y + Up.Y * 0.052f, OctaOled.Z + Up.Z * 0.052f };
+    B.AddBox(OctaTally, { 0.034f, 0.009f, 0.007f }, StudioMaterialCode::VehicleTaillightOptic, Tilt, 0.0f, 0.0f);
 
     constexpr uint32_t Sides = 8u;
     std::array<Axis3D, Sides> BackRing {}, FrontRing {};
@@ -2268,13 +2393,66 @@ StudioBuiltMesh BuildRaceTrackSurface(
     return B.Finish();
 }
 
+namespace
+{
+[[nodiscard]] Frontier::Mathematics::Axis3D NormalizeCockpitAxis(Frontier::Mathematics::Axis3D V) noexcept
+{
+    return Frontier::Mathematics::NormalizeAxis(V, { 0.0f, 0.0f, 1.0f });
+}
+} // namespace
+
+VehicleCockpitAnchorLayout QueryControlVehicleCockpitLayout() noexcept
+{
+    using Frontier::Mathematics::Axis3D;
+    VehicleCockpitAnchorLayout L {};
+    // Display 0: Center-Console In-Car HMI Touchscreen (angled 20 deg toward driver on +Y, proudly proud of dash)
+    const Axis3D HmiCenter { 0.65f, -0.07f, 1.115f };
+    L.HmiRightLocal    = NormalizeCockpitAxis({ -0.34202f, -0.93969f, 0.0f });
+    L.HmiUpLocal       = NormalizeCockpitAxis({  0.13156f, -0.04788f, 0.99015f });
+    L.HmiWidthMeters   = 0.37f;
+    L.HmiHeightMeters  = 0.21f;
+    L.HmiOriginLocal   = {
+        HmiCenter.X - L.HmiRightLocal.X * (0.5f * L.HmiWidthMeters) - L.HmiUpLocal.X * (0.5f * L.HmiHeightMeters),
+        HmiCenter.Y - L.HmiRightLocal.Y * (0.5f * L.HmiWidthMeters) - L.HmiUpLocal.Y * (0.5f * L.HmiHeightMeters),
+        HmiCenter.Z - L.HmiRightLocal.Z * (0.5f * L.HmiWidthMeters) - L.HmiUpLocal.Z * (0.5f * L.HmiHeightMeters),
+    };
+
+    // Display 1: High-Mounted Recessed Dashboard Instrument Cluster (clear view above steering rim)
+    const Axis3D ClusterCenter { 0.72f, 0.34f, 1.155f };
+    L.ClusterRightLocal    = { 0.0f, -1.0f, 0.0f };
+    L.ClusterUpLocal       = NormalizeCockpitAxis({ 0.20791f, 0.0f, 0.97815f });
+    L.ClusterWidthMeters   = 0.36f;
+    L.ClusterHeightMeters  = 0.135f;
+    L.ClusterOriginLocal   = {
+        ClusterCenter.X - L.ClusterRightLocal.X * (0.5f * L.ClusterWidthMeters) - L.ClusterUpLocal.X * (0.5f * L.ClusterHeightMeters),
+        ClusterCenter.Y - L.ClusterRightLocal.Y * (0.5f * L.ClusterWidthMeters) - L.ClusterUpLocal.Y * (0.5f * L.ClusterHeightMeters),
+        ClusterCenter.Z - L.ClusterRightLocal.Z * (0.5f * L.ClusterWidthMeters) - L.ClusterUpLocal.Z * (0.5f * L.ClusterHeightMeters),
+    };
+
+    // Display 2: Optical Windshield Glass HUD (parallel to measured ControlVehicleBody windshield rake)
+    const Axis3D HudCenter { 0.97f, 0.34f, 1.355f };
+    L.WindshieldRightLocal    = { 0.0f, -1.0f, 0.0f };
+    L.WindshieldUpLocal       = NormalizeCockpitAxis({ -0.55470f, 0.0f, 0.83205f });
+    L.WindshieldWidthMeters   = 0.38f;
+    L.WindshieldHeightMeters  = 0.16f;
+    L.WindshieldOriginLocal   = {
+        HudCenter.X - L.WindshieldRightLocal.X * (0.5f * L.WindshieldWidthMeters) - L.WindshieldUpLocal.X * (0.5f * L.WindshieldHeightMeters),
+        HudCenter.Y - L.WindshieldRightLocal.Y * (0.5f * L.WindshieldWidthMeters) - L.WindshieldUpLocal.Y * (0.5f * L.WindshieldHeightMeters),
+        HudCenter.Z - L.WindshieldRightLocal.Z * (0.5f * L.WindshieldWidthMeters) - L.WindshieldUpLocal.Z * (0.5f * L.WindshieldHeightMeters),
+    };
+    return L;
+}
+
 StudioBuiltMesh BuildAssembledControlVehicleSurface(
     const Frontier::Codecs::AssembledControlVehicle& Vehicle,
     const StudioMaterialPalette&                     Palette,
     uint16_t                                         BodyPaintMaterialSlot,
     uint16_t                                         BrakeCaliperMaterialSlot,
     const StudioMeshBakeTransform&                   Transform,
-    std::string_view                                 MeshTitle)
+    std::string_view                                 MeshTitle,
+    bool                                             IncludeCockpitInterior,
+    uint16_t                                         HeadlightLensMaterialSlotOverride,
+    uint16_t                                         TaillightLensMaterialSlotOverride)
 {
     using namespace Frontier::Codecs;
 
@@ -2344,9 +2522,13 @@ StudioBuiltMesh BuildAssembledControlVehicleSurface(
             case VehicleSurfaceSlot::VehicleTrim:
                 return Palette.Resolve(StudioMaterialCode::VehicleTrimMetal);
             case VehicleSurfaceSlot::HeadlightLens:
-                return Palette.Resolve(StudioMaterialCode::VehicleHeadlightOptic);
+                return (HeadlightLensMaterialSlotOverride != 0xFFFFu)
+                     ? HeadlightLensMaterialSlotOverride
+                     : Palette.Resolve(StudioMaterialCode::VehicleHeadlightOptic);
             case VehicleSurfaceSlot::TaillightLens:
-                return Palette.Resolve(StudioMaterialCode::VehicleTaillightOptic);
+                return (TaillightLensMaterialSlotOverride != 0xFFFFu)
+                     ? TaillightLensMaterialSlotOverride
+                     : Palette.Resolve(StudioMaterialCode::VehicleTaillightOptic);
             default:
                 return BodyPaintMaterialSlot;
         }
@@ -2396,6 +2578,258 @@ StudioBuiltMesh BuildAssembledControlVehicleSurface(
         }
     }
 
+    if (IncludeCockpitInterior)
+    {
+        const VehicleCockpitAnchorLayout Layout = QueryControlVehicleCockpitLayout();
+        const uint16_t MatLeather  = Palette.Resolve(StudioMaterialCode::VehicleIntakePolymer);
+        const uint16_t MatCarpet   = Palette.Resolve(StudioMaterialCode::VehicleTireRubber);
+        const uint16_t MatCarbon   = Palette.Resolve(StudioMaterialCode::CockpitCarbonTrim);
+        const uint16_t MatAlloy    = Palette.Resolve(StudioMaterialCode::VehicleTrimMetal);
+        const uint16_t MatAccent   = (BrakeCaliperMaterialSlot != 0u) ? BrakeCaliperMaterialSlot : Palette.Resolve(StudioMaterialCode::VehicleBrakeCaliper);
+        const uint16_t MatHmi      = Palette.Resolve(StudioMaterialCode::CockpitHmiDisplay);
+        const uint16_t MatCluster  = Palette.Resolve(StudioMaterialCode::CockpitClusterDisplay);
+
+        auto AppendLocalTri = [&](const Axis3D& A, const Axis3D& B, const Axis3D& C, const Axis3D& NA, const Axis3D& NB, const Axis3D& NC, uint16_t MatSlot)
+        {
+            const std::array<Axis3D, 3u> Corners { XformPos(A), XformPos(B), XformPos(C) };
+            const std::array<Axis3D, 3u> Norms   { XformNorm(NA), XformNorm(NB), XformNorm(NC) };
+            std::array<uint32_t, 3u> TriV {};
+            for (uint32_t K = 0u; K < 3u; ++K)
+            {
+                TriV[K] = Out.Network.AppendVertex(Corners[K]);
+                Out.Network.Vertices[TriV[K]].Normal = Norms[K];
+            }
+            const std::array<UVAxes, 3u> TriUv {{ { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 0.0f, 1.0f } }};
+            Frontier::GeometrySpace::FaceShadingAssignment FaceShading {};
+            FaceShading.AlbedoLinearRGB = { 0.5f, 0.5f, 0.5f };
+            const uint32_t FaceId = Out.Network.AppendFace(TriV, TriUv, FaceShading, 0u, MatSlot);
+            if (FaceId != Frontier::GeometrySpace::InvalidNetworkIndex)
+            {
+                for (uint32_t K = 0u; K < 3u; ++K)
+                {
+                    Out.AuthoredCornerNormals.push_back(Norms[K].X);
+                    Out.AuthoredCornerNormals.push_back(Norms[K].Y);
+                    Out.AuthoredCornerNormals.push_back(Norms[K].Z);
+                }
+            }
+        };
+
+        auto AppendLocalQuad = [&](const Axis3D& P00, const Axis3D& P10, const Axis3D& P11, const Axis3D& P01, uint16_t MatSlot)
+        {
+            const Axis3D E1 { P10.X - P00.X, P10.Y - P00.Y, P10.Z - P00.Z };
+            const Axis3D E2 { P01.X - P00.X, P01.Y - P00.Y, P01.Z - P00.Z };
+            const Axis3D N  = NormalizeCockpitAxis({
+                E1.Y * E2.Z - E1.Z * E2.Y,
+                E1.Z * E2.X - E1.X * E2.Z,
+                E1.X * E2.Y - E1.Y * E2.X
+            });
+            AppendLocalTri(P00, P10, P11, N, N, N, MatSlot);
+            AppendLocalTri(P00, P11, P01, N, N, N, MatSlot);
+        };
+
+        auto AppendLocalObb = [&](const Axis3D& Center, const Axis3D& Ax, const Axis3D& Ay, const Axis3D& Az, float Hx, float Hy, float Hz, uint16_t MatSlot)
+        {
+            auto Pt = [&](float sx, float sy, float sz) -> Axis3D
+            {
+                return {
+                    Center.X + Ax.X * (sx * Hx) + Ay.X * (sy * Hy) + Az.X * (sz * Hz),
+                    Center.Y + Ax.Y * (sx * Hx) + Ay.Y * (sy * Hy) + Az.Y * (sz * Hz),
+                    Center.Z + Ax.Z * (sx * Hx) + Ay.Z * (sy * Hy) + Az.Z * (sz * Hz)
+                };
+            };
+            AppendLocalQuad(Pt( 1, -1, -1), Pt( 1,  1, -1), Pt( 1,  1,  1), Pt( 1, -1,  1), MatSlot);
+            AppendLocalQuad(Pt(-1,  1, -1), Pt(-1, -1, -1), Pt(-1, -1,  1), Pt(-1,  1,  1), MatSlot);
+            AppendLocalQuad(Pt(-1,  1, -1), Pt( 1,  1, -1), Pt( 1,  1,  1), Pt(-1,  1,  1), MatSlot);
+            AppendLocalQuad(Pt( 1, -1, -1), Pt(-1, -1, -1), Pt(-1, -1,  1), Pt( 1, -1,  1), MatSlot);
+            AppendLocalQuad(Pt(-1, -1,  1), Pt( 1, -1,  1), Pt( 1,  1,  1), Pt(-1,  1,  1), MatSlot);
+            AppendLocalQuad(Pt(-1,  1, -1), Pt( 1,  1, -1), Pt( 1, -1, -1), Pt(-1, -1, -1), MatSlot);
+        };
+
+        auto AppendLocalAabb = [&](float X0, float Y0, float Z0, float X1, float Y1, float Z1, uint16_t MatSlot)
+        {
+            AppendLocalObb(
+                { 0.5f * (X0 + X1), 0.5f * (Y0 + Y1), 0.5f * (Z0 + Z1) },
+                { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f },
+                0.5f * (X1 - X0), 0.5f * (Y1 - Y0), 0.5f * (Z1 - Z0),
+                MatSlot);
+        };
+
+        // 1. Interior Tub Floor, Footwell, Door Sills, and Firewall Bulkhead
+        AppendLocalAabb(-0.55f, -0.78f, 0.50f, 1.14f,  0.78f, 0.55f, MatCarpet);
+        AppendLocalAabb(-0.55f,  0.70f, 0.55f, 0.92f,  0.80f, 1.05f, MatLeather); // Left door card
+        AppendLocalAabb(-0.55f, -0.80f, 0.55f, 0.92f, -0.70f, 1.05f, MatLeather); // Right door card
+        AppendLocalAabb( 0.78f, -0.76f, 0.55f, 1.15f,  0.76f, 0.97f, MatCarpet);  // Lower firewall / knee bolster
+
+        // 2. Sculpted Full-Width GT Dashboard Deck & Upper Cowl (recessed behind floating HMI at X >= 0.79)
+        AppendLocalAabb( 0.80f, -0.76f, 0.94f, 1.18f,  0.76f, 1.04f, MatLeather); // Upper dashboard deck
+        AppendLocalAabb( 0.77f, -0.74f, 0.88f, 0.92f,  0.74f, 0.94f, MatCarbon);  // Carbon dash fascia
+        AppendLocalAabb( 0.765f, -0.72f, 0.925f, 0.785f, 0.72f, 0.942f, MatAlloy); // Brushed aluminum dash accent bar
+        // Upper dashboard windshield defroster apron (sloping neatly below glass)
+        AppendLocalQuad(
+            { 0.82f, -0.74f, 1.04f }, { 0.82f, 0.74f, 1.04f },
+            { 1.18f,  0.70f, 1.14f }, { 1.18f, -0.70f, 1.14f },
+            MatLeather);
+
+        // 3. Sculpted Center-Console Tunnel, Shifter & Drive-Mode Dial
+        AppendLocalAabb(-0.48f, -0.22f, 0.55f, 0.88f,  0.08f, 0.90f, MatLeather); // Console body
+        AppendLocalAabb(-0.44f, -0.20f, 0.90f, 0.82f,  0.06f, 0.93f, MatCarbon);  // Carbon tunnel top plate
+        AppendLocalAabb( 0.20f, -0.10f, 0.93f, 0.26f, -0.04f, 0.99f, MatAlloy);   // Short-throw metallic shifter
+        AppendLocalAabb( 0.19f, -0.11f, 0.99f, 0.27f, -0.03f, 1.015f, MatLeather); // Shifter grip knob
+        AppendLocalAabb( 0.38f, -0.10f, 0.93f, 0.45f, -0.03f, 0.955f, MatAlloy);  // Rotary drive-mode dial
+
+        // 4. Recessed Driver Instrument Cluster Binnacle Hood & 3D Cluster Screen (DynamicDisplaySlot = 2)
+        const Axis3D ClN = NormalizeCockpitAxis({
+            Layout.ClusterRightLocal.Y * Layout.ClusterUpLocal.Z - Layout.ClusterRightLocal.Z * Layout.ClusterUpLocal.Y,
+            Layout.ClusterRightLocal.Z * Layout.ClusterUpLocal.X - Layout.ClusterRightLocal.X * Layout.ClusterUpLocal.Z,
+            Layout.ClusterRightLocal.X * Layout.ClusterUpLocal.Y - Layout.ClusterRightLocal.Y * Layout.ClusterUpLocal.X
+        });
+        const Axis3D ClCenter {
+            Layout.ClusterOriginLocal.X + Layout.ClusterRightLocal.X * (0.5f * Layout.ClusterWidthMeters) + Layout.ClusterUpLocal.X * (0.5f * Layout.ClusterHeightMeters),
+            Layout.ClusterOriginLocal.Y + Layout.ClusterRightLocal.Y * (0.5f * Layout.ClusterWidthMeters) + Layout.ClusterUpLocal.Y * (0.5f * Layout.ClusterHeightMeters),
+            Layout.ClusterOriginLocal.Z + Layout.ClusterRightLocal.Z * (0.5f * Layout.ClusterWidthMeters) + Layout.ClusterUpLocal.Z * (0.5f * Layout.ClusterHeightMeters)
+        };
+        // Cluster housing bezel cleanly behind display quad (front face at -0.008 m)
+        AppendLocalObb(
+            { ClCenter.X - ClN.X * 0.022f, ClCenter.Y - ClN.Y * 0.022f, ClCenter.Z - ClN.Z * 0.022f },
+            Layout.ClusterRightLocal, Layout.ClusterUpLocal, ClN,
+            0.5f * Layout.ClusterWidthMeters + 0.014f,
+            0.5f * Layout.ClusterHeightMeters + 0.014f,
+            0.012f,
+            MatCarbon);
+        // Sculpted anti-glare top binnacle hood & side cheeks
+        AppendLocalAabb(0.62f, 0.135f, 1.235f, 0.88f, 0.545f, 1.260f, MatLeather); // Top hood
+        AppendLocalAabb(0.64f, 0.530f, 1.065f, 0.88f, 0.558f, 1.245f, MatLeather); // Left binnacle cheek
+        AppendLocalAabb(0.64f, 0.122f, 1.065f, 0.88f, 0.150f, 1.245f, MatLeather); // Right binnacle cheek
+        // Cluster emissive display quad (flush +0.004 m proud of housing)
+        {
+            const Axis3D P00 { Layout.ClusterOriginLocal.X + ClN.X * 0.004f, Layout.ClusterOriginLocal.Y + ClN.Y * 0.004f, Layout.ClusterOriginLocal.Z + ClN.Z * 0.004f };
+            const Axis3D P10 { P00.X + Layout.ClusterRightLocal.X * Layout.ClusterWidthMeters, P00.Y + Layout.ClusterRightLocal.Y * Layout.ClusterWidthMeters, P00.Z + Layout.ClusterRightLocal.Z * Layout.ClusterWidthMeters };
+            const Axis3D P01 { P00.X + Layout.ClusterUpLocal.X * Layout.ClusterHeightMeters, P00.Y + Layout.ClusterUpLocal.Y * Layout.ClusterHeightMeters, P00.Z + Layout.ClusterUpLocal.Z * Layout.ClusterHeightMeters };
+            const Axis3D P11 { P10.X + Layout.ClusterUpLocal.X * Layout.ClusterHeightMeters, P10.Y + Layout.ClusterUpLocal.Y * Layout.ClusterHeightMeters, P10.Z + Layout.ClusterUpLocal.Z * Layout.ClusterHeightMeters };
+            AppendLocalQuad(P00, P10, P11, P01, MatCluster);
+        }
+
+        // 5. Floating Center-Console In-Car HMI Touchscreen (DynamicDisplaySlot = 1)
+        const Axis3D HmiN = NormalizeCockpitAxis({
+            Layout.HmiRightLocal.Y * Layout.HmiUpLocal.Z - Layout.HmiRightLocal.Z * Layout.HmiUpLocal.Y,
+            Layout.HmiRightLocal.Z * Layout.HmiUpLocal.X - Layout.HmiRightLocal.X * Layout.HmiUpLocal.Z,
+            Layout.HmiRightLocal.X * Layout.HmiUpLocal.Y - Layout.HmiRightLocal.Y * Layout.HmiUpLocal.X
+        });
+        const Axis3D HmiCenter {
+            Layout.HmiOriginLocal.X + Layout.HmiRightLocal.X * (0.5f * Layout.HmiWidthMeters) + Layout.HmiUpLocal.X * (0.5f * Layout.HmiHeightMeters),
+            Layout.HmiOriginLocal.Y + Layout.HmiRightLocal.Y * (0.5f * Layout.HmiWidthMeters) + Layout.HmiUpLocal.Y * (0.5f * Layout.HmiHeightMeters),
+            Layout.HmiOriginLocal.Z + Layout.HmiRightLocal.Z * (0.5f * Layout.HmiWidthMeters) + Layout.HmiUpLocal.Z * (0.5f * Layout.HmiHeightMeters)
+        };
+        // Brushed-aluminum outer chassis + dark carbon bezel strictly BEHIND the screen quad + pedestal mount
+        AppendLocalObb(
+            { HmiCenter.X - HmiN.X * 0.022f, HmiCenter.Y - HmiN.Y * 0.022f, HmiCenter.Z - HmiN.Z * 0.022f },
+            Layout.HmiRightLocal, Layout.HmiUpLocal, HmiN,
+            0.5f * Layout.HmiWidthMeters + 0.013f,
+            0.5f * Layout.HmiHeightMeters + 0.013f,
+            0.010f,
+            MatAlloy);
+        AppendLocalObb(
+            { HmiCenter.X - HmiN.X * 0.012f, HmiCenter.Y - HmiN.Y * 0.012f, HmiCenter.Z - HmiN.Z * 0.012f },
+            Layout.HmiRightLocal, Layout.HmiUpLocal, HmiN,
+            0.5f * Layout.HmiWidthMeters + 0.008f,
+            0.5f * Layout.HmiHeightMeters + 0.008f,
+            0.006f,
+            MatCarbon);
+        AppendLocalAabb(0.70f, -0.12f, 0.92f, 0.80f, -0.02f, 1.01f, MatCarbon); // Pedestal mount strictly behind screen
+        // HMI emissive touchscreen quad (+0.004 m proud of dark bezel; front face cleanly unobstructed)
+        {
+            const Axis3D P00 { Layout.HmiOriginLocal.X + HmiN.X * 0.004f, Layout.HmiOriginLocal.Y + HmiN.Y * 0.004f, Layout.HmiOriginLocal.Z + HmiN.Z * 0.004f };
+            const Axis3D P10 { P00.X + Layout.HmiRightLocal.X * Layout.HmiWidthMeters, P00.Y + Layout.HmiRightLocal.Y * Layout.HmiWidthMeters, P00.Z + Layout.HmiRightLocal.Z * Layout.HmiWidthMeters };
+            const Axis3D P01 { P00.X + Layout.HmiUpLocal.X * Layout.HmiHeightMeters, P00.Y + Layout.HmiUpLocal.Y * Layout.HmiHeightMeters, P00.Z + Layout.HmiUpLocal.Z * Layout.HmiHeightMeters };
+            const Axis3D P11 { P10.X + Layout.HmiUpLocal.X * Layout.HmiHeightMeters, P10.Y + Layout.HmiUpLocal.Y * Layout.HmiHeightMeters, P10.Z + Layout.HmiUpLocal.Z * Layout.HmiHeightMeters };
+            AppendLocalQuad(P00, P10, P11, P01, MatHmi);
+        }
+
+        // 6. Sporty Flat-Bottom GT Steering Wheel (positioned cleanly below cluster sightline)
+        const Axis3D WheelCenter { 0.41f, 0.34f, 1.02f };
+        const Axis3D WRight { 0.0f, -1.0f, 0.0f };
+        const Axis3D WUp    = NormalizeCockpitAxis({ 0.30902f, 0.0f, 0.95106f });  // 18 deg tilt
+        const Axis3D WNorm  = NormalizeCockpitAxis({ -0.95106f, 0.0f, 0.30902f }); // Faces driver
+        // Steering column shroud
+        AppendLocalObb(
+            { WheelCenter.X - WNorm.X * 0.13f, WheelCenter.Y, WheelCenter.Z - WNorm.Z * 0.13f },
+            WRight, WUp, WNorm, 0.048f, 0.046f, 0.12f, MatLeather);
+        // Center airbag boss + metallic accent bezel
+        AppendLocalObb(WheelCenter, WRight, WUp, WNorm, 0.046f, 0.042f, 0.022f, MatLeather);
+        AppendLocalObb(
+            { WheelCenter.X + WNorm.X * 0.018f, WheelCenter.Y, WheelCenter.Z + WNorm.Z * 0.018f },
+            WRight, WUp, WNorm, 0.024f, 0.024f, 0.008f, MatAlloy);
+        // Three brushed-aluminum spokes (left, right, bottom)
+        AppendLocalObb({ WheelCenter.X, WheelCenter.Y + 0.082f, WheelCenter.Z }, WRight, WUp, WNorm, 0.056f, 0.015f, 0.010f, MatAlloy);
+        AppendLocalObb({ WheelCenter.X, WheelCenter.Y - 0.082f, WheelCenter.Z }, WRight, WUp, WNorm, 0.056f, 0.015f, 0.010f, MatAlloy);
+        AppendLocalObb(
+            { WheelCenter.X - WUp.X * 0.078f, WheelCenter.Y, WheelCenter.Z - WUp.Z * 0.078f },
+            WRight, WUp, WNorm, 0.018f, 0.052f, 0.010f, MatAlloy);
+        // Left & right metallic paddle shifters behind wheel spokes
+        AppendLocalObb(
+            { WheelCenter.X - WNorm.X * 0.036f + WUp.X * 0.024f, WheelCenter.Y + 0.095f, WheelCenter.Z - WNorm.Z * 0.036f + WUp.Z * 0.024f },
+            WRight, WUp, WNorm, 0.016f, 0.042f, 0.005f, MatAlloy);
+        AppendLocalObb(
+            { WheelCenter.X - WNorm.X * 0.036f + WUp.X * 0.024f, WheelCenter.Y - 0.095f, WheelCenter.Z - WNorm.Z * 0.036f + WUp.Z * 0.024f },
+            WRight, WUp, WNorm, 0.016f, 0.042f, 0.005f, MatAlloy);
+        // Flat-bottom GT steering rim (32 segments × 10 tube sections) with red 12-o'clock centering stripe
+        constexpr uint32_t RimSegs = 32u;
+        constexpr uint32_t TubeSegs = 10u;
+        constexpr float    RimR     = 0.148f;
+        constexpr float    TubeR    = 0.0165f;
+        constexpr float    TwoPiF   = 6.28318530718f;
+        auto WheelRimRingPoint = [&](uint32_t SegIdx) -> Axis3D
+        {
+            const float Angle = (static_cast<float>(SegIdx % RimSegs) / static_cast<float>(RimSegs)) * TwoPiF;
+            const float LocalX = std::sin(Angle) * RimR;
+            float       LocalY = std::cos(Angle) * RimR;
+            if (LocalY < -0.118f) LocalY = -0.118f; // Sporty flat bottom
+            return {
+                WheelCenter.X + WRight.X * LocalX + WUp.X * LocalY,
+                WheelCenter.Y + WRight.Y * LocalX + WUp.Y * LocalY,
+                WheelCenter.Z + WRight.Z * LocalX + WUp.Z * LocalY
+            };
+        };
+        for (uint32_t S = 0u; S < RimSegs; ++S)
+        {
+            const Axis3D C0 = WheelRimRingPoint(S);
+            const Axis3D C1 = WheelRimRingPoint(S + 1u);
+            const Axis3D R0 = NormalizeCockpitAxis({ C0.X - WheelCenter.X, C0.Y - WheelCenter.Y, C0.Z - WheelCenter.Z });
+            const Axis3D R1 = NormalizeCockpitAxis({ C1.X - WheelCenter.X, C1.Y - WheelCenter.Y, C1.Z - WheelCenter.Z });
+            const bool   IsTopMarker = (S == 0u || S == RimSegs - 1u);
+            const uint16_t SegMat = IsTopMarker ? MatAccent : MatLeather;
+            for (uint32_t T = 0u; T < TubeSegs; ++T)
+            {
+                const float Phi0 = (static_cast<float>(T) / static_cast<float>(TubeSegs)) * TwoPiF;
+                const float Phi1 = (static_cast<float>(T + 1u) / static_cast<float>(TubeSegs)) * TwoPiF;
+                const float CPhi0 = std::cos(Phi0), SPhi0 = std::sin(Phi0);
+                const float CPhi1 = std::cos(Phi1), SPhi1 = std::sin(Phi1);
+                auto TubePt = [&](const Axis3D& C, const Axis3D& Rad, float Cp, float Sp) -> Axis3D
+                {
+                    return {
+                        C.X + (Rad.X * Cp + WNorm.X * Sp) * TubeR,
+                        C.Y + (Rad.Y * Cp + WNorm.Y * Sp) * TubeR,
+                        C.Z + (Rad.Z * Cp + WNorm.Z * Sp) * TubeR
+                    };
+                };
+                auto TubeN = [&](const Axis3D& Rad, float Cp, float Sp) -> Axis3D
+                {
+                    return NormalizeCockpitAxis({ Rad.X * Cp + WNorm.X * Sp, Rad.Y * Cp + WNorm.Y * Sp, Rad.Z * Cp + WNorm.Z * Sp });
+                };
+                const Axis3D P00 = TubePt(C0, R0, CPhi0, SPhi0);
+                const Axis3D P10 = TubePt(C1, R1, CPhi0, SPhi0);
+                const Axis3D P11 = TubePt(C1, R1, CPhi1, SPhi1);
+                const Axis3D P01 = TubePt(C0, R0, CPhi1, SPhi1);
+                const Axis3D N00 = TubeN(R0, CPhi0, SPhi0);
+                const Axis3D N10 = TubeN(R1, CPhi0, SPhi0);
+                const Axis3D N11 = TubeN(R1, CPhi1, SPhi1);
+                const Axis3D N01 = TubeN(R0, CPhi1, SPhi1);
+                AppendLocalTri(P00, P10, P11, N00, N10, N11, SegMat);
+                AppendLocalTri(P00, P11, P01, N00, N11, N01, SegMat);
+            }
+        }
+    }
+
     if (std::isfinite(MinZ) && std::fabs(MinZ) > 1.0e-5f)
     {
         for (auto& V : Out.Network.Vertices)
@@ -2405,6 +2839,783 @@ StudioBuiltMesh BuildAssembledControlVehicleSurface(
     }
 
     return Out;
+}
+
+StudioBuiltMesh BuildControlVehicleChassisSurface(
+    const Frontier::Codecs::AssembledControlVehicle& Vehicle,
+    const StudioMaterialPalette&                     Palette,
+    uint16_t                                         BodyPaintMaterialSlot,
+    uint16_t                                         BrakeCaliperMaterialSlot,
+    const StudioMeshBakeTransform&                   Transform,
+    std::string_view                                 MeshTitle,
+    bool                                             IncludeCockpitInterior,
+    uint16_t                                         HeadlightLensMaterialSlotOverride,
+    uint16_t                                         TaillightLensMaterialSlotOverride)
+{
+    using namespace Frontier::Codecs;
+
+    // Measure ground plane MinZ across the full assembled vehicle (including tyres) so chassis ride height stays exact!
+    float FullVehicleMinZ = 1.0e9f;
+    const float PitchRad  = Transform.PitchDegrees * Frontier::Constants::DegToRadFloat;
+    const float YawRad    = Transform.YawDegrees * Frontier::Constants::DegToRadFloat;
+    const float RollRad   = Transform.RollDegrees * Frontier::Constants::DegToRadFloat;
+    const auto XformPosOnly = [&](Axis3D ZupPt) noexcept -> Axis3D
+    {
+        const Axis3D Html = Frontier::Mathematics::ConvertVectorBetweenBases(
+            ZupPt * Transform.UniformScale,
+            Frontier::Mathematics::WorldCoordinateBasis::RightHandedZUp,
+            Frontier::Mathematics::WorldCoordinateBasis::RightHandedYUp);
+        const Axis3D Rot = RotateHtmlYUpVector(Html, PitchRad, YawRad, RollRad);
+        return Frontier::Mathematics::ConvertVectorBetweenBases(
+            Rot,
+            Frontier::Mathematics::WorldCoordinateBasis::RightHandedYUp,
+            Frontier::Mathematics::WorldCoordinateBasis::RightHandedZUp);
+    };
+    for (const auto& Tri : Vehicle.Triangles)
+    {
+        FullVehicleMinZ = std::min({
+            FullVehicleMinZ,
+            XformPosOnly(Tri.CornerA).Z,
+            XformPosOnly(Tri.CornerB).Z,
+            XformPosOnly(Tri.CornerC).Z
+        });
+    }
+
+    AssembledControlVehicle ChassisOnly {};
+    ChassisOnly.Triangles.reserve(Vehicle.Triangles.size());
+    float ChassisMinZ = 1.0e9f;
+    for (const auto& Tri : Vehicle.Triangles)
+    {
+        if (Tri.Part != VehicleSubassemblyPart::BodyChassis)
+        {
+            continue;
+        }
+        ChassisOnly.Triangles.push_back(Tri);
+        ChassisMinZ = std::min({
+            ChassisMinZ,
+            XformPosOnly(Tri.CornerA).Z,
+            XformPosOnly(Tri.CornerB).Z,
+            XformPosOnly(Tri.CornerC).Z
+        });
+    }
+
+    StudioBuiltMesh Out = BuildAssembledControlVehicleSurface(
+        ChassisOnly,
+        Palette,
+        BodyPaintMaterialSlot,
+        BrakeCaliperMaterialSlot,
+        Transform,
+        MeshTitle,
+        IncludeCockpitInterior,
+        HeadlightLensMaterialSlotOverride,
+        TaillightLensMaterialSlotOverride);
+
+    // Restore exact sprung ride height above the tyre ground plane (BuildAssembledControlVehicleSurface subtracted ChassisMinZ)
+    if (std::isfinite(FullVehicleMinZ) && std::isfinite(ChassisMinZ))
+    {
+        const float RideHeightLiftZ = ChassisMinZ - FullVehicleMinZ;
+        if (std::fabs(RideHeightLiftZ) > 1.0e-5f)
+        {
+            for (auto& V : Out.Network.Vertices)
+            {
+                V.Axes.Z += RideHeightLiftZ;
+            }
+        }
+    }
+    return Out;
+}
+
+StudioBuiltMesh BuildControlVehicleWheelCornerSurface(
+    const Frontier::Codecs::AssembledControlVehicle& Vehicle,
+    const StudioMaterialPalette&                     Palette,
+    uint16_t                                         BodyPaintMaterialSlot,
+    uint16_t                                         BrakeCaliperMaterialSlot,
+    uint32_t                                         CornerIndex,
+    Frontier::Mathematics::Axis3D&                   OutLocalHubZUp,
+    const StudioMeshBakeTransform&                   Transform,
+    std::string_view                                 MeshTitle)
+{
+    using namespace Frontier::Codecs;
+
+    OutLocalHubZUp = { 0.0f, 0.0f, 0.50855f };
+    StudioBuiltMesh Out {};
+    Out.Network.NetworkTitle = std::string(MeshTitle);
+    if (Vehicle.Triangles.empty())
+    {
+        return Out;
+    }
+
+    VehicleSubassemblyPart TargetRim  = VehicleSubassemblyPart::RimFrontLeft;
+    VehicleSubassemblyPart TargetTyre = VehicleSubassemblyPart::TyreFrontLeft;
+    switch (CornerIndex & 3u)
+    {
+        case 0u:
+            TargetRim  = VehicleSubassemblyPart::RimFrontLeft;
+            TargetTyre = VehicleSubassemblyPart::TyreFrontLeft;
+            break;
+        case 1u:
+            TargetRim  = VehicleSubassemblyPart::RimFrontRight;
+            TargetTyre = VehicleSubassemblyPart::TyreFrontRight;
+            break;
+        case 2u:
+            TargetRim  = VehicleSubassemblyPart::RimRearLeft;
+            TargetTyre = VehicleSubassemblyPart::TyreRearLeft;
+            break;
+        default:
+            TargetRim  = VehicleSubassemblyPart::RimRearRight;
+            TargetTyre = VehicleSubassemblyPart::TyreRearRight;
+            break;
+    }
+
+    const float PitchRad = Transform.PitchDegrees * Frontier::Constants::DegToRadFloat;
+    const float YawRad   = Transform.YawDegrees * Frontier::Constants::DegToRadFloat;
+    const float RollRad  = Transform.RollDegrees * Frontier::Constants::DegToRadFloat;
+    const auto XformPosOnly = [&](Axis3D ZupPt) noexcept -> Axis3D
+    {
+        const Axis3D Html = Frontier::Mathematics::ConvertVectorBetweenBases(
+            ZupPt * Transform.UniformScale,
+            Frontier::Mathematics::WorldCoordinateBasis::RightHandedZUp,
+            Frontier::Mathematics::WorldCoordinateBasis::RightHandedYUp);
+        const Axis3D Rot = RotateHtmlYUpVector(Html, PitchRad, YawRad, RollRad);
+        return Frontier::Mathematics::ConvertVectorBetweenBases(
+            Rot,
+            Frontier::Mathematics::WorldCoordinateBasis::RightHandedYUp,
+            Frontier::Mathematics::WorldCoordinateBasis::RightHandedZUp);
+    };
+
+    float FullVehicleMinZ = 1.0e9f;
+    for (const auto& Tri : Vehicle.Triangles)
+    {
+        FullVehicleMinZ = std::min({
+            FullVehicleMinZ,
+            XformPosOnly(Tri.CornerA).Z,
+            XformPosOnly(Tri.CornerB).Z,
+            XformPosOnly(Tri.CornerC).Z
+        });
+    }
+
+    AssembledControlVehicle WheelOnly {};
+    WheelOnly.Triangles.reserve(4096u);
+    float WheelMinZ = 1.0e9f;
+    for (const auto& Tri : Vehicle.Triangles)
+    {
+        if (Tri.Part != TargetRim && Tri.Part != TargetTyre)
+        {
+            continue;
+        }
+        WheelOnly.Triangles.push_back(Tri);
+        WheelMinZ = std::min({
+            WheelMinZ,
+            XformPosOnly(Tri.CornerA).Z,
+            XformPosOnly(Tri.CornerB).Z,
+            XformPosOnly(Tri.CornerC).Z
+        });
+    }
+
+    Out = BuildAssembledControlVehicleSurface(
+        WheelOnly,
+        Palette,
+        BodyPaintMaterialSlot,
+        BrakeCaliperMaterialSlot,
+        Transform,
+        MeshTitle,
+        false);
+    if (Out.Network.Vertices.empty())
+    {
+        return Out;
+    }
+
+    // Restore exact Z relative to the full vehicle ground plane, then pivot around the concentric wheel hub (0, 0, 0)!
+    const float LiftZ = (std::isfinite(FullVehicleMinZ) && std::isfinite(WheelMinZ)) ? (WheelMinZ - FullVehicleMinZ) : 0.0f;
+    Axis3D BoundsMin {  1.0e9f,  1.0e9f,  1.0e9f };
+    Axis3D BoundsMax { -1.0e9f, -1.0e9f, -1.0e9f };
+    for (auto& V : Out.Network.Vertices)
+    {
+        V.Axes.Z += LiftZ;
+        BoundsMin.X = std::min(BoundsMin.X, V.Axes.X);
+        BoundsMin.Y = std::min(BoundsMin.Y, V.Axes.Y);
+        BoundsMin.Z = std::min(BoundsMin.Z, V.Axes.Z);
+        BoundsMax.X = std::max(BoundsMax.X, V.Axes.X);
+        BoundsMax.Y = std::max(BoundsMax.Y, V.Axes.Y);
+        BoundsMax.Z = std::max(BoundsMax.Z, V.Axes.Z);
+    }
+
+    OutLocalHubZUp = {
+        0.5f * (BoundsMin.X + BoundsMax.X),
+        0.5f * (BoundsMin.Y + BoundsMax.Y),
+        0.5f * (BoundsMin.Z + BoundsMax.Z)
+    };
+    for (auto& V : Out.Network.Vertices)
+    {
+        V.Axes.X -= OutLocalHubZUp.X;
+        V.Axes.Y -= OutLocalHubZUp.Y;
+        V.Axes.Z -= OutLocalHubZUp.Z;
+    }
+    return Out;
+}
+
+StudioBuiltMesh BuildDynamicEmissiveOrbSurface(
+    const StudioMaterialPalette& Palette,
+    float                        RadiusMeters)
+{
+    StudioBuiltMesh Out {};
+    Out.Network.NetworkTitle = "DynamicEmissiveOrb";
+    const float R = std::max(0.06f, RadiusMeters);
+    constexpr uint32_t LatSegs = 16u;
+    constexpr uint32_t LonSegs = 28u;
+    const uint16_t     MatSlot = Palette.Resolve(StudioMaterialCode::DynamicEmissiveOrb);
+
+    std::vector<uint32_t> RingVerts;
+    RingVerts.reserve((LatSegs + 1u) * (LonSegs + 1u));
+    for (uint32_t Lat = 0u; Lat <= LatSegs; ++Lat)
+    {
+        const float Phi    = (static_cast<float>(Lat) / static_cast<float>(LatSegs)) * Frontier::Constants::PiFloat;
+        const float SinPhi = std::sin(Phi);
+        const float CosPhi = std::cos(Phi);
+        for (uint32_t Lon = 0u; Lon <= LonSegs; ++Lon)
+        {
+            const float Theta    = (static_cast<float>(Lon) / static_cast<float>(LonSegs)) * (2.0f * Frontier::Constants::PiFloat);
+            const Axis3D UnitN { SinPhi * std::cos(Theta), SinPhi * std::sin(Theta), CosPhi };
+            const uint32_t VId = Out.Network.AppendVertex({ UnitN.X * R, UnitN.Y * R, UnitN.Z * R });
+            Out.Network.Vertices[VId].Normal = UnitN;
+            RingVerts.push_back(VId);
+        }
+    }
+
+    auto AppendFaceTri = [&](uint32_t A, uint32_t B, uint32_t C)
+    {
+        const Axis3D Pa = Out.Network.Vertices[A].Axes;
+        const Axis3D Pb = Out.Network.Vertices[B].Axes;
+        const Axis3D Pc = Out.Network.Vertices[C].Axes;
+        if (Frontier::Mathematics::EvaluateLengthSquared(Frontier::Mathematics::EvaluateCross(Pb - Pa, Pc - Pa)) <= 1.0e-12f)
+        {
+            return;
+        }
+        Frontier::GeometrySpace::FaceShadingAssignment Shading {};
+        Shading.AlbedoLinearRGB = { 1.0f, 1.0f, 1.0f };
+        const std::array<uint32_t, 3u> Loop { A, B, C };
+        const std::array<UVAxes, 3u>   Uvs  {{ { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 0.5f, 1.0f } }};
+        const uint32_t FaceId = Out.Network.AppendFace(Loop, Uvs, Shading, 0u, MatSlot);
+        if (FaceId != Frontier::GeometrySpace::InvalidNetworkIndex)
+        {
+            for (const uint32_t V : Loop)
+            {
+                const Axis3D N = Out.Network.Vertices[V].Normal;
+                Out.AuthoredCornerNormals.push_back(N.X);
+                Out.AuthoredCornerNormals.push_back(N.Y);
+                Out.AuthoredCornerNormals.push_back(N.Z);
+            }
+        }
+    };
+
+    const uint32_t Stride = LonSegs + 1u;
+    for (uint32_t Lat = 0u; Lat < LatSegs; ++Lat)
+    {
+        for (uint32_t Lon = 0u; Lon < LonSegs; ++Lon)
+        {
+            const uint32_t I00 = RingVerts[Lat * Stride + Lon];
+            const uint32_t I10 = RingVerts[(Lat + 1u) * Stride + Lon];
+            const uint32_t I01 = RingVerts[Lat * Stride + (Lon + 1u)];
+            const uint32_t I11 = RingVerts[(Lat + 1u) * Stride + (Lon + 1u)];
+            if (Lat > 0u)
+            {
+                AppendFaceTri(I00, I10, I01);
+            }
+            if (Lat + 1u < LatSegs)
+            {
+                AppendFaceTri(I01, I10, I11);
+            }
+        }
+    }
+    return Out;
+}
+
+void EvaluateDynamicEmissiveOrbState(
+    uint32_t                          LobbyVariantIndex,
+    double                            ElapsedSeconds,
+    Frontier::Mathematics::Axis3D&    OutWorldPosition,
+    Frontier::Mathematics::LinearRGB& OutLinearRgb,
+    float&                            OutLuminanceNits) noexcept
+{
+    const double     Phase = ElapsedSeconds * 0.62; // ~10.1 s full orbit around the hero vehicle
+
+    // Smooth figure-8 / elliptical foreground-to-side sweep tailored to each lobby's camera framing
+    // so the orb is prominently visible in Hero34 views and casts vivid dynamic emissive GI on car + floor.
+    switch (LobbyVariantIndex % 3u)
+    {
+        case 1u: // Lobby 2: Forest Soundstage
+        {
+            const float X = static_cast<float>(2.45 * std::cos(Phase + 2.35));
+            const float Y = static_cast<float>(-0.20 + 1.95 * std::sin(Phase + 2.35));
+            const float Z = static_cast<float>(1.08 + 0.28 * std::sin(Phase * 2.0 + 0.4));
+            OutWorldPosition = { X, Y, Z };
+            OutLuminanceNits = 65000.0f;
+            break;
+        }
+        case 2u: // Lobby 3: Racing Garage
+        {
+            const float X = static_cast<float>(0.35 + 2.25 * std::cos(Phase + 2.20));
+            const float Y = static_cast<float>(-0.45 + 1.75 * std::sin(Phase + 2.20));
+            const float Z = static_cast<float>(1.02 + 0.26 * std::sin(Phase * 2.0 + 0.8));
+            OutWorldPosition = { X, Y, Z };
+            OutLuminanceNits = 65000.0f;
+            break;
+        }
+        case 0u: // Lobby 1: Cyclorama Interior
+        default:
+        {
+            const float X = static_cast<float>(2.45 * std::cos(Phase + 3.05));
+            const float Y = static_cast<float>(-0.25 + 1.95 * std::sin(Phase + 3.05));
+            const float Z = static_cast<float>(1.04 + 0.26 * std::sin(Phase * 2.0 + 0.3));
+            OutWorldPosition = { X, Y, Z };
+            OutLuminanceNits = 68000.0f;
+            break;
+        }
+    }
+
+    // Smooth HSV hue rotation (starts vivid electric cyan at t=0 -> magenta -> warm amber/gold -> emerald -> cyan)
+    const double HueNorm = std::fmod(0.52 + ElapsedSeconds / 9.0, 1.0);
+    const double H6      = ((HueNorm < 0.0) ? (HueNorm + 1.0) : HueNorm) * 6.0;
+    const int    Sector  = static_cast<int>(std::floor(H6)) % 6;
+    const float  Frac    = static_cast<float>(H6 - std::floor(H6));
+    const float  Sat     = 0.90f;
+    const float  P       = 1.0f - Sat;
+    const float  Q       = 1.0f - Sat * Frac;
+    const float  T       = 1.0f - Sat * (1.0f - Frac);
+    float SrgbR = 1.0f, SrgbG = 1.0f, SrgbB = 1.0f;
+    switch (Sector)
+    {
+        case 0: SrgbR = 1.0f; SrgbG = T;    SrgbB = P;    break;
+        case 1: SrgbR = Q;    SrgbG = 1.0f; SrgbB = P;    break;
+        case 2: SrgbR = P;    SrgbG = 1.0f; SrgbB = T;    break;
+        case 3: SrgbR = P;    SrgbG = Q;    SrgbB = 1.0f; break;
+        case 4: SrgbR = T;    SrgbG = P;    SrgbB = 1.0f; break;
+        default: SrgbR = 1.0f; SrgbG = P;   SrgbB = Q;    break;
+    }
+    OutLinearRgb = {
+        std::pow(std::clamp(SrgbR, 0.0f, 1.0f), 2.2f),
+        std::pow(std::clamp(SrgbG, 0.0f, 1.0f), 2.2f),
+        std::pow(std::clamp(SrgbB, 0.0f, 1.0f), 2.2f),
+    };
+    (void)Frontier::Constants::Tau;
+}
+
+StudioBuiltMesh BuildTrainingFlatPlaneSurface(
+    float                          SpanMeters,
+    float                          TilePitchMeters,
+    const StudioMaterialPalette&   Palette,
+    const StudioMeshBakeTransform& Transform)
+{
+    HtmlStudioMeshBuilder B("TrainingFlatPlane", Palette, Transform);
+    const float SafeSpan  = std::clamp(SpanMeters, 40.0f, 600.0f);
+    const float SafePitch = std::clamp(TilePitchMeters, 4.0f, 40.0f);
+    const int   Count     = std::clamp(static_cast<int>(std::round(SafeSpan / SafePitch)), 6, 36);
+    const float Step      = SafeSpan / static_cast<float>(Count);
+    const float HalfSpan  = SafeSpan * 0.5f;
+    const Axis3D UpN { 0.0f, 1.0f, 0.0f };
+
+    // 1. Flat proving-ground matte FIA asphalt plane at Y_html = 0.0 (Z_world = 0.0)
+    for (int Ix = 0; Ix < Count; ++Ix)
+    {
+        const float X0 = -HalfSpan + static_cast<float>(Ix) * Step;
+        const float X1 = X0 + Step;
+        for (int Iz = 0; Iz < Count; ++Iz)
+        {
+            const float Z0 = -HalfSpan + static_cast<float>(Iz) * Step;
+            const float Z1 = Z0 + Step;
+            const StudioMaterialCode Mat = StudioMaterialCode::TrackAsphalt;
+            B.PushTri({ X0, 0.0f, Z1 }, { X1, 0.0f, Z1 }, { X1, 0.0f, Z0 }, UpN, UpN, UpN, Mat, { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f });
+            B.PushTri({ X0, 0.0f, Z1 }, { X1, 0.0f, Z0 }, { X0, 0.0f, Z0 }, UpN, UpN, UpN, Mat, { 0.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 1.0f });
+        }
+    }
+
+    // 2. Flush painted reference lines (2 mm above deck) for clear speed, heading & drift-arc perception
+    constexpr float PaintY = 0.0025f;
+    auto PushPaintQuad = [&](float X0, float X1, float Z0, float Z1, StudioMaterialCode Mat)
+    {
+        B.PushTri({ X0, PaintY, Z1 }, { X1, PaintY, Z1 }, { X1, PaintY, Z0 }, UpN, UpN, UpN, Mat);
+        B.PushTri({ X0, PaintY, Z1 }, { X1, PaintY, Z0 }, { X0, PaintY, Z0 }, UpN, UpN, UpN, Mat);
+    };
+
+    // Primary +X launch lane borders (+/- 4.5 m lateral) and start line at X = 0
+    PushPaintQuad(-HalfSpan + 8.0f, HalfSpan - 8.0f, -4.58f, -4.42f, StudioMaterialCode::TrackPaintWhite);
+    PushPaintQuad(-HalfSpan + 8.0f, HalfSpan - 8.0f,  4.42f,  4.58f, StudioMaterialCode::TrackPaintWhite);
+    PushPaintQuad(-0.18f, 0.18f, -4.50f, 4.50f, StudioMaterialCode::SafetyYellow);
+
+    // Center dashed reference strip along X (every 10 m)
+    for (float X = -HalfSpan + 10.0f; X <= HalfSpan - 14.0f; X += 10.0f)
+    {
+        PushPaintQuad(X, X + 3.4f, -0.08f, 0.08f, StudioMaterialCode::TrackPaintWhite);
+    }
+
+    // Lateral distance gate ticks every 20 m across central corridor
+    for (float X = -100.0f; X <= 100.0f; X += 20.0f)
+    {
+        if (std::fabs(X) < 1.0f)
+        {
+            continue;
+        }
+        PushPaintQuad(X - 0.10f, X + 0.10f, -6.5f, -4.6f, StudioMaterialCode::TrackPaintWhite);
+        PushPaintQuad(X - 0.10f, X + 0.10f,  4.6f,  6.5f, StudioMaterialCode::TrackPaintWhite);
+    }
+
+    // Painted skidpad reference circle (radius 18 m centered around spawn) for donut & drift testing
+    constexpr int   CircleSegments = 48;
+    constexpr float InnerRadius    = 17.86f;
+    constexpr float OuterRadius    = 18.14f;
+    for (int S = 0; S < CircleSegments; ++S)
+    {
+        const float A0 = (static_cast<float>(S) / static_cast<float>(CircleSegments)) * Frontier::Constants::TauFloat;
+        const float A1 = (static_cast<float>(S + 1) / static_cast<float>(CircleSegments)) * Frontier::Constants::TauFloat;
+        const float C0 = std::cos(A0);
+        const float S0 = std::sin(A0);
+        const float C1 = std::cos(A1);
+        const float S1 = std::sin(A1);
+        const Axis3D P00 { InnerRadius * C0, PaintY, InnerRadius * S0 };
+        const Axis3D P01 { OuterRadius * C0, PaintY, OuterRadius * S0 };
+        const Axis3D P11 { OuterRadius * C1, PaintY, OuterRadius * S1 };
+        const Axis3D P10 { InnerRadius * C1, PaintY, InnerRadius * S1 };
+        B.PushTri(P00, P01, P11, UpN, UpN, UpN, StudioMaterialCode::TrackPaintWhite);
+        B.PushTri(P00, P11, P10, UpN, UpN, UpN, StudioMaterialCode::TrackPaintWhite);
+    }
+
+    return B.Finish();
+}
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                  SOLIDARC B-REP PRODUCTION EQUIPMENT CONTAINER LOADER
+//------------------------------------------------------------------------------------------------------------------------
+
+namespace
+{
+
+struct CachedSolidArcEquipmentEntry
+{
+    Frontier::Codecs::SolidArcRuntimeDocument Runtime {};
+    std::vector<StudioMaterialCode>           GroupMaterials {};
+    std::vector<bool>                         GroupStationaryBase {};
+    bool                                      ValidCondition = false;
+};
+
+[[nodiscard]] StudioMaterialCode ResolveMaterialCodeFromMatcap(std::string_view MatcapName) noexcept
+{
+    if (MatcapName == "Ceramic" || MatcapName == "RipstopNylon")
+    {
+        return StudioMaterialCode::EmissiveDiffuser;
+    }
+    if (MatcapName == "ClassAChrome" || MatcapName == "CncAluminium" || MatcapName == "TurnedBrass")
+    {
+        return StudioMaterialCode::ChromeMetal;
+    }
+    if (MatcapName == "BrushedSteel")
+    {
+        return StudioMaterialCode::UmbrellaSilver;
+    }
+    if (MatcapName == "VulcanRubber")
+    {
+        return StudioMaterialCode::RubberMat;
+    }
+    if (MatcapName == "SteelBlue")
+    {
+        return StudioMaterialCode::VehicleGlass;
+    }
+    if (MatcapName == "CarFlakeBlue")
+    {
+        return StudioMaterialCode::TetherScreen;
+    }
+    if (MatcapName == "CarFlakeRuby")
+    {
+        return StudioMaterialCode::VehicleTaillightOptic;
+    }
+    if (MatcapName == "SatinPlastic")
+    {
+        return StudioMaterialCode::PelicanCase;
+    }
+    if (MatcapName == "CarbonFibre")
+    {
+        return StudioMaterialCode::CockpitCarbonTrim;
+    }
+    return StudioMaterialCode::DarkMetal;
+}
+
+[[nodiscard]] std::filesystem::path LocateSolidArcEquipmentPath(std::string_view ContainerFilename)
+{
+    std::error_code Ec {};
+#ifdef AUTOSPACE_PROJECT_ROOT_DIR
+    {
+        const std::filesystem::path Candidate =
+            std::filesystem::path(AUTOSPACE_PROJECT_ROOT_DIR).parent_path().parent_path() /
+            "Content" / "SolidArc" / "ProductionEquipment" / std::string(ContainerFilename);
+        if (std::filesystem::exists(Candidate, Ec))
+        {
+            return Candidate;
+        }
+    }
+#endif
+    std::filesystem::path Cursor = std::filesystem::current_path(Ec);
+    for (int Depth = 0; Depth < 8; ++Depth)
+    {
+        const std::filesystem::path Candidate =
+            Cursor / "Content" / "SolidArc" / "ProductionEquipment" / std::string(ContainerFilename);
+        if (std::filesystem::exists(Candidate, Ec))
+        {
+            return Candidate;
+        }
+        if (!Cursor.has_parent_path() || Cursor.parent_path() == Cursor)
+        {
+            break;
+        }
+        Cursor = Cursor.parent_path();
+    }
+    return std::filesystem::path("Content") / "SolidArc" / "ProductionEquipment" / std::string(ContainerFilename);
+}
+
+[[nodiscard]] const CachedSolidArcEquipmentEntry& RetrieveCachedSolidArcEquipment(std::string_view ContainerFilename)
+{
+    static std::mutex CacheMutex {};
+    static std::unordered_map<std::string, CachedSolidArcEquipmentEntry> Cache {};
+
+    std::lock_guard<std::mutex> Lock(CacheMutex);
+    const std::string Key(ContainerFilename);
+    const auto Existing = Cache.find(Key);
+    if (Existing != Cache.end())
+    {
+        return Existing->second;
+    }
+
+    CachedSolidArcEquipmentEntry Loaded {};
+    const std::filesystem::path SourcePath = LocateSolidArcEquipmentPath(ContainerFilename);
+    std::string Diag {};
+    if (Frontier::Codecs::SolidArcContainerDecoder::DecodeFromFile(SourcePath, Loaded.Runtime, Diag) &&
+        Loaded.Runtime.GeometryPresent && !Loaded.Runtime.Geometry.Network.Faces.empty())
+    {
+        // Parse the plain-UTF8 authoring TOML prefix up to the binary boundary marker for [Appearance.BodyMatcaps] & [Captions]
+        std::string TomlPrefix {};
+        {
+            std::ifstream File(SourcePath, std::ios::binary);
+            if (File)
+            {
+                std::string Chunk(65536u, '\0');
+                while (File.read(Chunk.data(), static_cast<std::streamsize>(Chunk.size())) || File.gcount() > 0)
+                {
+                    TomlPrefix.append(Chunk.data(), static_cast<std::size_t>(File.gcount()));
+                    const std::size_t BoundaryPos = TomlPrefix.find("\n# === FRONTIER_BINARY_BOUNDARY ===\n");
+                    if (BoundaryPos != std::string::npos)
+                    {
+                        TomlPrefix.resize(BoundaryPos);
+                        break;
+                    }
+                    if (TomlPrefix.size() > 2u * 1024u * 1024u)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        const Frontier::Workspaces::Sketcher::SketcherDocumentFile ParsedDoc =
+            Frontier::Workspaces::Sketcher::DecodeSketcherDocument(TomlPrefix);
+
+        const std::size_t SlotCount = Loaded.Runtime.Geometry.SurfaceSlots.size();
+        Loaded.GroupMaterials.assign(std::max<std::size_t>(SlotCount, 1u), StudioMaterialCode::DarkMetal);
+        Loaded.GroupStationaryBase.assign(std::max<std::size_t>(SlotCount, 1u), false);
+
+        for (std::size_t SlotIdx = 0u; SlotIdx < SlotCount; ++SlotIdx)
+        {
+            const std::string& BodyKey = Loaded.Runtime.Geometry.SurfaceSlots[SlotIdx].SlotTitle;
+            const auto FoundMatcap     = ParsedDoc.Appearance.BodyMatcaps.find(BodyKey);
+            const std::string& Matcap  = (FoundMatcap != ParsedDoc.Appearance.BodyMatcaps.end())
+                                           ? FoundMatcap->second
+                                           : ParsedDoc.Appearance.BodyMatcap;
+            Loaded.GroupMaterials[SlotIdx] = ResolveMaterialCodeFromMatcap(Matcap);
+
+            const auto FoundCaption = ParsedDoc.Captions.find(BodyKey);
+            if (FoundCaption != ParsedDoc.Captions.end())
+            {
+                const std::string& Cap = FoundCaption->second;
+                if (Cap.find("Yoke") != std::string::npos ||
+                    Cap.find("TiltMount") != std::string::npos ||
+                    Cap.find("SwivelBracket") != std::string::npos ||
+                    Cap.find("DmxController") != std::string::npos ||
+                    Cap.find("RatchetLock") != std::string::npos)
+                {
+                    Loaded.GroupStationaryBase[SlotIdx] = true;
+                }
+            }
+        }
+        Loaded.ValidCondition = true;
+    }
+
+    auto [InsertedIt, _] = Cache.emplace(Key, std::move(Loaded));
+    return InsertedIt->second;
+}
+
+[[nodiscard]] Axis3D RotateZUpEquipmentVector(
+    Axis3D Pt,
+    float  PitchRad,
+    float  RollRad,
+    float  YawRad) noexcept
+{
+    float X = Pt.X;
+    float Y = Pt.Y;
+    float Z = Pt.Z;
+
+    // Roll around optical axis -Y
+    if (std::fabs(RollRad) > 1.0e-6f)
+    {
+        const float Cr = std::cos(RollRad);
+        const float Sr = std::sin(RollRad);
+        const float Nx = X * Cr - Z * Sr;
+        const float Nz = X * Sr + Z * Cr;
+        X = Nx;
+        Z = Nz;
+    }
+    // Positive Pitch tilts local -Y optical axis downward toward -Z (around +X)
+    if (std::fabs(PitchRad) > 1.0e-6f)
+    {
+        const float Cp = std::cos(PitchRad);
+        const float Sp = std::sin(PitchRad);
+        const float Ny = Y * Cp - Z * Sp;
+        const float Nz = Y * Sp + Z * Cp;
+        Y = Ny;
+        Z = Nz;
+    }
+    // Yaw around +Z matching ConvertHtmlBakeRotationToWorldEulerDegrees
+    if (std::fabs(YawRad) > 1.0e-6f)
+    {
+        const float Cy = std::cos(YawRad);
+        const float Sy = std::sin(YawRad);
+        const float Nx = X * Cy + Y * Sy;
+        const float Ny = -X * Sy + Y * Cy;
+        X = Nx;
+        Y = Ny;
+    }
+    return { X, Y, Z };
+}
+
+} // namespace
+
+StudioBuiltMesh ConstructSolidArcEquipmentSurface(
+    std::string_view               ContainerFilename,
+    const StudioMaterialPalette&   Palette,
+    float                          HeadPitchDegrees,
+    float                          PitchPivotZ,
+    const StudioMeshBakeTransform& Transform)
+{
+    StudioBuiltMesh Built {};
+    const CachedSolidArcEquipmentEntry& Entry = RetrieveCachedSolidArcEquipment(ContainerFilename);
+    if (!Entry.ValidCondition)
+    {
+        return Built;
+    }
+
+    Built.Network               = Entry.Runtime.Geometry.Network;
+    Built.AuthoredCornerNormals = Entry.Runtime.Geometry.FaceCornerNormals;
+
+    const float HeadPitchRad = HeadPitchDegrees * Frontier::Constants::DegToRadFloat;
+    const float BakePitchRad = Transform.PitchDegrees * Frontier::Constants::DegToRadFloat;
+    const float BakeRollRad  = Transform.RollDegrees * Frontier::Constants::DegToRadFloat;
+    const float BakeYawRad   = Transform.YawDegrees * Frontier::Constants::DegToRadFloat;
+    const float Scale        = (Transform.UniformScale > 1.0e-5f) ? Transform.UniformScale : 1.0f;
+    const bool  UsePivotTilt = (std::fabs(HeadPitchRad) > 1.0e-5f);
+
+    // Track which vertices belong exclusively to tilting head bodies vs stationary yoke/spigot bodies
+    std::vector<uint8_t> VertexTilts(Built.Network.Vertices.size(), UsePivotTilt ? 1u : 0u);
+    if (UsePivotTilt && PitchPivotZ > 0.01f)
+    {
+        VertexTilts.assign(Built.Network.Vertices.size(), 0u);
+        for (const auto& Face : Built.Network.Faces)
+        {
+            const std::size_t Grp = std::min<std::size_t>(Face.PartGroupOrdinal, Entry.GroupStationaryBase.size() - 1u);
+            if (!Entry.GroupStationaryBase[Grp])
+            {
+                uint32_t EdgeIdx = Face.BoundaryLoopEdgeIndex;
+                for (uint16_t K = 0u; K < Face.CornerCount && EdgeIdx < Built.Network.Edges.size(); ++K)
+                {
+                    const uint32_t VIdx = Built.Network.Edges[EdgeIdx].OriginVertexIndex;
+                    if (VIdx < VertexTilts.size())
+                    {
+                        VertexTilts[VIdx] = 1u;
+                    }
+                    EdgeIdx = Built.Network.Edges[EdgeIdx].NextEdgeIndex;
+                }
+            }
+        }
+    }
+
+    const float CosHead = std::cos(HeadPitchRad);
+    const float SinHead = std::sin(HeadPitchRad);
+
+    for (std::size_t VIdx = 0u; VIdx < Built.Network.Vertices.size(); ++VIdx)
+    {
+        Axis3D Pos = Built.Network.Vertices[VIdx].Axes;
+        Axis3D Nrm = Built.Network.Vertices[VIdx].Normal;
+        if (VIdx < VertexTilts.size() && VertexTilts[VIdx] != 0u)
+        {
+            const float Dy = Pos.Y;
+            const float Dz = Pos.Z - PitchPivotZ;
+            Pos.Y = Dy * CosHead - Dz * SinHead;
+            Pos.Z = PitchPivotZ + Dy * SinHead + Dz * CosHead;
+
+            const float Ny = Nrm.Y;
+            const float Nz = Nrm.Z;
+            Nrm.Y = Ny * CosHead - Nz * SinHead;
+            Nrm.Z = Ny * SinHead + Nz * CosHead;
+        }
+        Pos = RotateZUpEquipmentVector(Pos * Scale, BakePitchRad, BakeRollRad, BakeYawRad);
+        Nrm = Frontier::Mathematics::NormalizeAxis(
+            RotateZUpEquipmentVector(Nrm, BakePitchRad, BakeRollRad, BakeYawRad),
+            { 0.0f, 0.0f, 1.0f });
+        Built.Network.Vertices[VIdx].Axes   = Pos;
+        Built.Network.Vertices[VIdx].Normal = Nrm;
+    }
+
+    const std::size_t FaceCount = Built.Network.Faces.size();
+    for (std::size_t FIdx = 0u; FIdx < FaceCount; ++FIdx)
+    {
+        auto& Face = Built.Network.Faces[FIdx];
+        const std::size_t Grp = std::min<std::size_t>(Face.PartGroupOrdinal, Entry.GroupMaterials.size() - 1u);
+        const bool TiltFace   = UsePivotTilt && (PitchPivotZ <= 0.01f || !Entry.GroupStationaryBase[Grp]);
+        Face.PartGroupOrdinal = Palette.Resolve(Entry.GroupMaterials[Grp]);
+        if (TiltFace)
+        {
+            const float Ny = Face.GeometricNormal.Y;
+            const float Nz = Face.GeometricNormal.Z;
+            Face.GeometricNormal.Y = Ny * CosHead - Nz * SinHead;
+            Face.GeometricNormal.Z = Ny * SinHead + Nz * CosHead;
+        }
+        Face.GeometricNormal = Frontier::Mathematics::NormalizeAxis(
+            RotateZUpEquipmentVector(Face.GeometricNormal, BakePitchRad, BakeRollRad, BakeYawRad),
+            { 0.0f, 0.0f, 1.0f });
+
+        const std::size_t CornerBase = FIdx * 9u;
+        if (CornerBase + 9u <= Built.AuthoredCornerNormals.size())
+        {
+            for (std::size_t C = 0u; C < 3u; ++C)
+            {
+                Axis3D Cn {
+                    Built.AuthoredCornerNormals[CornerBase + C * 3u + 0u],
+                    Built.AuthoredCornerNormals[CornerBase + C * 3u + 1u],
+                    Built.AuthoredCornerNormals[CornerBase + C * 3u + 2u],
+                };
+                if (TiltFace)
+                {
+                    const float Ny = Cn.Y;
+                    const float Nz = Cn.Z;
+                    Cn.Y = Ny * CosHead - Nz * SinHead;
+                    Cn.Z = Ny * SinHead + Nz * CosHead;
+                }
+                Cn = Frontier::Mathematics::NormalizeAxis(
+                    RotateZUpEquipmentVector(Cn, BakePitchRad, BakeRollRad, BakeYawRad),
+                    { 0.0f, 0.0f, 1.0f });
+                Built.AuthoredCornerNormals[CornerBase + C * 3u + 0u] = Cn.X;
+                Built.AuthoredCornerNormals[CornerBase + C * 3u + 1u] = Cn.Y;
+                Built.AuthoredCornerNormals[CornerBase + C * 3u + 2u] = Cn.Z;
+            }
+        }
+    }
+
+    return Built;
 }
 
 } // namespace AutoSpace

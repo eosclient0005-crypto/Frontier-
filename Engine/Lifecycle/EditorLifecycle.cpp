@@ -4,6 +4,8 @@
 // 🧩 Editor-only authoring loop implementation
 
 #include "Engine/Lifecycle/EditorLifecycle.h"
+#include "Engine/Components/ContentBrowser/ThumbnailSheetRepository.h"
+#include "Engine/Lifecycle/ProjectEditorSceneRegistry.h"
 #include "Engine/Lifecycle/ThoughtLog.h"
 #include "Engine/GeometricRaster/Rasterization/ImGuiOverlayRasterization.h"
 
@@ -11,10 +13,26 @@
 
 #include "Engine/Components/Controls/CapsuleButton.h"
 #include "Engine/Components/Controls/DropdownSelector.h"
+#include "Engine/Components/Controls/NotificationSequence.h"
 #include "Engine/Editor/Inspectors/InspectorGpuBaker.h"
+#include "Engine/Workspaces/Fracture/FractureWorkspaceHost.h"
 #include "Engine/SimulationSpace/PhysicsSpace/PhysicsDebugLog.h"
+#include "Engine/Constants/MathConstants.h"
+#include "Engine/Constants/EngineConstants.h"
 
 #include <imgui.h>
+
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmissing-field-initializers"
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#define STB_IMAGE_WRITE_STATIC
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include <stb_image_write.h>
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -27,6 +45,8 @@ namespace Frontier::Lifecycle
 //                                                LIFECYCLE IMPLEMENTATION
 //------------------------------------------------------------------------------------------------------------------------
 
+EditorLifecycle::EditorLifecycle() noexcept = default;
+
 EditorLifecycle::~EditorLifecycle() noexcept
 {
     Finalize();
@@ -37,9 +57,12 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     Diagnostics::ThoughtLog::Initialize();
     Finalize();
 
-    StartupConfig        = Configuration;
-    TerminationRequested = false;
-    CurrentStepSeconds   = 1.0 / 60.0;
+    StartupConfig                 = Configuration;
+    TerminationRequested          = false;
+    CurrentStepSeconds            = 1.0 / 60.0;
+    ActiveAuthoringWorkspace      = EditorAuthoringWorkspace::Scene;
+    SceneSimulationPausedForWorkspace = false;
+    ScenePhysicsPausedForWorkspace    = false;
 
     if (!DockContainer.Initialize(StartupConfig.WindowDescriptor))
     {
@@ -116,9 +139,16 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     LeftDesc.Directives        = Components::PaneDirectiveMask::StandardPaneDirectives;
     LeftDesc.ContentPresenter  = [this]()
     {
-        if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
+        if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
         {
-            Panes->Outliner.PresentInImGuiPane(CurrentStepSeconds, ControlCentre.QueryInterfaceScaleFactor());
+            if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
+            {
+                Panes->Outliner.PresentInImGuiPane(CurrentStepSeconds, ControlCentre.QueryInterfaceScaleFactor());
+            }
+        }
+        else
+        {
+            PresentFractureOutlinerInImGui();
         }
     };
     OutlinerPaneToken = DockContainer.RegisterPane(LeftDesc);
@@ -130,9 +160,16 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     CenterDesc.Directives        = Components::PaneDirectiveMask::CentralViewportDirectives;
     CenterDesc.ContentPresenter  = [this]()
     {
-        if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
+        if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
         {
-            Panes->Viewport.PresentInImGuiPane(CurrentStepSeconds, ControlCentre.QueryInterfaceScaleFactor());
+            if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
+            {
+                Panes->Viewport.PresentInImGuiPane(CurrentStepSeconds, ControlCentre.QueryInterfaceScaleFactor());
+            }
+        }
+        else
+        {
+            PresentFractureViewportInImGui();
         }
     };
     ViewportPaneToken = DockContainer.RegisterPane(CenterDesc);
@@ -144,9 +181,16 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     RightDesc.Directives        = Components::PaneDirectiveMask::StandardPaneDirectives;
     RightDesc.ContentPresenter  = [this]()
     {
-        if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
+        if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
         {
-            Panes->Inspector.PresentInImGuiPane(CurrentStepSeconds, ControlCentre.QueryInterfaceScaleFactor());
+            if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
+            {
+                Panes->Inspector.PresentInImGuiPane(CurrentStepSeconds, ControlCentre.QueryInterfaceScaleFactor());
+            }
+        }
+        else
+        {
+            PresentFractureInspectorInImGui();
         }
     };
     InspectorPaneToken = DockContainer.RegisterPane(RightDesc);
@@ -168,16 +212,29 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     Initialized = true;
     if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
     {
+        Panes->Viewport.ConfigureWorkspaceSwitchCallback(
+            [this](uint32_t WorkspaceIndex)
+            {
+                if (WorkspaceIndex == static_cast<uint32_t>(EditorAuthoringWorkspace::Scene))
+                {
+                    (void)ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Scene);
+                }
+                else if (WorkspaceIndex == static_cast<uint32_t>(EditorAuthoringWorkspace::Fracture))
+                {
+                    (void)ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Fracture);
+                }
+            });
+
         std::vector<OutlinerConstructTemplate> Templates;
         Templates.reserve(15u);
-        Templates.push_back({ "Add Box Geometry",      "Box Specimen",      "Geometry",    "Box · OpenPBR Surface",      ConstructSlotCategory::GeometryVolume, "geom:primitive"     });
-        Templates.push_back({ "Add Sphere Geometry",   "Sphere Specimen",   "Geometry",    "Sphere · OpenPBR Surface",   ConstructSlotCategory::GeometryVolume, "geom:primitive"     });
-        Templates.push_back({ "Add Cylinder Geometry", "Cylinder Specimen", "Geometry",    "Cylinder · OpenPBR Surface", ConstructSlotCategory::GeometryVolume, "geom:primitive"     });
-        Templates.push_back({ "Add Cone Geometry",     "Cone Specimen",     "Geometry",    "Cone · OpenPBR Surface",     ConstructSlotCategory::GeometryVolume, "geom:primitive"     });
-        Templates.push_back({ "Add Torus Geometry",    "Torus Specimen",    "Geometry",    "Torus · OpenPBR Surface",    ConstructSlotCategory::GeometryVolume, "geom:primitive"     });
-        Templates.push_back({ "Add Point Light",       "Point Light",       "Lighting",    "Omnidirectional Luminaire",  ConstructSlotCategory::PointLuminaire, "light:point"        });
-        Templates.push_back({ "Add Spot Light",        "Spot Light",        "Lighting",    "Focused Cone Spotlight",     ConstructSlotCategory::PointLuminaire, "light:spot"         });
-        Templates.push_back({ "Add Area Light",        "Area Quad Light",   "Lighting",    "LTC Polygonal Quad Light",   ConstructSlotCategory::PointLuminaire, "light:area"         });
+        Templates.push_back({ "Add Box Geometry",      "Box Specimen",      "Geometry",    "Box · OpenPBR Surface",      ConstructSlotCategory::GeometryVolume, "geometry:box"       });
+        Templates.push_back({ "Add Sphere Geometry",   "Sphere Specimen",   "Geometry",    "Sphere · OpenPBR Surface",   ConstructSlotCategory::GeometryVolume, "geometry:sphere"    });
+        Templates.push_back({ "Add Cylinder Geometry", "Cylinder Specimen", "Geometry",    "Cylinder · OpenPBR Surface", ConstructSlotCategory::GeometryVolume, "geometry:cylinder"  });
+        Templates.push_back({ "Add Cone Geometry",     "Cone Specimen",     "Geometry",    "Cone · OpenPBR Surface",     ConstructSlotCategory::GeometryVolume, "geometry:cone"      });
+        Templates.push_back({ "Add Torus Geometry",    "Torus Specimen",    "Geometry",    "Torus · OpenPBR Surface",    ConstructSlotCategory::GeometryVolume, "geometry:torus"     });
+        Templates.push_back({ "Add Point Light",       "Point Light",       "Lights",      "Omnidirectional Luminaire",  ConstructSlotCategory::PointLuminaire, "light:point"        });
+        Templates.push_back({ "Add Spot Light",        "Spot Light",        "Lights",      "Focused Cone Spotlight",     ConstructSlotCategory::PointLuminaire, "light:spot"         });
+        Templates.push_back({ "Add Area Light",        "Area Quad Light",   "Lights",      "LTC Polygonal Quad Light",   ConstructSlotCategory::PointLuminaire, "light:area"         });
         Templates.push_back({ "Add Scene Camera",      "Scene Camera",      "Camera",      "Perspective Optical Camera", ConstructSlotCategory::OpticsCamera,   "camera:perspective" });
         Templates.push_back({ "Add Atmosphere",        "Atmosphere",        "Environment", "Rayleigh / Mie / Ozone Sky", ConstructSlotCategory::LayerGroup,     "env:atmosphere"     });
         Templates.push_back({ "Add Sun",               "Sun",               "Environment", "Solar Ephemeris & Direct",   ConstructSlotCategory::PointLuminaire, "env:sun"            });
@@ -194,50 +251,9 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
                 ContentBrowserDrawer.AccessPanel().ConfigureShelfExtent(ContentShelfExtent::SplitHalf, false);
             });
 
-        ContentBrowserDrawer.AccessPanel().AssignContentActivationCallback(
-            [this](const ContentRepositoryEntry& Entry)
-            {
-                const auto Category = static_cast<ContentCategory>(Entry.IndexHeader.CategoryCode);
-                if (Category == ContentCategory::Geometry && ShowcaseBundle != nullptr)
-                {
-                    if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
-                    {
-                        GeometricRaster::ShowcasePrimitiveShape Shape = GeometricRaster::ShowcasePrimitiveShape::Box;
-                        if (Entry.DisplayTitle.find("Sphere") != std::string::npos || Entry.DisplayTitle.find("Orb") != std::string::npos)
-                        {
-                            Shape = GeometricRaster::ShowcasePrimitiveShape::Sphere;
-                        }
-                        else if (Entry.DisplayTitle.find("Cylinder") != std::string::npos)
-                        {
-                            Shape = GeometricRaster::ShowcasePrimitiveShape::Cylinder;
-                        }
-                        else if (Entry.DisplayTitle.find("Cone") != std::string::npos)
-                        {
-                            Shape = GeometricRaster::ShowcasePrimitiveShape::Cone;
-                        }
-                        else if (Entry.DisplayTitle.find("Torus") != std::string::npos)
-                        {
-                            Shape = GeometricRaster::ShowcasePrimitiveShape::Torus;
-                        }
-                        const auto Pos = GeometricRaster::RaycastShowcasePlacementAtUv(*ShowcaseBundle, 0.50f, 0.72f, 0.36f);
-                        const bool GpuActive = (GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryReady());
-                        (void)GeometricRaster::ConstructShowcasePrimitiveInOutliner(
-                            ActivePanes->Outliner,
-                            *ShowcaseBundle,
-                            Shape,
-                            Pos);
-                        if (GpuActive)
-                        {
-                            GpuWorldRenderer->SynchronizeSceneResources(ShowcaseBundle->Scene, true);
-                        }
-                        else if (ShowcaseRenderer != nullptr)
-                        {
-                            ShowcaseRenderer->PrepareWorldScene(ShowcaseBundle->Scene);
-                        }
-                        RefreshShowcaseViewportRaster();
-                    }
-                }
-            });
+        ContentBrowserDrawer.ConfigureWorkspaceDomain(WorkspaceCategory::SceneWorld);
+        ContentBrowserDrawer.SynchronizeWorkspaceTargets(&Panes->Outliner, &Panes->Inspector);
+        ConfigureSceneContentBrowserActivationCallback();
     }
     if (StartupConfig.VulkanDevice != nullptr && !StartupConfig.CompiledShaderDirectory.empty())
     {
@@ -258,6 +274,425 @@ bool EditorLifecycle::Initialize(const EditorStartupConfiguration& Configuration
     return true;
 }
 
+bool EditorLifecycle::EnsureFractureWorkspaceReady()
+{
+    if (!FractureWorkspaceHostPtr)
+    {
+        FractureWorkspaceHostPtr = std::make_unique<Workspaces::Fracture::FractureWorkspaceHost>();
+        FractureWorkspaceHostPtr->AccessViewport().ConfigureWorkspaceSwitchCallback(
+            [this](uint32_t WorkspaceIndex)
+            {
+                if (WorkspaceIndex == static_cast<uint32_t>(EditorAuthoringWorkspace::Scene))
+                {
+                    (void)ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Scene);
+                }
+                else if (WorkspaceIndex == static_cast<uint32_t>(EditorAuthoringWorkspace::Fracture))
+                {
+                    (void)ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Fracture);
+                }
+            });
+        if (StartupConfig.VulkanDevice != nullptr && StartupConfig.VulkanDevice->Ready() &&
+            !StartupConfig.CompiledShaderDirectory.empty())
+        {
+            FractureWorkspaceHostPtr->AttachVulkanDevice(
+                *StartupConfig.VulkanDevice,
+                StartupConfig.CompiledShaderDirectory);
+        }
+    }
+    return FractureWorkspaceHostPtr != nullptr;
+}
+
+bool EditorLifecycle::AttachSelectedSceneGeometryToFracture(std::string& OutDiagnostic)
+{
+    OutDiagnostic.clear();
+    if (!FractureWorkspaceHostPtr || ShowcaseBundle == nullptr)
+    {
+        OutDiagnostic = "There is no active Scene geometry bundle to attach.";
+        return false;
+    }
+
+    WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes();
+    if (Panes == nullptr)
+    {
+        OutDiagnostic = "The active Scene session is no longer available.";
+        return false;
+    }
+
+    const std::span<const OutlinerSlotToken> Selection = Panes->Outliner.QuerySelectedTokens();
+    if (Selection.size() != 1u || !Selection.front().Valid() ||
+        Panes->Outliner.QueryPrimarySelection() != Selection.front())
+    {
+        OutDiagnostic = "Select exactly one live scene geometry object before opening Fracture.";
+        return false;
+    }
+
+    const OutlinerSlotToken SelectedToken = Selection.front();
+    const OutlinerRecordEntry* SelectedEntry = Panes->Outliner.FindEntry(SelectedToken);
+    if (SelectedEntry == nullptr || SelectedEntry->Token != SelectedToken ||
+        !Panes->Outliner.QuerySlotSelected(SelectedToken))
+    {
+        OutDiagnostic = "The selected Scene entry is stale; select a live geometry object and retry.";
+        return false;
+    }
+    if (SelectedEntry->Category != ConstructSlotCategory::GeometryVolume)
+    {
+        OutDiagnostic = "Only a supported geometry object can be attached to Fracture.";
+        return false;
+    }
+
+    const uint32_t ClusterIndex = SelectedEntry->BoundClusterInstanceOrdinal;
+    if (ClusterIndex == UINT32_MAX || ClusterIndex >= ShowcaseBundle->Scene.ClusterInstances.size())
+    {
+        OutDiagnostic = "The selected Scene entry is not bound to a live geometry instance.";
+        return false;
+    }
+
+    bool HasMatchingSceneObject = false;
+    for (const GeometricRaster::ShowcaseWorldAssetEntry& Object : ShowcaseBundle->Objects)
+    {
+        if (Object.SlotToken == SelectedToken && Object.ClusterInstanceIndex == ClusterIndex)
+        {
+            HasMatchingSceneObject = true;
+            break;
+        }
+    }
+    if (!HasMatchingSceneObject)
+    {
+        OutDiagnostic = "The selected Scene entry no longer matches its recorded geometry instance.";
+        return false;
+    }
+
+    const auto& Instance = ShowcaseBundle->Scene.ClusterInstances[ClusterIndex];
+    if (Instance.PyramidAsset == nullptr)
+    {
+        OutDiagnostic = "The selected Scene geometry has no live source mesh owner.";
+        return false;
+    }
+
+    const GeometrySpace::PolygonNetwork* SourceNetwork = nullptr;
+    for (const GeometricRaster::ShowcaseGeometryAsset& Owner : ShowcaseBundle->GeometryAssets)
+    {
+        if (&Owner.Pyramid == Instance.PyramidAsset)
+        {
+            SourceNetwork = &Owner.Network;
+            break;
+        }
+    }
+    if (SourceNetwork == nullptr)
+    {
+        for (const auto& Owner : ShowcaseBundle->DynamicGeometryAssets)
+        {
+            if (Owner && &Owner->Pyramid == Instance.PyramidAsset)
+            {
+                SourceNetwork = &Owner->Network;
+                break;
+            }
+        }
+    }
+    if (SourceNetwork == nullptr)
+    {
+        OutDiagnostic = "The selected Scene mesh is not owned by the active scene bundle.";
+        return false;
+    }
+
+    const Mathematics::Axis3D InstanceScale {
+        Instance.UniformScale * Instance.NonUniformScale.X,
+        Instance.UniformScale * Instance.NonUniformScale.Y,
+        Instance.UniformScale * Instance.NonUniformScale.Z,
+    };
+    const Mathematics::Axis3D InstanceRotationDegrees {
+        Instance.RotationXDegrees,
+        Instance.RotationYDegrees,
+        Instance.RotationZDegrees,
+    };
+    return FractureWorkspaceHostPtr->AccessSession().AttachPolygonNetwork(
+        *SourceNetwork,
+        SelectedEntry->Title,
+        InstanceScale,
+        &OutDiagnostic,
+        InstanceRotationDegrees,
+        Instance.WorldTranslation);
+}
+
+bool EditorLifecycle::ActivateAuthoringWorkspace(EditorAuthoringWorkspace Workspace)
+{
+    if (!Initialized || (Workspace != EditorAuthoringWorkspace::Scene && Workspace != EditorAuthoringWorkspace::Fracture))
+    {
+        return false;
+    }
+    if (Workspace == ActiveAuthoringWorkspace)
+    {
+        return true;
+    }
+    if (Workspace == EditorAuthoringWorkspace::Fracture && !EnsureFractureWorkspaceReady())
+    {
+        return false;
+    }
+
+    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene &&
+        Workspace == EditorAuthoringWorkspace::Fracture)
+    {
+        if (WorldSimulation.QueryPlaying())
+        {
+            SceneSimulationPausedForWorkspace = WorldSimulation.Pause();
+        }
+        auto& WorldExchange = SimulationAdapter.AccessWorldExchange();
+        if (WorldExchange.QueryActive() && !WorldExchange.QueryPaused())
+        {
+            WorldExchange.SuspendStepping();
+            ScenePhysicsPausedForWorkspace = true;
+        }
+    }
+
+    if (RightMouseFlyActive)
+    {
+        RightMouseFlyActive = false;
+        if (auto* ActiveExt = Input::InputExtension::QueryActiveExtension())
+        {
+            ActiveExt->RequestCursorConfinement(Input::CursorConfinementMode::FreeVisible);
+        }
+    }
+    if (WorldTransformGizmo.QueryDragging())
+    {
+        WorldTransformGizmo.EndDragInteraction();
+    }
+    LastGizmoSlot = {};
+    NavigationDragWasActive = false;
+    CameraInteractiveDrag = false;
+    WorkspaceAppearance::ResetAllPanePointerOwnership();
+    WorkspaceAppearance::ClearOverlayPointerShield();
+
+    ActiveAuthoringWorkspace = Workspace;
+    auto& BrowserPanel = ContentBrowserDrawer.AccessPanel();
+    BrowserPanel.ClearColourSlots();
+    BrowserPanel.ClearColourRampSlots();
+    BrowserPanel.ClearMatCapSlots();
+    BrowserPanel.ClearContentDropZones();
+
+    if (Workspace == EditorAuthoringWorkspace::Fracture)
+    {
+        ContentBrowserDrawer.SynchronizeWorkspaceTargets(nullptr, nullptr);
+        BrowserPanel.AssignContentActivationCallback({});
+        FractureWorkspaceHostPtr->AttachContentBrowserPanel(&BrowserPanel);
+
+        const WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes();
+        if (Panes != nullptr && !Panes->Outliner.QuerySelectedTokens().empty())
+        {
+            std::string Diagnostic {};
+            if (AttachSelectedSceneGeometryToFracture(Diagnostic))
+            {
+                ControlCentre.AccessNotificationStream().Broadcast(
+                    NotificationSeverity::Success,
+                    "Fracture source attached",
+                    FractureWorkspaceHostPtr->AccessSession().SourceGeometryLabel);
+            }
+            else
+            {
+                ControlCentre.AccessNotificationStream().Broadcast(
+                    NotificationSeverity::Warning,
+                    "Scene geometry not attached",
+                    Diagnostic.empty() ? "The selected entry is not a supported fracture source." : Diagnostic);
+            }
+        }
+    }
+    else
+    {
+        if (FractureWorkspaceHostPtr)
+        {
+            FractureWorkspaceHostPtr->AttachContentBrowserPanel(nullptr);
+        }
+        ContentBrowserDrawer.ConfigureWorkspaceDomain(WorkspaceCategory::SceneWorld);
+        if (WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
+        {
+            ContentBrowserDrawer.SynchronizeWorkspaceTargets(&Panes->Outliner, &Panes->Inspector);
+        }
+        ConfigureSceneContentBrowserActivationCallback();
+
+        if (SceneSimulationPausedForWorkspace)
+        {
+            if (WorldSimulation.QueryStatus() == SimulationSpace::PreviewRunStatus::Paused)
+            {
+                (void)WorldSimulation.Resume();
+            }
+            SceneSimulationPausedForWorkspace = false;
+        }
+        if (ScenePhysicsPausedForWorkspace)
+        {
+            auto& WorldExchange = SimulationAdapter.AccessWorldExchange();
+            if (WorldExchange.QueryActive() && WorldExchange.QueryPaused())
+            {
+                WorldExchange.ResumeStepping();
+            }
+            ScenePhysicsPausedForWorkspace = false;
+        }
+        PendingInteractionWorldRefresh = ShowcaseBundle != nullptr;
+        PendingInteractionSceneSync = ShowcaseBundle != nullptr;
+        PendingInteractionGizmoRefresh = ShowcaseBundle != nullptr;
+        PendingInteractionFastDrag = false;
+    }
+
+    return true;
+}
+
+void EditorLifecycle::ConfigureSceneContentBrowserActivationCallback()
+{
+    ContentBrowserDrawer.AccessPanel().AssignContentActivationCallback(
+        [this](const ContentRepositoryEntry& Entry)
+        {
+            if (ActiveAuthoringWorkspace != EditorAuthoringWorkspace::Scene || ShowcaseBundle == nullptr)
+            {
+                return;
+            }
+            const auto Category = static_cast<ContentCategory>(Entry.IndexHeader.CategoryCode);
+            if (Category != ContentCategory::Geometry)
+            {
+                return;
+            }
+            WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes();
+            if (ActivePanes == nullptr)
+            {
+                return;
+            }
+
+            GeometricRaster::ShowcasePrimitiveShape Shape = GeometricRaster::ShowcasePrimitiveShape::Box;
+            if (Entry.DisplayTitle.find("Sphere") != std::string::npos || Entry.DisplayTitle.find("Orb") != std::string::npos)
+            {
+                Shape = GeometricRaster::ShowcasePrimitiveShape::Sphere;
+            }
+            else if (Entry.DisplayTitle.find("Cylinder") != std::string::npos)
+            {
+                Shape = GeometricRaster::ShowcasePrimitiveShape::Cylinder;
+            }
+            else if (Entry.DisplayTitle.find("Cone") != std::string::npos)
+            {
+                Shape = GeometricRaster::ShowcasePrimitiveShape::Cone;
+            }
+            else if (Entry.DisplayTitle.find("Torus") != std::string::npos)
+            {
+                Shape = GeometricRaster::ShowcasePrimitiveShape::Torus;
+            }
+            const auto Pos = GeometricRaster::RaycastShowcasePlacementAtUv(*ShowcaseBundle, 0.50f, 0.72f, 0.36f);
+            const bool GpuActive = (GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryReady());
+            const OutlinerSlotToken SpawnedToken = GeometricRaster::ConstructShowcasePrimitiveInOutliner(
+                ActivePanes->Outliner,
+                *ShowcaseBundle,
+                Shape,
+                Pos);
+            if (OutlinerIconSheet && SpawnedToken.Valid())
+            {
+                (void)GeometricRaster::BakeSingleShowcaseOutlinerIcon(
+                    ActivePanes->Outliner, *ShowcaseBundle, *OutlinerIconSheet, SpawnedToken);
+            }
+            if (GpuActive)
+            {
+                GpuWorldRenderer->SynchronizeSceneResources(ShowcaseBundle->Scene, true);
+            }
+            else if (ShowcaseRenderer != nullptr)
+            {
+                ShowcaseRenderer->PrepareWorldScene(ShowcaseBundle->Scene);
+            }
+            RefreshShowcaseViewportRaster();
+        });
+}
+
+void EditorLifecycle::PresentFractureOutlinerInImGui()
+{
+    if (!FractureWorkspaceHostPtr || ImGui::GetCurrentContext() == nullptr)
+    {
+        return;
+    }
+
+    const float  SafeScale = std::max(0.25f, ControlCentre.QueryInterfaceScaleFactor());
+    const ImVec2 WinPos    = ImGui::GetWindowPos();
+    const ImVec2 WinSize   = ImGui::GetWindowSize();
+    const ImVec2 CursorPos = ImGui::GetCursorScreenPos();
+    const float  TopY      = CursorPos.y - ImGui::GetStyle().WindowPadding.y;
+    const float  PaneH     = std::max(1.0f, WinPos.y + WinSize.y - TopY);
+    const ImVec2 Available = ImGui::GetContentRegionAvail();
+    ImGui::InvisibleButton("##FrontierFractureOutlinerCanvas", ImVec2(std::max(1.0f, Available.x), std::max(1.0f, Available.y)));
+
+    const Rectangle2D ScreenBounds { WinPos.x, TopY, WinSize.x, PaneH };
+    const Rectangle2D LogicalBounds { 0.0f, 0.0f, WinSize.x / SafeScale, PaneH / SafeScale };
+    PixelSpace        Surface(ImGui::GetWindowDrawList(), { ScreenBounds.X, ScreenBounds.Y }, SafeScale);
+    auto&             Panel = FractureWorkspaceHostPtr->AccessOutliner();
+    PaneInputReading  Input = WorkspaceAppearance::CaptureImGuiPaneInput(ScreenBounds, SafeScale);
+    WorkspaceAppearance::EnforcePanePointerOwnership(&Panel, Input);
+    Panel.Render(
+        Surface,
+        LogicalBounds,
+        FractureWorkspaceHostPtr->AccessSession(),
+        Input.PrimaryPointer,
+        Input.WheelDeltaY);
+    WorkspaceAppearance::UpdatePanePointerOwnership(&Panel, ScreenBounds, SafeScale, Input, false);
+}
+
+void EditorLifecycle::PresentFractureViewportInImGui()
+{
+    if (!FractureWorkspaceHostPtr || ImGui::GetCurrentContext() == nullptr)
+    {
+        return;
+    }
+
+    const float  SafeScale = std::max(0.25f, ControlCentre.QueryInterfaceScaleFactor());
+    const ImVec2 WinPos    = ImGui::GetWindowPos();
+    const ImVec2 WinSize   = ImGui::GetWindowSize();
+    const ImVec2 CursorPos = ImGui::GetCursorScreenPos();
+    const float  TopY      = CursorPos.y - ImGui::GetStyle().WindowPadding.y;
+    const float  PaneH     = std::max(1.0f, WinPos.y + WinSize.y - TopY);
+    const ImVec2 Available = ImGui::GetContentRegionAvail();
+    ImGui::InvisibleButton("##FrontierFractureViewportCanvas", ImVec2(std::max(1.0f, Available.x), std::max(1.0f, Available.y)));
+
+    const Rectangle2D ScreenBounds { WinPos.x, TopY, WinSize.x, PaneH };
+    const Rectangle2D LogicalBounds { 0.0f, 0.0f, WinSize.x / SafeScale, PaneH / SafeScale };
+    PixelSpace        Surface(ImGui::GetWindowDrawList(), { ScreenBounds.X, ScreenBounds.Y }, SafeScale);
+    auto&             Panel = FractureWorkspaceHostPtr->AccessViewport();
+    PaneInputReading  Input = WorkspaceAppearance::CaptureImGuiPaneInput(ScreenBounds, SafeScale);
+    WorkspaceAppearance::EnforcePanePointerOwnership(&Panel, Input);
+    Panel.Render(
+        Surface,
+        LogicalBounds,
+        FractureWorkspaceHostPtr->AccessSession(),
+        Input.PrimaryPointer,
+        Input.WheelDeltaY);
+    WorkspaceAppearance::UpdatePanePointerOwnership(
+        &Panel,
+        ScreenBounds,
+        SafeScale,
+        Input,
+        Panel.QueryDragCaptureActive());
+}
+
+void EditorLifecycle::PresentFractureInspectorInImGui()
+{
+    if (!FractureWorkspaceHostPtr || ImGui::GetCurrentContext() == nullptr)
+    {
+        return;
+    }
+
+    const float  SafeScale = std::max(0.25f, ControlCentre.QueryInterfaceScaleFactor());
+    const ImVec2 WinPos    = ImGui::GetWindowPos();
+    const ImVec2 WinSize   = ImGui::GetWindowSize();
+    const ImVec2 CursorPos = ImGui::GetCursorScreenPos();
+    const float  TopY      = CursorPos.y - ImGui::GetStyle().WindowPadding.y;
+    const float  PaneH     = std::max(1.0f, WinPos.y + WinSize.y - TopY);
+    const ImVec2 Available = ImGui::GetContentRegionAvail();
+    ImGui::InvisibleButton("##FrontierFractureInspectorCanvas", ImVec2(std::max(1.0f, Available.x), std::max(1.0f, Available.y)));
+
+    const Rectangle2D ScreenBounds { WinPos.x, TopY, WinSize.x, PaneH };
+    const Rectangle2D LogicalBounds { 0.0f, 0.0f, WinSize.x / SafeScale, PaneH / SafeScale };
+    PixelSpace        Surface(ImGui::GetWindowDrawList(), { ScreenBounds.X, ScreenBounds.Y }, SafeScale);
+    auto&             Panel = FractureWorkspaceHostPtr->AccessInspector();
+    PaneInputReading  Input = WorkspaceAppearance::CaptureImGuiPaneInput(ScreenBounds, SafeScale);
+    WorkspaceAppearance::EnforcePanePointerOwnership(&Panel, Input);
+    Panel.Render(
+        Surface,
+        LogicalBounds,
+        FractureWorkspaceHostPtr->AccessSession(),
+        Input.PrimaryPointer,
+        Input.WheelDeltaY);
+    WorkspaceAppearance::UpdatePanePointerOwnership(&Panel, ScreenBounds, SafeScale, Input, false);
+}
+
 bool EditorLifecycle::AttachVulkanGizmoOverlay(
     GeometricRaster::VulkanInterchange* BoundDevice,
     const std::filesystem::path&        CompiledShaderDirectory)
@@ -266,11 +701,17 @@ bool EditorLifecycle::AttachVulkanGizmoOverlay(
     {
         return false;
     }
+    if (FractureWorkspaceHostPtr && !FractureWorkspaceHostPtr->InspectSession().VulkanSpirvReady)
+    {
+        FractureWorkspaceHostPtr->AttachVulkanDevice(*BoundDevice, CompiledShaderDirectory);
+    }
+
+    (void)InspectorGpuBaker::AttachDevice(BoundDevice, CompiledShaderDirectory);
 
     if (GpuWorldRenderer == nullptr || !GpuWorldRenderer->QueryReady())
     {
         auto CandidateWorldGpu = std::make_unique<GeometricRaster::VulkanWorldRenderSequence>();
-        if (CandidateWorldGpu->InitializeSequence(*BoundDevice, CompiledShaderDirectory))
+        if (CandidateWorldGpu->InitializeSequence(*BoundDevice, CompiledShaderDirectory, StartupConfig.EventPumpCallback))
         {
             GpuWorldRenderer = std::move(CandidateWorldGpu);
             if (StartupConfig.ImGuiPresenter != nullptr)
@@ -279,7 +720,15 @@ bool EditorLifecycle::AttachVulkanGizmoOverlay(
             }
             if (ShowcaseBundle != nullptr)
             {
-                GpuWorldRenderer->SynchronizeSceneResources(ShowcaseBundle->Scene, true);
+                bool PreferCwbvhFastInit = true;
+                if (const WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
+                {
+                    const auto& Disp = Panes->Viewport.QueryDisplaySettings();
+                    PreferCwbvhFastInit =
+                        (Disp.RenderEngineIndex <= static_cast<uint32_t>(GeometricRaster::WorldRenderEngine::RealTimeGiHighEnd)) &&
+                        !Disp.ClusterWireframeOverlay;
+                }
+                GpuWorldRenderer->SynchronizeSceneResources(ShowcaseBundle->Scene, !PreferCwbvhFastInit, PreferCwbvhFastInit);
             }
         }
     }
@@ -295,13 +744,22 @@ bool EditorLifecycle::AttachVulkanGizmoOverlay(
     }
 
 #if FRONTIER_SIM_OVERLAY_HAS_VULKAN
-    (void)SimulationAdapter.AttachVulkanDevice(WorldSimulation, BoundDevice, CompiledShaderDirectory);
+    SimulationAdapter.DeferVulkanAttachment(BoundDevice, CompiledShaderDirectory);
 #endif
 
     WorldTransformGizmo.ConfigureDimensionMode(Editor::GizmoDimensionMode::Spatial3D);
     WorldTransformGizmo.ConfigureHandleFilter(Editor::GizmoHandleFilter::Universal);
     if (ShowcaseBundle != nullptr)
     {
+        if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
+        {
+            if (!OutlinerIconSheet)
+            {
+                OutlinerIconSheet = std::make_unique<ThumbnailSheetRepository>();
+            }
+            (void)GeometricRaster::BakeShowcaseOutlinerIcons(ActivePanes->Outliner, *ShowcaseBundle, *OutlinerIconSheet);
+            ActivePanes->Outliner.AttachIconSheetRepository(OutlinerIconSheet.get());
+        }
         RefreshShowcaseViewportRaster();
     }
     return true;
@@ -319,13 +777,23 @@ void EditorLifecycle::ConfigureActiveProjectTitle(std::string_view ProjectTitle)
     {
         if (!ActiveProjectTitle.empty())
         {
-            Panes->Viewport.ConfigureSceneTitle(ActiveProjectTitle + (BlankPlaneSkySessionActive ? " · Blank Scene" : " · Vehicle & Clear Sky"));
+            const std::string Suffix = !ActiveProjectVariantTitle.empty()
+                ? ActiveProjectVariantTitle
+                : (ApocalypticCitySessionActive
+                       ? "Apocalyptic City Racing Level"
+                       : (BlankPlaneSkySessionActive ? "Blank Scene" : "Vehicle & Clear Sky"));
+            Panes->Viewport.ConfigureSceneTitle(ActiveProjectTitle + " · " + Suffix);
         }
     }
 }
 
 void EditorLifecycle::PopulateShowcaseGallerySession(uint32_t RenderWidthPx, uint32_t RenderHeightPx)
 {
+    if (ShowcaseBundle != nullptr && ActiveLevelRenderedFrames > 0u &&
+        LastCapturedScreenshotFrame != ActiveLevelRenderedFrames)
+    {
+        (void)CaptureAndSaveActiveLevelScreenshot();
+    }
     BlankPlaneSkySessionActive   = false;
     ApocalypticCitySessionActive = false;
     ApocalypticCitySim           = {};
@@ -334,6 +802,33 @@ void EditorLifecycle::PopulateShowcaseGallerySession(uint32_t RenderWidthPx, uin
 
 void EditorLifecycle::PopulateBlankPlaneSkySession(uint32_t RenderWidthPx, uint32_t RenderHeightPx)
 {
+    if (ShowcaseBundle != nullptr && ActiveLevelRenderedFrames > 0u &&
+        LastCapturedScreenshotFrame != ActiveLevelRenderedFrames)
+    {
+        (void)CaptureAndSaveActiveLevelScreenshot();
+    }
+    BlankPlaneSkySessionActive   = true;
+    ApocalypticCitySessionActive = false;
+    ApocalypticCitySim           = {};
+    PopulateWorldSceneSession(RenderWidthPx, RenderHeightPx);
+}
+
+void EditorLifecycle::OpenBlankProjectSpaceSession(
+    const std::filesystem::path& ProjectSpaceFile,
+    uint32_t                     RenderWidthPx,
+    uint32_t                     RenderHeightPx)
+{
+    if (ShowcaseBundle != nullptr && ActiveLevelRenderedFrames > 0u &&
+        LastCapturedScreenshotFrame != ActiveLevelRenderedFrames)
+    {
+        (void)CaptureAndSaveActiveLevelScreenshot();
+    }
+    StartupConfig.ProjectSpacePath         = ProjectSpaceFile;
+    StartupConfig.ProjectSceneVariantIndex = 0u;
+    if (!ProjectSpaceFile.empty())
+    {
+        (void)ControlCentre.AttachProjectSpace(ProjectSpaceFile);
+    }
     BlankPlaneSkySessionActive   = true;
     ApocalypticCitySessionActive = false;
     ApocalypticCitySim           = {};
@@ -342,6 +837,11 @@ void EditorLifecycle::PopulateBlankPlaneSkySession(uint32_t RenderWidthPx, uint3
 
 void EditorLifecycle::PopulateApocalypticCitySession(uint32_t RenderWidthPx, uint32_t RenderHeightPx)
 {
+    if (ShowcaseBundle != nullptr && ActiveLevelRenderedFrames > 0u &&
+        LastCapturedScreenshotFrame != ActiveLevelRenderedFrames)
+    {
+        (void)CaptureAndSaveActiveLevelScreenshot();
+    }
     BlankPlaneSkySessionActive   = false;
     ApocalypticCitySessionActive = true;
     PopulateWorldSceneSession(RenderWidthPx, RenderHeightPx);
@@ -350,9 +850,16 @@ void EditorLifecycle::PopulateApocalypticCitySession(uint32_t RenderWidthPx, uin
 void EditorLifecycle::OpenProjectSpaceSession(
     const std::filesystem::path& ProjectSpaceFile,
     uint32_t                     RenderWidthPx,
-    uint32_t                     RenderHeightPx)
+    uint32_t                     RenderHeightPx,
+    uint32_t                     SceneVariantIndex)
 {
-    StartupConfig.ProjectSpacePath = ProjectSpaceFile;
+    if (ShowcaseBundle != nullptr && ActiveLevelRenderedFrames > 0u &&
+        LastCapturedScreenshotFrame != ActiveLevelRenderedFrames)
+    {
+        (void)CaptureAndSaveActiveLevelScreenshot();
+    }
+    StartupConfig.ProjectSpacePath         = ProjectSpaceFile;
+    StartupConfig.ProjectSceneVariantIndex = SceneVariantIndex;
     if (!ProjectSpaceFile.empty())
     {
         (void)ControlCentre.AttachProjectSpace(ProjectSpaceFile);
@@ -371,6 +878,46 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
         return;
     }
 
+    // Persist a fresh screenshot of the outgoing active level BEFORE tearing down its scene resources.
+    if (ShowcaseBundle != nullptr && ActiveLevelRenderedFrames > 0u &&
+        LastCapturedScreenshotFrame != ActiveLevelRenderedFrames)
+    {
+        (void)CaptureAndSaveActiveLevelScreenshot();
+    }
+    PendingInitialLevelScreenshot = false;
+    ActiveLevelRenderedFrames     = 0u;
+    LastCapturedScreenshotFrame   = 0u;
+    ActiveProjectSceneVariant     = StartupConfig.ProjectSceneVariantIndex;
+
+    // Stop any live Play/Simulate 120 Hz Jolt physics thread BEFORE tearing down ShowcaseBundle & Outliner!
+    SimulationAdapter.StopActiveSession(WorldSimulation, nullptr, nullptr, false);
+    Panes->Viewport.ConfigureExecutionMode(ViewportExecutionMode::Edit, false);
+    if (WorldTransformGizmo.QueryDragging())
+    {
+        WorldTransformGizmo.EndDragInteraction();
+    }
+    LastGizmoSlot = {};
+
+    // Drain in-flight GPU compute + swapchain presentation work and purge ClusterPyramid*-keyed caches
+    // BEFORE freeing the prior ShowcaseBundle so heap-reused pyramid pointers can never collide!
+    if (GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryReady())
+    {
+        GpuWorldRenderer->PurgeSceneResidencyForLevelSwitch();
+    }
+    if (StartupConfig.VulkanDevice != nullptr)
+    {
+        StartupConfig.VulkanDevice->WaitQueueIdleSafe();
+    }
+
+    // Destroy prior scene's RAII handles, Outliner/Inspector bindings & stale per-entry state before loading the new scene!
+    EnvironmentRegistry.Reset();
+    EnvironmentRegistry.BindWorldRegister(nullptr);
+    InstanceEditorBridge.Unbind();
+    SceneSyncBridge.ClearBindings();
+    WorldRegister.ClearAll();
+    Inspectors.AccessInstances().Clear();
+    LastOutlinerVisibilitySig = 0ull;
+
     ShowcaseBundle     = std::make_unique<GeometricRaster::ShowcaseWorldSceneBundle>();
     ShowcaseRenderer   = std::make_unique<GeometricRaster::TieredWorldRenderSequence>();
     CachedWorldRgba8.clear();
@@ -380,7 +927,13 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
     WorldTransformGizmo.ConfigureHandleFilter(Editor::GizmoHandleFilter::Universal);
 
     const bool GpuActive = (GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryReady());
-    const bool LoadedWorldFileAuthoritative = (!ApocalypticCitySessionActive && !BlankPlaneSkySessionActive);
+    ActiveSceneLightingMode          = GeometricRaster::UnifiedLightingMode::UnifiedAll3;
+    ActiveSceneSkipStaticClipmapBake = false;
+    ActiveProjectVariantTitle.clear();
+    ProjectEditorSceneResult AdapterSceneResult {};
+    bool                     AdapterSceneLoaded = false;
+
+    const bool LoadedWorldFileAuthoritative = !ApocalypticCitySessionActive;
     if (ApocalypticCitySessionActive)
     {
         GeometricRaster::BuildApocalypticCityRacingScene(*ShowcaseBundle, ApocalypticCitySim, RenderWidthPx, RenderHeightPx);
@@ -399,37 +952,86 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
         bool LoadedProjectWorld = false;
         if (!StartupConfig.ProjectSpacePath.empty())
         {
-            const std::filesystem::path ProjectWorldPath =
-                StartupConfig.ProjectSpacePath.parent_path() / "Content" / "Worlds" / "MainWorld.WorldSpace";
             std::error_code ExistEc {};
-            if (std::filesystem::exists(ProjectWorldPath, ExistEc))
+            auto ResolveRepositoryRootFrom = [&](std::filesystem::path Cursor) -> std::filesystem::path
             {
-                std::filesystem::path RepoRoot = std::filesystem::current_path();
-                for (int Depth = 0; Depth < 6; ++Depth)
+                for (int Depth = 0; Depth < 8; ++Depth)
                 {
-                    if (std::filesystem::exists(
-                            RepoRoot / "Content" / "Environment" / "Skies" / "ClearSkyDaylight.VolumetricSpace",
+                    if (std::filesystem::exists(Cursor / "EngineContent", ExistEc) ||
+                        std::filesystem::exists(
+                            Cursor / "Content" / "Environment" / "Skies" / "ClearSkyDaylight.VolumetricSpace",
                             ExistEc) ||
                         std::filesystem::exists(
-                            RepoRoot / "Content" / "Worlds" / "VehicleClearSkyDefault.WorldSpace",
+                            Cursor / "Content" / "Worlds" / "VehicleClearSkyDefault.WorldSpace",
                             ExistEc))
                     {
-                        break;
+                        return Cursor;
                     }
-                    if (!RepoRoot.has_parent_path())
+                    if (!Cursor.has_parent_path() || Cursor == Cursor.parent_path())
                     {
                         break;
                     }
-                    RepoRoot = RepoRoot.parent_path();
+                    Cursor = Cursor.parent_path();
                 }
-                std::string LoadDiag {};
-                LoadedProjectWorld = GeometricRaster::LoadWorldSceneFromSpaceFile(
-                    ProjectWorldPath,
-                    RepoRoot,
-                    *ShowcaseBundle,
-                    RenderWidthPx,
-                    RenderHeightPx,
-                    LoadDiag);
+                return {};
+            };
+
+            std::filesystem::path RepoRoot = ResolveRepositoryRootFrom(StartupConfig.ProjectSpacePath.parent_path());
+            if (RepoRoot.empty())
+            {
+                RepoRoot = ResolveRepositoryRootFrom(std::filesystem::current_path());
+            }
+            if (RepoRoot.empty())
+            {
+                RepoRoot = std::filesystem::current_path();
+            }
+
+            if (const auto* SceneAdapter = ProjectEditorSceneRegistry::FindMatchingAdapter(StartupConfig.ProjectSpacePath);
+                SceneAdapter != nullptr && SceneAdapter->ConstructEditorScene)
+            {
+                ProjectEditorSceneRequest SceneReq {};
+                SceneReq.ProjectSpacePath  = StartupConfig.ProjectSpacePath;
+                SceneReq.RepositoryRoot    = RepoRoot;
+                SceneReq.ViewportWidthPx   = RenderWidthPx;
+                SceneReq.ViewportHeightPx  = RenderHeightPx;
+                SceneReq.SceneVariantIndex = StartupConfig.ProjectSceneVariantIndex;
+                std::string AdapterDiag {};
+                if (SceneAdapter->ConstructEditorScene(SceneReq, *ShowcaseBundle, AdapterSceneResult, AdapterDiag))
+                {
+                    LoadedProjectWorld               = true;
+                    AdapterSceneLoaded               = true;
+                    ActiveSceneLightingMode          = AdapterSceneResult.PreferredLightingMode;
+                    ActiveSceneSkipStaticClipmapBake = AdapterSceneResult.DisableStaticClipmapBake;
+                    ActiveProjectVariantTitle        = AdapterSceneResult.ActiveVariantTitle;
+                    ActiveProjectSceneAdapter        = SceneAdapter;
+                    ActiveProjectSceneVariant        = StartupConfig.ProjectSceneVariantIndex;
+                    ProjectSceneSimSeconds           = 0.0;
+                }
+                else
+                {
+                    std::fprintf(
+                        stderr,
+                        "[EditorLifecycle] ProjectEditorSceneAdapter '%s' failed: %s\n",
+                        SceneAdapter->ProjectIdentifier.c_str(),
+                        AdapterDiag.c_str());
+                }
+            }
+
+            if (!LoadedProjectWorld)
+            {
+                const std::filesystem::path ProjectWorldPath =
+                    StartupConfig.ProjectSpacePath.parent_path() / "Content" / "Worlds" / "MainWorld.WorldSpace";
+                if (std::filesystem::exists(ProjectWorldPath, ExistEc))
+                {
+                    std::string LoadDiag {};
+                    LoadedProjectWorld = GeometricRaster::LoadWorldSceneFromSpaceFile(
+                        ProjectWorldPath,
+                        RepoRoot,
+                        *ShowcaseBundle,
+                        RenderWidthPx,
+                        RenderHeightPx,
+                        LoadDiag);
+                }
             }
         }
         if (!LoadedProjectWorld)
@@ -441,7 +1043,7 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
         auto& Atmo = ShowcaseBundle->Scene.Atmosphere;
         if (LoadedWorldFileAuthoritative)
         {
-            // Synchronize viewport display settings FROM the loaded .WorldSpace atmosphere instead of overwriting it
+            // Synchronize viewport display settings FROM the loaded .WorldSpace or ProjectScene atmosphere instead of overwriting it
             auto& MutDisplay = Panes->Viewport.AccessDisplaySettings();
             MutDisplay.AtmosphereSkyEnabled    = Atmo.Medium.AtmosphereEnabled;
             MutDisplay.VolumetricCloudsEnabled = Atmo.Clouds.CloudsEnabled;
@@ -451,6 +1053,22 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
             MutDisplay.CelestialStarsEnabled   = Atmo.Stars.StarfieldEnabled;
             MutDisplay.DayCyclePlaying         = Atmo.Solar.CycleAnimationEnabled;
             MutDisplay.SolarTimeOfDayHours     = Atmo.Solar.LocalHours;
+            if (AdapterSceneLoaded && AdapterSceneResult.PreferredExposureGain > 0.01f)
+            {
+                MutDisplay.ExposureGain = AdapterSceneResult.PreferredExposureGain;
+            }
+            if (AdapterSceneLoaded && ShowcaseBundle->EditorCamera.VerticalFovRadians > 0.10f)
+            {
+                const float SafeSensor = std::clamp(MutDisplay.CameraSensorWidthMm, 12.0f, 70.0f);
+                const float Aspect     = static_cast<float>(std::max(1u, RenderWidthPx)) /
+                                         static_cast<float>(std::max(1u, RenderHeightPx));
+                const float SensorH    = SafeSensor / std::max(0.5f, Aspect);
+                const float HalfTan    = std::tan(ShowcaseBundle->EditorCamera.VerticalFovRadians * 0.5f);
+                if (HalfTan > 0.01f)
+                {
+                    MutDisplay.CameraFocalLengthMm = std::clamp(SensorH / (2.0f * HalfTan), 12.0f, 200.0f);
+                }
+            }
         }
         else
         {
@@ -493,23 +1111,68 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
     else
     {
         GeometricRaster::RegisterShowcaseGalleryInOutliner(Panes->Outliner, *ShowcaseBundle, true);
+        if (AdapterSceneLoaded)
+        {
+            if (OutlinerRecordEntry* RootFolder = Panes->Outliner.AccessEntry(ShowcaseBundle->ShowcaseFolderToken))
+            {
+                if (!AdapterSceneResult.SceneFolderTitle.empty())
+                {
+                    RootFolder->Title = AdapterSceneResult.SceneFolderTitle;
+                }
+                if (!AdapterSceneResult.SceneFolderSubtitle.empty())
+                {
+                    RootFolder->Subtitle = AdapterSceneResult.SceneFolderSubtitle;
+                }
+            }
+            for (const auto& ExtraCam : AdapterSceneResult.ExtraCameras)
+            {
+                OutlinerRecordEntry CamRec {};
+                CamRec.EnclosingToken    = ShowcaseBundle->CamerasFolderToken;
+                CamRec.Category          = ConstructSlotCategory::OpticsCamera;
+                CamRec.Title             = ExtraCam.Title;
+                CamRec.CategoryLabel     = "Scene / Cameras";
+                CamRec.Subtitle          = ExtraCam.Subtitle;
+                CamRec.DomainTag         = "camera:perspective";
+                CamRec.PositionX         = ExtraCam.Camera.CameraOrigin.X;
+                CamRec.PositionY         = ExtraCam.Camera.CameraOrigin.Y;
+                CamRec.PositionZ         = ExtraCam.Camera.CameraOrigin.Z;
+                CamRec.ScaleX            = 1.0f;
+                CamRec.ScaleY            = 1.0f;
+                CamRec.ScaleZ            = 1.0f;
+                CamRec.VisibilityEnabled = true;
+                CamRec.CastShadows       = false;
+                (void)Panes->Outliner.ConstructDirectEntry(std::move(CamRec));
+            }
+        }
     }
 
-    // Protect primary Editor camera from accidental deletion & adopt scene environment into single Environment folder
+    if (!OutlinerIconSheet)
+    {
+        OutlinerIconSheet = std::make_unique<ThumbnailSheetRepository>();
+    }
+    (void)GeometricRaster::BakeShowcaseOutlinerIcons(Panes->Outliner, *ShowcaseBundle, *OutlinerIconSheet);
+    Panes->Outliner.AttachIconSheetRepository(OutlinerIconSheet.get());
+
+    // Protect primary Editor camera from accidental deletion
     if (OutlinerRecordEntry* CamRec = Panes->Outliner.AccessEntry(ShowcaseBundle->EditorCameraToken))
     {
         CamRec->RemovalProtected = true;
         CamRec->RemovalReason    = "Primary editor camera cannot be removed";
     }
+
+    // Bind WorldInstanceRegister <-> OutlinerPanel <-> InspectorInstanceRegister BEFORE adopting environment/instances
+    // so every active world body owns a real RAII CategoryInstanceHandle whose destructor cleans World, Outliner & Inspector!
+    const auto EraseInspectorOnRemoval = [this](OutlinerSlotToken RemovedSlot)
+    {
+        Inspectors.AccessInstances().EraseEntry(RemovedSlot);
+    };
+    InstanceEditorBridge.BindOutliner(WorldRegister, Panes->Outliner, EraseInspectorOnRemoval);
+    EnvironmentRegistry.BindWorldRegister(&WorldRegister);
+    EnvironmentRegistry.BindRemovalCallback(EraseInspectorOnRemoval);
     EnvironmentRegistry.AdoptInitialSceneState(Panes->Outliner, ShowcaseBundle->Scene, &Panes->Viewport.AccessDisplaySettings());
     EnvironmentRegistry.RefreshViewportConstructRegistry(Panes->Viewport);
-
-    // Bind WorldInstanceRegister <-> OutlinerPanel and adopt loaded scene atmosphere/celestials into SoA registers
-    InstanceEditorBridge.Unbind();
-    SceneSyncBridge.ClearBindings();
-    WorldRegister.ClearAll();
-    InstanceEditorBridge.BindOutliner(WorldRegister, Panes->Outliner);
     InstanceEditorBridge.AdoptWorldSceneIntoRegister(WorldRegister, ShowcaseBundle->Scene);
+    (void)Inspectors.AccessInstances().PruneOrphanedEntries(Panes->Outliner);
 
     // Wire Construct modal -> WorldEnvironmentRegistry
     Panes->Viewport.ConfigureConstructApplyCallback(
@@ -529,6 +1192,16 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
             if (Issued.Valid())
             {
                 EnvironmentRegistry.RefreshViewportConstructRegistry(ActivePanes->Viewport);
+                Inspectors.AccessInstances().CombineIntoScene(
+                    ActivePanes->Outliner,
+                    ShowcaseBundle->Scene,
+                    &ActivePanes->Viewport.AccessDisplaySettings());
+                bool NeedsRebuild = false;
+                if (GeometricRaster::SynchronizeShowcaseGallerySceneLive(ActivePanes->Outliner, *ShowcaseBundle, NeedsRebuild))
+                {
+                    SynchronizeShowcaseRendererAfterEdit(NeedsRebuild);
+                }
+                Inspectors.NotifyExternalMutation();
                 PendingInteractionWorldRefresh = true;
                 PendingInteractionSceneSync    = true;
             }
@@ -561,12 +1234,19 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
                     }
                 }
             }
-            if ((RemovedEnv > 0u) || (RemovedInstances > 0u) || (RemovedDirect > 0u))
+            // Prune any child Inspector entries whose enclosing folder was deleted above
+            const uint32_t PrunedChildren = Inspectors.AccessInstances().PruneOrphanedEntries(ActivePanes->Outliner);
+            if ((RemovedEnv > 0u) || (RemovedInstances > 0u) || (RemovedDirect > 0u) || (PrunedChildren > 0u))
             {
                 if (RemovedEnv > 0u)
                 {
                     EnvironmentRegistry.RefreshViewportConstructRegistry(ActivePanes->Viewport);
                 }
+                Inspectors.AccessInstances().CombineIntoScene(
+                    ActivePanes->Outliner,
+                    ShowcaseBundle->Scene,
+                    &ActivePanes->Viewport.AccessDisplaySettings());
+                Inspectors.NotifyExternalMutation();
                 PendingInteractionWorldRefresh = true;
                 PendingInteractionSceneSync    = true;
             }
@@ -590,12 +1270,22 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
             {
                 Duplicated = InstanceEditorBridge.DuplicateOutlinerBoundSlot(WorldRegister, SourceToken);
             }
+            if (!Duplicated.Valid())
+            {
+                Duplicated = ActivePanes->Outliner.DuplicateSlot(SourceToken);
+            }
             if (Duplicated.Valid())
             {
+                Inspectors.AccessInstances().CloneEntry(SourceToken, Duplicated);
                 if (DuplicatedFromEnv)
                 {
                     EnvironmentRegistry.RefreshViewportConstructRegistry(ActivePanes->Viewport);
                 }
+                Inspectors.AccessInstances().CombineIntoScene(
+                    ActivePanes->Outliner,
+                    ShowcaseBundle->Scene,
+                    &ActivePanes->Viewport.AccessDisplaySettings());
+                Inspectors.NotifyExternalMutation();
                 PendingInteractionWorldRefresh = true;
                 PendingInteractionSceneSync    = true;
             }
@@ -615,6 +1305,11 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
                     &ActivePanes->Viewport.AccessDisplaySettings()))
             {
                 EnvironmentRegistry.RefreshViewportConstructRegistry(ActivePanes->Viewport);
+                Inspectors.AccessInstances().CombineIntoScene(
+                    ActivePanes->Outliner,
+                    ShowcaseBundle->Scene,
+                    &ActivePanes->Viewport.AccessDisplaySettings());
+                Inspectors.NotifyExternalMutation();
                 PendingInteractionWorldRefresh = true;
                 PendingInteractionSceneSync    = true;
                 return true;
@@ -689,7 +1384,30 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
     Panes->Inspector.ConfigureOverrideSignatureCallback(
         [this]() noexcept -> uint64_t
         {
-            return Inspectors.QueryActiveSignature();
+            uint64_t Sig = Inspectors.QueryActiveSignature();
+            if (const WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
+            {
+                const OutlinerSlotToken Sel = ActivePanes->Outliner.QueryPrimarySelection();
+                if (const OutlinerRecordEntry* Rec = Sel.Valid() ? ActivePanes->Outliner.FindEntry(Sel) : nullptr)
+                {
+                    auto MixFloat = [&](float V) noexcept
+                    {
+                        uint32_t Bits = 0u;
+                        std::memcpy(&Bits, &V, sizeof(uint32_t));
+                        Sig ^= static_cast<uint64_t>(Bits) + 0x9E3779B97F4A7C15ull + (Sig << 6u) + (Sig >> 2u);
+                    };
+                    MixFloat(Rec->PositionX);
+                    MixFloat(Rec->PositionY);
+                    MixFloat(Rec->PositionZ);
+                    MixFloat(Rec->RotationX);
+                    MixFloat(Rec->RotationY);
+                    MixFloat(Rec->RotationZ);
+                    MixFloat(Rec->ScaleX);
+                    MixFloat(Rec->ScaleY);
+                    MixFloat(Rec->ScaleZ);
+                }
+            }
+            return Sig;
         });
 
     Panes->Outliner.ConfigureFocusViewportCallback(
@@ -722,12 +1440,14 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
                 PendingInteractionWorldRefresh = true;
             }
         });
-    const char* SceneSubtitle = ApocalypticCitySessionActive
-        ? "Apocalyptic City Racing Level"
-        : (BlankPlaneSkySessionActive ? "Blank Scene · Ground Plane & Sky" : "Vehicle & Clear Sky");
+    const std::string SceneSubtitle = !ActiveProjectVariantTitle.empty()
+        ? ActiveProjectVariantTitle
+        : (ApocalypticCitySessionActive
+               ? "Apocalyptic City Racing Level"
+               : (BlankPlaneSkySessionActive ? "Blank Scene · Ground Plane & Sky" : "Vehicle & Clear Sky"));
     Panes->Viewport.ConfigureSceneTitle(
         ActiveProjectTitle.empty()
-            ? std::string(SceneSubtitle)
+            ? SceneSubtitle
             : (ActiveProjectTitle + " · " + SceneSubtitle));
 
     Panes->Viewport.ConfigureInteractionCallback(
@@ -829,7 +1549,7 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
             WorkspaceAppearance::ConstructWeightedText(Surface, FontWeightClass::Medium, { CX, CY }, 11.0f, WorkspaceSurfaceColors::PrimaryInk, "Render Settings");
             CY += 24.0f;
 
-            static constexpr const char* kEngines[6] = { "MatCap", "OpenPBR Direct", "GTX SDF GI", "HighEnd BVH4", "Game Realtime", "Scene Final" };
+            static constexpr const char* kEngines[6] = { "MatCap", "OpenPBR Direct", "Surfel GI", "HighEnd CWBVH8", "Game Realtime", "Scene Final" };
             const uint32_t EngIdx = (Disp.RenderEngineIndex < 6u) ? Disp.RenderEngineIndex : 2u;
             const Rectangle2D EngRow{ CX, CY, CW, 26.0f };
             Surface.FillRectangle(EngRow, WorkspaceSurfaceColors::ControlWell, 10.0f);
@@ -838,13 +1558,13 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
             if (HitTest(EngRow)) { Disp.RenderEngineIndex = (EngIdx + 1u) % 6u; }
             CY += 32.0f;
 
-            static constexpr const char* kSdfModes[6] = { "0. Point SDF", "1. Analytic Cone", "2. Voxel Clipmap", "3. Voxel + Cone GI", "4. Hybrid Sobol", "5. MC PT Ref" };
-            const uint32_t SdfIdx = (Disp.SdfShadowPenumbraIndex < 6u) ? Disp.SdfShadowPenumbraIndex : 3u;
-            const Rectangle2D SdfRow{ CX, CY, CW, 26.0f };
-            Surface.FillRectangle(SdfRow, WorkspaceSurfaceColors::ControlWell, 10.0f);
-            WorkspaceAppearance::ConstructWeightedText(Surface, FontWeightClass::Regular, { CX + 10.0f, CY + 6.0f }, 9.5f, WorkspaceSurfaceColors::SecondaryInk, "SDF Shadow");
-            WorkspaceAppearance::ConstructRightAlignedText(Surface, FontWeightClass::Medium, { CX + CW - 10.0f, CY + 6.0f }, 9.5f, WorkspaceSurfaceColors::PrimaryInk, kSdfModes[SdfIdx]);
-            if (HitTest(SdfRow)) { Disp.SdfShadowPenumbraIndex = (SdfIdx + 1u) % 6u; }
+            static constexpr const char* kSurfelTiers[3] = { "0. Low Baked", "1. Mid Dynamic", "2. High Full" };
+            const uint32_t SurfelIdx = (Disp.SurfelGiTierIndex < 3u) ? Disp.SurfelGiTierIndex : 1u;
+            const Rectangle2D SurfelRow{ CX, CY, CW, 26.0f };
+            Surface.FillRectangle(SurfelRow, WorkspaceSurfaceColors::ControlWell, 10.0f);
+            WorkspaceAppearance::ConstructWeightedText(Surface, FontWeightClass::Regular, { CX + 10.0f, CY + 6.0f }, 9.5f, WorkspaceSurfaceColors::SecondaryInk, "Surfel Tier");
+            WorkspaceAppearance::ConstructRightAlignedText(Surface, FontWeightClass::Medium, { CX + CW - 10.0f, CY + 6.0f }, 9.5f, WorkspaceSurfaceColors::PrimaryInk, kSurfelTiers[SurfelIdx]);
+            if (HitTest(SurfelRow)) { Disp.SurfelGiTierIndex = (SurfelIdx + 1u) % 3u; }
             CY += 32.0f;
 
             static constexpr const char* kQuals[5] = { "Low", "Med", "Std", "High", "Ultra" };
@@ -929,6 +1649,17 @@ void EditorLifecycle::PopulateWorldSceneSession(uint32_t RenderWidthPx, uint32_t
 
     SynchronizeShowcaseGizmoAnchor();
     RefreshShowcaseViewportRaster();
+
+    ActiveLevelScreenshotPath = ResolveActiveLevelScreenshotPath();
+    std::error_code ExistEc {};
+    PendingInitialLevelScreenshot =
+        !ActiveLevelScreenshotPath.empty() && !std::filesystem::exists(ActiveLevelScreenshotPath, ExistEc);
+    if (PendingInitialLevelScreenshot &&
+        !(GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryReady() && GpuWorldRenderer->QueryNeedsTemporalSettleFrame()))
+    {
+        (void)CaptureAndSaveActiveLevelScreenshot();
+        PendingInitialLevelScreenshot = false;
+    }
 }
 
 void EditorLifecycle::SynchronizeShowcaseGizmoAnchor() noexcept
@@ -936,6 +1667,17 @@ void EditorLifecycle::SynchronizeShowcaseGizmoAnchor() noexcept
     WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes();
     if (Panes == nullptr || ShowcaseBundle == nullptr)
     {
+        return;
+    }
+
+    // Play mode presents a clean runtime viewport (WASD drives Hero vehicle); Edit & Simulate modes keep the 3D Gizmo live!
+    if (Panes->Viewport.QueryExecutionMode() == ViewportExecutionMode::Play)
+    {
+        if (WorldTransformGizmo.QueryDragging())
+        {
+            WorldTransformGizmo.EndDragInteraction();
+        }
+        LastGizmoSlot = {};
         return;
     }
 
@@ -960,7 +1702,24 @@ void EditorLifecycle::SynchronizeShowcaseGizmoAnchor() noexcept
     // scales linearly with vertical FOV and distance to camera so handles never shrink into sub-pixel slivers!
     const float TanHalfFov = std::tan(std::clamp(ShowcaseBundle->EditorCamera.VerticalFovRadians, 0.10f, 2.60f) * 0.5f);
     const float WorldRad   = std::max(0.18f, DistToCam * TanHalfFov * 0.48f);
-    WorldTransformGizmo.ConfigureAnchor(Pivot, WorldRad, Entry->RotationZ);
+    const uint32_t SpaceIdx = Panes->Viewport.QueryDisplaySettings().GizmoCoordinateSpaceIndex % 3u;
+    WorldTransformGizmo.ConfigureCoordinateSpace(static_cast<Editor::GizmoCoordinateSpace>(SpaceIdx));
+    Mathematics::Axis3D ParentEuler { 0.0f, 0.0f, 0.0f };
+    if (Entry->EnclosingToken.Valid())
+    {
+        if (const OutlinerRecordEntry* ParEntry = Panes->Outliner.FindEntry(Entry->EnclosingToken))
+        {
+            if (ParEntry->Category != ConstructSlotCategory::Folder)
+            {
+                ParentEuler = { ParEntry->RotationX, ParEntry->RotationY, ParEntry->RotationZ };
+            }
+        }
+    }
+    WorldTransformGizmo.ConfigureAnchor(
+        Pivot,
+        WorldRad,
+        Mathematics::Axis3D{ Entry->RotationX, Entry->RotationY, Entry->RotationZ },
+        ParentEuler);
     LastGizmoSlot = PrimarySlot;
 }
 
@@ -1047,6 +1806,293 @@ void EditorLifecycle::ProcessShowcaseNavigationDirective(ViewportNavigationDirec
     }
     SynchronizeShowcaseGizmoAnchor();
     PendingInteractionWorldRefresh = true;
+}
+
+void EditorLifecycle::ComputeAspectFitViewportUv(
+    float       RawNormU,
+    float       RawNormV,
+    Rectangle2D PaneBounds,
+    float&      OutNormU,
+    float&      OutNormV,
+    uint32_t&   OutSurfaceW,
+    uint32_t&   OutSurfaceH) const noexcept
+{
+    const uint32_t CamW = (ShowcaseBundle != nullptr) ? std::max(1u, ShowcaseBundle->EditorCamera.ViewportWidthPx) : 1u;
+    const uint32_t CamH = (ShowcaseBundle != nullptr) ? std::max(1u, ShowcaseBundle->EditorCamera.ViewportHeightPx) : 1u;
+    OutSurfaceW = (LastTargetWidthPx > 0u)
+        ? LastTargetWidthPx
+        : ((CachedWorldWidthPx > 0u) ? CachedWorldWidthPx : CamW);
+    OutSurfaceH = (LastTargetHeightPx > 0u)
+        ? LastTargetHeightPx
+        : ((CachedWorldHeightPx > 0u) ? CachedWorldHeightPx : CamH);
+
+    // Match ViewportPanel::ConstructSingleViewportPane aspect-fit UV crop so cursor UVs align 1:1 with rendered pixels
+    const float SourceAspect = static_cast<float>(OutSurfaceW) / static_cast<float>(OutSurfaceH);
+    const float TargetAspect = PaneBounds.Width / std::max(1.0f, PaneBounds.Height);
+    Point2D     UvMin{ 0.0f, 0.0f };
+    Point2D     UvMax{ 1.0f, 1.0f };
+    if (TargetAspect > SourceAspect)
+    {
+        const float CropH = SourceAspect / TargetAspect;
+        UvMin.Y           = 0.5f * (1.0f - CropH);
+        UvMax.Y           = 1.0f - UvMin.Y;
+    }
+    else if (SourceAspect > TargetAspect)
+    {
+        const float CropW = TargetAspect / SourceAspect;
+        UvMin.X           = 0.5f * (1.0f - CropW);
+        UvMax.X           = 1.0f - UvMin.X;
+    }
+    OutNormU = std::clamp(UvMin.X + std::clamp(RawNormU, 0.0f, 1.0f) * (UvMax.X - UvMin.X), 0.0f, 1.0f);
+    OutNormV = std::clamp(UvMin.Y + std::clamp(RawNormV, 0.0f, 1.0f) * (UvMax.Y - UvMin.Y), 0.0f, 1.0f);
+}
+
+OutlinerSlotToken EditorLifecycle::ResolveOutlinerSlotForClusterInstance(
+    const OutlinerPanel& Outliner,
+    uint32_t             ClusterInstanceIndex,
+    bool                 AllowGroundPlane) const noexcept
+{
+    if (ShowcaseBundle == nullptr || ClusterInstanceIndex >= ShowcaseBundle->Scene.ClusterInstances.size())
+    {
+        return {};
+    }
+    for (const auto& Obj : ShowcaseBundle->Objects)
+    {
+        if (Obj.ClusterInstanceIndex != ClusterInstanceIndex || !Obj.SlotToken.Valid())
+        {
+            continue;
+        }
+        if (!AllowGroundPlane && Obj.StableIdentifier == "ground-plane")
+        {
+            return {};
+        }
+        if (!Outliner.QueryEffectiveVisibility(Obj.SlotToken))
+        {
+            return {};
+        }
+        return Obj.SlotToken;
+    }
+    return {};
+}
+
+void EditorLifecycle::LogSelectionChangeEvent(
+    const OutlinerPanel& Outliner,
+    OutlinerSlotToken    SelectedSlot,
+    uint32_t             SelectedClusterInstanceIndex,
+    const char*          ReasonTag)
+{
+    std::string Title  = "<none>";
+    std::string Stable = "<none>";
+    if (SelectedSlot.Valid())
+    {
+        if (const OutlinerRecordEntry* Entry = Outliner.FindEntry(SelectedSlot))
+        {
+            Title = Entry->Title;
+        }
+        if (ShowcaseBundle != nullptr)
+        {
+            for (const auto& Obj : ShowcaseBundle->Objects)
+            {
+                if (Obj.SlotToken == SelectedSlot)
+                {
+                    if (Title == "<none>" && !Obj.Title.empty()) Title = Obj.Title;
+                    Stable = Obj.StableIdentifier;
+                    break;
+                }
+            }
+        }
+    }
+    char Msg[512]{};
+    const int Len = std::snprintf(
+        Msg,
+        sizeof(Msg),
+        "Reason=%s | Slot=%u | Inst=%s | Outline=%s | Title=\"%s\" | Id=\"%s\"",
+        (ReasonTag != nullptr) ? ReasonTag : "Sync",
+        SelectedSlot.Valid() ? static_cast<unsigned>(SelectedSlot.Identifier) : 0u,
+        (SelectedClusterInstanceIndex != UINT32_MAX) ? std::to_string(SelectedClusterInstanceIndex).c_str() : "none",
+        (SelectedClusterInstanceIndex != UINT32_MAX) ? "ACTIVE" : "OFF",
+        Title.c_str(),
+        Stable.c_str());
+    if (Len > 0)
+    {
+        const std::string_view View(Msg, static_cast<std::size_t>(std::min<int>(Len, static_cast<int>(sizeof(Msg) - 1))));
+        AppendViewportEventLogLine(LatestViewportTiming.TimingLogPath, TimingFrameCounter, "SELECT", View);
+        std::fprintf(stderr, "[Frontier][Selection] %.*s\n", static_cast<int>(View.size()), View.data());
+    }
+}
+
+OutlinerSlotToken EditorLifecycle::PickViewportEntryAtScreenUv(
+    WorkspaceSessionPanes& Panes,
+    float                  RawNormU,
+    float                  RawNormV,
+    Rectangle2D            PaneBounds,
+    const char*            TriggerTag)
+{
+    FRONTIER_THOUGHT_SCOPE("Editor.ObjectPick");
+    if (ShowcaseBundle == nullptr)
+    {
+        return {};
+    }
+
+    const auto PickStart = std::chrono::steady_clock::now();
+
+    float    NormU    = 0.5f;
+    float    NormV    = 0.5f;
+    uint32_t SurfaceW = 1u;
+    uint32_t SurfaceH = 1u;
+    ComputeAspectFitViewportUv(RawNormU, RawNormV, PaneBounds, NormU, NormV, SurfaceW, SurfaceH);
+
+    uint32_t PickSurfW = SurfaceW;
+    uint32_t PickSurfH = SurfaceH;
+    if (GpuWorldRenderer && GpuWorldRenderer->QueryReady())
+    {
+        uint32_t GpuPickW = 0u;
+        uint32_t GpuPickH = 0u;
+        GpuWorldRenderer->QueryLastRenderedPickDimensions(GpuPickW, GpuPickH);
+        if (GpuPickW > 0u && GpuPickH > 0u)
+        {
+            PickSurfW = GpuPickW;
+            PickSurfH = GpuPickH;
+        }
+    }
+    const uint32_t PickPx = std::min(PickSurfW - 1u, static_cast<uint32_t>(std::floor(NormU * static_cast<float>(PickSurfW))));
+    const uint32_t PickPy = std::min(PickSurfH - 1u, static_cast<uint32_t>(std::floor(NormV * static_cast<float>(PickSurfH))));
+
+    OutlinerSlotToken  PickedSlot  {};
+    const char*        PickSource  = "MISS";
+    uint32_t           PickedInst  = UINT32_MAX;
+    float              PickedDepth = 1.0e6f;
+    float              ReadbackMs  = 0.0f;
+    float              HitWorld[3] { 0.0f, 0.0f, 0.0f };
+
+    // 1. Primary path: Unreal HitProxy / Blender GPU-ID + Linear-Depth 5x5 readback (0.000 ms steady-state cost)
+    GeometricRaster::GpuViewportPickResult GpuPick {};
+    bool GpuPathAvailable = false;
+    if (GpuWorldRenderer && GpuWorldRenderer->QueryReady())
+    {
+        FRONTIER_THOUGHT_SCOPE("Editor.ObjectPick.GpuReadback");
+        const auto IsSelectable = [this, &Panes](uint32_t InstIdx) -> bool
+        {
+            return ResolveOutlinerSlotForClusterInstance(Panes.Outliner, InstIdx, false).Valid();
+        };
+        GpuPathAvailable = GpuWorldRenderer->PickObjectAtPixel(PickPx, PickPy, GpuPick, IsSelectable);
+        ReadbackMs       = GpuPick.ReadbackMs;
+        if (GpuPathAvailable && GpuPick.Valid && GpuPick.Hit)
+        {
+            const OutlinerSlotToken Candidate =
+                ResolveOutlinerSlotForClusterInstance(Panes.Outliner, GpuPick.ClusterInstanceIndex, false);
+            if (Candidate.Valid())
+            {
+                PickedSlot  = Candidate;
+                PickedInst  = GpuPick.ClusterInstanceIndex;
+                PickedDepth = GpuPick.DepthMeters;
+                HitWorld[0] = GpuPick.WorldHitX;
+                HitWorld[1] = GpuPick.WorldHitY;
+                HitWorld[2] = GpuPick.WorldHitZ;
+                PickSource  = GpuPick.UsedNeighborhoodPick ? "GPU-5x5" : "GPU-ID";
+            }
+        }
+    }
+
+    // 2. Depth-gated analytical area-light handles (win ONLY if strictly closer than frontmost GPU surface hit)
+    if (GpuPathAvailable && GpuPick.Valid)
+    {
+        float LightDist = 1.0e6f;
+        const OutlinerSlotToken LightSlot = GeometricRaster::PickShowcaseAreaLightAtUv(
+            Panes.Outliner,
+            *ShowcaseBundle,
+            NormU,
+            NormV,
+            PickedDepth,
+            &LightDist);
+        if (LightSlot.Valid() && LightDist < PickedDepth)
+        {
+            PickedSlot  = LightSlot;
+            PickedInst  = UINT32_MAX;
+            PickedDepth = LightDist;
+            PickSource  = "LIGHT";
+        }
+    }
+    else
+    {
+        // 3. Fallback when GPU G-buffer is not yet rendered: exact Möller-Trumbore triangle-level CPU raycast
+        FRONTIER_THOUGHT_SCOPE("Editor.ObjectPick.CpuFallback");
+        float CpuDist = 1.0e6f;
+        PickedSlot = GeometricRaster::PickShowcaseGalleryEntryAtUv(
+            Panes.Outliner,
+            *ShowcaseBundle,
+            NormU,
+            NormV,
+            &CpuDist);
+        if (PickedSlot.Valid())
+        {
+            PickedDepth = CpuDist;
+            PickSource  = "CPU-TRI";
+            for (const auto& Obj : ShowcaseBundle->Objects)
+            {
+                if (Obj.SlotToken == PickedSlot)
+                {
+                    PickedInst = Obj.ClusterInstanceIndex;
+                    break;
+                }
+            }
+        }
+    }
+
+    const auto PickEnd = std::chrono::steady_clock::now();
+    const float TotalPickMs = static_cast<float>(
+        std::chrono::duration<double, std::milli>(PickEnd - PickStart).count());
+
+    // Resolve human-readable title & stable identifier for engine diagnostics logging
+    std::string PickTitle  = "<none>";
+    std::string PickStable = "<none>";
+    if (PickedSlot.Valid())
+    {
+        if (const OutlinerRecordEntry* Entry = Panes.Outliner.FindEntry(PickedSlot))
+        {
+            PickTitle = Entry->Title;
+        }
+        for (const auto& Obj : ShowcaseBundle->Objects)
+        {
+            if (Obj.SlotToken == PickedSlot)
+            {
+                if (PickTitle == "<none>" && !Obj.Title.empty()) PickTitle = Obj.Title;
+                PickStable = Obj.StableIdentifier;
+                break;
+            }
+        }
+    }
+
+    char Msg[640]{};
+    const int Len = std::snprintf(
+        Msg,
+        sizeof(Msg),
+        "Trigger=%s | Src=%s | Px=(%u,%u)/(%ux%u) | Uv=(%.4f,%.4f) | Inst=%s | Depth=%.3fm | "
+        "World=(%.2f,%.2f,%.2f) | Slot=%u | Title=\"%s\" | Id=\"%s\" | Readback=%.3fms | Total=%.3fms",
+        (TriggerTag != nullptr) ? TriggerTag : "Click",
+        PickSource,
+        GpuPick.Valid ? GpuPick.SampledPixelX : PickPx,
+        GpuPick.Valid ? GpuPick.SampledPixelY : PickPy,
+        SurfaceW,
+        SurfaceH,
+        NormU,
+        NormV,
+        (PickedInst != UINT32_MAX) ? std::to_string(PickedInst).c_str() : "none",
+        (PickedDepth < 1.0e5f) ? PickedDepth : -1.0f,
+        HitWorld[0], HitWorld[1], HitWorld[2],
+        PickedSlot.Valid() ? static_cast<unsigned>(PickedSlot.Identifier) : 0u,
+        PickTitle.c_str(),
+        PickStable.c_str(),
+        ReadbackMs,
+        TotalPickMs);
+    if (Len > 0)
+    {
+        const std::string_view View(Msg, static_cast<std::size_t>(std::min<int>(Len, static_cast<int>(sizeof(Msg) - 1))));
+        AppendViewportEventLogLine(LatestViewportTiming.TimingLogPath, TimingFrameCounter, "PICK", View);
+        std::fprintf(stderr, "[Frontier][ObjectPick] %.*s\n", static_cast<int>(View.size()), View.data());
+    }
+
+    return PickedSlot;
 }
 
 void EditorLifecycle::ProcessShowcaseViewportInteraction(
@@ -1193,17 +2239,83 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
                     SelectedEntry->ScaleX    = std::max(0.08f, GizmoActiveTransform.Scale.X);
                     SelectedEntry->ScaleY    = std::max(0.08f, GizmoActiveTransform.Scale.Y);
                     SelectedEntry->ScaleZ    = std::max(0.08f, GizmoActiveTransform.Scale.Z);
+                    SelectedEntry->RotationX = GizmoActiveTransform.Rotation.X;
+                    SelectedEntry->RotationY = GizmoActiveTransform.Rotation.Y;
                     SelectedEntry->RotationZ = GizmoActiveTransform.Rotation.Z;
+                    Mathematics::Axis3D DragParentEuler { 0.0f, 0.0f, 0.0f };
+                    if (SelectedEntry->EnclosingToken.Valid())
+                    {
+                        if (const OutlinerRecordEntry* ParEntry = Panes->Outliner.FindEntry(SelectedEntry->EnclosingToken))
+                        {
+                            if (ParEntry->Category != ConstructSlotCategory::Folder)
+                            {
+                                DragParentEuler = { ParEntry->RotationX, ParEntry->RotationY, ParEntry->RotationZ };
+                            }
+                        }
+                    }
                     WorldTransformGizmo.ConfigureAnchor(
                         GizmoActiveTransform.Position,
                         WorldTransformGizmo.QueryWorldRadius(),
-                        SelectedEntry->RotationZ);
+                        Mathematics::Axis3D{ SelectedEntry->RotationX, SelectedEntry->RotationY, SelectedEntry->RotationZ },
+                        DragParentEuler);
+
+                    // Immediately propagate parent transform delta to all nested Outliner children (wheels, fixtures, IES/LTC lights)
+                    std::vector<OutlinerSlotToken> MovedChildren {};
+                    if (ShowcaseBundle != nullptr)
+                    {
+                        (void)GeometricRaster::PropagateShowcaseOutlinerHierarchyPoses(
+                            Panes->Outliner,
+                            *ShowcaseBundle,
+                            SimulationAdapter.InspectWorldExchange().QueryActive(),
+                            LastGizmoSlot,
+                            &MovedChildren);
+                    }
+
+                    if (SimulationAdapter.InspectWorldExchange().QueryActive() && ShowcaseBundle != nullptr)
+                    {
+                        if (SelectedEntry->BoundClusterInstanceOrdinal < ShowcaseBundle->Scene.ClusterInstances.size())
+                        {
+                            (void)SimulationAdapter.AccessWorldExchange().SubmitGizmoClusterPose(
+                                SelectedEntry->BoundClusterInstanceOrdinal,
+                                GizmoActiveTransform.Position,
+                                Mathematics::Axis3D{ SelectedEntry->RotationX, SelectedEntry->RotationY, SelectedEntry->RotationZ },
+                                true);
+                        }
+                        for (const OutlinerSlotToken ChildTok : MovedChildren)
+                        {
+                            if (const OutlinerRecordEntry* ChildEntry = Panes->Outliner.FindEntry(ChildTok);
+                                ChildEntry != nullptr &&
+                                ChildEntry->BoundClusterInstanceOrdinal < ShowcaseBundle->Scene.ClusterInstances.size())
+                            {
+                                (void)SimulationAdapter.AccessWorldExchange().SubmitGizmoClusterPose(
+                                    ChildEntry->BoundClusterInstanceOrdinal,
+                                    { ChildEntry->PositionX, ChildEntry->PositionY, ChildEntry->PositionZ },
+                                    { ChildEntry->RotationX, ChildEntry->RotationY, ChildEntry->RotationZ },
+                                    true);
+                            }
+                        }
+                    }
                     SceneChanged = true;
                 }
             }
         }
         else
         {
+            if (SimulationAdapter.InspectWorldExchange().QueryActive() &&
+                ShowcaseBundle != nullptr &&
+                LastGizmoSlot.Valid())
+            {
+                if (const OutlinerRecordEntry* ReleasedEntry = Panes->Outliner.FindEntry(LastGizmoSlot);
+                    ReleasedEntry != nullptr &&
+                    ReleasedEntry->BoundClusterInstanceOrdinal < ShowcaseBundle->Scene.ClusterInstances.size())
+                {
+                    (void)SimulationAdapter.AccessWorldExchange().SubmitGizmoClusterPose(
+                        ReleasedEntry->BoundClusterInstanceOrdinal,
+                        { ReleasedEntry->PositionX, ReleasedEntry->PositionY, ReleasedEntry->PositionZ },
+                        { ReleasedEntry->RotationX, ReleasedEntry->RotationY, ReleasedEntry->RotationZ },
+                        false);
+                }
+            }
             WorldTransformGizmo.EndDragInteraction();
             CameraInteractiveDrag = false;
             GizmoDragEnded        = true;
@@ -1241,10 +2353,10 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
             {
                 if (const OutlinerRecordEntry* SelectedEntry = Panes->Outliner.FindEntry(LastGizmoSlot))
                 {
-                    GizmoActiveTransform            = {};
-                    GizmoActiveTransform.Position   = { SelectedEntry->PositionX, SelectedEntry->PositionY, SelectedEntry->PositionZ };
-                    GizmoActiveTransform.Rotation.Z = SelectedEntry->RotationZ;
-                    GizmoActiveTransform.Scale      = { SelectedEntry->ScaleX, SelectedEntry->ScaleY, SelectedEntry->ScaleZ };
+                    GizmoActiveTransform          = {};
+                    GizmoActiveTransform.Position = { SelectedEntry->PositionX, SelectedEntry->PositionY, SelectedEntry->PositionZ };
+                    GizmoActiveTransform.Rotation = { SelectedEntry->RotationX, SelectedEntry->RotationY, SelectedEntry->RotationZ };
+                    GizmoActiveTransform.Scale    = { SelectedEntry->ScaleX, SelectedEntry->ScaleY, SelectedEntry->ScaleZ };
                     (void)WorldTransformGizmo.BeginDragInteraction(Hovered, CursorRay, GizmoActiveTransform, RenderRight, RenderUp);
                     CameraInteractiveDrag = true;
                     GizmoOverlayOnly      = true;
@@ -1252,11 +2364,12 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
             }
             else
             {
-                const OutlinerSlotToken Picked = GeometricRaster::PickShowcaseGalleryEntryAtUv(
-                    Panes->Outliner,
-                    *ShowcaseBundle,
-                    NormU,
-                    NormV);
+                const OutlinerSlotToken Picked = PickViewportEntryAtScreenUv(
+                    *Panes,
+                    RawNormU,
+                    RawNormV,
+                    PaneBounds,
+                    "Click");
                 if (Picked.Valid())
                 {
                     if (Picked != Panes->Outliner.QueryPrimarySelection())
@@ -1307,6 +2420,12 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
 
     if (!GizmoBusy)
     {
+        const auto& NavDisplayCfg = Panes->Viewport.QueryDisplaySettings();
+        const float PitchLimitRad =
+            std::clamp(NavDisplayCfg.CameraPitchLimitDeg, 30.0f, 89.5f) * Frontier::Constants::DegToRadFloat;
+        const float BaseFlySpeedMps = std::clamp(NavDisplayCfg.CameraFlySpeedMps, 0.5f, 120.0f);
+        const float SprintMult      = std::clamp(NavDisplayCfg.CameraSprintMultiplier, 1.0f, 10.0f);
+
         if (std::fabs(WheelDeltaY) > 0.01f)
         {
             CameraFlySpeedScalar = std::clamp(
@@ -1324,8 +2443,8 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
                 const float Yaw   = std::atan2(Fwd.X, Fwd.Y) + NavDeltaX * 0.0042f;
                 const float Pitch = std::clamp(
                     std::asin(std::clamp(Fwd.Z, -0.995f, 0.995f)) - NavDeltaY * 0.0042f,
-                    -1.52f,
-                    1.52f);
+                    -PitchLimitRad,
+                    PitchLimitRad);
                 const float CosP    = std::cos(Pitch);
                 Fwd                 = Mathematics::NormalizeAxis({ std::sin(Yaw) * CosP, std::cos(Yaw) * CosP, std::sin(Pitch) }, Fwd);
                 DesiredCameraTarget = DesiredCameraOrigin + Fwd * Dist;
@@ -1356,8 +2475,8 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
                 const float Yaw   = std::atan2(Offset.X, Offset.Y) + NavDeltaX * 0.0055f;
                 const float Pitch = std::clamp(
                     std::asin(std::clamp(Offset.Z / Dist, -0.995f, 0.995f)) + NavDeltaY * 0.0055f,
-                    -1.48f,
-                    1.48f);
+                    -PitchLimitRad,
+                    PitchLimitRad);
                 const float CosP    = std::cos(Pitch);
                 DesiredCameraOrigin = DesiredCameraTarget + Mathematics::Axis3D{
                     std::sin(Yaw) * CosP * Dist,
@@ -1411,9 +2530,9 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
             if (WishLenSq > 1.0e-8f)
             {
                 const Mathematics::Axis3D NormDir = WishDir * (1.0f / std::sqrt(WishLenSq));
-                const float ModifierBoost = ShiftHeld ? 3.0f : (CtrlHeld ? 0.30f : 1.0f);
+                const float ModifierBoost = ShiftHeld ? SprintMult : (CtrlHeld ? 0.30f : 1.0f);
                 const float StepMeters =
-                    6.0f * CameraFlySpeedScalar * ModifierBoost *
+                    BaseFlySpeedMps * CameraFlySpeedScalar * ModifierBoost *
                     static_cast<float>(std::clamp(CurrentStepSeconds, 0.001, 0.100));
                 const Mathematics::Axis3D MoveVec = NormDir * StepMeters;
                 DesiredCameraOrigin = DesiredCameraOrigin + MoveVec;
@@ -1437,7 +2556,7 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
             {
                 const Mathematics::Axis3D NormDir = ArrowDir * (1.0f / std::sqrt(ArrowLenSq));
                 const float StepMeters =
-                    6.0f * CameraFlySpeedScalar * (ShiftHeld ? 3.0f : 1.0f) *
+                    BaseFlySpeedMps * CameraFlySpeedScalar * (ShiftHeld ? SprintMult : 1.0f) *
                     static_cast<float>(std::clamp(CurrentStepSeconds, 0.001, 0.100));
                 const Mathematics::Axis3D MoveVec = NormDir * StepMeters;
                 DesiredCameraOrigin = DesiredCameraOrigin + MoveVec;
@@ -1485,6 +2604,15 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
             WorldTransformGizmo.ConfigureHandleFilter(Editor::GizmoHandleFilter::Universal);
             GizmoOverlayOnly = true;
         }
+        else if (ImGui::IsKeyPressed(ImGuiKey_X, false))
+        {
+            auto& Disp = Panes->Viewport.AccessDisplaySettings();
+            Disp.GizmoCoordinateSpaceIndex = (Disp.GizmoCoordinateSpaceIndex + 1u) % 3u;
+            WorldTransformGizmo.ConfigureCoordinateSpace(
+                static_cast<Editor::GizmoCoordinateSpace>(Disp.GizmoCoordinateSpaceIndex));
+            SynchronizeShowcaseGizmoAnchor();
+            GizmoOverlayOnly = true;
+        }
         else if (ImGui::IsKeyPressed(ImGuiKey_F, false))
         {
             FrameShowcaseCameraSelection();
@@ -1510,6 +2638,16 @@ void EditorLifecycle::ProcessShowcaseViewportInteraction(
     bool RenderedPoseUpdated = false;
     if (DesiredCameraValid && !WorldTransformGizmo.QueryDragging())
     {
+        const auto& LagDisp = Panes->Viewport.QueryDisplaySettings();
+        if (LagDisp.CameraLagAuthored)
+        {
+            auto& LagSettings = EditorCameraLag.AccessSettings();
+            LagSettings.LocationLagEnabled       = LagDisp.CameraLocationLagEnabled;
+            LagSettings.RotationLagEnabled       = LagDisp.CameraRotationLagEnabled;
+            LagSettings.LocationLagSpeed         = std::clamp(LagDisp.CameraLocationLagSpeed, 0.5f, 30.0f);
+            LagSettings.RotationLagSpeed         = std::clamp(LagDisp.CameraRotationLagSpeed, 0.5f, 30.0f);
+            LagSettings.MaximumLagDistanceMeters = std::clamp(LagDisp.CameraMaxLagDistanceM, 0.0f, 50.0f);
+        }
         if (!EditorCameraLag.QueryPrimed())
         {
             EditorCameraLag.SnapTo(Cam.CameraOrigin, Cam.TargetPoint);
@@ -1983,7 +3121,7 @@ void EditorLifecycle::HandleContentDropOnViewport(
 
     if (Category == ContentCategory::Materials && Entry.IndexHeader.MatCapPresetMarker == 0u)
     {
-        OutlinerSlotToken Target = GeometricRaster::PickShowcaseGalleryEntryAtUv(Panes->Outliner, *ShowcaseBundle, U, V);
+        OutlinerSlotToken Target = PickViewportEntryAtScreenUv(*Panes, U, V, ViewportDropBounds, "MaterialDrop");
         if (!Target.Valid())
         {
             Target = Panes->Outliner.QueryPrimarySelection();
@@ -1995,6 +3133,11 @@ void EditorLifecycle::HandleContentDropOnViewport(
         const MaterialSpace::SurfaceMaterial Mat = GeometricRaster::BuildMaterialFromContentPreset(Entry.DisplayTitle, Tint);
         if (GeometricRaster::AssignShowcaseEntryMaterial(Panes->Outliner, *ShowcaseBundle, Target, Mat, Entry.DisplayTitle))
         {
+            if (OutlinerIconSheet && Target.Valid())
+            {
+                (void)GeometricRaster::BakeSingleShowcaseOutlinerIcon(
+                    Panes->Outliner, *ShowcaseBundle, *OutlinerIconSheet, Target);
+            }
             if (Panes->Viewport.QueryDisplaySettings().RenderEngineIndex == static_cast<uint32_t>(GeometricRaster::WorldRenderEngine::MatCap))
             {
                 Panes->Viewport.AccessDisplaySettings().RenderEngineIndex =
@@ -2060,13 +3203,18 @@ void EditorLifecycle::HandleContentDropOnOutliner(
     if (Category == ContentCategory::Geometry || Category == ContentCategory::Photometry)
     {
         const Mathematics::Axis3D DropPos = GeometricRaster::RaycastShowcasePlacementAtUv(*ShowcaseBundle, 0.50f, 0.62f, 0.36f);
-        (void)GeometricRaster::ConstructShowcaseModelInOutliner(
+        const OutlinerSlotToken SpawnedToken = GeometricRaster::ConstructShowcaseModelInOutliner(
             Panes->Outliner,
             *ShowcaseBundle,
             Entry.DisplayTitle,
             Tint,
             DropPos,
             HitSlot);
+        if (OutlinerIconSheet && SpawnedToken.Valid())
+        {
+            (void)GeometricRaster::BakeSingleShowcaseOutlinerIcon(
+                Panes->Outliner, *ShowcaseBundle, *OutlinerIconSheet, SpawnedToken);
+        }
         SynchronizeShowcaseRendererAfterEdit(true);
         return;
     }
@@ -2090,6 +3238,11 @@ void EditorLifecycle::HandleContentDropOnOutliner(
         const MaterialSpace::SurfaceMaterial Mat = GeometricRaster::BuildMaterialFromContentPreset(Entry.DisplayTitle, Tint);
         if (GeometricRaster::AssignShowcaseEntryMaterial(Panes->Outliner, *ShowcaseBundle, HitSlot, Mat, Entry.DisplayTitle))
         {
+            if (OutlinerIconSheet && HitSlot.Valid())
+            {
+                (void)GeometricRaster::BakeSingleShowcaseOutlinerIcon(
+                    Panes->Outliner, *ShowcaseBundle, *OutlinerIconSheet, HitSlot);
+            }
             SynchronizeShowcaseRendererAfterEdit(false);
         }
         return;
@@ -2134,6 +3287,11 @@ void EditorLifecycle::SynchronizeContentBrowserColourTargets()
                 AssignedColor,
                 SwatchEntry.AliasName))
         {
+            if (OutlinerIconSheet && Target.Valid())
+            {
+                (void)GeometricRaster::BakeSingleShowcaseOutlinerIcon(
+                    ActivePanes->Outliner, *ShowcaseBundle, *OutlinerIconSheet, Target);
+            }
             SynchronizeShowcaseRendererAfterEdit(false);
         }
     };
@@ -2146,7 +3304,7 @@ void EditorLifecycle::SynchronizeContentBrowserColourTargets()
         }
         const float U = std::clamp((DropLogicalPos.X - ViewportDropBounds.X) / std::max(1.0f, ViewportDropBounds.Width), 0.0f, 1.0f);
         const float V = std::clamp((DropLogicalPos.Y - ViewportDropBounds.Y) / std::max(1.0f, ViewportDropBounds.Height), 0.0f, 1.0f);
-        OutlinerSlotToken Target = GeometricRaster::PickShowcaseGalleryEntryAtUv(ActivePanes->Outliner, *ShowcaseBundle, U, V);
+        OutlinerSlotToken Target = PickViewportEntryAtScreenUv(*ActivePanes, U, V, ViewportDropBounds, "ColorDrop");
         if (Target.Valid())
         {
             ActivePanes->Outliner.SelectSingle(Target);
@@ -2162,6 +3320,11 @@ void EditorLifecycle::SynchronizeContentBrowserColourTargets()
                 AssignedColor,
                 SwatchEntry.AliasName))
         {
+            if (OutlinerIconSheet && Target.Valid())
+            {
+                (void)GeometricRaster::BakeSingleShowcaseOutlinerIcon(
+                    ActivePanes->Outliner, *ShowcaseBundle, *OutlinerIconSheet, Target);
+            }
             SynchronizeShowcaseRendererAfterEdit(false);
         }
     };
@@ -2201,6 +3364,11 @@ void EditorLifecycle::SynchronizeContentBrowserColourTargets()
                 AssignedColor,
                 SwatchEntry.AliasName))
         {
+            if (OutlinerIconSheet && Target.Valid())
+            {
+                (void)GeometricRaster::BakeSingleShowcaseOutlinerIcon(
+                    ActivePanes->Outliner, *ShowcaseBundle, *OutlinerIconSheet, Target);
+            }
             SynchronizeShowcaseRendererAfterEdit(false);
         }
     };
@@ -2323,6 +3491,24 @@ void EditorLifecycle::RefreshGizmoOverlayFromCachedWorld()
         }
 #endif
 
+        if (!LastGizmoSlot.Valid() && ComposedWorldView != VK_NULL_HANDLE)
+        {
+            LatestViewportTiming.GizmoOverlayMs = 0.0f;
+            const uint64_t DirectGen =
+                (1ull << 62u) ^
+                GpuWorldRenderer->QueryDisplayOutputGeneration() ^
+                ((ComposedWorldView != LastWorldImageView) ? (1ull << 61u) : 0ull);
+            const uint64_t NativeTex = StartupConfig.ImGuiPresenter->RegisterOrUpdateExternalImage(
+                0x46525456503031ull,
+                DirectGen,
+                ComposedWorldView);
+            if (NativeTex != 0ull)
+            {
+                Panes->Viewport.AssignCanvasGpuTexture(NativeTex, LastTargetWidthPx, LastTargetHeightPx);
+                return;
+            }
+        }
+
         GeometricRaster::WorldGizmoOverlayRasterization::GpuViewportOverlayRequest CompReq {};
         CompReq.WorldSourceView      = ComposedWorldView;
         CompReq.TargetWidthPx        = LastTargetWidthPx;
@@ -2410,26 +3596,35 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
         const float ScaleNorm = std::clamp(DisplayCfg.RenderScalePercent / 100.0f, 0.50f, 1.50f);
         if (HwGpu)
         {
-            const float DesiredW = (UseGpuViewport ? 960.0f : (CameraInteractiveDrag ? 680.0f : 960.0f)) * ScaleNorm;
-            TargetW              = static_cast<uint32_t>(std::clamp(std::round(DesiredW), 320.0f, 1600.0f));
+            // Aspect-preserving pixel budget (~500k px at 100% scale) so narrower viewports with
+            // Inspector/Outliner open never suffer a +35% pixel-count penalty!
+            const float TargetPixelBudget = (UseGpuViewport || !CameraInteractiveDrag) ? 500000.0f : 250000.0f;
+            const float DesiredW          = std::sqrt(TargetPixelBudget * Aspect) * ScaleNorm;
+            TargetW                       = static_cast<uint32_t>(std::clamp(std::round(DesiredW), 320.0f, 1600.0f));
+            TargetH                       = static_cast<uint32_t>(std::clamp(std::round(static_cast<float>(TargetW) / Aspect), 180.0f, 1080.0f));
+            TargetW                       = static_cast<uint32_t>(std::clamp(std::round(static_cast<float>(TargetH) * Aspect), 320.0f, 1600.0f));
         }
         else
         {
-            const float DesiredW = (UseGpuViewport ? 384.0f : (CameraInteractiveDrag ? 280.0f : 384.0f)) * ScaleNorm;
-            TargetW              = static_cast<uint32_t>(std::clamp(std::round(DesiredW), 192.0f, 640.0f));
+            const float TargetPixelBudget = (UseGpuViewport || !CameraInteractiveDrag) ? 92160.0f : 50000.0f;
+            const float DesiredW          = std::sqrt(TargetPixelBudget * Aspect) * ScaleNorm;
+            TargetW                       = static_cast<uint32_t>(std::clamp(std::round(DesiredW), 192.0f, 640.0f));
+            TargetH                       = static_cast<uint32_t>(std::clamp(std::round(static_cast<float>(TargetW) / Aspect), 120.0f, 480.0f));
+            TargetW                       = static_cast<uint32_t>(std::clamp(std::round(static_cast<float>(TargetH) * Aspect), 192.0f, 640.0f));
         }
-        TargetH = std::max(140u, static_cast<uint32_t>(std::round(static_cast<float>(TargetW) / Aspect)));
-        TargetW = std::max(192u, static_cast<uint32_t>(std::round(static_cast<float>(TargetH) * Aspect)));
+        TargetW = (TargetW + 1u) & ~1u;
+        TargetH = (TargetH + 1u) & ~1u;
     }
     else if (HwGpu)
     {
         TargetW = 960u;
-        TargetH = 640u;
+        TargetH = 520u;
     }
 
     const uint32_t TraceW = std::max(96u, (TargetW + TraceDiv - 1u) / TraceDiv);
     const uint32_t TraceH = std::max(70u, (TargetH + TraceDiv - 1u) / TraceDiv);
 
+    // Keep EditorCamera at full canvas resolution on GPU for crisp gizmos; TraceCam below passes TraceW x TraceH!
     ShowcaseBundle->EditorCamera.ViewportWidthPx  = UseGpuViewport ? TargetW : TraceW;
     ShowcaseBundle->EditorCamera.ViewportHeightPx = UseGpuViewport ? TargetH : TraceH;
     // Live Camera Inspector optics binding (zero CPU overhead — pure focal/sensor FOV evaluation)
@@ -2440,31 +3635,54 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
         const float SensorH    = SafeSensor / std::max(0.5f, Aspect);
         ShowcaseBundle->EditorCamera.VerticalFovRadians =
             std::clamp(2.0f * std::atan(SensorH / (2.0f * SafeFocal)), 0.14f, 2.10f);
+        ShowcaseBundle->EditorCamera.NearClipMeters = std::clamp(DisplayCfg.CameraNearClipMeters, 0.01f, 10.0f);
+        ShowcaseBundle->EditorCamera.FarClipMeters  = std::clamp(
+            std::max(ShowcaseBundle->EditorCamera.NearClipMeters + 10.0f, DisplayCfg.CameraFarClipMeters),
+            50.0f,
+            100000.0f);
     }
 
     const uint32_t QTier = std::min(4u, DisplayCfg.QualityTier);
 
     GeometricRaster::WorldRenderConfiguration RenderConfig {};
     RenderConfig.Engine           = static_cast<GeometricRaster::WorldRenderEngine>(std::min(5u, DisplayCfg.RenderEngineIndex));
-    RenderConfig.ShadowAlgorithm  = static_cast<GeometricRaster::SolarShadowAlgorithm>(std::min(4u, DisplayCfg.ShadowAlgorithmIndex));
-    RenderConfig.SdfPenumbraMode  = static_cast<GeometricRaster::DirectLighting::SdfShadowPenumbraMode>(std::min(5u, DisplayCfg.SdfShadowPenumbraIndex));
+    RenderConfig.ShadowAlgorithm  = (RenderConfig.Engine == GeometricRaster::WorldRenderEngine::RealTimeGiHighEnd)
+        ? GeometricRaster::SolarShadowAlgorithm::WideTreeRayQuery
+        : static_cast<GeometricRaster::SolarShadowAlgorithm>(std::min(4u, DisplayCfg.ShadowAlgorithmIndex));
+    RenderConfig.SurfelGiTier     = static_cast<GeometricRaster::SurfelGiQualityTier>(std::min(2u, DisplayCfg.SurfelGiTierIndex));
     RenderConfig.ReflectionSource = (DisplayCfg.ReflectionsEnabled && DisplayCfg.RaytracingEnabled && DisplayCfg.ReflectionSourceIndex == 0u)
         ? GeometricRaster::SpecularReflectionSource::WideTreeRaytrace
         : GeometricRaster::SpecularReflectionSource::SkyEnvironment;
-    RenderConfig.DebugChannel           = std::min(22u, DisplayCfg.DebugChannelIndex);
+    RenderConfig.SurfelReflectionMethod =
+        static_cast<GeometricRaster::SurfelReflectionMode>(DisplayCfg.SurfelReflectionMethodIndex % 3u);
+    RenderConfig.SurfelDirectLighting =
+        static_cast<GeometricRaster::SurfelDirectLightingMode>(DisplayCfg.SurfelDirectLightingIndex % 3u);
+    RenderConfig.DebugChannel           = std::min(37u, DisplayCfg.DebugChannelIndex);
     RenderConfig.GiCandidate            = (DisplayCfg.GiCandidateIndex == 0u)
         ? GeometricRaster::RealTimeGiCandidate::StokesContour
         : GeometricRaster::RealTimeGiCandidate::SurfelRadiosity;
-    RenderConfig.XeGtaoEnabled          = DisplayCfg.XeGtaoEnabled;
-    RenderConfig.XeGtaoStrength         = DisplayCfg.XeGtaoStrength;
-    RenderConfig.XeGtaoSliceCount       = std::clamp(DisplayCfg.XeGtaoSliceCount, 2u, 8u);
-    RenderConfig.XeGtaoStepsPerSide     = std::clamp(DisplayCfg.XeGtaoStepsPerSide, 2u, 8u);
-    RenderConfig.XeGtaoSearchRadiusM    = std::clamp(DisplayCfg.XeGtaoSearchRadiusM, 0.25f, 3.0f);
-    RenderConfig.SdfConeSteps           = std::clamp(DisplayCfg.SdfConeSteps, 3u, 12u);
-    RenderConfig.SdfGiIntensity         = std::clamp(DisplayCfg.SdfGiIntensity, 0.0f, 2.5f);
-    RenderConfig.SdfAoRadiusM           = std::clamp(DisplayCfg.SdfAoRadiusM, 0.35f, 3.5f);
-    RenderConfig.SdfAoContrast          = std::clamp(DisplayCfg.SdfAoContrast, 0.40f, 3.5f);
+    RenderConfig.HiZGtaoEnabled         = DisplayCfg.HiZGtaoEnabled;
+    RenderConfig.HiZGtaoStrength        = DisplayCfg.HiZGtaoStrength;
+    RenderConfig.HiZGtaoSliceCount      = std::clamp(DisplayCfg.HiZGtaoSliceCount, 2u, 8u);
+    RenderConfig.HiZGtaoStepsPerSide    = std::clamp(DisplayCfg.HiZGtaoStepsPerSide, 2u, 8u);
+    RenderConfig.HiZGtaoSearchRadiusM   = std::clamp(DisplayCfg.HiZGtaoSearchRadiusM, 0.25f, 3.0f);
+    RenderConfig.SurfelGiIntensity        = std::clamp(DisplayCfg.SurfelGiIntensity, 0.0f, 2.5f);
+    RenderConfig.SurfelMaxTraceDistanceM  = std::clamp(DisplayCfg.SurfelMaxTraceDistanceM, 4.0f, 64.0f);
+    RenderConfig.SurfelGiRenderMode       = std::min<uint32_t>(DisplayCfg.SurfelGiRenderMode, 8u);
+    RenderConfig.SurfelFreezeRadiosity    = DisplayCfg.SurfelFreezeRadiosity;
+    RenderConfig.SurfelContactRayEnabled  = DisplayCfg.SurfelContactRayEnabled;
+    RenderConfig.SurfelContactRayRangeM   = std::clamp(DisplayCfg.SurfelContactRayRangeM, 0.0f, 1.5f);
+    RenderConfig.SurfelDynamicSceneMode   = DisplayCfg.SurfelDynamicSceneMode;
+    RenderConfig.SurfelReflectionStrength = std::clamp(DisplayCfg.SurfelReflectionStrength, 0.0f, 2.0f);
+    RenderConfig.SurfelShadowSoftness     = std::clamp(DisplayCfg.SurfelShadowSoftness, 0.2f, 2.5f);
+    RenderConfig.SurfelSplitRatio         = std::clamp(DisplayCfg.SurfelSplitRatio, 0.05f, 0.95f);
+    RenderConfig.SurfelLodDetail          = std::clamp(DisplayCfg.SurfelLodDetail, 0.25f, 2.0f);
+    RenderConfig.SurfelBaseSpacingM       = std::clamp(DisplayCfg.SurfelBaseSpacingM, 0.10f, 0.60f);
+    RenderConfig.EmissiveShadowRayBudget = std::clamp(DisplayCfg.EmissiveShadowRayBudget, 1u, 8u);
     RenderConfig.MatcapChannelIndex     = std::min(3u, DisplayCfg.MatcapChannelIndex);
+    RenderConfig.MatcapShadowIndex      = std::min(2u, DisplayCfg.MatcapShadowIndex);
+    RenderConfig.MatcapCavityEnabled    = DisplayCfg.MatcapCavityEnabled;
+    RenderConfig.MatcapCavityStrength   = std::clamp(DisplayCfg.MatcapCavityStrength, 0.0f, 2.0f);
     RenderConfig.MatcapRimGain          = std::clamp(DisplayCfg.MatcapRimGain, 0.0f, 1.0f);
     RenderConfig.PathTraceSamples       = std::clamp(DisplayCfg.PathTraceBatchSpp, 1u, 8u);
     RenderConfig.PathTraceTargetSpp     = DisplayCfg.PathTraceTargetSpp;
@@ -2476,6 +3694,29 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
     RenderConfig.PostProcessSaturation  = std::clamp(DisplayCfg.PostProcessSaturation, 0.0f, 2.0f);
     RenderConfig.PostProcessContrast    = std::clamp(DisplayCfg.PostProcessContrast, 0.5f, 2.0f);
     RenderConfig.PostProcessVignette    = std::clamp(DisplayCfg.PostProcessVignette, 0.0f, 1.0f);
+    RenderConfig.PostProcessBloomIntensity = std::clamp(DisplayCfg.PostProcessBloomIntensity, 0.0f, 2.0f);
+    RenderConfig.ChromaticAberrationAmount = std::clamp(DisplayCfg.ChromaticAberrationAmount, 0.0f, 1.0f);
+    RenderConfig.ChromaticRadialFalloff    = DisplayCfg.ChromaticRadialFalloff;
+    RenderConfig.FilmGrainAmount           = std::clamp(DisplayCfg.FilmGrainAmount, 0.0f, 1.0f);
+    RenderConfig.FilmGrainSize             = std::clamp(DisplayCfg.FilmGrainSize, 0.5f, 3.0f);
+    RenderConfig.FilmGrainColor            = DisplayCfg.FilmGrainColor;
+    RenderConfig.FilmGrainLumaWeight       = std::clamp(DisplayCfg.FilmGrainLumaWeight, 0.0f, 1.0f);
+    RenderConfig.LensDistortionK1          = std::clamp(DisplayCfg.LensDistortionK1, -0.5f, 0.5f);
+    RenderConfig.LensDistortionScale       = std::clamp(DisplayCfg.LensDistortionScale, 0.5f, 1.5f);
+    RenderConfig.ScanlinesAmount           = std::clamp(DisplayCfg.ScanlinesAmount, 0.0f, 1.0f);
+    RenderConfig.ScanlinesDensity          = std::clamp(DisplayCfg.ScanlinesDensity, 0.25f, 4.0f);
+    RenderConfig.SharpenAmount             = std::clamp(DisplayCfg.SharpenAmount, 0.0f, 2.0f);
+    RenderConfig.SharpenRadius             = std::clamp(DisplayCfg.SharpenRadius, 0.5f, 3.0f);
+    RenderConfig.SharpenThreshold          = std::clamp(DisplayCfg.SharpenThreshold, 0.0f, 0.25f);
+    RenderConfig.HeatShimmerAmount         = std::clamp(DisplayCfg.HeatShimmerAmount, 0.0f, 1.0f);
+    RenderConfig.HeatShimmerSpeed          = std::clamp(DisplayCfg.HeatShimmerSpeed, 0.0f, 5.0f);
+    RenderConfig.HeatShimmerScale          = std::clamp(DisplayCfg.HeatShimmerScale, 0.2f, 4.0f);
+    RenderConfig.GlitchAmount              = std::clamp(DisplayCfg.GlitchAmount, 0.0f, 1.0f);
+    RenderConfig.GlitchBlockSize           = std::clamp(DisplayCfg.GlitchBlockSize, 2.0f, 64.0f);
+    RenderConfig.GlitchColorSplit          = std::clamp(DisplayCfg.GlitchColorSplit, 0.0f, 1.0f);
+    RenderConfig.RainbowIntensity          = std::clamp(DisplayCfg.RainbowIntensity, 0.0f, 2.0f);
+    RenderConfig.RainbowPrimaryRadiusDeg   = std::clamp(DisplayCfg.RainbowPrimaryRadiusDeg, 36.0f, 48.0f);
+    RenderConfig.RainbowSecondaryStrength  = std::clamp(DisplayCfg.RainbowSecondaryStrength, 0.0f, 1.0f);
     RenderConfig.MotionBlurEnabled      = DisplayCfg.MotionBlurEnabled;
     RenderConfig.MotionBlurStyleIndex   = std::min(2u, DisplayCfg.MotionBlurStyleIndex);
     RenderConfig.MotionBlurShutterAngleDeg = std::clamp(DisplayCfg.MotionBlurShutterAngleDeg, 1.0f, 360.0f);
@@ -2488,27 +3729,64 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
     RenderConfig.NaniteForcedLodLevel   = DisplayCfg.ClusterForcedLodLevel;
     RenderConfig.NaniteWireframeOverlay = DisplayCfg.ClusterWireframeOverlay;
     RenderConfig.QualityTier            = QTier;
+    RenderConfig.LightingMode           = ActiveSceneLightingMode;
+    if (ActiveSceneSkipStaticClipmapBake)
+    {
+        RenderConfig.AutoBakeStaticClipmap = false;
+    }
     RenderConfig.ReflectionsEnabled     = DisplayCfg.ReflectionsEnabled;
     RenderConfig.RaytracingEnabled      = DisplayCfg.RaytracingEnabled;
     RenderConfig.SelectedClusterInstanceIndex = UINT32_MAX;
     RenderConfig.SelectionOutlineColor        = { 1.00f, 0.58f, 0.08f };
     RenderConfig.SelectionOutlineWidthPx      = 2.0f;
     {
-        const OutlinerSlotToken PrimarySel = Panes->Outliner.QueryPrimarySelection();
-        LastOutlinedSlot                   = PrimarySel;
-        if (PrimarySel.Valid())
+        const OutlinerSlotToken PrevOutlinedSlot = LastOutlinedSlot;
+        const OutlinerSlotToken PrimarySel       = Panes->Outliner.QueryPrimarySelection();
+        const std::size_t       EntryCountNow    = ShowcaseBundle->Objects.size();
+        if (PrimarySel != PrevOutlinedSlot || EntryCountNow != LastOutlinedEntryCount)
         {
-            for (const auto& Obj : ShowcaseBundle->Objects)
+            LastOutlinedSlot         = PrimarySel;
+            LastOutlinedEntryCount   = EntryCountNow;
+            LastOutlinedClusterIndex = UINT32_MAX;
+            if (PrimarySel.Valid())
             {
-                if (Obj.SlotToken == PrimarySel && Obj.StableIdentifier != "ground-plane")
+                bool BlockedGroundPlane = false;
+                for (const auto& Obj : ShowcaseBundle->Objects)
                 {
-                    if (Obj.ClusterInstanceIndex < ShowcaseBundle->Scene.ClusterInstances.size())
+                    if (Obj.SlotToken == PrimarySel)
                     {
-                        RenderConfig.SelectedClusterInstanceIndex = Obj.ClusterInstanceIndex;
+                        if (Obj.StableIdentifier == "ground-plane")
+                        {
+                            BlockedGroundPlane = true;
+                        }
+                        else if (Obj.ClusterInstanceIndex < ShowcaseBundle->Scene.ClusterInstances.size())
+                        {
+                            LastOutlinedClusterIndex = Obj.ClusterInstanceIndex;
+                        }
+                        break;
                     }
-                    break;
+                }
+                if (!BlockedGroundPlane && LastOutlinedClusterIndex == UINT32_MAX)
+                {
+                    const World::InstanceToken BoundWorldTok = InstanceEditorBridge.QueryInstanceToken(PrimarySel);
+                    if (BoundWorldTok.QueryValid())
+                    {
+                        const uint32_t SyncClusterIdx = SceneSyncBridge.QueryBoundClusterIndex(BoundWorldTok);
+                        if (SyncClusterIdx < ShowcaseBundle->Scene.ClusterInstances.size())
+                        {
+                            LastOutlinedClusterIndex = SyncClusterIdx;
+                        }
+                    }
                 }
             }
+            if (PrimarySel != PrevOutlinedSlot)
+            {
+                LogSelectionChangeEvent(Panes->Outliner, PrimarySel, LastOutlinedClusterIndex, "OutlinerSync");
+            }
+        }
+        if (LastOutlinedClusterIndex < ShowcaseBundle->Scene.ClusterInstances.size())
+        {
+            RenderConfig.SelectedClusterInstanceIndex = LastOutlinedClusterIndex;
         }
     }
 
@@ -2526,9 +3804,11 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
         VkImageView WorldView = VK_NULL_HANDLE;
         uint32_t    TracedW   = 0u;
         uint32_t    TracedH   = 0u;
+        const uint32_t LiveFrameNum = WorldViewportFrameCounter;
+        if (++WorldViewportFrameCounter == 0u) WorldViewportFrameCounter = 1u;
         if (GpuWorldRenderer->RenderWorldViewportToGpuImage(
                 RenderConfig,
-                0u,
+                LiveFrameNum,
                 TraceCam,
                 ShowcaseBundle->Scene,
                 WorldView,
@@ -2587,47 +3867,73 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
                 SimCam.NearPlaneMeters = Cam.NearClipMeters;
                 SimCam.FarPlaneMeters  = Cam.FarClipMeters;
                 ComposedWorldView = SimulationAdapter.CompositeOverWorldImage(
-                    WorldSimulation, WorldView, TargetW, TargetH, SimCam);
+                    WorldSimulation, WorldView, TracedW, TracedH, SimCam);
             }
 #endif
 
-            GeometricRaster::WorldGizmoOverlayRasterization::GpuViewportOverlayRequest CompReq {};
-            CompReq.WorldSourceView      = ComposedWorldView;
-            CompReq.TargetWidthPx        = TargetW;
-            CompReq.TargetHeightPx       = TargetH;
-            CompReq.Camera               = ShowcaseBundle->EditorCamera;
-            CompReq.Gizmo3D              = &WorldTransformGizmo;
-            CompReq.DrawGizmo            = LastGizmoSlot.Valid();
-            CompReq.RequestPickPatch     = false;
-            CompReq.PickCursorX          = PickX;
-            CompReq.PickCursorY          = PickY;
-
-            GeometricRaster::WorldGizmoOverlayRasterization::GpuViewportOverlayResult CompOut {};
-            const auto GizmoStart = std::chrono::steady_clock::now();
-            const bool CompOk = WorldGizmoRasterizer->CompositeOntoGpuViewport(CompReq, CompOut);
-            const auto GizmoEnd = std::chrono::steady_clock::now();
-            LatestViewportTiming.GizmoOverlayMs = static_cast<float>(
-                std::chrono::duration<double, std::milli>(GizmoEnd - GizmoStart).count());
-
-            if (CompOk && CompOut.ColorImageView != VK_NULL_HANDLE)
+            if (!LastGizmoSlot.Valid() && ComposedWorldView != VK_NULL_HANDLE)
             {
+                // Zero-copy direct ImGui bypass when no 3D gizmo is visible:
+                // skips an entire fullscreen graphics blit pass, 3 attachment clears, and a 3rd vkQueueSubmit/frame!
+                LatestViewportTiming.GizmoOverlayMs = 0.0f;
+                const uint64_t DirectGen =
+                    (1ull << 62u) ^
+                    GpuWorldRenderer->QueryDisplayOutputGeneration() ^
+                    ((ComposedWorldView != WorldView) ? (1ull << 61u) : 0ull);
                 const uint64_t NativeTex = StartupConfig.ImGuiPresenter->RegisterOrUpdateExternalImage(
                     0x46525456503031ull,
-                    CompOut.ImageGeneration,
-                    CompOut.ColorImageView);
+                    DirectGen,
+                    ComposedWorldView);
                 if (NativeTex != 0ull)
                 {
-                    Panes->Viewport.AssignCanvasGpuTexture(NativeTex, CompOut.WidthPx, CompOut.HeightPx);
+                    Panes->Viewport.AssignCanvasGpuTexture(NativeTex, TracedW, TracedH);
                     GpuCompositeDone = true;
+                }
+            }
+            else
+            {
+                GeometricRaster::WorldGizmoOverlayRasterization::GpuViewportOverlayRequest CompReq {};
+                CompReq.WorldSourceView         = ComposedWorldView;
+                CompReq.TargetWidthPx           = TargetW;
+                CompReq.TargetHeightPx          = TargetH;
+                CompReq.Camera                  = ShowcaseBundle->EditorCamera;
+                CompReq.Camera.ViewportWidthPx  = TargetW;
+                CompReq.Camera.ViewportHeightPx = TargetH;
+                CompReq.Gizmo3D              = &WorldTransformGizmo;
+                CompReq.DrawGizmo            = LastGizmoSlot.Valid();
+                CompReq.RequestPickPatch     = false;
+                CompReq.PickCursorX          = PickX;
+                CompReq.PickCursorY          = PickY;
+
+                GeometricRaster::WorldGizmoOverlayRasterization::GpuViewportOverlayResult CompOut {};
+                const auto GizmoStart = std::chrono::steady_clock::now();
+                const bool CompOk = WorldGizmoRasterizer->CompositeOntoGpuViewport(CompReq, CompOut);
+                const auto GizmoEnd = std::chrono::steady_clock::now();
+                LatestViewportTiming.GizmoOverlayMs = static_cast<float>(
+                    std::chrono::duration<double, std::milli>(GizmoEnd - GizmoStart).count());
+
+                if (CompOk && CompOut.ColorImageView != VK_NULL_HANDLE)
+                {
+                    const uint64_t NativeTex = StartupConfig.ImGuiPresenter->RegisterOrUpdateExternalImage(
+                        0x46525456503031ull,
+                        CompOut.ImageGeneration,
+                        CompOut.ColorImageView);
+                    if (NativeTex != 0ull)
+                    {
+                        Panes->Viewport.AssignCanvasGpuTexture(NativeTex, CompOut.WidthPx, CompOut.HeightPx);
+                        GpuCompositeDone = true;
+                    }
                 }
             }
         }
     }
     else if (GpuReady)
     {
+        const uint32_t LiveFrameNum = WorldViewportFrameCounter;
+        if (++WorldViewportFrameCounter == 0u) WorldViewportFrameCounter = 1u;
         RenderedOnGpu = GpuWorldRenderer->RenderWorldViewportWithEngine(
             RenderConfig,
-            0u,
+            LiveFrameNum,
             ShowcaseBundle->EditorCamera,
             ShowcaseBundle->Scene,
             CleanWorldRgba);
@@ -2698,7 +4004,113 @@ void EditorLifecycle::RefreshShowcaseViewportRaster()
         Panes->Viewport.AssignCanvasRasterImage(CleanWorldRgba.data(), OutWidthPx, OutHeightPx);
     }
 
-    RefreshOutlinerFooterTelemetry();
+    if (++ActiveLevelRenderedFrames == 0u)
+    {
+        ActiveLevelRenderedFrames = 1u;
+    }
+}
+
+GeometricRaster::WorldRenderConfiguration EditorLifecycle::BuildViewportWorldRenderConfiguration(
+    const WorkspaceSessionPanes& Panes) const noexcept
+{
+    const auto& DisplayCfg = Panes.Viewport.QueryDisplaySettings();
+    const uint32_t QTier   = std::min(4u, DisplayCfg.QualityTier);
+
+    GeometricRaster::WorldRenderConfiguration RenderConfig {};
+    RenderConfig.Engine           = static_cast<GeometricRaster::WorldRenderEngine>(std::min(5u, DisplayCfg.RenderEngineIndex));
+    RenderConfig.ShadowAlgorithm  = (RenderConfig.Engine == GeometricRaster::WorldRenderEngine::RealTimeGiHighEnd)
+        ? GeometricRaster::SolarShadowAlgorithm::WideTreeRayQuery
+        : static_cast<GeometricRaster::SolarShadowAlgorithm>(std::min(4u, DisplayCfg.ShadowAlgorithmIndex));
+    RenderConfig.SurfelGiTier     = static_cast<GeometricRaster::SurfelGiQualityTier>(std::min(2u, DisplayCfg.SurfelGiTierIndex));
+    RenderConfig.ReflectionSource = (DisplayCfg.ReflectionsEnabled && DisplayCfg.RaytracingEnabled && DisplayCfg.ReflectionSourceIndex == 0u)
+        ? GeometricRaster::SpecularReflectionSource::WideTreeRaytrace
+        : GeometricRaster::SpecularReflectionSource::SkyEnvironment;
+    RenderConfig.SurfelReflectionMethod =
+        static_cast<GeometricRaster::SurfelReflectionMode>(DisplayCfg.SurfelReflectionMethodIndex % 3u);
+    RenderConfig.SurfelDirectLighting =
+        static_cast<GeometricRaster::SurfelDirectLightingMode>(DisplayCfg.SurfelDirectLightingIndex % 3u);
+    RenderConfig.DebugChannel           = std::min(37u, DisplayCfg.DebugChannelIndex);
+    RenderConfig.GiCandidate            = (DisplayCfg.GiCandidateIndex == 0u)
+        ? GeometricRaster::RealTimeGiCandidate::StokesContour
+        : GeometricRaster::RealTimeGiCandidate::SurfelRadiosity;
+    RenderConfig.HiZGtaoEnabled         = DisplayCfg.HiZGtaoEnabled;
+    RenderConfig.HiZGtaoStrength        = DisplayCfg.HiZGtaoStrength;
+    RenderConfig.HiZGtaoSliceCount      = std::clamp(DisplayCfg.HiZGtaoSliceCount, 2u, 8u);
+    RenderConfig.HiZGtaoStepsPerSide    = std::clamp(DisplayCfg.HiZGtaoStepsPerSide, 2u, 8u);
+    RenderConfig.HiZGtaoSearchRadiusM   = std::clamp(DisplayCfg.HiZGtaoSearchRadiusM, 0.25f, 3.0f);
+    RenderConfig.SurfelGiIntensity        = std::clamp(DisplayCfg.SurfelGiIntensity, 0.0f, 2.5f);
+    RenderConfig.SurfelMaxTraceDistanceM  = std::clamp(DisplayCfg.SurfelMaxTraceDistanceM, 4.0f, 64.0f);
+    RenderConfig.SurfelGiRenderMode       = std::min<uint32_t>(DisplayCfg.SurfelGiRenderMode, 8u);
+    RenderConfig.SurfelFreezeRadiosity    = DisplayCfg.SurfelFreezeRadiosity;
+    RenderConfig.SurfelContactRayEnabled  = DisplayCfg.SurfelContactRayEnabled;
+    RenderConfig.SurfelContactRayRangeM   = std::clamp(DisplayCfg.SurfelContactRayRangeM, 0.0f, 1.5f);
+    RenderConfig.SurfelDynamicSceneMode   = DisplayCfg.SurfelDynamicSceneMode;
+    RenderConfig.SurfelReflectionStrength = std::clamp(DisplayCfg.SurfelReflectionStrength, 0.0f, 2.0f);
+    RenderConfig.SurfelShadowSoftness     = std::clamp(DisplayCfg.SurfelShadowSoftness, 0.2f, 2.5f);
+    RenderConfig.SurfelSplitRatio         = std::clamp(DisplayCfg.SurfelSplitRatio, 0.05f, 0.95f);
+    RenderConfig.SurfelLodDetail          = std::clamp(DisplayCfg.SurfelLodDetail, 0.25f, 2.0f);
+    RenderConfig.SurfelBaseSpacingM       = std::clamp(DisplayCfg.SurfelBaseSpacingM, 0.10f, 0.60f);
+    RenderConfig.EmissiveShadowRayBudget  = std::clamp(DisplayCfg.EmissiveShadowRayBudget, 1u, 8u);
+    RenderConfig.MatcapChannelIndex       = std::min(3u, DisplayCfg.MatcapChannelIndex);
+    RenderConfig.MatcapShadowIndex        = std::min(2u, DisplayCfg.MatcapShadowIndex);
+    RenderConfig.MatcapCavityEnabled      = DisplayCfg.MatcapCavityEnabled;
+    RenderConfig.MatcapCavityStrength     = std::clamp(DisplayCfg.MatcapCavityStrength, 0.0f, 2.0f);
+    RenderConfig.MatcapRimGain            = std::clamp(DisplayCfg.MatcapRimGain, 0.0f, 1.0f);
+    RenderConfig.PathTraceSamples         = std::clamp(DisplayCfg.PathTraceBatchSpp, 1u, 8u);
+    RenderConfig.PathTraceTargetSpp       = DisplayCfg.PathTraceTargetSpp;
+    RenderConfig.PathTraceMaxBounces      = std::clamp(DisplayCfg.PathTraceMaxBounces, 1u, 8u);
+    RenderConfig.SmrtShadowRays           = std::clamp(DisplayCfg.SmrtShadowRays, 1u, 8u);
+    RenderConfig.SmrtMarchSteps           = std::clamp(DisplayCfg.SmrtMarchSteps, 4u, 16u);
+    RenderConfig.SkyFillGain              = std::clamp(DisplayCfg.SkyFillGain, 0.0f, 3.0f);
+    RenderConfig.ExposureGain             = std::clamp(DisplayCfg.ExposureGain, 0.0625f, 16.0f);
+    RenderConfig.PostProcessSaturation    = std::clamp(DisplayCfg.PostProcessSaturation, 0.0f, 2.0f);
+    RenderConfig.PostProcessContrast      = std::clamp(DisplayCfg.PostProcessContrast, 0.5f, 2.0f);
+    RenderConfig.PostProcessVignette      = std::clamp(DisplayCfg.PostProcessVignette, 0.0f, 1.0f);
+    RenderConfig.PostProcessBloomIntensity = std::clamp(DisplayCfg.PostProcessBloomIntensity, 0.0f, 2.0f);
+    RenderConfig.ChromaticAberrationAmount = std::clamp(DisplayCfg.ChromaticAberrationAmount, 0.0f, 1.0f);
+    RenderConfig.ChromaticRadialFalloff    = DisplayCfg.ChromaticRadialFalloff;
+    RenderConfig.FilmGrainAmount           = std::clamp(DisplayCfg.FilmGrainAmount, 0.0f, 1.0f);
+    RenderConfig.FilmGrainSize             = std::clamp(DisplayCfg.FilmGrainSize, 0.5f, 3.0f);
+    RenderConfig.FilmGrainColor            = DisplayCfg.FilmGrainColor;
+    RenderConfig.FilmGrainLumaWeight       = std::clamp(DisplayCfg.FilmGrainLumaWeight, 0.0f, 1.0f);
+    RenderConfig.LensDistortionK1          = std::clamp(DisplayCfg.LensDistortionK1, -0.5f, 0.5f);
+    RenderConfig.LensDistortionScale       = std::clamp(DisplayCfg.LensDistortionScale, 0.5f, 1.5f);
+    RenderConfig.ScanlinesAmount           = std::clamp(DisplayCfg.ScanlinesAmount, 0.0f, 1.0f);
+    RenderConfig.ScanlinesDensity          = std::clamp(DisplayCfg.ScanlinesDensity, 0.25f, 4.0f);
+    RenderConfig.SharpenAmount             = std::clamp(DisplayCfg.SharpenAmount, 0.0f, 2.0f);
+    RenderConfig.SharpenRadius             = std::clamp(DisplayCfg.SharpenRadius, 0.5f, 3.0f);
+    RenderConfig.SharpenThreshold          = std::clamp(DisplayCfg.SharpenThreshold, 0.0f, 0.25f);
+    RenderConfig.HeatShimmerAmount         = std::clamp(DisplayCfg.HeatShimmerAmount, 0.0f, 1.0f);
+    RenderConfig.HeatShimmerSpeed          = std::clamp(DisplayCfg.HeatShimmerSpeed, 0.0f, 5.0f);
+    RenderConfig.HeatShimmerScale          = std::clamp(DisplayCfg.HeatShimmerScale, 0.2f, 4.0f);
+    RenderConfig.GlitchAmount              = std::clamp(DisplayCfg.GlitchAmount, 0.0f, 1.0f);
+    RenderConfig.GlitchBlockSize           = std::clamp(DisplayCfg.GlitchBlockSize, 2.0f, 64.0f);
+    RenderConfig.GlitchColorSplit          = std::clamp(DisplayCfg.GlitchColorSplit, 0.0f, 1.0f);
+    RenderConfig.RainbowIntensity          = std::clamp(DisplayCfg.RainbowIntensity, 0.0f, 2.0f);
+    RenderConfig.RainbowPrimaryRadiusDeg   = std::clamp(DisplayCfg.RainbowPrimaryRadiusDeg, 36.0f, 48.0f);
+    RenderConfig.RainbowSecondaryStrength  = std::clamp(DisplayCfg.RainbowSecondaryStrength, 0.0f, 1.0f);
+    RenderConfig.MotionBlurEnabled         = DisplayCfg.MotionBlurEnabled;
+    RenderConfig.MotionBlurStyleIndex      = std::min(2u, DisplayCfg.MotionBlurStyleIndex);
+    RenderConfig.MotionBlurShutterAngleDeg = std::clamp(DisplayCfg.MotionBlurShutterAngleDeg, 1.0f, 360.0f);
+    RenderConfig.MotionBlurIntensity       = std::clamp(DisplayCfg.MotionBlurIntensity, 0.0f, 2.5f);
+    RenderConfig.MotionBlurSampleCount     = std::clamp(DisplayCfg.MotionBlurSampleCount, 4u, 16u);
+    RenderConfig.MotionBlurDirectionalAngleRad = DisplayCfg.MotionBlurDirectionalAngleRad;
+    RenderConfig.NaniteLodEnabled          = DisplayCfg.ClusterLodEnabled;
+    RenderConfig.NanitePixelError          = DisplayCfg.ClusterLodPixelError;
+    RenderConfig.NaniteForcedLodLevel      = DisplayCfg.ClusterForcedLodLevel;
+    RenderConfig.NaniteWireframeOverlay    = DisplayCfg.ClusterWireframeOverlay;
+    RenderConfig.QualityTier               = QTier;
+    RenderConfig.LightingMode              = ActiveSceneLightingMode;
+    if (ActiveSceneSkipStaticClipmapBake)
+    {
+        RenderConfig.AutoBakeStaticClipmap = false;
+    }
+    RenderConfig.ReflectionsEnabled            = DisplayCfg.ReflectionsEnabled;
+    RenderConfig.RaytracingEnabled             = DisplayCfg.RaytracingEnabled;
+    RenderConfig.SelectedClusterInstanceIndex  = UINT32_MAX;
+    RenderConfig.SelectionOutlineColor         = { 1.00f, 0.58f, 0.08f };
+    RenderConfig.SelectionOutlineWidthPx       = 2.0f;
+    return RenderConfig;
 }
 
 void EditorLifecycle::RefreshOutlinerFooterTelemetry() noexcept
@@ -2718,52 +4130,74 @@ void EditorLifecycle::RefreshOutlinerFooterTelemetry() noexcept
     const char* EngineShortTag = "OpenPBR";
     switch (DisplayCfg.RenderEngineIndex)
     {
-    case 0u: EngineShortTag = "MatCap";   break;
-    case 1u: EngineShortTag = "OpenPBR";  break;
-    case 2u: EngineShortTag = "GTX GI";   break;
-    case 3u: EngineShortTag = "BVH4 GI";  break;
-    case 4u: EngineShortTag = "PT RT";    break;
-    case 5u: EngineShortTag = "PT Final"; break;
-    default: EngineShortTag = "GTX GI";   break;
+    case 0u: EngineShortTag = "MatCap";    break;
+    case 1u: EngineShortTag = "OpenPBR";   break;
+    case 2u: EngineShortTag = "Surfel GI"; break;
+    case 3u: EngineShortTag = "CWBVH8 GI"; break;
+    case 4u: EngineShortTag = "PT RT";     break;
+    case 5u: EngineShortTag = "PT Final";  break;
+    default: EngineShortTag = "Surfel GI"; break;
     }
 
-    const float LiveIntervalMs = (LatestViewportTiming.TotalFrameMs > 0.01f)
-        ? LatestViewportTiming.TotalFrameMs
-        : static_cast<float>(std::max(0.0001, CurrentStepSeconds) * 1000.0);
-    const int EstFps = std::clamp(static_cast<int>(std::lround(1000.0f / std::max(0.05f, LiveIntervalMs))), 1, 9999);
-    char FpsBuf[32]{};
-    std::snprintf(FpsBuf, sizeof(FpsBuf), "%d fps", EstFps);
-    Footer.RealtimeText = FpsBuf;
-    Footer.QualityText  = GpuReady
+    Footer.QualityText = GpuReady
         ? (std::string(HwGpu ? "GPU " : "VK ") + EngineShortTag)
         : (std::string("CPU ") + EngineShortTag);
 
-    if (ShowcaseBundle != nullptr)
+    FooterCooldownSeconds -= std::clamp(CurrentStepSeconds, 0.0, 0.25);
+    const bool ThrottleReady =
+        (FooterCooldownSeconds <= 0.0) ||
+        PriorFooter.RealtimeText.empty() ||
+        PriorFooter.CameraText.empty() ||
+        (Footer.QualityText != PriorFooter.QualityText);
+
+    if (ThrottleReady)
     {
-        const float SunElevDeg = std::asin(std::clamp(ShowcaseBundle->Scene.Sun.DirectionToSun.Z, -1.0f, 1.0f)) * 57.2957795f;
-        uint32_t    ActiveLtc  = 0u;
-        for (const auto& Quad : ShowcaseBundle->Scene.AreaLights)
+        FooterCooldownSeconds = 0.25;
+        const float LiveIntervalMs = (LatestViewportTiming.SmoothedFps > 0.01f)
+            ? (1000.0f / LatestViewportTiming.SmoothedFps)
+            : ((LatestViewportTiming.TotalFrameMs > 0.01f)
+                ? LatestViewportTiming.TotalFrameMs
+                : static_cast<float>(std::max(0.0001, CurrentStepSeconds) * 1000.0));
+        const int EstFps = std::clamp(static_cast<int>(std::lround(1000.0f / std::max(0.05f, LiveIntervalMs))), 1, 9999);
+        char FpsBuf[32]{};
+        std::snprintf(FpsBuf, sizeof(FpsBuf), "%d fps", EstFps);
+        Footer.RealtimeText = FpsBuf;
+
+        if (ShowcaseBundle != nullptr)
         {
-            if (Quad.EmittedRadiance.R + Quad.EmittedRadiance.G + Quad.EmittedRadiance.B > 0.01f)
+            // Only populate PrimarySlot / SecondarySlot when WorldEnvironmentRegistry has not already authored them,
+            // using the identical SUN / MOONS format so the two systems never fight over the RetainedCanvasCache.
+            if (PriorFooter.PrimarySlot.empty() || PriorFooter.PrimarySlot == "--")
             {
-                ++ActiveLtc;
+                const float SunElevDeg =
+                    std::asin(std::clamp(ShowcaseBundle->Scene.Sun.DirectionToSun.Z, -1.0f, 1.0f)) *
+                    Frontier::Constants::RadToDegFloat;
+                char SunBuf[32]{};
+                std::snprintf(SunBuf, sizeof(SunBuf), "%.0f deg", std::max(0.0f, SunElevDeg));
+                Footer.PrimarySlot = SunBuf;
             }
+            if (PriorFooter.SecondarySlot.empty() || PriorFooter.SecondarySlot == "--")
+            {
+                uint32_t ActiveMoons = 0u;
+                for (const auto& M : ShowcaseBundle->Scene.Atmosphere.Moons)
+                {
+                    if (M.Visible)
+                    {
+                        ++ActiveMoons;
+                    }
+                }
+                Footer.SecondarySlot = (ActiveMoons > 0u) ? std::to_string(ActiveMoons) : "0";
+            }
+            char CamBuffer[48]{};
+            std::snprintf(
+                CamBuffer,
+                sizeof(CamBuffer),
+                "%.1f, %.1f, %.1f",
+                ShowcaseBundle->EditorCamera.CameraOrigin.X,
+                ShowcaseBundle->EditorCamera.CameraOrigin.Y,
+                ShowcaseBundle->EditorCamera.CameraOrigin.Z);
+            Footer.CameraText = CamBuffer;
         }
-        char SunBuf[32]{};
-        std::snprintf(SunBuf, sizeof(SunBuf), "Sun %.0f°", std::max(0.0f, SunElevDeg));
-        Footer.PrimarySlot = SunBuf;
-        char LtcBuf[32]{};
-        std::snprintf(LtcBuf, sizeof(LtcBuf), "LTC %u", ActiveLtc);
-        Footer.SecondarySlot = LtcBuf;
-        char CamBuffer[48]{};
-        std::snprintf(
-            CamBuffer,
-            sizeof(CamBuffer),
-            "%.1f, %.1f, %.1f",
-            ShowcaseBundle->EditorCamera.CameraOrigin.X,
-            ShowcaseBundle->EditorCamera.CameraOrigin.Y,
-            ShowcaseBundle->EditorCamera.CameraOrigin.Z);
-        Footer.CameraText = CamBuffer;
     }
     if (Footer.RealtimeText  != PriorFooter.RealtimeText  ||
         Footer.QualityText   != PriorFooter.QualityText   ||
@@ -2792,22 +4226,98 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
     const double SafeStep = (std::isfinite(Δt) && Δt > 0.0) ? std::min(Δt, MaxStep) : 0.0;
     CurrentStepSeconds    = SafeStep;
 
+    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Fracture)
+    {
+        if (FractureWorkspaceHostPtr)
+        {
+            FractureWorkspaceHostPtr->Tick(SafeStep);
+        }
+        EditorSequence.Tick(SafeStep);
+        LatestViewportTiming.EditorTickMs = static_cast<float>(
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - TickStart).count());
+        return !TerminationRequested;
+    }
+
     Workspaces.Tick(SafeStep);
     bool WorldSimStepped = false;
     {
         SimulationSpace::EditorSimulationToolbarState TbState {};
-        TbState.DeltaSeconds      = SafeStep;
-        TbState.CameraWorldMeters = { DesiredCameraOrigin.X, DesiredCameraOrigin.Y, DesiredCameraOrigin.Z };
+        TbState.DeltaSeconds       = SafeStep;
+        TbState.CameraWorldMeters  = { DesiredCameraOrigin.X, DesiredCameraOrigin.Y, DesiredCameraOrigin.Z };
+#ifdef FRONTIER_REPO_ROOT_DIR
+        TbState.RepositoryRootPath = std::filesystem::path(FRONTIER_REPO_ROOT_DIR);
+#endif
+        if (ShowcaseBundle != nullptr)
+        {
+            TbState.BoundWorldScene = &ShowcaseBundle->Scene;
+        }
         if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
         {
-            TbState.PlayOrSimulateActive = (ActivePanes->Viewport.QueryExecutionMode() != ViewportExecutionMode::Edit);
+            const ViewportExecutionMode ExecMode = ActivePanes->Viewport.QueryExecutionMode();
+            TbState.PlayOrSimulateActive = (ExecMode != ViewportExecutionMode::Edit);
             TbState.Paused               = ActivePanes->Viewport.QueryPlayPaused();
             TbState.StepRequested        = ActivePanes->Viewport.ConsumeSimulationStepRequest();
+            TbState.BoundOutliner        = &ActivePanes->Outliner;
+
+            if (WorldTransformGizmo.QueryDragging() && LastGizmoSlot.Valid())
+            {
+                if (const OutlinerRecordEntry* DraggedEntry = ActivePanes->Outliner.FindEntry(LastGizmoSlot))
+                {
+                    TbState.ActiveGizmoDraggedCluster = DraggedEntry->BoundClusterInstanceOrdinal;
+                }
+            }
+
+            if (TbState.PlayOrSimulateActive && ImGui::GetCurrentContext() != nullptr && !ImGui::GetIO().WantTextInput)
+            {
+                const bool AllowWasdDrive = (ExecMode == ViewportExecutionMode::Play) && !RightMouseFlyActive;
+                const bool FwdHeld   = ImGui::IsKeyDown(ImGuiKey_UpArrow)    || (AllowWasdDrive && ImGui::IsKeyDown(ImGuiKey_W));
+                const bool BackHeld  = ImGui::IsKeyDown(ImGuiKey_DownArrow)  || (AllowWasdDrive && ImGui::IsKeyDown(ImGuiKey_S));
+                const bool LeftHeldK = ImGui::IsKeyDown(ImGuiKey_LeftArrow)  || (AllowWasdDrive && ImGui::IsKeyDown(ImGuiKey_A));
+                const bool RightHeldK= ImGui::IsKeyDown(ImGuiKey_RightArrow) || (AllowWasdDrive && ImGui::IsKeyDown(ImGuiKey_D));
+                const bool Handbrake = ImGui::IsKeyDown(ImGuiKey_Space);
+
+                TbState.EnableVehicleDriverInput = true;
+                TbState.VehicleDriverInput.Category            = SimulationSpace::PhysicsSpace::VehicleDirectiveCategory::DriverInput;
+                TbState.VehicleDriverInput.ThrottleNormalized  = FwdHeld ? 1.0f : 0.0f;
+                TbState.VehicleDriverInput.BrakeNormalized     = BackHeld ? 1.0f : 0.0f;
+                TbState.VehicleDriverInput.SteeringNormalized  = (RightHeldK ? 1.0f : 0.0f) - (LeftHeldK ? 1.0f : 0.0f);
+                TbState.VehicleDriverInput.HandbrakeNormalized = Handbrake ? 1.0f : 0.0f;
+            }
         }
         WorldSimStepped = SimulationAdapter.SynchronizeToolbarControls(
             WorldSimulation,
             TbState,
             [this]() { return BeginWorldSimulationPlay(); });
+        if (WorldSimStepped)
+        {
+            PendingInteractionWorldRefresh = true;
+            PendingInteractionSceneSync    = true;
+            PendingInteractionFastDrag     = true;
+            SynchronizeShowcaseGizmoAnchor();
+
+            // In Play mode (not Simulate), smoothly track the driven Hero vehicle once it is moving unless user is flying camera
+            if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes();
+                ActivePanes != nullptr &&
+                ShowcaseBundle != nullptr &&
+                ActivePanes->Viewport.QueryExecutionMode() == ViewportExecutionMode::Play &&
+                !RightMouseFlyActive &&
+                !CameraInteractiveDrag)
+            {
+                const auto Lease = SimulationAdapter.InspectWorldExchange().AcquireLatestReading();
+                if (Lease.Valid() && Lease->HeroVehicle.Active && Lease->HeroVehicle.SpeedKph > 1.2f)
+                {
+                    const Mathematics::Axis3D CarPos   = Lease->HeroVehicle.ChassisPositionZUp;
+                    const Mathematics::Axis3D CarEuler = Lease->HeroVehicle.ChassisEulerDegreesZUp;
+                    const Mathematics::Axis3D CarFwd   = Mathematics::RotateVectorByEulerZyxDegrees({ 1.0f, 0.0f, 0.0f }, CarEuler);
+                    const Mathematics::Axis3D ChaseEye = CarPos - CarFwd * 6.4f + Mathematics::Axis3D{ 0.0f, 0.0f, 2.05f };
+                    const Mathematics::Axis3D ChaseTgt = CarPos + CarFwd * 1.6f + Mathematics::Axis3D{ 0.0f, 0.0f, 0.72f };
+                    const float Alpha = std::clamp(static_cast<float>(SafeStep) * 4.5f, 0.02f, 0.35f);
+                    DesiredCameraOrigin = Mathematics::InterpolateLinear(DesiredCameraOrigin, ChaseEye, Alpha);
+                    DesiredCameraTarget = Mathematics::InterpolateLinear(DesiredCameraTarget, ChaseTgt, Alpha);
+                    DesiredCameraValid  = true;
+                }
+            }
+        }
     }
     if (ShowcaseBundle != nullptr)
     {
@@ -2918,23 +4428,29 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             }
 
             // Detect Outliner visibility/structure changes (eye toggle, add/remove of fog/flare/motion-blur/exposure)
-            uint64_t OutlinerVisSig = 14695981039346656037ull;
+            uint64_t OutlinerVisSig = Frontier::Constants::Fnv1a64OffsetBasis;
             for (const auto& Entry : Panes->Outliner.QueryEntries())
             {
                 OutlinerVisSig ^= Entry.Token.Identifier;
-                OutlinerVisSig *= 1099511628211ull;
+                OutlinerVisSig *= Frontier::Constants::Fnv1a64Prime;
                 OutlinerVisSig ^= (Panes->Outliner.QueryEffectiveVisibility(Entry.Token) ? 0xA5u : 0x5Au);
-                OutlinerVisSig *= 1099511628211ull;
+                OutlinerVisSig *= Frontier::Constants::Fnv1a64Prime;
                 OutlinerVisSig ^= Entry.EnclosingToken.Identifier;
-                OutlinerVisSig *= 1099511628211ull;
+                OutlinerVisSig *= Frontier::Constants::Fnv1a64Prime;
             }
             const bool OutlinerVisChanged = (LastOutlinerVisibilitySig != 0ull) && (OutlinerVisSig != LastOutlinerVisibilitySig);
             LastOutlinerVisibilitySig     = OutlinerVisSig;
 
             // Re-apply standalone multi-instance inspector bindings so user edits and multi-instance rigs stay authoritative
+            if (OutlinerVisChanged)
+            {
+                (void)InstanceEditorBridge.ReconcileDeletedOutlinerSlots();
+                (void)Inspectors.AccessInstances().PruneOrphanedEntries(Panes->Outliner);
+            }
             const bool InspectorEdited = PendingInteractionSceneSync || OutlinerVisChanged;
             if (InspectorEdited || EnvRegistryChanged)
             {
+                (void)Inspectors.AccessInstances().PruneOrphanedEntries(Panes->Outliner);
                 Inspectors.AccessInstances().CombineIntoScene(
                     Panes->Outliner,
                     ShowcaseBundle->Scene,
@@ -2953,19 +4469,21 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             {
                 ShowcaseRenderer->SynchronizeWorldAtmosphere(ShowcaseBundle->Scene);
             }
-            else if (Atmo.Medium.AtmosphereEnabled && (AtmoChanged || DisplayCfg.DayCyclePlaying))
+            else if ((Atmo.Medium.AtmosphereEnabled || Atmo.Solar.SolarEnabled) && (AtmoChanged || DisplayCfg.DayCyclePlaying))
             {
                 const auto Solved = GeometricRaster::CelestialEphemerisSolver::SolveSolarEphemeris(Atmo.Solar);
                 const float ObsAlt = Atmo.Medium.ObserverAltitudeMeters;
-                const auto Trans = GeometricRaster::AtmosphericSkySequence::ComputeSolarTransmittance(
-                    Solved.WorldDirectionToSun,
-                    Atmo.Medium,
-                    ObsAlt);
+                const auto Trans = Atmo.Medium.AtmosphereEnabled
+                    ? GeometricRaster::AtmosphericSkySequence::ComputeSolarTransmittance(
+                          Solved.WorldDirectionToSun,
+                          Atmo.Medium,
+                          ObsAlt)
+                    : Mathematics::LinearRGB{ 1.0f, 1.0f, 1.0f };
                 const bool IsOrbital = Atmo.Medium.OrbitalViewEnabled || (ObsAlt > Atmo.Medium.AtmosphereThicknessMeters);
                 const float SunVis = IsOrbital ? 1.0f : std::clamp((Solved.ElevationDegrees + 4.0f) / 10.0f, 0.0f, 1.0f);
                 ShowcaseBundle->Scene.Sun.DirectionToSun = Solved.WorldDirectionToSun;
                 ShowcaseBundle->Scene.Sun.SunAngularRadiusRadians =
-                    std::clamp(Atmo.Solar.AngularDiameterDegrees * 0.5f * 0.0174532925f, 0.002f, 0.25f);
+                    std::clamp(Atmo.Solar.AngularDiameterDegrees * 0.5f * Frontier::Constants::DegToRadFloat, 0.002f, 0.25f);
                 if (Atmo.Solar.SolarEnabled)
                 {
                     const float IrradScale = Atmo.Solar.SolarIntensityMultiplier * Atmo.Solar.DirectGainMultiplier * 0.044f * SunVis;
@@ -3027,6 +4545,15 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             if (DesiredCameraValid && !PendingInteractionWorldRefresh && !WorldTransformGizmo.QueryDragging())
             {
                 auto& Cam = ShowcaseBundle->EditorCamera;
+                if (DisplayCfg.CameraLagAuthored)
+                {
+                    auto& LagSettings = EditorCameraLag.AccessSettings();
+                    LagSettings.LocationLagEnabled       = DisplayCfg.CameraLocationLagEnabled;
+                    LagSettings.RotationLagEnabled       = DisplayCfg.CameraRotationLagEnabled;
+                    LagSettings.LocationLagSpeed         = std::clamp(DisplayCfg.CameraLocationLagSpeed, 0.5f, 30.0f);
+                    LagSettings.RotationLagSpeed         = std::clamp(DisplayCfg.CameraRotationLagSpeed, 0.5f, 30.0f);
+                    LagSettings.MaximumLagDistanceMeters = std::clamp(DisplayCfg.CameraMaxLagDistanceM, 0.0f, 50.0f);
+                }
                 if (!EditorCameraLag.QueryPrimed())
                 {
                     EditorCameraLag.SnapTo(Cam.CameraOrigin, Cam.TargetPoint);
@@ -3052,16 +4579,52 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
                 }
             }
 
+            uint64_t PostProcessSubSig = Frontier::Constants::Fnv1a64OffsetBasis;
+            const auto MixSubFloat = [&](float V) noexcept
+            {
+                const int32_t Quant = static_cast<int32_t>(std::lround(V * 1000.0f));
+                PostProcessSubSig ^= static_cast<uint64_t>(static_cast<uint32_t>(Quant));
+                PostProcessSubSig *= Frontier::Constants::Fnv1a64Prime;
+            };
+            MixSubFloat(DisplayCfg.CameraNearClipMeters);
+            MixSubFloat(DisplayCfg.CameraFarClipMeters);
+            MixSubFloat(DisplayCfg.PostProcessBloomIntensity);
+            MixSubFloat(DisplayCfg.ChromaticAberrationAmount);
+            MixSubFloat(DisplayCfg.ChromaticRadialFalloff ? 1.0f : 0.0f);
+            MixSubFloat(DisplayCfg.FilmGrainAmount);
+            MixSubFloat(DisplayCfg.FilmGrainSize);
+            MixSubFloat(DisplayCfg.FilmGrainColor ? 1.0f : 0.0f);
+            MixSubFloat(DisplayCfg.FilmGrainLumaWeight);
+            MixSubFloat(DisplayCfg.LensDistortionK1);
+            MixSubFloat(DisplayCfg.LensDistortionScale);
+            MixSubFloat(DisplayCfg.ScanlinesAmount);
+            MixSubFloat(DisplayCfg.ScanlinesDensity);
+            MixSubFloat(DisplayCfg.SharpenAmount);
+            MixSubFloat(DisplayCfg.SharpenRadius);
+            MixSubFloat(DisplayCfg.SharpenThreshold);
+            MixSubFloat(DisplayCfg.HeatShimmerAmount);
+            MixSubFloat(DisplayCfg.HeatShimmerSpeed);
+            MixSubFloat(DisplayCfg.HeatShimmerScale);
+            MixSubFloat(DisplayCfg.GlitchAmount);
+            MixSubFloat(DisplayCfg.GlitchBlockSize);
+            MixSubFloat(DisplayCfg.GlitchColorSplit);
+            MixSubFloat(DisplayCfg.RainbowIntensity);
+            MixSubFloat(DisplayCfg.RainbowPrimaryRadiusDeg);
+            MixSubFloat(DisplayCfg.RainbowSecondaryStrength);
+
             const bool              DisplayChanged =
                 (CurCanvasW >= 120u && CurCanvasH >= 90u &&
                  (std::abs(static_cast<int>(CurCanvasW) - static_cast<int>(LastCanvasPaneWidth)) > 8 ||
                   std::abs(static_cast<int>(CurCanvasH) - static_cast<int>(LastCanvasPaneHeight)) > 8)) ||
+                PostProcessSubSig != LastPostProcessSubSig ||
                 DisplayCfg.QualityTier != LastViewportTier ||
                 DisplayCfg.DebugChannelIndex != LastViewportDebug ||
                 DisplayCfg.RenderEngineIndex != LastRenderEngine ||
                 DisplayCfg.ShadowAlgorithmIndex != LastShadowAlgorithm ||
-                DisplayCfg.SdfShadowPenumbraIndex != LastSdfPenumbraIndex ||
+                DisplayCfg.SurfelGiTierIndex != LastSurfelGiTier ||
                 DisplayCfg.ReflectionSourceIndex != LastReflectionSource ||
+                DisplayCfg.SurfelReflectionMethodIndex != LastSurfelReflectionMethodIdx ||
+                DisplayCfg.SurfelDirectLightingIndex != LastSurfelDirectLightingIdx ||
                 DisplayCfg.TraceResolutionIndex != LastTraceResolutionIdx ||
                 DisplayCfg.ClusterLodEnabled != LastClusterLodEnabled ||
                 DisplayCfg.ClusterLodPixelError != LastClusterLodPixelError ||
@@ -3069,16 +4632,26 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
                 DisplayCfg.ClusterWireframeOverlay != LastClusterWireframe ||
                 DisplayCfg.PathTraceTargetSpp != LastPathTraceTargetSpp ||
                 DisplayCfg.PathTraceBatchSpp != LastPathTraceBatchSpp ||
-                DisplayCfg.XeGtaoEnabled != LastXeGtaoEnabled ||
-                std::abs(DisplayCfg.XeGtaoStrength - LastXeGtaoStrength) > 0.001f ||
-                DisplayCfg.XeGtaoSliceCount != LastXeGtaoSlices ||
-                DisplayCfg.XeGtaoStepsPerSide != LastXeGtaoSteps ||
-                std::abs(DisplayCfg.XeGtaoSearchRadiusM - LastXeGtaoRadiusM) > 0.001f ||
+                DisplayCfg.HiZGtaoEnabled != LastHiZGtaoEnabled ||
+                std::abs(DisplayCfg.HiZGtaoStrength - LastHiZGtaoStrength) > 0.001f ||
+                DisplayCfg.HiZGtaoSliceCount != LastHiZGtaoSlices ||
+                DisplayCfg.HiZGtaoStepsPerSide != LastHiZGtaoSteps ||
+                std::abs(DisplayCfg.HiZGtaoSearchRadiusM - LastHiZGtaoRadiusM) > 0.001f ||
                 DisplayCfg.GiCandidateIndex != LastGiCandidate ||
-                DisplayCfg.SdfConeSteps != LastSdfConeSteps ||
-                std::abs(DisplayCfg.SdfGiIntensity - LastSdfGiIntensity) > 0.001f ||
-                std::abs(DisplayCfg.SdfAoRadiusM - LastSdfAoRadiusM) > 0.001f ||
-                std::abs(DisplayCfg.SdfAoContrast - LastSdfAoContrast) > 0.001f ||
+                DisplayCfg.SurfelGiRenderMode != LastSurfelRenderMode ||
+                DisplayCfg.SurfelFreezeRadiosity != LastSurfelFreezeRad ||
+                DisplayCfg.SurfelContactRayEnabled != LastSurfelContactRay ||
+                std::abs(DisplayCfg.SurfelContactRayRangeM - LastSurfelContactM) > 0.001f ||
+                DisplayCfg.SurfelDynamicSceneMode != LastSurfelDynMode ||
+                std::abs(DisplayCfg.SurfelReflectionStrength - LastSurfelReflStr) > 0.001f ||
+                std::abs(DisplayCfg.SurfelShadowSoftness - LastSurfelShadowSoft) > 0.001f ||
+                std::abs(DisplayCfg.SurfelSplitRatio - LastSurfelSplitRatio) > 0.001f ||
+                std::abs(DisplayCfg.SurfelLodDetail - LastSurfelLodDetail) > 0.001f ||
+                std::abs(DisplayCfg.SurfelBaseSpacingM - LastSurfelSpacingM) > 0.001f ||
+                std::abs(DisplayCfg.SurfelGiIntensity - LastSurfelGiIntensity) > 0.001f ||
+                std::abs(DisplayCfg.SurfelMaxTraceDistanceM - LastSurfelMaxTraceM) > 0.01f ||
+                DisplayCfg.EmissiveShadowRayBudget != LastEmissiveShadowRays ||
+                DisplayCfg.GizmoCoordinateSpaceIndex != LastGizmoSpaceIndex ||
                 DisplayCfg.MatcapChannelIndex != LastMatcapChannel ||
                 std::abs(DisplayCfg.MatcapRimGain - LastMatcapRimGain) > 0.001f ||
                 std::abs(DisplayCfg.CameraFocalLengthMm - LastCameraFocalMm) > 0.01f ||
@@ -3115,8 +4688,10 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             LastViewportDebug      = DisplayCfg.DebugChannelIndex;
             LastRenderEngine       = DisplayCfg.RenderEngineIndex;
             LastShadowAlgorithm    = DisplayCfg.ShadowAlgorithmIndex;
-            LastSdfPenumbraIndex   = DisplayCfg.SdfShadowPenumbraIndex;
+            LastSurfelGiTier       = DisplayCfg.SurfelGiTierIndex;
             LastReflectionSource   = DisplayCfg.ReflectionSourceIndex;
+            LastSurfelReflectionMethodIdx = DisplayCfg.SurfelReflectionMethodIndex;
+            LastSurfelDirectLightingIdx   = DisplayCfg.SurfelDirectLightingIndex;
             LastTraceResolutionIdx = DisplayCfg.TraceResolutionIndex;
             LastClusterLodEnabled  = DisplayCfg.ClusterLodEnabled;
             LastClusterLodPixelError = DisplayCfg.ClusterLodPixelError;
@@ -3124,16 +4699,26 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             LastClusterWireframe   = DisplayCfg.ClusterWireframeOverlay;
             LastPathTraceTargetSpp = DisplayCfg.PathTraceTargetSpp;
             LastPathTraceBatchSpp  = DisplayCfg.PathTraceBatchSpp;
-            LastXeGtaoEnabled      = DisplayCfg.XeGtaoEnabled;
-            LastXeGtaoStrength     = DisplayCfg.XeGtaoStrength;
-            LastXeGtaoSlices       = DisplayCfg.XeGtaoSliceCount;
-            LastXeGtaoSteps        = DisplayCfg.XeGtaoStepsPerSide;
-            LastXeGtaoRadiusM      = DisplayCfg.XeGtaoSearchRadiusM;
+            LastHiZGtaoEnabled     = DisplayCfg.HiZGtaoEnabled;
+            LastHiZGtaoStrength    = DisplayCfg.HiZGtaoStrength;
+            LastHiZGtaoSlices      = DisplayCfg.HiZGtaoSliceCount;
+            LastHiZGtaoSteps       = DisplayCfg.HiZGtaoStepsPerSide;
+            LastHiZGtaoRadiusM     = DisplayCfg.HiZGtaoSearchRadiusM;
             LastGiCandidate        = DisplayCfg.GiCandidateIndex;
-            LastSdfConeSteps       = DisplayCfg.SdfConeSteps;
-            LastSdfGiIntensity     = DisplayCfg.SdfGiIntensity;
-            LastSdfAoRadiusM       = DisplayCfg.SdfAoRadiusM;
-            LastSdfAoContrast      = DisplayCfg.SdfAoContrast;
+            LastSurfelRenderMode   = DisplayCfg.SurfelGiRenderMode;
+            LastSurfelFreezeRad    = DisplayCfg.SurfelFreezeRadiosity;
+            LastSurfelContactRay   = DisplayCfg.SurfelContactRayEnabled;
+            LastSurfelContactM     = DisplayCfg.SurfelContactRayRangeM;
+            LastSurfelDynMode      = DisplayCfg.SurfelDynamicSceneMode;
+            LastSurfelReflStr      = DisplayCfg.SurfelReflectionStrength;
+            LastSurfelShadowSoft   = DisplayCfg.SurfelShadowSoftness;
+            LastSurfelSplitRatio   = DisplayCfg.SurfelSplitRatio;
+            LastSurfelLodDetail    = DisplayCfg.SurfelLodDetail;
+            LastSurfelSpacingM     = DisplayCfg.SurfelBaseSpacingM;
+            LastSurfelGiIntensity  = DisplayCfg.SurfelGiIntensity;
+            LastSurfelMaxTraceM    = DisplayCfg.SurfelMaxTraceDistanceM;
+            LastEmissiveShadowRays = DisplayCfg.EmissiveShadowRayBudget;
+            LastGizmoSpaceIndex    = DisplayCfg.GizmoCoordinateSpaceIndex;
             LastMatcapChannel      = DisplayCfg.MatcapChannelIndex;
             LastMatcapRimGain      = DisplayCfg.MatcapRimGain;
             LastCameraFocalMm      = DisplayCfg.CameraFocalLengthMm;
@@ -3154,6 +4739,7 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             LastMotionBlurRadius   = DisplayCfg.MotionBlurMaxRadiusPx;
             LastMotionBlurSamples  = DisplayCfg.MotionBlurSampleCount;
             LastMotionBlurAngle    = DisplayCfg.MotionBlurDirectionalAngleRad;
+            LastPostProcessSubSig  = PostProcessSubSig;
             LastReflectionsEnabled = DisplayCfg.ReflectionsEnabled;
             LastAaEnabled          = DisplayCfg.AntiAliasingEnabled;
             LastRtEnabled          = DisplayCfg.RaytracingEnabled;
@@ -3224,13 +4810,63 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
                     SafeStep);
             }
 
+            const bool PathTracerEngineActive = (DisplayCfg.RenderEngineIndex == 4u || DisplayCfg.RenderEngineIndex == 5u);
+            // Only animate dynamic project scripts (e.g. AutoSpace orbiting Dynamic Emissive Orb) during
+            // Play / Simulate mode so Edit-mode gizmo transforms are preserved and idle frames incur zero churn.
+            const bool ShouldTickProjectAdapter = WorldSimEnabled;
+
+            bool ProjectAdapterMutated        = false;
+            bool ProjectAdapterMaterialsDirty = false;
+            if (ShouldTickProjectAdapter && ActiveProjectSceneAdapter != nullptr && ActiveProjectSceneAdapter->TickEditorScene)
+            {
+                ProjectSceneSimSeconds += SafeStep;
+                ProjectAdapterMutated = ActiveProjectSceneAdapter->TickEditorScene(
+                    ActiveProjectSceneVariant,
+                    ProjectSceneSimSeconds,
+                    *ShowcaseBundle,
+                    ProjectAdapterMaterialsDirty);
+                if (ProjectAdapterMutated)
+                {
+                    for (const auto& Obj : ShowcaseBundle->Objects)
+                    {
+                        if (Obj.Title == "Dynamic Emissive Orb" && Obj.SlotToken.Valid())
+                        {
+                            if (OutlinerRecordEntry* OrbEntry = Panes->Outliner.AccessEntry(Obj.SlotToken))
+                            {
+                                OrbEntry->PositionX = Obj.CenterWorld.X;
+                                OrbEntry->PositionY = Obj.CenterWorld.Y;
+                                OrbEntry->PositionZ = Obj.CenterWorld.Z;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+
             bool       NeedsPrep = false;
             const bool UseGpuDynamicSync = GpuReady;
+            const bool PhysicsOwnsRigid  = SimulationAdapter.InspectWorldExchange().QueryActive();
+            const OutlinerSlotToken DragRoot = WorldTransformGizmo.QueryDragging() ? LastGizmoSlot : OutlinerSlotToken{};
             const bool SceneMutated = GeometricRaster::SynchronizeShowcaseGallerySceneLive(
                 Panes->Outliner,
                 *ShowcaseBundle,
                 NeedsPrep,
-                UseGpuDynamicSync) || ApocalypticSimMutated || WorldRegisterMutated;
+                UseGpuDynamicSync,
+                PhysicsOwnsRigid,
+                DragRoot) || WorldSimStepped || ApocalypticSimMutated || WorldRegisterMutated || ProjectAdapterMutated;
+            if (SceneMutated && !NeedsPrep && GpuReady && GpuWorldRenderer != nullptr)
+            {
+                if (ProjectAdapterMaterialsDirty)
+                {
+                    (void)GpuWorldRenderer->SynchronizeMaterialEntriesIfChanged(ShowcaseBundle->Scene);
+                }
+                // Fast zero-stall dynamic GPU sync across all CWBVH8/ClusterVis real-time engines (0..3: MatCap, OpenPBR Direct,
+                // 3D Surfel GI, and High-End CWBVH8): inline command-buffer TLAS/cluster updates + host-visible emissives/portals.
+                const bool CwbvhFastSync =
+                    (DisplayCfg.RenderEngineIndex <= 3u) &&
+                    !DisplayCfg.ClusterWireframeOverlay;
+                GpuWorldRenderer->SynchronizeSceneResources(ShowcaseBundle->Scene, false, CwbvhFastSync);
+            }
             if (InteractionSceneSync && !NeedsPrep && !InteractionFastDrag && !WorldTransformGizmo.QueryDragging())
             {
                 if (!GpuReady)
@@ -3258,7 +4894,6 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             // Progressive PT renders continuously until it converges: keep dispatching while the
             // accumulated spp is below the target (0 = no cap, renders until camera/scene changes,
             // which reset accumulation in the Vulkan sequence / below).
-            const bool PathTracerEngineActive = (DisplayCfg.RenderEngineIndex == 4u || DisplayCfg.RenderEngineIndex == 5u);
             if (PathTracerEngineActive && GpuReady && (SceneMutated || DisplayChanged))
             {
                 GpuWorldRenderer->ResetProgressiveAccumulation();
@@ -3270,10 +4905,21 @@ bool EditorLifecycle::ExecuteExternalDesktopTick(double Δt)
             const bool DiagnosticsLiveActive =
                 Panes->Viewport.QueryDiagnosticsVisible() && !Panes->Viewport.QueryDiagnosticsPaused();
             const bool SelectionOutlineChanged = (CurrentSel != LastOutlinedSlot);
-            if (InteractionWorldRefresh || SceneMutated || WorldSimStepped || DisplayChanged || SelectionOutlineChanged || ProgressiveOrder3Active || DiagnosticsLiveActive)
+            const bool TemporalSettlePending =
+                GpuReady && GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryNeedsTemporalSettleFrame();
+            if (InteractionWorldRefresh || SceneMutated || WorldSimStepped || DisplayChanged ||
+                SelectionOutlineChanged || ProgressiveOrder3Active || DiagnosticsLiveActive ||
+                TemporalSettlePending || PendingInitialLevelScreenshot)
             {
                 FRONTIER_THOUGHT_SCOPE("Editor.ViewportRaster");
                 RefreshShowcaseViewportRaster();
+                if (PendingInitialLevelScreenshot &&
+                    ActiveLevelRenderedFrames >= 2u &&
+                    !(GpuReady && GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryNeedsTemporalSettleFrame()))
+                {
+                    (void)CaptureAndSaveActiveLevelScreenshot();
+                    PendingInitialLevelScreenshot = false;
+                }
                 if (PathTracerEngineActive && GpuWorldRenderer != nullptr)
                 {
                     char PtReadout[96] {};
@@ -3309,8 +4955,10 @@ bool EditorLifecycle::QueryRequiresContinuousRefresh() noexcept
     {
         return false;
     }
-    if (CameraInteractiveDrag || CameraLagSettling || RightMouseFlyActive ||
-        PendingInteractionWorldRefresh || PendingInteractionGizmoRefresh || PendingInteractionSceneSync)
+    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene &&
+        (CameraInteractiveDrag || CameraLagSettling || RightMouseFlyActive ||
+         PendingInteractionWorldRefresh || PendingInteractionGizmoRefresh ||
+         PendingInteractionSceneSync || PendingInitialLevelScreenshot))
     {
         return true;
     }
@@ -3333,6 +4981,20 @@ bool EditorLifecycle::QueryRequiresContinuousRefresh() noexcept
     {
         return true;
     }
+    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Fracture)
+    {
+        if (FractureWorkspaceHostPtr)
+        {
+            const auto& Session = FractureWorkspaceHostPtr->InspectSession();
+            if ((Session.ExecutionPhase != Frontier::ExecutionStripPhase::Edit && Session.Playing) ||
+                (Session.DiagnosticsSession.Visible && !Session.DiagnosticsSession.Paused))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     if (const WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes())
     {
         if (Panes->Outliner.QueryScrollAnimating() || Panes->Inspector.QueryScrollAnimating())
@@ -3358,6 +5020,11 @@ bool EditorLifecycle::QueryRequiresContinuousRefresh() noexcept
                 return true;
             }
         }
+        if (GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryReady() &&
+            GpuWorldRenderer->QueryNeedsTemporalSettleFrame())
+        {
+            return true;
+        }
     }
     return false;
 }
@@ -3365,16 +5032,41 @@ bool EditorLifecycle::QueryRequiresContinuousRefresh() noexcept
 void EditorLifecycle::RecordFramePresentationTiming(
     float DesktopPollAndUiMs,
     float SwapchainPresentMs,
-    float TotalFrameMs) noexcept
+    float TotalFrameMs,
+    float DesktopEventPollMs) noexcept
 {
     ++TimingFrameCounter;
     LatestViewportTiming.FrameIndex         = TimingFrameCounter;
+    LatestViewportTiming.DesktopEventPollMs = DesktopEventPollMs;
     LatestViewportTiming.DesktopPollAndUiMs = DesktopPollAndUiMs;
     LatestViewportTiming.SwapchainPresentMs = SwapchainPresentMs;
     LatestViewportTiming.TotalFrameMs       = TotalFrameMs;
-    if (LatestViewportTiming.WorldDispatched)
+    if (LatestViewportTiming.WorldDispatched && TotalFrameMs > 0.01f)
     {
         LastActiveWorldTotalMs = TotalFrameMs;
+        // Rolling EMA-smoothed FPS (0.12 alpha = ~8-frame settling, kills 648 <-> 58 fps single-frame readout jitter)
+        EmaWorldFrameMs = (EmaWorldFrameMs > 0.01f)
+            ? (EmaWorldFrameMs * 0.88f + TotalFrameMs * 0.12f)
+            : TotalFrameMs;
+        RecentWorldFrameMs[RecentWorldFrameCursor] = TotalFrameMs;
+        RecentWorldFrameCursor = (RecentWorldFrameCursor + 1u) % static_cast<uint32_t>(RecentWorldFrameMs.size());
+        if (RecentWorldFrameCount < static_cast<uint32_t>(RecentWorldFrameMs.size()))
+        {
+            ++RecentWorldFrameCount;
+        }
+        std::array<float, 120u> SortedMs {};
+        const uint32_t N = RecentWorldFrameCount;
+        std::copy_n(RecentWorldFrameMs.begin(), N, SortedMs.begin());
+        const uint32_t P99Idx = (N > 1u) ? std::min<uint32_t>(N - 1u, static_cast<uint32_t>(std::ceil(static_cast<float>(N) * 0.99f)) - 1u) : 0u;
+        std::nth_element(SortedMs.begin(), SortedMs.begin() + P99Idx, SortedMs.begin() + N);
+        const float P99Ms = std::max(0.05f, SortedMs[P99Idx]);
+        LatestViewportTiming.P99FrameMs       = P99Ms;
+        LatestViewportTiming.OnePercentLowFps = 1000.0f / P99Ms;
+        LatestViewportTiming.SmoothedFps      = 1000.0f / std::max(0.05f, EmaWorldFrameMs);
+    }
+    else if (EmaWorldFrameMs > 0.01f)
+    {
+        LatestViewportTiming.SmoothedFps = 1000.0f / std::max(0.05f, EmaWorldFrameMs);
     }
 
     if (GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryReady() && LatestViewportTiming.RenderWidthPx == 0u)
@@ -3415,7 +5107,7 @@ void EditorLifecycle::RecordFramePresentationTiming(
         const auto& Disp = Panes->Viewport.QueryDisplaySettings();
         const uint64_t DispRev =
             (static_cast<uint64_t>(Disp.RenderEngineIndex) << 24u) ^
-            (static_cast<uint64_t>(Disp.SdfShadowPenumbraIndex) << 16u) ^
+            (static_cast<uint64_t>(Disp.SurfelGiTierIndex) << 16u) ^
             (static_cast<uint64_t>(Disp.QualityTier) << 8u) ^
             static_cast<uint64_t>(Disp.PathTraceTargetSpp);
         Panes->Inspector.AssignExternalRevision(DispRev);
@@ -3430,10 +5122,14 @@ void EditorLifecycle::RecordFramePresentationTiming(
         TimingLogInitialized = true;
     }
 
+    const WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes();
+    const bool OfflinePathTraceMode =
+        (ActivePanes != nullptr) && (ActivePanes->Viewport.QueryDisplaySettings().RenderEngineIndex >= 4u);
+    const float SpikeThresholdMilliseconds = OfflinePathTraceMode ? 100.0f : 30.0f;
     const bool LogStartup  = (TimingFrameCounter <= 5ull);
     const bool LogPeriodic = LatestViewportTiming.WorldDispatched && ((TimingFrameCounter % 60ull) == 0ull);
     const bool LogSpike    = LatestViewportTiming.WorldDispatched &&
-                             ((TotalFrameMs > 30.0f) || (LatestViewportTiming.SceneSyncGpuMs > 10.0f));
+                             ((TotalFrameMs > SpikeThresholdMilliseconds) || (LatestViewportTiming.SceneSyncGpuMs > 10.0f));
     if (LogStartup || LogPeriodic || LogSpike)
     {
         const char* Tag = LogStartup ? "INIT" : (LogSpike ? "SPIKE" : "SAMPLE");
@@ -3521,12 +5217,42 @@ void EditorLifecycle::PresentPrimaryEditorImGui(double Δt)
         }
     }
 
-    if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
+    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
     {
-        ContentBrowserDrawer.SynchronizeWorkspaceTargets(&ActivePanes->Outliner, &ActivePanes->Inspector);
+        if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
+        {
+            ContentBrowserDrawer.SynchronizeWorkspaceTargets(&ActivePanes->Outliner, &ActivePanes->Inspector);
+        }
+        else
+        {
+            ContentBrowserDrawer.SynchronizeWorkspaceTargets(nullptr, nullptr);
+        }
+    }
+    else
+    {
+        ContentBrowserDrawer.SynchronizeWorkspaceTargets(nullptr, nullptr);
     }
 
-    DockContainer.PresentWindowImGuiPanes(Components::HostWindowToken{ 0u });
+    // Build the menu bar first so Dear ImGui updates the main viewport work area before the dock host
+    // sizes its root node. The menu is outside the dock pane presenters and switching applies this frame.
+    if (ImGui::BeginMainMenuBar())
+    {
+        if (ImGui::BeginMenu("Workspace"))
+        {
+            if (ImGui::MenuItem("Scene", nullptr, ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene))
+            {
+                (void)ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Scene);
+            }
+            if (ImGui::MenuItem("Fracture", nullptr, ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Fracture))
+            {
+                (void)ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Fracture);
+            }
+            ImGui::EndMenu();
+        }
+        ImGui::EndMainMenuBar();
+    }
+
+    DockContainer.PresentWindowImGuiPanes(Components::HostWindowToken{ 0u }, nullptr, true);
     WorkspaceAppearance::ClearOverlayPointerShield();
     if (RightMouseFlyActive && !ImGui::IsMouseDown(ImGuiMouseButton_Right))
     {
@@ -3538,10 +5264,17 @@ void EditorLifecycle::PresentPrimaryEditorImGui(double Δt)
         }
     }
 
-    if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
+    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene)
     {
-        ContentBrowserDrawer.SynchronizeWorkspaceTargets(&ActivePanes->Outliner, &ActivePanes->Inspector);
-        SynchronizeContentBrowserColourTargets();
+        if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
+        {
+            ContentBrowserDrawer.SynchronizeWorkspaceTargets(&ActivePanes->Outliner, &ActivePanes->Inspector);
+            SynchronizeContentBrowserColourTargets();
+        }
+    }
+    else
+    {
+        ContentBrowserDrawer.SynchronizeWorkspaceTargets(nullptr, nullptr);
     }
 
     if (HostValid)
@@ -3553,7 +5286,8 @@ void EditorLifecycle::PresentPrimaryEditorImGui(double Δt)
         ControlCentre.Render(Bounds, SafeStep, RefreshHz);
 
         // Live GPU ImGui readout badge for active Transform / Rotate / Scale gizmo drags (~0.002 ms GPU)
-        if (WorldTransformGizmo.QueryDragging() && !WorldTransformGizmo.QueryActiveHudReadout().empty())
+        if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene &&
+            WorldTransformGizmo.QueryDragging() && !WorldTransformGizmo.QueryActiveHudReadout().empty())
         {
             if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
             {
@@ -3628,10 +5362,12 @@ void EditorLifecycle::PresentPrimaryEditorImGui(double Δt)
             Desc.PaddingX = 12.0f;
             if (CapsuleButton::Construct(TopOverlay, BtnBounds, Desc, Ptr).Pressed)
             {
+                (void)CaptureAndSaveActiveLevelScreenshot();
                 ReturnToBrowserCallback();
             }
         }
     }
+
 }
 
 bool EditorLifecycle::Suspend() noexcept
@@ -3669,12 +5405,170 @@ void EditorLifecycle::RequestTermination() noexcept
     TerminationRequested = true;
 }
 
+std::filesystem::path EditorLifecycle::ResolveActiveLevelScreenshotPath() const
+{
+    if (!StartupConfig.ProjectSpacePath.empty())
+    {
+        const std::filesystem::path ProjectDir = StartupConfig.ProjectSpacePath.parent_path();
+        if (!ProjectDir.empty())
+        {
+            return ProjectDir / "Saved" / "Screenshots" /
+                   ("Level_" + std::to_string(ActiveProjectSceneVariant) + ".png");
+        }
+    }
+
+    std::string SafeName = ActiveProjectTitle.empty()
+        ? (ApocalypticCitySessionActive ? "ApocalypticCity"
+                                        : (BlankPlaneSkySessionActive ? "BlankScene" : "ShowcaseGallery"))
+        : ActiveProjectTitle;
+    for (char& Ch : SafeName)
+    {
+        if (!((Ch >= 'A' && Ch <= 'Z') || (Ch >= 'a' && Ch <= 'z') || (Ch >= '0' && Ch <= '9') || Ch == '_'))
+        {
+            Ch = '_';
+        }
+    }
+    return std::filesystem::path("Saved") / "Screenshots" /
+           (SafeName + "_Level_" + std::to_string(ActiveProjectSceneVariant) + ".png");
+}
+
+bool EditorLifecycle::CaptureAndSaveActiveLevelScreenshot()
+{
+    if (!Initialized || ShowcaseBundle == nullptr || ShowcaseRenderer == nullptr)
+    {
+        return false;
+    }
+
+    const std::filesystem::path TargetPath = ActiveLevelScreenshotPath.empty()
+        ? ResolveActiveLevelScreenshotPath()
+        : ActiveLevelScreenshotPath;
+    if (TargetPath.empty())
+    {
+        return false;
+    }
+
+    WorkspaceSessionPanes* Panes = Workspaces.AccessActivePanes();
+    if (Panes == nullptr)
+    {
+        return false;
+    }
+
+    constexpr uint32_t ThumbW = 640u;
+    constexpr uint32_t ThumbH = 360u;
+
+    GeometricRaster::PerspectiveCameraBasis ThumbCam = ShowcaseBundle->EditorCamera;
+    ThumbCam.ViewportWidthPx  = ThumbW;
+    ThumbCam.ViewportHeightPx = ThumbH;
+
+    const GeometricRaster::WorldRenderConfiguration RenderConfig = BuildViewportWorldRenderConfiguration(*Panes);
+
+    std::vector<uint8_t> ShotRgba {};
+    uint32_t             OutW     = ThumbW;
+    uint32_t             OutH     = ThumbH;
+    bool                 Captured = false;
+
+    if (GpuWorldRenderer != nullptr && GpuWorldRenderer->QueryReady() &&
+        (StartupConfig.VulkanDevice == nullptr || !StartupConfig.VulkanDevice->QueryDeviceLost()))
+    {
+        const uint32_t ShotFrameNum = std::max(1u, WorldViewportFrameCounter);
+        if (++WorldViewportFrameCounter == 0u)
+        {
+            WorldViewportFrameCounter = 1u;
+        }
+        Captured = GpuWorldRenderer->RenderWorldViewportWithEngine(
+            RenderConfig,
+            ShotFrameNum,
+            ThumbCam,
+            ShowcaseBundle->Scene,
+            ShotRgba);
+        if (Captured && !TerminationRequested &&
+            (ShowcaseBundle->EditorCamera.ViewportWidthPx != ThumbW ||
+             ShowcaseBundle->EditorCamera.ViewportHeightPx != ThumbH))
+        {
+            PendingInteractionWorldRefresh = true;
+        }
+    }
+
+    if (!Captured && !CachedWorldRgba8.empty() &&
+        CachedWorldWidthPx > 0u && CachedWorldHeightPx > 0u &&
+        CachedWorldRgba8.size() >= static_cast<std::size_t>(CachedWorldWidthPx) * CachedWorldHeightPx * 4u)
+    {
+        ShotRgba = CachedWorldRgba8;
+        OutW     = CachedWorldWidthPx;
+        OutH     = CachedWorldHeightPx;
+        Captured = true;
+    }
+
+    if (!Captured)
+    {
+        auto CpuOut = ShowcaseRenderer->RenderWorldFrameWithEngine(
+            RenderConfig,
+            ThumbCam,
+            ThumbCam,
+            ShowcaseBundle->Scene);
+        OutW     = CpuOut.WidthPx;
+        OutH     = CpuOut.HeightPx;
+        ShotRgba = std::move(CpuOut.DisplayRgba8);
+        Captured = !ShotRgba.empty() && OutW > 0u && OutH > 0u;
+    }
+
+    if (!Captured || ShotRgba.size() < static_cast<std::size_t>(OutW) * static_cast<std::size_t>(OutH) * 4u)
+    {
+        return false;
+    }
+
+    std::error_code DirEc {};
+    if (TargetPath.has_parent_path())
+    {
+        std::filesystem::create_directories(TargetPath.parent_path(), DirEc);
+    }
+
+    const std::string PathUtf8 = TargetPath.string();
+    const bool WrotePng = stbi_write_png(
+        PathUtf8.c_str(),
+        static_cast<int>(OutW),
+        static_cast<int>(OutH),
+        4,
+        ShotRgba.data(),
+        static_cast<int>(OutW * 4u)) != 0;
+    if (WrotePng)
+    {
+        LastCapturedScreenshotFrame = ActiveLevelRenderedFrames;
+    }
+    return WrotePng;
+}
+
 void EditorLifecycle::Finalize() noexcept
 {
     if (!Initialized)
     {
+        if (FractureWorkspaceHostPtr)
+        {
+            FractureWorkspaceHostPtr->AttachContentBrowserPanel(nullptr);
+            FractureWorkspaceHostPtr.reset();
+        }
+        auto& BrowserPanel = ContentBrowserDrawer.AccessPanel();
+        BrowserPanel.AssignContentActivationCallback({});
+        BrowserPanel.ClearColourSlots();
+        BrowserPanel.ClearColourRampSlots();
+        BrowserPanel.ClearMatCapSlots();
+        BrowserPanel.ClearContentDropZones();
+        ContentBrowserDrawer.SynchronizeWorkspaceTargets(nullptr, nullptr);
+        ActiveAuthoringWorkspace = EditorAuthoringWorkspace::Scene;
+        SceneSimulationPausedForWorkspace = false;
+        ScenePhysicsPausedForWorkspace = false;
+        WorkspaceAppearance::ResetAllPanePointerOwnership();
         EditorSequence.Finalize();
         return;
+    }
+
+    // Persist a fresh screenshot of the active scene on close before tearing down Vulkan & scene state.
+    if (ActiveAuthoringWorkspace == EditorAuthoringWorkspace::Scene &&
+        ShowcaseBundle != nullptr && ActiveLevelRenderedFrames > 0u &&
+        LastCapturedScreenshotFrame != ActiveLevelRenderedFrames &&
+        (StartupConfig.VulkanDevice == nullptr || !StartupConfig.VulkanDevice->QueryDeviceLost()))
+    {
+        (void)CaptureAndSaveActiveLevelScreenshot();
     }
 
     // 🔴 CRITICAL: Flush RAM-buffered viewport timing telemetry to disk on editor exit before tearing down subsystems.
@@ -3687,10 +5581,30 @@ void EditorLifecycle::Finalize() noexcept
             ActiveExt->RequestCursorConfinement(Input::CursorConfinementMode::FreeVisible);
         }
     }
+    auto& BrowserPanel = ContentBrowserDrawer.AccessPanel();
+    BrowserPanel.AssignContentActivationCallback({});
+    BrowserPanel.ClearColourSlots();
+    BrowserPanel.ClearColourRampSlots();
+    BrowserPanel.ClearMatCapSlots();
+    BrowserPanel.ClearContentDropZones();
+    ContentBrowserDrawer.SynchronizeWorkspaceTargets(nullptr, nullptr);
+    if (FractureWorkspaceHostPtr)
+    {
+        FractureWorkspaceHostPtr->AttachContentBrowserPanel(nullptr);
+        FractureWorkspaceHostPtr.reset();
+    }
+    WorkspaceAppearance::ResetAllPanePointerOwnership();
+
     SimulationAdapter.Teardown();
     WorldSimulation.Stop();
     EditorSequence.Finalize();
+    if (WorkspaceSessionPanes* ActivePanes = Workspaces.AccessActivePanes())
+    {
+        ActivePanes->Outliner.AttachIconSheetRepository(nullptr);
+    }
+    OutlinerIconSheet.reset();
     InspectorGpuBaker::DetachImGuiPresenter();
+    InspectorGpuBaker::DetachDevice();
     if (StartupConfig.ImGuiPresenter != nullptr)
     {
         StartupConfig.ImGuiPresenter->ReleaseExternalImages();
@@ -3717,12 +5631,22 @@ void EditorLifecycle::Finalize() noexcept
     OutlinerPaneToken    = {};
     ViewportPaneToken    = {};
     InspectorPaneToken   = {};
-    Initialized          = false;
-    TerminationRequested = false;
+    Initialized                         = false;
+    TerminationRequested                = false;
+    ActiveAuthoringWorkspace            = EditorAuthoringWorkspace::Scene;
+    SceneSimulationPausedForWorkspace   = false;
+    ScenePhysicsPausedForWorkspace      = false;
 }
 
 bool EditorLifecycle::BeginWorldSimulationPlay(std::string* OutError)
 {
+    if (WorldPlacements.QueryLivePlacementCount() == 0u)
+    {
+        return false;
+    }
+#if FRONTIER_SIM_OVERLAY_HAS_VULKAN
+    (void)SimulationAdapter.EnsureVulkanAttached(WorldSimulation);
+#endif
     return WorldSimulation.BeginPlayFromWorldPlacements(
         ComponentDefinitions,
         WorldPlacements,

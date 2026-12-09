@@ -39,6 +39,28 @@ SpaceContainerPayload NetworkEncoder::BuildPayload(
     RoutingSection.insert_or_assign("StunServerHostname",    Configuration.StunServerHostname);
     RoutingSection.insert_or_assign("StunServerPort",        static_cast<int64_t>(Configuration.StunServerPort));
     RoutingSection.insert_or_assign("AllowEncryptedRelay",   Configuration.AllowEncryptedRelay);
+    // 💡 Persist only non-secret portal identifiers; ClientSecret and EncryptionHexKey never enter .NetworkSpace containers
+    if (!Configuration.EpicProductIdentifier.empty())
+    {
+        RoutingSection.insert_or_assign("EpicProductIdentifier", Configuration.EpicProductIdentifier);
+    }
+    if (!Configuration.EpicSandboxIdentifier.empty())
+    {
+        RoutingSection.insert_or_assign("EpicSandboxIdentifier", Configuration.EpicSandboxIdentifier);
+    }
+    if (!Configuration.EpicDeploymentIdentifier.empty())
+    {
+        RoutingSection.insert_or_assign("EpicDeploymentIdentifier", Configuration.EpicDeploymentIdentifier);
+    }
+    if (!Configuration.EpicClientIdentifier.empty())
+    {
+        RoutingSection.insert_or_assign("EpicClientIdentifier", Configuration.EpicClientIdentifier);
+    }
+    if (!Configuration.PhotonApplicationIdentifier.empty())
+    {
+        RoutingSection.insert_or_assign("PhotonApplicationIdentifier", Configuration.PhotonApplicationIdentifier);
+    }
+    RoutingSection.insert_or_assign("EnablePersistentAutoLogin", Configuration.EnablePersistentAutoLogin);
     Payload.DomainManifest.insert_or_assign(".SessionRouting", std::move(RoutingSection));
 
     // Pack binary ReplicationScheduleSpec records into a deterministic little-endian Tier 2 section
@@ -147,7 +169,13 @@ bool NetworkDecoder::ExtractConfiguration(
             OutConfiguration.StunServerPort = static_cast<uint16_t>(StunPort);
         }
 
-        OutConfiguration.AllowEncryptedRelay = (*Routing)["AllowEncryptedRelay"].value_or(true);
+        OutConfiguration.AllowEncryptedRelay         = (*Routing)["AllowEncryptedRelay"].value_or(true);
+        OutConfiguration.EpicProductIdentifier       = (*Routing)["EpicProductIdentifier"].value_or(std::string{});
+        OutConfiguration.EpicSandboxIdentifier       = (*Routing)["EpicSandboxIdentifier"].value_or(std::string{});
+        OutConfiguration.EpicDeploymentIdentifier    = (*Routing)["EpicDeploymentIdentifier"].value_or(std::string{});
+        OutConfiguration.EpicClientIdentifier        = (*Routing)["EpicClientIdentifier"].value_or(std::string{});
+        OutConfiguration.PhotonApplicationIdentifier = (*Routing)["PhotonApplicationIdentifier"].value_or(std::string{});
+        OutConfiguration.EnablePersistentAutoLogin   = (*Routing)["EnablePersistentAutoLogin"].value_or(true);
     }
 
     for (const BinarySectionBlock& Section : Payload.BinarySections)

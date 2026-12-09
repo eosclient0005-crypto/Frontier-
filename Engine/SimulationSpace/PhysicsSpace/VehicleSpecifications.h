@@ -126,9 +126,11 @@ enum class TirePresetCategory : uint8_t
 
 enum class WheelContactQueryMode : uint8_t
 {
-    SingleRay         = 0u, // Single vertical raycast from suspension hardpoint (fastest baseline)
-    MultiRayArc       = 1u, // 5-ray circumferential lower tire arc (-28..+28 deg): smooth curb climb & ~2-3x faster than 3D sweep
-    CylinderShapeCast = 2u, // Full Jolt 3D CylinderShape sweep via NarrowPhaseQuery::CastShape
+    SingleRay           = 0u, // Single vertical raycast from suspension hardpoint (fastest baseline)
+    MultiRayArc         = 1u, // 5-ray 1-lane +-40 deg fan/arc along steered wheel plane (AI/traffic cars)
+    HeroThreeLaneFanArc = 2u, // Hero vehicle: 3 lateral lanes (Left -0.40W, Center 0, Right +0.40W) x 5-ray +-40 deg fan/arc (15 rays/wheel)
+    SphereShapeCast     = 3u, // Jolt 3D SphereShape sweep along suspension travel
+    CylinderShapeCast   = 4u, // Full Jolt 3D CylinderShape sweep via NarrowPhaseQuery::CastShape
 };
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -213,23 +215,20 @@ struct VehicleFastMath
     // 7th-order Bhaskara/minimax sine on [-pi, pi]
     [[nodiscard]] static inline float FastSin(float AngleRad) noexcept
     {
-        constexpr float TwoPi  = static_cast<float>(Constants::Tau);
-        constexpr float Pi     = static_cast<float>(Constants::Pi);
-        constexpr float HalfPi = static_cast<float>(Constants::HalfPi);
 
-        float X = std::fmod(AngleRad + Pi, TwoPi);
+        float X = std::fmod(AngleRad + Frontier::Constants::PiFloat, Frontier::Constants::TauFloat);
         if (X < 0.0f)
         {
-            X += TwoPi;
+            X += Frontier::Constants::TauFloat;
         }
-        X -= Pi;
-        if (X > HalfPi)
+        X -= Frontier::Constants::PiFloat;
+        if (X > Frontier::Constants::HalfPiFloat)
         {
-            X = Pi - X;
+            X = Frontier::Constants::PiFloat - X;
         }
-        else if (X < -HalfPi)
+        else if (X < -Frontier::Constants::HalfPiFloat)
         {
-            X = -Pi - X;
+            X = -Frontier::Constants::PiFloat - X;
         }
         const float X2 = X * X;
         return X * (1.0f + X2 * (-0.16666667f + X2 * (0.00833333f - 0.00019841f * X2)));
@@ -446,6 +445,9 @@ struct SuspensionCornerSpecification
     float                          StaticCamberRad    = -0.022f; // [rad]    - ~ -1.25 deg static negative camber
     float                          StaticToeRad       = 0.002f;  // [rad]    - Slight stability toe
     float                          RollCenterHeightM  = 0.09f;   // [m]      - Geometric roll center height above ground
+    // (Informational only: Frontier derives corner load from the solved suspension force, which already
+    //  includes geometric + elastic transfer through body roll; GRIT's analytic two-path load-transfer
+    //  estimate is not layered on top, so this value does not feed the force solve.)
     float                          AntiDiveSquatFrac  = 0.22f;   // [-]      - Geometric pitch-resistance fraction (0..0.6)
     float                          CamberGainRadPerM  = -0.048f; // [rad/m]  - Camber change per meter of wheel jounce
     float                          BumpToeGainRadPerM = 0.010f;  // [rad/m]  - Bump-steer toe-in stabilization (MultiLink)
@@ -471,12 +473,12 @@ struct SteeringRackSpecification
     float AckermannBlend            = 0.85f;   // [-]    - 0 = parallel, 1 = pure kinematic Ackermann
     float RackRateRadPerSec         = 4.8f;    // [rad/s]- Column actuation slew rate
     bool  EnableVariableRatio       = true;
-    float VariableRatioStartMps     = 10.0f;   // [m/s]  - ~36 km/h
-    float VariableRatioMaxMps       = 55.0f;   // [m/s]  - ~198 km/h
-    float VariableRatioMinScale     = 0.36f;   // [-]    - High-speed steering authority scale
-    bool  EnableStabilityLimiter    = true;
-    float CriticalBodySlipRad       = 0.19f;   // [rad]  - ~11 deg body slip threshold
-    float StabilityMinAuthority     = 0.40f;   // [-]    - Minimum counter-steer authority floor
+    float VariableRatioStartMps     = 18.0f;   // [m/s]  - ~65 km/h
+    float VariableRatioMaxMps       = 65.0f;   // [m/s]  - ~234 km/h
+    float VariableRatioMinScale     = 0.68f;   // [-]    - High-speed steering authority scale
+    bool  EnableStabilityLimiter    = false;
+    float CriticalBodySlipRad       = 0.35f;   // [rad]  - ~20 deg severe spin-out threshold
+    float StabilityMinAuthority     = 0.85f;   // [-]    - Minimum authority floor
 };
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -519,13 +521,20 @@ struct PacejkaTireSpecification
     float LoadSensitivityMinFactor  = 0.58f;    // [-]
 
     // Longitudinal (Fx) MF6.1
-    float PBx1 = 19.5f;  float PBx2 = 20.0f; float PBx3 = 0.40f;
+    // NOTE (GRIT parity audit): PBx3/PBy3 are carried from the GRIT spec sheet (labelled there
+    // "stiffness camber sensitivity") and tuned per preset, but the reference solver that consumed
+    // them is not present in the GRIT source-only tree, so their exact formula cannot be verified.
+    // They are intentionally NOT wired into the force law; slip stiffness load falloff is governed
+    // by the explicit StiffnessLoadDecay* exponents below (values unchanged from the tuned build).
+    float PBx1 = 19.5f;  float PBx2 = 20.0f; float PBx3 = 0.40f; // PBx3 reserved (see note above)
     float PCx1 = 1.74f;
     float PDx1 = 1.72f;  float PDx2 = -0.06f; float PDx3 = 0.028f;
     float PEx1 = -0.14f; float PEx2 = -0.18f; float PEx3 = 0.008f; float PEx4 = 0.032f;
+    float StiffnessLoadDecayLong = -0.10f; // [1/dfz] - Kx load-decay exponent: Kx *= exp(decay * dfz)
 
     // Lateral (Fy) MF6.1
-    float PBy1 = 17.5f;  float PBy2 = 14.0f; float PBy3 = 0.09f;
+    float PBy1 = 17.5f;  float PBy2 = 14.0f; float PBy3 = 0.09f; // PBy3 reserved (see note above)
+    float StiffnessLoadDecayLat  = -0.12f; // [1/dfz] - Ky load-decay exponent: Ky *= exp(decay * dfz)
     float PCy1 = 1.66f;
     float PDy1 = 1.78f;  float PDy2 = -0.10f; float PDy3 = 0.16f;
     float PEy1 = -1.25f; float PEy2 = -0.45f; float PEy3 = 0.18f;
@@ -540,14 +549,27 @@ struct PacejkaTireSpecification
     float RCy1                      = 1.05f;    // Combined Fy shape
     float PneumaticTrailMeters      = 0.038f;   // [m] - Nominal self-aligning lever arm
 
-    // Thermal & wear dynamics
-    float TreadThermalMassJPerK     = 410.0f;   // [J/K]
-    float CarcassThermalMassJPerK   = 760.0f;   // [J/K]
-    float TreadToCarcassWPerK       = 18.0f;    // [W/K]
-    float SurfaceConvectionWPerM2K  = 46.0f;    // [W/(m^2*K)]
-    float OptimalTempK              = 358.15f;  // [K]  - 85 degC peak compound grip
-    float OverheatTempK             = 403.15f;  // [K]  - 130 degC thermal degradation
-    float ColdGripFloor             = 0.84f;    // [-]  - Minimum grip when cold (20 degC)
+    // Thermal, pneumatic pressure, rubber pyrolysis & wear dynamics
+    float ColdInflationPsi          = 33.0f;    // [psi]       - Cold gauge inflation pressure at 20 degC (293.15 K)
+    float OptimalInflationPsi       = 35.5f;    // [psi]       - Hot target gauge pressure for peak contact-patch uniformity
+    float CarcassStructuralKPa      = 38.0f;    // [kPa]       - Sidewall structural pressure contribution at 0 PSI
+    float FlashThermalMassJPerK     = 22.0f;    // [J/K]       - Thin ~0.8 mm contact-patch rubber skin mass (fast drift heating)
+    float TreadThermalMassJPerK     = 410.0f;   // [J/K]       - Bulk tread rubber thermal mass
+    float CarcassThermalMassJPerK   = 760.0f;   // [J/K]       - Steel-belt & sidewall carcass thermal mass
+    float GasThermalMassJPerK       = 95.0f;    // [J/K]       - Enclosed pressurized air cavity thermal mass
+    float FlashToTreadWPerK         = 62.0f;    // [W/K]       - Conduction from thin surface flash skin into bulk tread
+    float TreadToCarcassWPerK       = 18.0f;    // [W/K]       - Conduction from bulk tread into carcass
+    float CarcassToGasWPerK         = 14.0f;    // [W/K]       - Conduction from carcass & rim into cavity gas
+    float SurfaceConvectionWPerM2K  = 46.0f;    // [W/(m^2*K)] - Airflow cooling coefficient over exposed tread
+    float OptimalTempK              = 358.15f;  // [K]         - 85 degC peak compound grip
+    float OverheatTempK             = 403.15f;  // [K]         - 130 degC thermal degradation
+    float SmokeOnsetTempK           = 418.15f;  // [K]         - 145 degC rubber pyrolysis smoke vapor onset
+    float SmokeFullTempK            = 513.15f;  // [K]         - 240 degC dense billowing drift smoke saturation
+    float IgnitionTempK             = 613.15f;  // [K]         - 340 degC rubber auto-ignition / burnout fire onset
+    float BlowoutTempK              = 663.15f;  // [K]         - 390 degC structural carcass failure / blowout threshold
+    float VerticalStiffnessNPerM    = 220000.0f; // [N/m]      - Tyre carcass vertical stiffness (series compliance with the spring)
+    float VerticalDampingNsPerM     = 140.0f;   // [N*s/m]     - Tyre carcass vertical damping (kills joint-step ringing)
+    float ColdGripFloor             = 0.84f;    // [-]         - Minimum grip when cold (20 degC)
     float InitialTreadDepthMm       = 5.5f;     // [mm]
     float WearRateMmPerMJ           = 0.0014f;  // [mm/MJ]
     float GripLossPerMmWear         = 0.045f;   // [-/mm]
@@ -584,11 +606,13 @@ struct AerodynamicPackageSpecification
     float BodySideForceCoeff        = 0.65f;  // [-]
 
     // Rear wing (adaptive + brake deploy; detaches cleanly if RearWing Dock breaks)
-    bool  RearWingAttached          = true;
-    float WingAreaM2                = 0.92f;  // [m^2]
-    float WingBaseDownforceCoeff    = 0.95f;  // [-]
-    float WingBaseDragCoeff         = 0.14f;  // [-]
-    float WingBrakeDeployBoost      = 0.35f;  // [-] - Additional downforce/drag fraction under heavy braking
+    bool                RearWingAttached          = true;
+    float               WingAreaM2                = 0.92f;  // [m^2]
+    float               WingBaseDownforceCoeff    = 0.95f;  // [-]
+    float               WingBaseDragCoeff         = 0.14f;  // [-]
+    float               WingBrakeDeployBoost      = 0.35f;  // [-] - Additional downforce/drag fraction under heavy braking
+    float               RearWingBreakForceN       = 1200.0f;// [N] - BreakForceN of RearWing Dock constraint
+    Mathematics::Axis3D RearWingLocalMountMeters  { -2.9822f, 0.8367f, 0.0f }; // [m] - Chassis-local RearWing Dock anchor
 
     // Front splitter & underbody diffuser (true floor clearance ground effect)
     float SplitterAreaM2            = 0.55f;  // [m^2]
@@ -639,11 +663,12 @@ struct VehicleRigSpecification
     float                                        TrackWidthFrontM     = 2.095f;  // [m]
     float                                        TrackWidthRearM      = 2.095f;  // [m]
 
-    DrivetrainLayoutCategory                     DrivetrainLayout     = DrivetrainLayoutCategory::AllWheelDrive;
-    ForcedInductionCategory                      ForcedInduction      = ForcedInductionCategory::Turbocharged;
-    WheelContactQueryMode                        WheelContactMode     = WheelContactQueryMode::MultiRayArc; // [-] - Default 5-ray tire arc
-    uint16_t                                     ChassisMaterialId    = 0u;                                 // [id] - PhysicsMaterial for hull contacts
-    bool                                         EnableDebugLogging   = true;                               // [-] - Emit structured events to PhysicsDebugLog
+    DrivetrainLayoutCategory                     DrivetrainLayout          = DrivetrainLayoutCategory::AllWheelDrive;
+    ForcedInductionCategory                      ForcedInduction           = ForcedInductionCategory::Turbocharged;
+    WheelContactQueryMode                        WheelContactMode          = WheelContactQueryMode::HeroThreeLaneFanArc; // [-] - Default Hero 3-lane (L/C/R) x +-40 deg fan/arc
+    uint16_t                                     ChassisMaterialId         = 0u;   // [id] - PhysicsMaterial for hull contacts
+    bool                                         BindAttachmentConstraints = true; // [-]  - Bind Frontier ConstraintSolver joints (Spring/Hinge/Dock) replacing legacy sockets
+    bool                                         EnableDebugLogging        = true; // [-]  - Emit structured events to PhysicsDebugLog
 
     EngineSpecification                          Engine               {};
     EngineOilSpecification                       EngineOil            {};

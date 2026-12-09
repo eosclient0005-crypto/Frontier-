@@ -8,8 +8,8 @@
 
 | File | Purpose |
 | :--- | :--- |
-| `AuthenticationScopePolicy.cpp` | Identity consent scope enforcement, continuance-token approval gate, credential redaction, and client-policy fallback |
-| `AuthenticationScopePolicy.h` | Identity consent scope enforcement, explicit continuance-token approval window, token redaction, and session policy degradation |
+| `AuthenticationScopePolicy.cpp` | Mandatory 4-scope enforcement, portable `Frontier.local.ini` / `Charge.local.ini` & environment credential loader, 180 s continuance gate, redaction, and platform refusal classifier |
+| `AuthenticationScopePolicy.h` | Identity scope masks, `EpicLoginCredentialMethod`, `PortableCredentialSpecification`, continuance consent gate, and credential hygiene prototypes |
 | `ReplicationPolicy.cpp` | Standard kinematic and collaborative workspace replication contracts plus frequency-gated publication checks |
 | `ReplicationPolicy.h` | Authority ownership, transport delivery reliability channels, component publication masks, and rate-limited publish scheduling |
 | `SessionLifecyclePolicy.cpp` | Strict Lobby vs. Match-Session separation, synthetic participant filtering, and reverse-order teardown transitions |

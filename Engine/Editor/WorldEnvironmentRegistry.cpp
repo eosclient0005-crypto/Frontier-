@@ -109,10 +109,98 @@ bool WorldEnvironmentRegistry::ResolveCategoryFromRegistryKey(
 //                                                LIFECYCLE & ADOPTION
 //------------------------------------------------------------------------------------------------------------------------
 
+void WorldEnvironmentRegistry::BindWorldRegister(World::WorldInstanceRegister* TargetRegister) noexcept
+{
+    if (BoundWorldRegister != TargetRegister)
+    {
+        for (RegisteredEnvironmentEntry& Reg : RegisteredSlots)
+        {
+            Reg.InstanceHandle.Release();
+        }
+        BoundWorldRegister = TargetRegister;
+    }
+}
+
+void WorldEnvironmentRegistry::BindRemovalCallback(std::function<void(OutlinerSlotToken)> Callback) noexcept
+{
+    OnEntryRemoved = std::move(Callback);
+}
+
+World::CategoryInstanceHandle WorldEnvironmentRegistry::ConstructWorldHandle(
+    WorldEnvironmentCategory                        Category,
+    uint32_t                                        MoonSlotIndex,
+    const GeometricRaster::WorldSceneSpecification& Scene) const
+{
+    if (BoundWorldRegister == nullptr)
+    {
+        return {};
+    }
+
+    const auto& Atmo = Scene.Atmosphere;
+    switch (Category)
+    {
+        case WorldEnvironmentCategory::Atmosphere:
+        {
+            World::AtmosphereInstanceParameters Params{};
+            Params.RayleighScaleMeters    = Atmo.Medium.RayleighScaleHeightMeters;
+            Params.MieScaleMeters         = Atmo.Medium.MieScaleHeightMeters;
+            Params.OzoneDensityMultiplier = Atmo.Medium.OzoneStrength;
+            Params.ObserverAltitudeMeters = Atmo.Medium.ObserverAltitudeMeters;
+            Params.VisibilityEnabled      = Atmo.Medium.AtmosphereEnabled;
+            World::AtmosphereInstance Instance(*BoundWorldRegister, Params);
+            return Instance;
+        }
+        case WorldEnvironmentCategory::Sun:
+        {
+            World::SolarInstanceParameters Params{};
+            Params.AzimuthDegrees         = Atmo.Solar.ManualAzimuthDegrees;
+            Params.ElevationDegrees       = Atmo.Solar.ManualElevationDegrees;
+            Params.AngularDiameterDegrees = Atmo.Solar.AngularDiameterDegrees;
+            Params.IntensityMultiplier    = Atmo.Solar.SolarIntensityMultiplier;
+            Params.CycleAnimationEnabled  = Atmo.Solar.CycleAnimationEnabled;
+            Params.DayCycleSpeedDegreesS  =
+                (Atmo.Solar.DayDurationHours > 1.0e-3f) ? (360.0f / (Atmo.Solar.DayDurationHours * 3600.0f)) : 0.0f;
+            Params.VisibilityEnabled      = Atmo.Solar.SolarEnabled;
+            World::SolarInstance Instance(*BoundWorldRegister, Params);
+            return Instance;
+        }
+        case WorldEnvironmentCategory::Clouds:
+        {
+            World::CloudInstanceParameters Params{};
+            Params.BaseAltitudeMeters  = Atmo.Clouds.CloudFloorMeters;
+            Params.ThicknessMeters     = Atmo.Clouds.LayerThicknessMeters;
+            Params.DensityFraction     = Atmo.Clouds.CloudFraction;
+            Params.WindSpeedMetersPerS = Atmo.Clouds.WindSpeedMetersPerSecond;
+            Params.VisibilityEnabled   = Atmo.Clouds.CloudsEnabled;
+            World::CloudInstance Instance(*BoundWorldRegister, Params);
+            return Instance;
+        }
+        case WorldEnvironmentCategory::Moon:
+        {
+            const uint32_t ClampedSlot = std::min<uint32_t>(MoonSlotIndex, MaximumMoonCount - 1u);
+            const auto& Moon = Atmo.Moons[ClampedSlot];
+            World::LunarInstanceParameters Params{};
+            Params.MoonSlotOrdinal        = ClampedSlot;
+            Params.RightAscensionDegrees  = Moon.AzimuthDegrees;
+            Params.DeclinationDegrees     = Moon.ElevationDegrees;
+            Params.AngularDiameterDegrees = Moon.AngularDiameterDegrees;
+            Params.PhaseAngleDegrees      = Moon.SynodicPhaseFraction * 360.0f;
+            Params.OrbitalRateDegreesPerS = 0.0f;
+            Params.AlbedoReflectance      = 0.136f;
+            Params.VisibilityEnabled      = Moon.Visible;
+            World::LunarInstance Instance(*BoundWorldRegister, Params);
+            return Instance;
+        }
+        case WorldEnvironmentCategory::Stars:
+        default:
+            return {};
+    }
+}
+
 void WorldEnvironmentRegistry::Reset() noexcept
 {
     EnvironmentFolderToken = {};
-    RegisteredSlots.clear();
+    RegisteredSlots.clear(); // Executes RAII ~CategoryInstanceHandle() for every bound environment instance
     UndoStack.clear();
     CachedSolarIrradiance  = { 5.40f, 5.12f, 4.72f };
     CachedFallbackSky      = { 0.0f, 0.0f, 0.0f };
@@ -135,57 +223,184 @@ void WorldEnvironmentRegistry::AdoptInitialSceneState(
     CachedFallbackSky   = Scene.SkyRadiance;
     FallbackSkyCaptured = true;
 
-    const auto AdoptExistingByTag = [&](WorldEnvironmentCategory Category, uint32_t MoonSlot = 0u) -> bool
+    const auto& Atmo = Scene.Atmosphere;
+
+    // Helper: prune ALL phantom Outliner rows for an environment tag that does NOT exist in Scene.Atmosphere!
+    const auto PrunePhantomByTag = [&](std::string_view Tag)
+    {
+        std::vector<OutlinerSlotToken> Phantoms{};
+        for (const OutlinerRecordEntry& Entry : Outliner.QueryEntries())
+        {
+            if (Entry.DomainTag == Tag)
+            {
+                Phantoms.push_back(Entry.Token);
+            }
+        }
+        for (const OutlinerSlotToken Tok : Phantoms)
+        {
+            if (OutlinerRecordEntry* Mut = Outliner.AccessEntry(Tok))
+            {
+                Mut->RemovalProtected = false;
+            }
+            (void)Outliner.DeleteSlot(Tok);
+            if (OnEntryRemoved)
+            {
+                OnEntryRemoved(Tok);
+            }
+        }
+    };
+
+    const auto AdoptExistingSingleton = [&](WorldEnvironmentCategory Category) -> bool
     {
         const char* ExpectedTag = QueryDomainTag(Category);
         for (const OutlinerRecordEntry& Entry : Outliner.QueryEntries())
         {
             if (Entry.DomainTag == ExpectedTag)
             {
-                RegisteredSlots.push_back({ Entry.Token, Category, MoonSlot, Entry.Title, Entry.VisibilityEnabled });
+                RegisteredEnvironmentEntry Reg{};
+                Reg.Token          = Entry.Token;
+                Reg.Category       = Category;
+                Reg.MoonSlotIndex  = 0u;
+                Reg.Title          = Entry.Title;
+                Reg.LastVisible    = Entry.VisibilityEnabled;
+                Reg.InstanceHandle = ConstructWorldHandle(Category, 0u, Scene);
+                RegisteredSlots.push_back(std::move(Reg));
                 return true;
             }
         }
         return false;
     };
 
-    const auto& Atmo = Scene.Atmosphere;
-    if (!AdoptExistingByTag(WorldEnvironmentCategory::Atmosphere) && Atmo.Medium.AtmosphereEnabled)
+    // Strict World-Existence Invariant: adopt/create ONLY what is actually enabled in Scene; prune phantoms!
+    if (Atmo.Medium.AtmosphereEnabled)
     {
-        RegisterCategory(WorldEnvironmentCategory::Atmosphere, "Atmosphere", Outliner, Scene, DisplaySettings);
+        if (!AdoptExistingSingleton(WorldEnvironmentCategory::Atmosphere))
+        {
+            RegisterCategory(WorldEnvironmentCategory::Atmosphere, "Atmosphere", Outliner, Scene, DisplaySettings);
+        }
     }
-    if (!AdoptExistingByTag(WorldEnvironmentCategory::Sun) && Atmo.Solar.SolarEnabled)
+    else
     {
-        RegisterCategory(WorldEnvironmentCategory::Sun, "Sun", Outliner, Scene, DisplaySettings);
+        PrunePhantomByTag("env:atmosphere");
     }
-    if (!AdoptExistingByTag(WorldEnvironmentCategory::Clouds) && Atmo.Clouds.CloudsEnabled)
+
+    if (Atmo.Solar.SolarEnabled)
     {
-        RegisterCategory(WorldEnvironmentCategory::Clouds, "Clouds", Outliner, Scene, DisplaySettings);
+        if (!AdoptExistingSingleton(WorldEnvironmentCategory::Sun))
+        {
+            RegisterCategory(WorldEnvironmentCategory::Sun, "Sun", Outliner, Scene, DisplaySettings);
+        }
     }
-    if (!AdoptExistingByTag(WorldEnvironmentCategory::Moon, 0u))
+    else
     {
+        PrunePhantomByTag("env:sun");
+    }
+
+    if (Atmo.Clouds.CloudsEnabled)
+    {
+        if (!AdoptExistingSingleton(WorldEnvironmentCategory::Clouds))
+        {
+            RegisterCategory(WorldEnvironmentCategory::Clouds, "Clouds", Outliner, Scene, DisplaySettings);
+        }
+    }
+    else
+    {
+        PrunePhantomByTag("env:clouds");
+    }
+
+    if (!Atmo.LocalCloud.LocalEnabled)
+    {
+        PrunePhantomByTag("env:local-cloud");
+    }
+
+    // Moons [0..5]: adopt only up to the exact number of visible moons in Scene; prune any excess/phantom Moon rows!
+    {
+        std::vector<uint32_t> VisibleMoonSlots{};
         for (uint32_t SlotIdx = 0u; SlotIdx < MaximumMoonCount; ++SlotIdx)
         {
             if (Atmo.Moons[SlotIdx].Visible)
             {
-                const std::string MoonTitle = (SlotIdx == 0u) ? "Moon" : ("Moon " + std::to_string(SlotIdx + 1u));
-                const OutlinerSlotToken FolderToken = EnsureEnvironmentFolder(Outliner);
-                OutlinerRecordEntry Record{};
-                Record.Title              = MoonTitle;
-                Record.Subtitle           = QueryCategorySubtitle(WorldEnvironmentCategory::Moon);
-                Record.Category           = QueryFallbackSlotCategory(WorldEnvironmentCategory::Moon);
-                Record.EnclosingToken     = FolderToken;
-                Record.VisibilityEnabled  = true;
-                Record.Expanded           = true;
-                Record.DomainTag          = QueryDomainTag(WorldEnvironmentCategory::Moon);
-                const OutlinerSlotToken Issued = Outliner.ConstructDirectEntry(std::move(Record));
-                RegisteredSlots.push_back({ Issued, WorldEnvironmentCategory::Moon, SlotIdx, MoonTitle, true });
+                VisibleMoonSlots.push_back(SlotIdx);
             }
         }
+
+        std::vector<OutlinerSlotToken> ExistingMoonTokens{};
+        for (const OutlinerRecordEntry& Entry : Outliner.QueryEntries())
+        {
+            if (Entry.DomainTag == "env:moon")
+            {
+                ExistingMoonTokens.push_back(Entry.Token);
+            }
+        }
+
+        const std::size_t AdoptCount = std::min(VisibleMoonSlots.size(), ExistingMoonTokens.size());
+        for (std::size_t I = 0u; I < AdoptCount; ++I)
+        {
+            const OutlinerSlotToken Tok = ExistingMoonTokens[I];
+            const uint32_t SlotIdx      = VisibleMoonSlots[I];
+            const OutlinerRecordEntry* Entry = Outliner.FindEntry(Tok);
+            RegisteredEnvironmentEntry Reg{};
+            Reg.Token          = Tok;
+            Reg.Category       = WorldEnvironmentCategory::Moon;
+            Reg.MoonSlotIndex  = SlotIdx;
+            Reg.Title          = (Entry != nullptr) ? Entry->Title : ((SlotIdx == 0u) ? "Moon" : ("Moon " + std::to_string(SlotIdx + 1u)));
+            Reg.LastVisible    = true;
+            Reg.InstanceHandle = ConstructWorldHandle(WorldEnvironmentCategory::Moon, SlotIdx, Scene);
+            RegisteredSlots.push_back(std::move(Reg));
+        }
+
+        // Prune any phantom Moon rows that have no matching visible moon in Scene!
+        for (std::size_t I = AdoptCount; I < ExistingMoonTokens.size(); ++I)
+        {
+            const OutlinerSlotToken PhantomTok = ExistingMoonTokens[I];
+            if (OutlinerRecordEntry* Mut = Outliner.AccessEntry(PhantomTok))
+            {
+                Mut->RemovalProtected = false;
+            }
+            (void)Outliner.DeleteSlot(PhantomTok);
+            if (OnEntryRemoved)
+            {
+                OnEntryRemoved(PhantomTok);
+            }
+        }
+
+        // Create Outliner rows + RAII handles for any visible scene moons not yet in Outliner
+        for (std::size_t I = AdoptCount; I < VisibleMoonSlots.size(); ++I)
+        {
+            const uint32_t SlotIdx      = VisibleMoonSlots[I];
+            const std::string MoonTitle = (SlotIdx == 0u) ? "Moon" : ("Moon " + std::to_string(SlotIdx + 1u));
+            const OutlinerSlotToken FolderToken = EnsureEnvironmentFolder(Outliner);
+            OutlinerRecordEntry Record{};
+            Record.Title             = MoonTitle;
+            Record.Subtitle          = QueryCategorySubtitle(WorldEnvironmentCategory::Moon);
+            Record.Category          = QueryFallbackSlotCategory(WorldEnvironmentCategory::Moon);
+            Record.EnclosingToken    = FolderToken;
+            Record.VisibilityEnabled = true;
+            Record.Expanded          = true;
+            Record.DomainTag         = QueryDomainTag(WorldEnvironmentCategory::Moon);
+            const OutlinerSlotToken Issued = Outliner.ConstructDirectEntry(std::move(Record));
+
+            RegisteredEnvironmentEntry Reg{};
+            Reg.Token          = Issued;
+            Reg.Category       = WorldEnvironmentCategory::Moon;
+            Reg.MoonSlotIndex  = SlotIdx;
+            Reg.Title          = MoonTitle;
+            Reg.LastVisible    = true;
+            Reg.InstanceHandle = ConstructWorldHandle(WorldEnvironmentCategory::Moon, SlotIdx, Scene);
+            RegisteredSlots.push_back(std::move(Reg));
+        }
     }
-    if (!AdoptExistingByTag(WorldEnvironmentCategory::Stars) && Atmo.Stars.StarfieldEnabled)
+
+    if (Atmo.Stars.StarfieldEnabled)
     {
-        RegisterCategory(WorldEnvironmentCategory::Stars, "Stars", Outliner, Scene, DisplaySettings);
+        if (!AdoptExistingSingleton(WorldEnvironmentCategory::Stars))
+        {
+            RegisterCategory(WorldEnvironmentCategory::Stars, "Stars", Outliner, Scene, DisplaySettings);
+        }
+    }
+    else
+    {
+        PrunePhantomByTag("env:stars");
     }
 
     RefreshDuplicateProtection(Outliner);
@@ -320,7 +535,14 @@ OutlinerSlotToken WorldEnvironmentRegistry::RegisterCategory(
     const OutlinerSlotToken Issued = Outliner.ConstructDirectEntry(std::move(Record));
     Outliner.SelectSingle(Issued);
 
-    RegisteredSlots.push_back({ Issued, Category, AssignedMoonSlot, FinalTitle, true });
+    RegisteredEnvironmentEntry Reg{};
+    Reg.Token          = Issued;
+    Reg.Category       = Category;
+    Reg.MoonSlotIndex  = AssignedMoonSlot;
+    Reg.Title          = FinalTitle;
+    Reg.LastVisible    = true;
+    Reg.InstanceHandle = ConstructWorldHandle(Category, AssignedMoonSlot, Scene);
+    RegisteredSlots.push_back(std::move(Reg));
     RefreshDuplicateProtection(Outliner);
     SyncToWorld(Outliner, Scene, DisplaySettings);
     return Issued;
@@ -350,7 +572,7 @@ OutlinerSlotToken WorldEnvironmentRegistry::RegisterFromRegistryKey(
         const char*           FolderName;
     };
 
-    static constexpr std::array<DirectInspectorEntrySpec, 26u> DirectSpecs = {{
+    static constexpr std::array<DirectInspectorEntrySpec, 38u> DirectSpecs = {{
         { "env:local-cloud",       "env:local-cloud",       "Local Cloud",        "World / Local Cloud",       "Bounded 3D cloud box",       ConstructSlotCategory::LayerGroup,     "World"    },
         { "env:wind",              "env:wind",              "Wind",               "World / Wind",              "Global advection field",     ConstructSlotCategory::LayerGroup,     "World"    },
         { "weather:wind",          "env:wind",              "Wind",               "World / Wind",              "Global advection field",     ConstructSlotCategory::LayerGroup,     "World"    },
@@ -365,28 +587,40 @@ OutlinerSlotToken WorldEnvironmentRegistry::RegisterFromRegistryKey(
         { "env:rainbow",           "env:rainbow",           "Rainbow",            "World / Rainbow",           "Spectral atmospheric arc",   ConstructSlotCategory::LayerGroup,     "World"    },
         { "weather:rainbow",       "env:rainbow",           "Rainbow",            "World / Rainbow",           "Spectral atmospheric arc",   ConstructSlotCategory::LayerGroup,     "World"    },
         { "env:lens-flare",        "env:lens-flare",        "Lens Flare",         "Cameras / Lens Flare",      "Optical streaks & ghosts",   ConstructSlotCategory::LayerGroup,     "Cameras"  },
-        { "env:environment-light", "env:environment-light", "Environment Light",  "Lighting / Sky Dome IBL",   "Hemisphere sky irradiance",  ConstructSlotCategory::PointLuminaire, "Lighting" },
+        { "env:environment-light", "env:environment-light", "Environment Light",  "Lights / Sky Dome IBL",     "Hemisphere sky irradiance",  ConstructSlotCategory::PointLuminaire, "Lights"   },
         { "env:post-process",      "env:post-process",      "Post Process",       "Cameras / Post Process",    "Tone map & color grade",     ConstructSlotCategory::LayerGroup,     "Cameras"  },
         { "env:exposure",          "env:exposure",          "Exposure",           "Cameras / Exposure",        "Photographic EV exposure",   ConstructSlotCategory::LayerGroup,     "Cameras"  },
         { "env:motion-blur",       "env:motion-blur",       "Motion Blur",        "Cameras / Motion Blur",     "Shutter velocity blur",      ConstructSlotCategory::LayerGroup,     "Cameras"  },
+        { "env:heat-shimmer",      "env:heat-shimmer",      "Heat Shimmer",       "Post Process / Effect",     "Rising-air refraction",      ConstructSlotCategory::LayerGroup,     "Post Process" },
+        { "env:glitch",            "env:glitch",            "Glitch",             "Post Process / Effect",     "Digital signal break-up",    ConstructSlotCategory::LayerGroup,     "Post Process" },
+        { "env:chromatic-aberration", "env:chromatic-aberration", "Chromatic Aberration", "Post Process / Effect", "Edge colour fringing",   ConstructSlotCategory::LayerGroup,     "Post Process" },
+        { "env:film-grain",        "env:film-grain",        "Film Grain",         "Post Process / Effect",     "Luminance-weighted grain",   ConstructSlotCategory::LayerGroup,     "Post Process" },
+        { "env:lens-distortion",   "env:lens-distortion",   "Lens Distortion",    "Post Process / Effect",     "Barrel / pincushion warp",   ConstructSlotCategory::LayerGroup,     "Post Process" },
+        { "env:scanlines",         "env:scanlines",         "Scanlines",          "Post Process / Effect",     "CRT lines & phosphor mask",  ConstructSlotCategory::LayerGroup,     "Post Process" },
+        { "env:sharpen",           "env:sharpen",           "Sharpen",            "Post Process / Effect",     "Unsharp-mask edge contrast", ConstructSlotCategory::LayerGroup,     "Post Process" },
         { "env:camera-settings",   "env:camera-settings",   "Camera Settings",    "Cameras / Render Engine",   "Renderer GI, AO & shadows",  ConstructSlotCategory::OpticsCamera,   "Cameras"  },
         { "camera:perspective",    "camera:perspective",    "Camera",             "Cameras / Optics",          "Perspective optical camera", ConstructSlotCategory::OpticsCamera,   "Cameras"  },
-        { "geom:primitive",        "geom:primitive",        "Primitive",          "Geometry / Analytic",       "Analytic surface primitive", ConstructSlotCategory::GeometryVolume, "Showcase" },
-        { "geometry:cube",         "geom:primitive",        "Cube",               "Geometry / Analytic",       "Analytic box primitive",     ConstructSlotCategory::GeometryVolume, "Showcase" },
+        { "geom:primitive",        "geom:primitive",        "Box Specimen",       "Geometry / Analytic",       "Box · OpenPBR Surface",      ConstructSlotCategory::GeometryVolume, "Showcase" },
+        { "geometry:cube",         "geom:primitive",        "Box Specimen",       "Geometry / Analytic",       "Box · OpenPBR Surface",      ConstructSlotCategory::GeometryVolume, "Showcase" },
+        { "geometry:box",          "geom:primitive",        "Box Specimen",       "Geometry / Analytic",       "Box · OpenPBR Surface",      ConstructSlotCategory::GeometryVolume, "Showcase" },
+        { "geometry:sphere",       "geom:primitive",        "Sphere Specimen",    "Geometry / Analytic",       "Sphere · OpenPBR Surface",   ConstructSlotCategory::GeometryVolume, "Showcase" },
+        { "geometry:cylinder",     "geom:primitive",        "Cylinder Specimen",  "Geometry / Analytic",       "Cylinder · OpenPBR Surface", ConstructSlotCategory::GeometryVolume, "Showcase" },
+        { "geometry:cone",         "geom:primitive",        "Cone Specimen",      "Geometry / Analytic",       "Cone · OpenPBR Surface",     ConstructSlotCategory::GeometryVolume, "Showcase" },
+        { "geometry:torus",        "geom:primitive",        "Torus Specimen",     "Geometry / Analytic",       "Torus · OpenPBR Surface",    ConstructSlotCategory::GeometryVolume, "Showcase" },
         { "geom:native",           "geom:native",           "Native Mesh",        "Geometry / Native",         "Native triangle mesh",       ConstructSlotCategory::GeometryVolume, "Showcase" },
         { "geom:procedural",       "geom:procedural",       "Procedural Mesh",    "Geometry / Procedural",     "Parametric procedural mesh", ConstructSlotCategory::GeometryVolume, "Showcase" },
         { "geom:imported",         "geom:imported",         "Imported Asset",     "Geometry / Imported",       "External USD / glTF mesh",   ConstructSlotCategory::GeometryVolume, "Showcase" },
-        { "light:point",           "light:point",           "Point Light",        "Lighting / Point",          "Omnidirectional luminaire",  ConstructSlotCategory::PointLuminaire, "Lighting" },
+        { "light:point",           "light:point",           "Point Light",        "Lights / Point",            "Omnidirectional luminaire",  ConstructSlotCategory::PointLuminaire, "Lights"   },
     }};
 
     static constexpr std::array<DirectInspectorEntrySpec, 7u> ExtraLightSpecs = {{
-        { "lighting:point",   "light:point",     "Point Light",  "Lighting / Point",     "Omnidirectional luminaire", ConstructSlotCategory::PointLuminaire, "Lighting" },
-        { "light:spot",       "light:spot",      "Spot Light",   "Lighting / Spot",      "Focused cone spotlight",    ConstructSlotCategory::PointLuminaire, "Lighting" },
-        { "light:area",       "light:area",      "Area Light",   "Lighting / Area",      "LTC polygonal quad light",  ConstructSlotCategory::PointLuminaire, "Lighting" },
-        { "light:ies",        "light:ies",       "IES Light",    "Lighting / IES",       "Photometric IES profile",   ConstructSlotCategory::PointLuminaire, "Lighting" },
-        { "light:tube",       "light:tube",      "Tube Light",   "Lighting / Tube",      "Linear glowing studio tube",ConstructSlotCategory::PointLuminaire, "Lighting" },
-        { "light:led",        "light:led",       "LED Light",    "Lighting / LED Panel", "LED emitter fixture",       ConstructSlotCategory::PointLuminaire, "Lighting" },
-        { "light:led-strip",  "light:led-strip", "LED Strip",    "Lighting / LED Strip", "Flexible LED light strip",  ConstructSlotCategory::PointLuminaire, "Lighting" },
+        { "lighting:point",   "light:point",     "Point Light",  "Lights / Point",       "Omnidirectional luminaire", ConstructSlotCategory::PointLuminaire, "Lights" },
+        { "light:spot",       "light:spot",      "Spot Light",   "Lights / Spot",        "Focused cone spotlight",    ConstructSlotCategory::PointLuminaire, "Lights" },
+        { "light:area",       "light:area",      "Area Light",   "Lights / Area",        "LTC polygonal quad light",  ConstructSlotCategory::PointLuminaire, "Lights" },
+        { "light:ies",        "light:ies",       "IES Light",    "Lights / IES",         "Photometric IES profile",   ConstructSlotCategory::PointLuminaire, "Lights" },
+        { "light:tube",       "light:tube",      "Tube Light",   "Lights / Tube",        "Linear glowing studio tube",ConstructSlotCategory::PointLuminaire, "Lights" },
+        { "light:led",        "light:led",       "LED Light",    "Lights / LED Panel",   "LED emitter fixture",       ConstructSlotCategory::PointLuminaire, "Lights" },
+        { "light:led-strip",  "light:led-strip", "LED Strip",    "Lights / LED Strip",   "Flexible LED light strip",  ConstructSlotCategory::PointLuminaire, "Lights" },
     }};
 
     const DirectInspectorEntrySpec* Matched = nullptr;
@@ -431,6 +665,7 @@ OutlinerSlotToken WorldEnvironmentRegistry::RegisterFromRegistryKey(
         {
             if (Entry.Category == ConstructSlotCategory::Folder &&
                 (Entry.Title == Matched->FolderName ||
+                 (std::string_view(Matched->FolderName) == "Lights" && Entry.Title == "Lighting") ||
                  (std::string_view(Matched->FolderName) == "World" && Entry.DomainTag == "env:folder")))
             {
                 ParentFolder = Entry.Token;
@@ -443,6 +678,15 @@ OutlinerSlotToken WorldEnvironmentRegistry::RegisterFromRegistryKey(
         ParentFolder = (std::string_view(Matched->FolderName) == "World")
             ? EnsureEnvironmentFolder(Outliner)
             : Outliner.ConstructFolder(Matched->FolderName);
+        if (std::string_view(Matched->FolderName) == "Lights")
+        {
+            if (OutlinerRecordEntry* Folder = Outliner.AccessEntry(ParentFolder))
+            {
+                Folder->FolderTint = ColorRgba{ 226, 152, 128, 255 };
+                Folder->Subtitle   = "Scene Luminaires";
+                Folder->Expanded   = true;
+            }
+        }
     }
 
     OutlinerRecordEntry Record{};
@@ -454,6 +698,10 @@ OutlinerSlotToken WorldEnvironmentRegistry::RegisterFromRegistryKey(
     Record.DomainTag         = Matched->DomainTag;
     Record.VisibilityEnabled = true;
     Record.Expanded          = true;
+    if (MatchedTag.rfind("light:", 0u) == 0u)
+    {
+        Record.PositionZ = 3.2f;
+    }
 
     const OutlinerSlotToken Issued = Outliner.ConstructDirectEntry(std::move(Record));
     Outliner.SelectSingle(Issued);
@@ -592,8 +840,15 @@ uint32_t WorldEnvironmentRegistry::UnregisterSlots(
         EnvironmentFolderToken = {};
     }
 
-    // Delete all requested non-protected Outliner slots
+    // Delete all requested non-protected Outliner slots and notify Inspector removal hook
     uint32_t RemovedCount = 0u;
+    for (const OutlinerSlotToken Tok : Expanded)
+    {
+        if (OnEntryRemoved)
+        {
+            OnEntryRemoved(Tok);
+        }
+    }
     for (const OutlinerSlotToken Tok : Tokens)
     {
         if (Outliner.DeleteSlot(Tok))
@@ -687,7 +942,14 @@ bool WorldEnvironmentRegistry::UndoLastRemoval(
         }
 
         const OutlinerSlotToken Issued = Outliner.ConstructDirectEntry(std::move(OutlinerRec));
-        RegisteredSlots.push_back({ Issued, Snap.Category, MoonSlot, Snap.Title, Snap.Visibility });
+        RegisteredEnvironmentEntry Reg{};
+        Reg.Token          = Issued;
+        Reg.Category       = Snap.Category;
+        Reg.MoonSlotIndex  = MoonSlot;
+        Reg.Title          = Snap.Title;
+        Reg.LastVisible    = Snap.Visibility;
+        Reg.InstanceHandle = ConstructWorldHandle(Snap.Category, MoonSlot, Scene);
+        RegisteredSlots.push_back(std::move(Reg));
         LastRestored = Issued;
     }
 
@@ -710,14 +972,22 @@ bool WorldEnvironmentRegistry::SyncToWorld(
     GeometricRaster::WorldSceneSpecification& Scene,
     ViewportDisplaySettings*                  DisplaySettings)
 {
-    // Prune any tokens removed outside the registry
+    // Prune any tokens removed outside the registry (executes RAII ~CategoryInstanceHandle() + Inspector cleanup!)
     RegisteredSlots.erase(
         std::remove_if(
             RegisteredSlots.begin(),
             RegisteredSlots.end(),
             [&](const RegisteredEnvironmentEntry& Reg) noexcept
             {
-                return Outliner.FindEntry(Reg.Token) == nullptr;
+                if (Outliner.FindEntry(Reg.Token) == nullptr)
+                {
+                    if (OnEntryRemoved)
+                    {
+                        OnEntryRemoved(Reg.Token);
+                    }
+                    return true;
+                }
+                return false;
             }),
         RegisteredSlots.end());
 
@@ -842,8 +1112,9 @@ bool WorldEnvironmentRegistry::SyncToWorld(
         DisplaySettings->CelestialStarsEnabled   = StarsActive;
     }
 
-    // Update Outliner footer telemetry slots for Sun and Moons
-    OutlinerFooterReadings Footer = Outliner.QueryFooterReadings();
+    // Update Outliner footer telemetry slots for Sun and Moons (only write on actual change to preserve RetainedCanvasCache)
+    const OutlinerFooterReadings PriorFooter = Outliner.QueryFooterReadings();
+    OutlinerFooterReadings       Footer      = PriorFooter;
     if (SunActive)
     {
         const auto SolarSolved = GeometricRaster::CelestialEphemerisSolver::SolveSolarEphemeris(Atmo.Solar);
@@ -856,7 +1127,10 @@ bool WorldEnvironmentRegistry::SyncToWorld(
         Footer.PrimarySlot = "Off";
     }
     Footer.SecondarySlot = (ActiveMoonCount > 0u) ? std::to_string(ActiveMoonCount) : "0";
-    Outliner.ConfigureFooterReadings(Footer);
+    if (Footer.PrimarySlot != PriorFooter.PrimarySlot || Footer.SecondarySlot != PriorFooter.SecondarySlot)
+    {
+        Outliner.ConfigureFooterReadings(Footer);
+    }
 
     return Changed;
 }
@@ -1167,6 +1441,33 @@ std::vector<ConstructRegistryEntry> WorldEnvironmentRegistry::BuildConstructRegi
         "",
     });
 
+    static constexpr std::array<std::tuple<const char*, const char*, const char*>, 7u> kPostEffectCatalog = {{
+        { "env:heat-shimmer",         "Heat Shimmer",         "Rising-air refraction near hot ground." },
+        { "env:glitch",               "Glitch",               "Digital signal break-up, displaced blocks, and RGB split." },
+        { "env:chromatic-aberration", "Chromatic Aberration", "Radial or lateral colour fringing towards the frame edge." },
+        { "env:film-grain",           "Film Grain",           "Luminance-weighted photographic silver and dye grain." },
+        { "env:lens-distortion",      "Lens Distortion",      "Barrel and pincushion optical grid warp." },
+        { "env:scanlines",            "Scanlines",            "CRT scanlines, tube glass curvature, and phosphor mask." },
+        { "env:sharpen",              "Sharpen",              "Unsharp-mask edge contrast with noise threshold." },
+    }};
+    for (const auto& [Key, Name, Summary] : kPostEffectCatalog)
+    {
+        Entries.push_back({
+            Key,
+            Name,
+            Name,
+            "Post Process",
+            Summary,
+            "Cameras",
+            ConstructCategoryRail::Cameras,
+            EnvironmentSymbolCategory::PostProcess,
+            ConstructSlotCategory::LayerGroup,
+            false,
+            "",
+            "",
+        });
+    }
+
     // 4. Geometry rail
     Entries.push_back({
         "geom:primitive",
@@ -1233,9 +1534,9 @@ std::vector<ConstructRegistryEntry> WorldEnvironmentRegistry::BuildConstructRegi
         "light:point",
         "Point Light",
         "Point Light",
-        "Lighting",
+        "Lights",
         "Omnidirectional photometric point luminaire.",
-        "Lighting",
+        "Lights",
         ConstructCategoryRail::Lighting,
         EnvironmentSymbolCategory::PointLight,
         ConstructSlotCategory::PointLuminaire,
@@ -1248,9 +1549,9 @@ std::vector<ConstructRegistryEntry> WorldEnvironmentRegistry::BuildConstructRegi
         "light:spot",
         "Spot Light",
         "Spot Light",
-        "Lighting",
+        "Lights",
         "Focused cone spotlight with soft inner/outer beam penumbra.",
-        "Lighting",
+        "Lights",
         ConstructCategoryRail::Lighting,
         EnvironmentSymbolCategory::SpotLight,
         ConstructSlotCategory::PointLuminaire,
@@ -1263,9 +1564,9 @@ std::vector<ConstructRegistryEntry> WorldEnvironmentRegistry::BuildConstructRegi
         "light:area",
         "Area Light",
         "Area Light",
-        "Lighting",
+        "Lights",
         "Analytic LTC rectangular / disc studio softbox luminaire.",
-        "Lighting",
+        "Lights",
         ConstructCategoryRail::Lighting,
         EnvironmentSymbolCategory::AreaLight,
         ConstructSlotCategory::PointLuminaire,
@@ -1278,9 +1579,9 @@ std::vector<ConstructRegistryEntry> WorldEnvironmentRegistry::BuildConstructRegi
         "light:ies",
         "IES Light",
         "IES Light",
-        "Lighting",
+        "Lights",
         "Measured photometric IES intensity distribution luminaire.",
-        "Lighting",
+        "Lights",
         ConstructCategoryRail::Lighting,
         EnvironmentSymbolCategory::IesLight,
         ConstructSlotCategory::PointLuminaire,
@@ -1293,9 +1594,9 @@ std::vector<ConstructRegistryEntry> WorldEnvironmentRegistry::BuildConstructRegi
         "light:tube",
         "Tube Light",
         "Tube Light",
-        "Lighting",
+        "Lights",
         "Linear studio tube emitter with capsule falloff.",
-        "Lighting",
+        "Lights",
         ConstructCategoryRail::Lighting,
         EnvironmentSymbolCategory::TubeLight,
         ConstructSlotCategory::PointLuminaire,
@@ -1308,9 +1609,9 @@ std::vector<ConstructRegistryEntry> WorldEnvironmentRegistry::BuildConstructRegi
         "light:led",
         "LED Light",
         "LED Light",
-        "Lighting",
+        "Lights",
         "Directional LED diode matrix fixture.",
-        "Lighting",
+        "Lights",
         ConstructCategoryRail::Lighting,
         EnvironmentSymbolCategory::LedLight,
         ConstructSlotCategory::PointLuminaire,
@@ -1323,9 +1624,9 @@ std::vector<ConstructRegistryEntry> WorldEnvironmentRegistry::BuildConstructRegi
         "light:led-strip",
         "LED Strip",
         "LED Strip",
-        "Lighting",
+        "Lights",
         "Flexible architectural LED ribbon strip.",
-        "Lighting",
+        "Lights",
         ConstructCategoryRail::Lighting,
         EnvironmentSymbolCategory::LedStrip,
         ConstructSlotCategory::PointLuminaire,
@@ -1338,9 +1639,9 @@ std::vector<ConstructRegistryEntry> WorldEnvironmentRegistry::BuildConstructRegi
         "env:environment-light",
         "Environment Light",
         "Environment Light",
-        "Lighting",
+        "Lights",
         "Sky hemisphere IBL irradiance dome.",
-        "Lighting",
+        "Lights",
         ConstructCategoryRail::Lighting,
         EnvironmentSymbolCategory::EnvironmentLight,
         ConstructSlotCategory::PointLuminaire,

@@ -8,8 +8,10 @@
 //------------------------------------------------------------------------------------------------------------------------
 
 #include "Engine/Components/Panes/OutlinerPanel.h"
+#include "Engine/Components/ContentBrowser/ThumbnailSheetRepository.h"
 #include "Engine/Components/Controls/DropdownSelector.h"
 #include "Engine/Components/VectorIcons/VectorIconRepository.h"
+#include "Engine/Constants/EngineConstants.h"
 
 #include <imgui.h>
 
@@ -95,6 +97,11 @@ void OutlinerPanel::ConfigureConstructTemplates(std::span<const OutlinerConstruc
 void OutlinerPanel::ConfigureFooterReadings(const OutlinerFooterReadings& Readings)
 {
     FooterReadings = Readings;
+}
+
+void OutlinerPanel::AttachIconSheetRepository(const ThumbnailSheetRepository* Repository) noexcept
+{
+    IconSheetRepository = Repository;
 }
 
 const char* OutlinerPanel::QueryHeadingText() const noexcept
@@ -480,14 +487,25 @@ const OutlinerRecordEntry* OutlinerPanel::FindEntry(OutlinerSlotToken Token) con
     {
         return nullptr;
     }
-    for (const auto& Entry : Entries)
+    if (const auto It = TokenIndexCache.find(Token.Identifier);
+        It != TokenIndexCache.end() &&
+        It->second < Entries.size() &&
+        Entries[It->second].Token == Token)
     {
-        if (Entry.Token == Token)
+        return &Entries[It->second];
+    }
+    TokenIndexCache.clear();
+    TokenIndexCache.reserve(Entries.size());
+    const OutlinerRecordEntry* Found = nullptr;
+    for (std::size_t Idx = 0u; Idx < Entries.size(); ++Idx)
+    {
+        TokenIndexCache[Entries[Idx].Token.Identifier] = Idx;
+        if (Entries[Idx].Token == Token)
         {
-            return &Entry;
+            Found = &Entries[Idx];
         }
     }
-    return nullptr;
+    return Found;
 }
 
 OutlinerRecordEntry* OutlinerPanel::AccessEntry(OutlinerSlotToken Token) noexcept
@@ -496,14 +514,25 @@ OutlinerRecordEntry* OutlinerPanel::AccessEntry(OutlinerSlotToken Token) noexcep
     {
         return nullptr;
     }
-    for (auto& Entry : Entries)
+    if (const auto It = TokenIndexCache.find(Token.Identifier);
+        It != TokenIndexCache.end() &&
+        It->second < Entries.size() &&
+        Entries[It->second].Token == Token)
     {
-        if (Entry.Token == Token)
+        return &Entries[It->second];
+    }
+    TokenIndexCache.clear();
+    TokenIndexCache.reserve(Entries.size());
+    OutlinerRecordEntry* Found = nullptr;
+    for (std::size_t Idx = 0u; Idx < Entries.size(); ++Idx)
+    {
+        TokenIndexCache[Entries[Idx].Token.Identifier] = Idx;
+        if (Entries[Idx].Token == Token)
         {
-            return &Entry;
+            Found = &Entries[Idx];
         }
     }
-    return nullptr;
+    return Found;
 }
 
 bool OutlinerPanel::ContainsNestedSlot(OutlinerSlotToken PotentialEnclosure, OutlinerSlotToken Candidate) const noexcept
@@ -1563,10 +1592,43 @@ void OutlinerPanel::Render(
                 }
             }
 
-            // 24px Showcase folder, environment symbol, or category icon
+            // 24px Showcase GPU-baked specimen icon (placed geometry objects only), environment symbol, folder, or SVG category icon
             const Point2D                   IconOrigin{ DisclosureRect.Right() + 4.0f, RowRect.Y + 7.5f };
-            const EnvironmentSymbolCategory EnvSymbol = WorkspaceAppearance::ResolveEnvironmentSymbolFromTag(Entry->DomainTag);
-            if (EnvSymbol != EnvironmentSymbolCategory::None)
+            const EnvironmentSymbolCategory EnvSymbol      = WorkspaceAppearance::ResolveEnvironmentSymbolFromTag(Entry->DomainTag);
+            const bool                      IsEnvDomainRow =
+                (Entry->Category == ConstructSlotCategory::Folder) ||
+                (Entry->DomainTag.rfind("env:", 0u) == 0u) ||
+                (Entry->DomainTag.rfind("world:", 0u) == 0u);
+            const bool AllowBakedSpecimenIcon =
+                !IsEnvDomainRow &&
+                (Entry->Category == ConstructSlotCategory::GeometryVolume);
+            bool DrewBakedIcon = false;
+            if (AllowBakedSpecimenIcon && IconSheetRepository != nullptr && Entry->IconTileIndex != OutlinerNoIconTile)
+            {
+                const ThumbnailUvQuad TileUv = IconSheetRepository->QueryTileUv(Entry->IconTileIndex);
+                if (TileUv.Valid && TileUv.TexturePointer != nullptr)
+                {
+                    const Rectangle2D IconRect{ IconOrigin.X, IconOrigin.Y, 24.0f, 24.0f };
+                    Surface.FillTexturedRectangle(
+                        IconRect,
+                        TileUv.TexturePointer,
+                        TileUv.UvMin,
+                        TileUv.UvMax,
+                        5.0f,
+                        ColorRgba{ 255u, 255u, 255u, 255u }.ScaledAlpha(RowAlpha));
+                    Surface.StrokeRectangle(
+                        IconRect,
+                        ColorRgba{ 255u, 255u, 255u, 32u }.ScaledAlpha(RowAlpha),
+                        5.0f,
+                        1.0f);
+                    DrewBakedIcon = true;
+                }
+            }
+            if (DrewBakedIcon)
+            {
+                // GPU-baked specimen thumbnail rendered above.
+            }
+            else if (EnvSymbol != EnvironmentSymbolCategory::None)
             {
                 WorkspaceAppearance::ConstructEnvironmentSymbolIcon(Surface, EnvSymbol, IconOrigin, 24.0f, RowAlpha);
             }
@@ -1871,7 +1933,14 @@ void OutlinerPanel::Render(
             const auto TemplateIdx = static_cast<std::size_t>(ChosenRow - 1);
             if (TemplateIdx < ConstructTemplates.size())
             {
-                ConstructFromTemplate(static_cast<uint32_t>(TemplateIdx));
+                if (!ConstructTemplates[TemplateIdx].DomainTag.empty() && DirectConstructCallback)
+                {
+                    DirectConstructCallback(ConstructTemplates[TemplateIdx].DomainTag);
+                }
+                else
+                {
+                    ConstructFromTemplate(static_cast<uint32_t>(TemplateIdx));
+                }
             }
             else
             {
@@ -2322,11 +2391,11 @@ void OutlinerPanel::PresentInImGuiPane(double Δt, float ScaleFactor)
 
     auto MixString = [](uint64_t Seed, std::string_view Text) noexcept -> uint64_t
     {
-        uint64_t Fnv = 14695981039346656037ull;
+        uint64_t Fnv = Frontier::Constants::Fnv1a64OffsetBasis;
         for (const char Ch : Text)
         {
             Fnv ^= static_cast<uint8_t>(Ch);
-            Fnv *= 1099511628211ull;
+            Fnv *= Frontier::Constants::Fnv1a64Prime;
         }
         return RetainedCanvasCache::MixHash(Seed, Fnv);
     };
@@ -2370,10 +2439,14 @@ void OutlinerPanel::PresentInImGuiPane(double Δt, float ScaleFactor)
             (Rec.CastShadows ? 16ull : 0ull) |
             (static_cast<uint64_t>(Rec.Category) << 5u);
         Sig = RetainedCanvasCache::MixHash(Sig, Bits);
+        Sig = RetainedCanvasCache::MixHash(Sig, static_cast<uint64_t>(Rec.IconTileIndex));
         Sig = MixString(Sig, Rec.Title);
         Sig = MixString(Sig, Rec.Subtitle);
         Sig = MixString(Sig, Rec.DomainTag);
     }
+    Sig = RetainedCanvasCache::MixHash(
+        Sig,
+        IconSheetRepository != nullptr ? static_cast<uint64_t>(IconSheetRepository->PageCount() + 1u) : 0ull);
     const double NowSec = ImGui::GetTime();
     if (LastRealtimeCanvasLatchSec < 0.0 || (NowSec - LastRealtimeCanvasLatchSec) >= 0.50)
     {
@@ -2408,7 +2481,18 @@ void OutlinerPanel::PresentInImGuiPane(double Δt, float ScaleFactor)
         Input.ShortcutGroup ||
         Input.ShortcutAll;
 
-    if (RetainedCanvas.QueryReusableStationary(Sig, ScreenBounds, PhysicalMouse, ForceRebuild) &&
+    const bool CursorInHeaderBand =
+        PointerActiveInPane && (PhysicalMouse.Y <= ScreenBounds.Y + 148.0f * SafeScale);
+    if (!CursorInHeaderBand &&
+        RetainedCanvas.QueryReusableHoverAware(Sig, ScreenBounds, PhysicalMouse, ForceRebuild) &&
+        RetainedCanvas.ReplayInto(PaneCanvasList, PhysicalMouse))
+    {
+        LastPhysicalBounds = ScreenBounds;
+        WorkspaceAppearance::UpdatePanePointerOwnership(this, ScreenBounds, SafeScale, Input, false);
+        return;
+    }
+    if (CursorInHeaderBand &&
+        RetainedCanvas.QueryReusableStationary(Sig, ScreenBounds, PhysicalMouse, ForceRebuild) &&
         RetainedCanvas.ReplayInto(PaneCanvasList, PhysicalMouse))
     {
         LastPhysicalBounds = ScreenBounds;
@@ -2417,9 +2501,20 @@ void OutlinerPanel::PresentInImGuiPane(double Δt, float ScaleFactor)
     }
 
     RetainedCanvas.BeginCapture(PaneCanvasList);
+    RetainedCanvas.ClearInteractiveZones();
     Render(WindowSurface, LogicalBounds, Input, Δt, &ForegroundSurface);
     if (!ForceRebuild)
     {
+        for (const OutlinerRowHitBounds& Row : LastRenderedRowBounds)
+        {
+            RetainedCanvas.RegisterInteractiveZone(Row.PhysicalBounds);
+            // Eye & Lock right-aligned icon cells inside each row so hovering eye/lock updates highlight
+            const float RightEdge = Row.PhysicalBounds.Right();
+            RetainedCanvas.RegisterInteractiveZone(
+                { RightEdge - 58.0f * SafeScale, Row.PhysicalBounds.Y, 28.0f * SafeScale, Row.PhysicalBounds.Height });
+            RetainedCanvas.RegisterInteractiveZone(
+                { RightEdge - 30.0f * SafeScale, Row.PhysicalBounds.Y, 28.0f * SafeScale, Row.PhysicalBounds.Height });
+        }
         RetainedCanvas.EndCapture(PaneCanvasList, Sig, ScreenBounds, PhysicalMouse);
     }
     else

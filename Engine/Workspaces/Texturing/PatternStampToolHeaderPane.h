@@ -12,6 +12,7 @@
 
 #include "Engine/Components/Controls/TextInputField.h"
 #include "Engine/Components/Panes/ViewportProjectionPane.h"
+#include "Engine/GeometricRaster/Rasterization/ImGuiOverlayRasterization.h"
 #include "Engine/GeometricRaster/Vector/VectorCanvasRasterizer.h"
 #include "Engine/Workspaces/Texturing/PatternStampStackSession.h"
 #include "Engine/Workspaces/Texturing/TexturingPaneAppearance.h"
@@ -37,6 +38,10 @@ public:
 
     void AttachSession(PatternStampWorkspaceSession* TargetSession) noexcept;
     void AttachVulkanRasterizer(GeometricRaster::VectorCanvasRasterizer* TargetRasterizer) noexcept;
+    void AttachImGuiPresenter(GeometricRaster::ImGuiOverlayRasterization* TargetPresenter) noexcept
+    {
+        ImGuiPresenter = TargetPresenter;
+    }
     void AssignBridgeCallback(std::function<void(std::string_view CommandTag)> Callback) noexcept
     {
         BridgeCallback = std::move(Callback);
@@ -75,6 +80,7 @@ private:
 
     PatternStampWorkspaceSession*                          Session                       = nullptr;
     GeometricRaster::VectorCanvasRasterizer*               Rasterizer                    = nullptr;
+    GeometricRaster::ImGuiOverlayRasterization*            ImGuiPresenter                = nullptr;
     ViewportProjectionPane                                 ProjectionPane                {};
     VectorViewportInteractor                               Interactor                    {};
     std::function<void(std::string_view CommandTag)>       BridgeCallback                {};

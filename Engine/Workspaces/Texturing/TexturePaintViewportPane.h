@@ -12,6 +12,8 @@
 #include "Engine/Components/Controls/TextInputField.h"
 #include "Engine/Components/Panes/WorkspaceAppearance.h"
 #include "Engine/Components/PixelSpace.h"
+#include "Engine/GeometricRaster/Rasterization/ImGuiOverlayRasterization.h"
+#include "Engine/GeometricRaster/Texturing/VulkanTexturePaintRasterizer.h"
 #include "Engine/Workspaces/Texturing/TexturePaintSession.h"
 
 #include <cstdint>
@@ -32,7 +34,14 @@ public:
     TexturePaintViewportPane& operator=(const TexturePaintViewportPane&) = delete;
 
     void AttachSession(TexturePaintSession* TargetSession) noexcept;
+    void AttachGpuRasterizer(GeometricRaster::VulkanTexturePaintRasterizer* TargetRasterizer) noexcept { GpuRasterizer = TargetRasterizer; }
+    void AttachImGuiPresenter(GeometricRaster::ImGuiOverlayRasterization* TargetPresenter) noexcept   { ImGuiPresenter = TargetPresenter; }
+
     void SetBrushStudioRequestCallback(std::function<void(float, float)> Callback) noexcept { BrushStudioRequestCallback = std::move(Callback); }
+    void AssignSaveActionCallback(std::function<void(uint32_t)> Callback) noexcept          { SaveActionCallback = std::move(Callback); }
+    void AssignExportActionCallback(std::function<void(uint32_t)> Callback) noexcept        { ExportActionCallback = std::move(Callback); }
+    void AssignImportActionCallback(std::function<void()> Callback) noexcept                { ImportActionCallback = std::move(Callback); }
+
     void PresentInImGuiPane(double DeltaSeconds, float ScaleFactor);
 
     void Render(
@@ -47,18 +56,33 @@ public:
     void ConfigureMoreToolsSheetOpen(bool Open) noexcept { MoreToolsSheetOpen = Open; }
     [[nodiscard]] bool QueryMoreToolsSheetOpen() const noexcept { return MoreToolsSheetOpen; }
 
+    [[nodiscard]] Rectangle2D QuerySpatialCanvasBounds() const noexcept { return LastSpatialCanvasRect; }
+    [[nodiscard]] Rectangle2D QueryUvCanvasBounds() const noexcept      { return LastUvCanvasRect; }
+
 private:
-    TexturePaintSession*              Session                    = nullptr;
-    std::function<void(float, float)> BrushStudioRequestCallback {};
-    bool                              BrushStudioModalOpen       = false;
-    bool                 ResolutionSheetOpen   = false;
-    bool                 ViewModeSheetOpen     = false;
-    bool                 MoreToolsSheetOpen    = false;
-    bool                 SaveSheetOpen         = false;
-    float                ModalScrollY          = 0.0f;
+    TexturePaintSession*                           Session                    = nullptr;
+    GeometricRaster::VulkanTexturePaintRasterizer* GpuRasterizer              = nullptr;
+    GeometricRaster::ImGuiOverlayRasterization*    ImGuiPresenter             = nullptr;
+    std::function<void(float, float)>              BrushStudioRequestCallback {};
+    std::function<void(uint32_t)>                  SaveActionCallback         {};
+    std::function<void(uint32_t)>                  ExportActionCallback       {};
+    std::function<void()>                         ImportActionCallback       {};
+    bool                                           BrushStudioModalOpen       = false;
+    bool                 ResolutionSheetOpen      = false;
+    bool                 ViewModeSheetOpen        = false;
+    bool                 MoreToolsSheetOpen       = false;
+    bool                 SaveSheetOpen            = false;
+    bool                 ViewportContextMenuOpen  = false;
+    Point2D              ViewportContextMenuPos   {};
+    bool                 SecondaryPressInCanvas   = false;
+    float                SecondaryDragDistPx      = 0.0f;
+    float                ModalScrollY             = 0.0f;
     float                ModalMaxScrollY       = 0.0f;
+    float                LastHoverNormX        = -1.0f;
+    float                LastHoverNormY        = -1.0f;
     TextEditBuffer       DocNameBuffer         {};
     TextEditBuffer       BrushSearchBuffer     {};
+    TextEditBuffer       StampSearchBuffer     {};
     TextEditBuffer       StampTextBuffer       {};
 
     // Cached 3D & 2D viewport textures for ImGui presentation

@@ -1,11 +1,14 @@
 /*==========================================================================================================================================
                                                          TEXTUREPAINTSESSION.CPP
 ==========================================================================================================================================*/
-// 🎨 Implementation of TexturePaintSession: 22 PBR channels, 8 layer kinds, 3D/2D PBR rasterizer, gradient points & Brush Studio presets.
+// 🎨 Implementation of TexturePaintSession: 22 OpenPBR 1.1 channels, 8 layer kinds, Brush/Stamp/Text Studio presets, and 100% GPU dispatch.
 
 #include "Engine/Workspaces/Texturing/TexturePaintSession.h"
 
-#include "Engine/GeometricRaster/Baking/StudyGeometryBuilder.h"
+#include "Engine/Constants/MathConstants.h"
+#include "Engine/GeometricRaster/Texturing/VulkanTexturePaintRasterizer.h"
+#include "Engine/Mathematics/AxisCoordinates.h"
+#include "Engine/Mathematics/CoordinateSpace.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,21 +17,9 @@
 namespace Frontier::Workspaces
 {
 
-using namespace Frontier::GeometricRaster::Baking;
-
 struct PaintGeometryCacheStorage
 {
-    PaintStudyAsset        CachedAsset      = PaintStudyAsset::Count;
-    PreparedStudyPair      PreparedStudy    {};
-    uint32_t               LastViewportW    = 0u;
-    uint32_t               LastViewportH    = 0u;
-    std::vector<uint8_t>   HitMask          {};
-    std::vector<float>     HitUvU           {};
-    std::vector<float>     HitUvV           {};
-    std::vector<float>     HitWorldX        {};
-    std::vector<float>     HitWorldY        {};
-    std::vector<float>     HitWorldZ        {};
-    std::vector<uint8_t>   HitPart          {};
+    uint32_t StrokeDabSequenceCounter = 0u;
 };
 
 namespace
@@ -193,346 +184,285 @@ void InitializeDefaultLayerChannels(PaintLayerEntry& Layer) noexcept
     Layer.ChannelTints[static_cast<std::size_t>(PaintSurfaceChannel::Albedo)] = Layer.PrimerTint;
 }
 
-[[nodiscard]] StudyGeometryCategory MapToStudyGeometryCategory(PaintStudyAsset Asset) noexcept
+[[nodiscard]] float HashDeterministicFloat01(uint32_t Seed) noexcept
 {
-    switch (Asset)
-    {
-        case PaintStudyAsset::UtahTeapot: return StudyGeometryCategory::UtahTeapot;
-        case PaintStudyAsset::ShaderBall: return StudyGeometryCategory::ShaderBall;
-        case PaintStudyAsset::ChamferBox: return StudyGeometryCategory::ChamferBox;
-        case PaintStudyAsset::UvSphere:   return StudyGeometryCategory::UvSphere;
-        case PaintStudyAsset::TorusKnot:  return StudyGeometryCategory::TorusKnot;
-        default:                          return StudyGeometryCategory::UtahTeapot;
-    }
+    uint32_t State = Seed * 747796405u + 2891336453u;
+    State = ((State >> ((State >> 28u) + 4u)) ^ State) * 277803737u;
+    State = (State >> 22u) ^ State;
+    return static_cast<float>(State & 0x00FFFFFFu) / static_cast<float>(0x01000000u);
 }
 
-[[nodiscard]] float BlendChannelValue(float BottomVal, float TopVal, PaintBlendMethod Method, float Alpha) noexcept
+[[nodiscard]] ColorRgba LerpColorRgba(ColorRgba A, ColorRgba B, float T) noexcept
 {
-    const float A = std::clamp(Alpha, 0.0f, 1.0f);
-    if (A <= 1.0e-5f)
+    const float ClampedT = std::clamp(T, 0.0f, 1.0f);
+    const auto LerpByte = [ClampedT](uint8_t C0, uint8_t C1) noexcept -> uint8_t
     {
-        return BottomVal;
-    }
-    float Combined = TopVal;
-    switch (Method)
-    {
-        case PaintBlendMethod::Multiply:    Combined = BottomVal * TopVal; break;
-        case PaintBlendMethod::Screen:      Combined = 1.0f - (1.0f - BottomVal) * (1.0f - TopVal); break;
-        case PaintBlendMethod::Overlay:     Combined = (BottomVal < 0.5f) ? (2.0f * BottomVal * TopVal) : (1.0f - 2.0f * (1.0f - BottomVal) * (1.0f - TopVal)); break;
-        case PaintBlendMethod::Add:         Combined = std::min(1.0f, BottomVal + TopVal); break;
-        case PaintBlendMethod::SoftLight:   Combined = (1.0f - 2.0f * TopVal) * BottomVal * BottomVal + 2.0f * TopVal * BottomVal; break;
-        case PaintBlendMethod::Darken:      Combined = std::min(BottomVal, TopVal); break;
-        case PaintBlendMethod::Lighten:     Combined = std::max(BottomVal, TopVal); break;
-        case PaintBlendMethod::ColorDodge:  Combined = (TopVal >= 0.999f) ? 1.0f : std::min(1.0f, BottomVal / (1.0f - TopVal)); break;
-        case PaintBlendMethod::HeightBlend: Combined = std::clamp(BottomVal + (TopVal - 0.5f) * 1.4f, 0.0f, 1.0f); break;
-        case PaintBlendMethod::Normal:
-        default:                            Combined = TopVal; break;
-    }
-    return BottomVal + (Combined - BottomVal) * A;
+        const float V = static_cast<float>(C0) + (static_cast<float>(C1) - static_cast<float>(C0)) * ClampedT;
+        return static_cast<uint8_t>(std::lround(std::clamp(V, 0.0f, 255.0f)));
+    };
+    return ColorRgba{
+        LerpByte(A.Red,   B.Red),
+        LerpByte(A.Green, B.Green),
+        LerpByte(A.Blue,  B.Blue),
+        LerpByte(A.Alpha, B.Alpha),
+    };
 }
 
-[[nodiscard]] float EvaluateProceduralNoise2D(float U, float V, float Scale) noexcept
+[[nodiscard]] PaintSurfaceHitReading InterpolateSurfaceHit(
+    const PaintSurfaceHitReading& A,
+    const PaintSurfaceHitReading& B,
+    float                         T) noexcept
 {
-    const float X = U * Scale;
-    const float Y = V * Scale;
-    const float S = std::sin(X * 12.9898f + Y * 78.233f) * 43758.5453f;
-    const float Frac = S - std::floor(S);
-    const float Wave = 0.5f + 0.5f * std::sin(X * 3.14159f) * std::cos(Y * 3.14159f);
-    return std::clamp(0.55f * Wave + 0.45f * Frac, 0.0f, 1.0f);
-}
+    PaintSurfaceHitReading Out = B;
+    Out.Hit = A.Hit || B.Hit;
+    float Du = B.U - A.U;
+    if (Du >  0.5f) Du -= 1.0f;
+    if (Du < -0.5f) Du += 1.0f;
+    float Dv = B.V - A.V;
+    if (Dv >  0.5f) Dv -= 1.0f;
+    if (Dv < -0.5f) Dv += 1.0f;
+    Out.U = A.U + Du * T;
+    Out.U -= std::floor(Out.U);
+    Out.V = A.V + Dv * T;
+    Out.V -= std::floor(Out.V);
 
-struct EvaluatedPbrTexel
-{
-    float AlbedoR    = 0.76f;
-    float AlbedoG    = 0.77f;
-    float AlbedoB    = 0.80f;
-    float Roughness  = 0.32f;
-    float Metalness  = 0.04f;
-    float Height     = 0.0f;
-    float Clearcoat  = 0.0f;
-    float Sheen      = 0.0f;
-    float EmissiveR  = 0.0f;
-    float EmissiveG  = 0.0f;
-    float EmissiveB  = 0.0f;
-    float Alpha      = 1.0f;
-};
+    Out.WorldX = A.WorldX + (B.WorldX - A.WorldX) * T;
+    Out.WorldY = A.WorldY + (B.WorldY - A.WorldY) * T;
+    Out.WorldZ = A.WorldZ + (B.WorldZ - A.WorldZ) * T;
 
-[[nodiscard]] EvaluatedPbrTexel EvaluateLayerStackAtSurfacePoint(
-    const std::vector<PaintLayerEntry>& Layers,
-    float                               U,
-    float                               V,
-    float                               WorldX,
-    float                               WorldY,
-    float                               WorldZ,
-    float                               NormalZ,
-    uint32_t                            PartOrdinal) noexcept
-{
-    EvaluatedPbrTexel Out {};
-    const float WrappedU = U - std::floor(U);
-    const float WrappedV = V - std::floor(V);
+    float Nx = A.NormalX + (B.NormalX - A.NormalX) * T;
+    float Ny = A.NormalY + (B.NormalY - A.NormalY) * T;
+    float Nz = A.NormalZ + (B.NormalZ - A.NormalZ) * T;
+    const float NLen = std::max(1.0e-5f, std::sqrt(Nx * Nx + Ny * Ny + Nz * Nz));
+    Out.NormalX = Nx / NLen;
+    Out.NormalY = Ny / NLen;
+    Out.NormalZ = Nz / NLen;
 
-    for (const auto& Layer : Layers)
-    {
-        if (!Layer.Visible || Layer.Category == PaintLayerCategory::Folder || Layer.Opacity <= 1.0e-4f)
-        {
-            continue;
-        }
-        if (Layer.FolderOwnerId != 0u)
-        {
-            bool FolderHidden = false;
-            for (const auto& Other : Layers)
-            {
-                if (Other.Id == Layer.FolderOwnerId && !Other.Visible)
-                {
-                    FolderHidden = true;
-                    break;
-                }
-            }
-            if (FolderHidden)
-            {
-                continue;
-            }
-        }
-        if (Layer.PartFilter >= 0 && static_cast<uint32_t>(Layer.PartFilter) != PartOrdinal)
-        {
-            continue;
-        }
-
-        float MaskWeight = 1.0f;
-        if (Layer.Mask.Attached && Layer.Mask.Enabled)
-        {
-            float GenMask = 1.0f;
-            if (Layer.Mask.Generator == PaintMaskGenerator::EdgeWear)
-            {
-                const float EdgeSignal = std::abs( std::sin(WrappedU * 18.85f) * std::cos(WrappedV * 18.85f) );
-                GenMask = std::clamp((EdgeSignal - (1.0f - Layer.Mask.Threshold)) / std::max(0.05f, Layer.Mask.Softness), 0.0f, 1.0f);
-            }
-            else if (Layer.Mask.Generator == PaintMaskGenerator::CreviceDirt)
-            {
-                const float Cavity = 1.0f - std::clamp(NormalZ * 0.5f + 0.5f, 0.0f, 1.0f);
-                GenMask = std::clamp((Cavity - (1.0f - Layer.Mask.Threshold)) / std::max(0.05f, Layer.Mask.Softness), 0.0f, 1.0f);
-            }
-            else if (Layer.Mask.Generator == PaintMaskGenerator::TopDust)
-            {
-                GenMask = std::clamp((NormalZ - (1.0f - Layer.Mask.Threshold)) / std::max(0.05f, Layer.Mask.Softness), 0.0f, 1.0f);
-            }
-            else if (Layer.Mask.Generator == PaintMaskGenerator::TriplanarGrunge)
-            {
-                GenMask = EvaluateProceduralNoise2D(WrappedU, WrappedV, 8.0f);
-            }
-            if (Layer.Mask.Invert)
-            {
-                GenMask = 1.0f - GenMask;
-            }
-            MaskWeight = std::clamp(GenMask * Layer.Mask.Opacity, 0.0f, 1.0f);
-        }
-        if (MaskWeight <= 1.0e-4f)
-        {
-            continue;
-        }
-
-        float LayerCoverage = 0.0f;
-        float LayerR = static_cast<float>(Layer.PrimerTint.Red) / 255.0f;
-        float LayerG = static_cast<float>(Layer.PrimerTint.Green) / 255.0f;
-        float LayerB = static_cast<float>(Layer.PrimerTint.Blue) / 255.0f;
-        float LayerRough = Layer.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Roughness)];
-        float LayerMetal = Layer.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Metalness)];
-        float LayerHeight = Layer.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Height)];
-
-        if (Layer.Category == PaintLayerCategory::Fill || Layer.Category == PaintLayerCategory::Material)
-        {
-            LayerCoverage = 1.0f;
-            const ColorRgba AlbedoSwatch = Layer.ChannelTints[static_cast<std::size_t>(PaintSurfaceChannel::Albedo)];
-            LayerR = static_cast<float>(AlbedoSwatch.Red) / 255.0f;
-            LayerG = static_cast<float>(AlbedoSwatch.Green) / 255.0f;
-            LayerB = static_cast<float>(AlbedoSwatch.Blue) / 255.0f;
-
-            if (Layer.Category == PaintLayerCategory::Fill && Layer.PatternRepeats > 1)
-            {
-                const float Rep    = static_cast<float>(Layer.PatternRepeats);
-                const float PatMod = std::sin(WrappedU * Rep * 6.28318f) * std::sin(WrappedV * Rep * 6.28318f);
-                const float Mod    = 0.94f + 0.06f * PatMod;
-                LayerR = std::clamp(LayerR * Mod, 0.0f, 1.0f);
-                LayerG = std::clamp(LayerG * Mod, 0.0f, 1.0f);
-                LayerB = std::clamp(LayerB * Mod, 0.0f, 1.0f);
-                LayerHeight += PatMod * Layer.PatternHeightGain * 0.25f;
-            }
-            else if (Layer.Category == PaintLayerCategory::Material)
-            {
-                const float Grain = EvaluateProceduralNoise2D(WrappedU, WrappedV, Layer.GrainScale) - 0.5f;
-                LayerRough = std::clamp(LayerRough + Grain * Layer.GrainContrast * 0.35f, 0.02f, 1.0f);
-                LayerHeight += Grain * Layer.GrainContrast * 0.25f;
-            }
-        }
-        else if (Layer.Category == PaintLayerCategory::Gradient && !Layer.GradientPoints.empty())
-        {
-            LayerCoverage = 1.0f;
-            const float FalloffExp = std::max(0.25f, Layer.GradientFalloff * 2.2f);
-            float BgWeight = 0.18f;
-            float SumW  = BgWeight;
-            float AccR  = (static_cast<float>(Layer.GradientBackgroundTint.Red) / 255.0f) * BgWeight;
-            float AccG  = (static_cast<float>(Layer.GradientBackgroundTint.Green) / 255.0f) * BgWeight;
-            float AccB  = (static_cast<float>(Layer.GradientBackgroundTint.Blue) / 255.0f) * BgWeight;
-            float AccRo = Layer.GradientBackgroundRoughness * BgWeight;
-            float AccMe = Layer.GradientBackgroundMetalness * BgWeight;
-            float AccHe = Layer.GradientBackgroundHeight * BgWeight;
-
-            for (const auto& Pt : Layer.GradientPoints)
-            {
-                const float Dx = WorldX - Pt.PositionX;
-                const float Dy = WorldY - Pt.PositionY;
-                const float Dz = WorldZ - Pt.PositionZ;
-                const float Dist = std::sqrt(Dx * Dx + Dy * Dy + Dz * Dz);
-                const float NormD = Dist / std::max(0.12f, Pt.Radius);
-                const float W = Pt.Strength / (0.04f + std::pow(NormD, FalloffExp));
-                SumW  += W;
-                AccR  += (static_cast<float>(Pt.TintColor.Red) / 255.0f) * W;
-                AccG  += (static_cast<float>(Pt.TintColor.Green) / 255.0f) * W;
-                AccB  += (static_cast<float>(Pt.TintColor.Blue) / 255.0f) * W;
-                AccRo += Pt.Roughness * W;
-                AccMe += Pt.Metalness * W;
-                AccHe += Pt.Height * W;
-            }
-            const float InvW = 1.0f / std::max(1.0e-5f, SumW);
-            LayerR      = AccR * InvW;
-            LayerG      = AccG * InvW;
-            LayerB      = AccB * InvW;
-            LayerRough  = AccRo * InvW;
-            LayerMetal  = AccMe * InvW;
-            LayerHeight = AccHe * InvW;
-        }
-        else if (Layer.Category == PaintLayerCategory::WearGen)
-        {
-            const float Noise = EvaluateProceduralNoise2D(WrappedU, WrappedV, Layer.NoiseScale);
-            float Signal = Noise;
-            if (Layer.WearPreset == PaintMaskGenerator::TopDust)
-            {
-                Signal = std::clamp(NormalZ * 0.7f + 0.3f * Noise, 0.0f, 1.0f);
-            }
-            else if (Layer.WearPreset == PaintMaskGenerator::CreviceDirt)
-            {
-                Signal = std::clamp((1.0f - NormalZ) * 0.65f + 0.35f * Noise, 0.0f, 1.0f);
-            }
-            if (Layer.GeneratorInvert)
-            {
-                Signal = 1.0f - Signal;
-            }
-            LayerCoverage = std::clamp((Signal - (1.0f - Layer.GeneratorThreshold)) / std::max(0.05f, Layer.GeneratorSoftness), 0.0f, 1.0f);
-        }
-        else if (Layer.Category == PaintLayerCategory::Stamp || Layer.Category == PaintLayerCategory::Text)
-        {
-            for (const auto& St : Layer.Stamps)
-            {
-                if (!St.Visible) continue;
-                const float Du = (WrappedU - St.U) / std::max(0.03f, St.Scale * 0.5f);
-                const float Dv = (WrappedV - St.V) / std::max(0.03f, St.Scale * 0.5f);
-                const float DistSq = Du * Du + Dv * Dv;
-                if (DistSq <= 1.0f)
-                {
-                    const float Ring = (Layer.Category == PaintLayerCategory::Text)
-                        ? (std::abs(Dv) < 0.48f && std::abs(Du) < 0.82f ? 1.0f : 0.0f)
-                        : std::clamp((1.0f - std::sqrt(DistSq)) * 3.0f, 0.0f, 1.0f);
-                    if (Ring > 0.01f)
-                    {
-                        LayerCoverage = std::max(LayerCoverage, Ring * St.Opacity);
-                        LayerR = static_cast<float>(St.TintColor.Red) / 255.0f;
-                        LayerG = static_cast<float>(St.TintColor.Green) / 255.0f;
-                        LayerB = static_cast<float>(St.TintColor.Blue) / 255.0f;
-                        LayerHeight = St.HeightGain * 0.4f;
-                    }
-                }
-            }
-        }
-        else if (Layer.Category == PaintLayerCategory::Paint)
-        {
-            for (const auto& Dab : Layer.StrokeDabs)
-            {
-                float Du = std::abs(WrappedU - Dab.U);
-                if (Du > 0.5f) Du = 1.0f - Du;
-                float Dv = std::abs(WrappedV - Dab.V);
-                if (Dv > 0.5f) Dv = 1.0f - Dv;
-                const float Dist = std::sqrt(Du * Du + Dv * Dv);
-                if (Dist < Dab.RadiusUv)
-                {
-                    const float EdgeT = Dist / std::max(1.0e-4f, Dab.RadiusUv);
-                    const float SoftSpan = std::max(0.08f, 1.0f - Dab.Hardness);
-                    const float Falloff = std::clamp((1.0f - EdgeT) / SoftSpan, 0.0f, 1.0f);
-                    const float DabW = Falloff * Falloff * (3.0f - 2.0f * Falloff) * Dab.Opacity;
-                    if (Dab.EraserMode)
-                    {
-                        LayerCoverage = std::max(0.0f, LayerCoverage * (1.0f - DabW));
-                    }
-                    else if (DabW > 0.001f)
-                    {
-                        LayerCoverage = LayerCoverage + (1.0f - LayerCoverage) * DabW;
-                        LayerR = LayerR + (static_cast<float>(Dab.Tint.Red) / 255.0f - LayerR) * DabW;
-                        LayerG = LayerG + (static_cast<float>(Dab.Tint.Green) / 255.0f - LayerG) * DabW;
-                        LayerB = LayerB + (static_cast<float>(Dab.Tint.Blue) / 255.0f - LayerB) * DabW;
-                        LayerRough  = Dab.Roughness;
-                        LayerMetal  = Dab.Metalness;
-                        LayerHeight = Dab.HeightGain;
-                    }
-                }
-            }
-        }
-
-        const float EffectiveWeight = std::clamp(LayerCoverage * Layer.Opacity * MaskWeight, 0.0f, 1.0f);
-        if (EffectiveWeight <= 1.0e-4f)
-        {
-            continue;
-        }
-
-        if (Layer.ActiveChannels[static_cast<std::size_t>(PaintSurfaceChannel::Albedo)])
-        {
-            const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::Albedo)];
-            Out.AlbedoR = BlendChannelValue(Out.AlbedoR, LayerR, Layer.BlendMethod, ChW);
-            Out.AlbedoG = BlendChannelValue(Out.AlbedoG, LayerG, Layer.BlendMethod, ChW);
-            Out.AlbedoB = BlendChannelValue(Out.AlbedoB, LayerB, Layer.BlendMethod, ChW);
-        }
-        if (Layer.ActiveChannels[static_cast<std::size_t>(PaintSurfaceChannel::Roughness)])
-        {
-            const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::Roughness)];
-            Out.Roughness = BlendChannelValue(Out.Roughness, LayerRough, Layer.BlendMethod, ChW);
-        }
-        if (Layer.ActiveChannels[static_cast<std::size_t>(PaintSurfaceChannel::Metalness)])
-        {
-            const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::Metalness)];
-            Out.Metalness = BlendChannelValue(Out.Metalness, LayerMetal, Layer.BlendMethod, ChW);
-        }
-        if (Layer.ActiveChannels[static_cast<std::size_t>(PaintSurfaceChannel::Height)])
-        {
-            const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::Height)];
-            Out.Height = Out.Height + LayerHeight * ChW;
-        }
-        if (Layer.ActiveChannels[static_cast<std::size_t>(PaintSurfaceChannel::Clearcoat)])
-        {
-            const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::Clearcoat)];
-            Out.Clearcoat = BlendChannelValue(Out.Clearcoat, Layer.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Clearcoat)], Layer.BlendMethod, ChW);
-        }
-        if (Layer.ActiveChannels[static_cast<std::size_t>(PaintSurfaceChannel::Sheen)])
-        {
-            const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::Sheen)];
-            Out.Sheen = BlendChannelValue(Out.Sheen, Layer.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Sheen)], Layer.BlendMethod, ChW);
-        }
-        if (Layer.ActiveChannels[static_cast<std::size_t>(PaintSurfaceChannel::Emissive)])
-        {
-            const float ChW = EffectiveWeight * Layer.ChannelOpacities[static_cast<std::size_t>(PaintSurfaceChannel::Emissive)];
-            const ColorRgba EmCol = Layer.ChannelTints[static_cast<std::size_t>(PaintSurfaceChannel::Emissive)];
-            const float Glow = Layer.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::GlowPower)];
-            Out.EmissiveR += (static_cast<float>(EmCol.Red) / 255.0f) * Glow * ChW * 0.45f;
-            Out.EmissiveG += (static_cast<float>(EmCol.Green) / 255.0f) * Glow * ChW * 0.45f;
-            Out.EmissiveB += (static_cast<float>(EmCol.Blue) / 255.0f) * Glow * ChW * 0.45f;
-        }
-    }
+    float Tx = A.TangentX + (B.TangentX - A.TangentX) * T;
+    float Ty = A.TangentY + (B.TangentY - A.TangentY) * T;
+    float Tz = A.TangentZ + (B.TangentZ - A.TangentZ) * T;
+    const float TLen = std::max(1.0e-5f, std::sqrt(Tx * Tx + Ty * Ty + Tz * Tz));
+    Out.TangentX       = Tx / TLen;
+    Out.TangentY       = Ty / TLen;
+    Out.TangentZ       = Tz / TLen;
+    Out.ScreenNormX    = A.ScreenNormX + (B.ScreenNormX - A.ScreenNormX) * T;
+    Out.ScreenNormY    = A.ScreenNormY + (B.ScreenNormY - A.ScreenNormY) * T;
+    Out.FromThreeDView = A.FromThreeDView || B.FromThreeDView;
     return Out;
 }
 
-[[nodiscard]] uint8_t EncodeAcesSrgbByte(float LinearVal) noexcept
+struct EvaluatedCameraProjectionFrame
 {
-    const float X      = std::max(0.0f, LinearVal * 0.92f);
-    const float Mapped = std::clamp((X * (2.51f * X + 0.03f)) / (X * (2.43f * X + 0.59f) + 0.14f), 0.0f, 1.0f);
-    const float Srgb   = (Mapped <= 0.0031308f) ? (12.92f * Mapped) : (1.055f * std::pow(Mapped, 1.0f / 2.4f) - 0.055f);
-    return static_cast<uint8_t>(std::lround(std::clamp(Srgb, 0.0f, 1.0f) * 255.0f));
+    Mathematics::Axis3D Eye        {};
+    Mathematics::Axis3D Right      {};
+    Mathematics::Axis3D Up         {};
+    Mathematics::Axis3D Forward    {};
+    float               TanHalfFov = 0.378868f; // tan(41.5 deg * 0.5)
+    float               Aspect     = 1.333333f;
+    uint32_t            ViewW      = 1024u;
+    uint32_t            ViewH      = 768u;
+};
+
+[[nodiscard]] EvaluatedCameraProjectionFrame EvaluateSessionCameraProjection(
+    const TexturePaintSession&                            Session,
+    const GeometricRaster::VulkanTexturePaintRasterizer* Rasterizer) noexcept
+{
+    EvaluatedCameraProjectionFrame Frame {};
+    if (Rasterizer != nullptr)
+    {
+        Frame.ViewW = std::max(128u, Rasterizer->QuerySpatialWidthPx());
+        Frame.ViewH = std::max(128u, Rasterizer->QuerySpatialHeightPx());
+    }
+    Frame.Aspect     = static_cast<float>(Frame.ViewW) / static_cast<float>(Frame.ViewH);
+    Frame.TanHalfFov = std::tan(41.5f * 0.5f * Frontier::Constants::DegToRadFloat);
+
+    const Mathematics::Axis3D Pivot { Session.CameraPivotX, Session.CameraPivotY, Session.CameraPivotZ };
+    const Mathematics::WorldCoordinateBasis Basis = Mathematics::WorldCoordinateBasis::RightHandedZUp;
+    Frame.Eye = Pivot + Mathematics::EvaluateOrbitOffsetFromAngles(
+        Session.CameraDistanceMeters, Session.CameraYawRadians, Session.CameraPitchRadians, Basis);
+    Mathematics::EvaluateOrthonormalCameraBasis(Frame.Eye, Pivot, Basis, Frame.Right, Frame.Up, Frame.Forward);
+    return Frame;
+}
+
+void PopulateDabCameraProjection(
+    PaintStrokeDabSpec&                  Dab,
+    const EvaluatedCameraProjectionFrame& Cam,
+    const PaintBrushProfile&             Brush,
+    float                                PixelRadius,
+    float                                ScreenNormX,
+    float                                ScreenNormY,
+    bool                                 UseExplicitScreenCenter) noexcept
+{
+    Dab.CameraEyeX            = Cam.Eye.X;
+    Dab.CameraEyeY            = Cam.Eye.Y;
+    Dab.CameraEyeZ            = Cam.Eye.Z;
+    Dab.CameraRightX          = Cam.Right.X;
+    Dab.CameraRightY          = Cam.Right.Y;
+    Dab.CameraRightZ          = Cam.Right.Z;
+    Dab.CameraUpX             = Cam.Up.X;
+    Dab.CameraUpY             = Cam.Up.Y;
+    Dab.CameraUpZ             = Cam.Up.Z;
+    Dab.CameraForwardX        = Cam.Forward.X;
+    Dab.CameraForwardY        = Cam.Forward.Y;
+    Dab.CameraForwardZ        = Cam.Forward.Z;
+    Dab.CameraTanHalfFov      = Cam.TanHalfFov;
+    Dab.CameraAspect          = Cam.Aspect;
+    Dab.ViewportWidthPx       = Cam.ViewW;
+    Dab.ViewportHeightPx      = Cam.ViewH;
+    Dab.HasCameraProjection   = true;
+    Dab.DepthOcclusionEnabled = Brush.CameraOcclusionEnabled;
+
+    const float ClampedRadiusPx = std::clamp(PixelRadius, 2.0f, 384.0f);
+    Dab.ScreenHalfSpanNormX = ClampedRadiusPx / static_cast<float>(Cam.ViewW);
+    Dab.ScreenHalfSpanNormY = ClampedRadiusPx / static_cast<float>(Cam.ViewH);
+
+    if (UseExplicitScreenCenter)
+    {
+        Dab.ScreenCenterNormX = ScreenNormX;
+        Dab.ScreenCenterNormY = ScreenNormY;
+    }
+    else
+    {
+        const float Rx = Dab.WorldX - Cam.Eye.X;
+        const float Ry = Dab.WorldY - Cam.Eye.Y;
+        const float Rz = Dab.WorldZ - Cam.Eye.Z;
+        const float Cz = std::max(0.05f, Rx * Cam.Forward.X + Ry * Cam.Forward.Y + Rz * Cam.Forward.Z);
+        const float Cx = Rx * Cam.Right.X + Ry * Cam.Right.Y + Rz * Cam.Right.Z;
+        const float Cy = Rx * Cam.Up.X    + Ry * Cam.Up.Y    + Rz * Cam.Up.Z;
+        Dab.ScreenCenterNormX = 0.5f + 0.5f * (Cx / (Cz * Cam.Aspect * Cam.TanHalfFov));
+        Dab.ScreenCenterNormY = 0.5f - 0.5f * (Cy / (Cz * Cam.TanHalfFov));
+    }
+}
+
+void PopulateStampCameraProjection(
+    PaintStampPlacement&                 St,
+    const EvaluatedCameraProjectionFrame& Cam,
+    const PaintBrushProfile&             Brush,
+    float                                ScreenNormX,
+    float                                ScreenNormY,
+    bool                                 UseExplicitScreenCenter) noexcept
+{
+    St.CameraEyeX            = Cam.Eye.X;
+    St.CameraEyeY            = Cam.Eye.Y;
+    St.CameraEyeZ            = Cam.Eye.Z;
+    St.CameraRightX          = Cam.Right.X;
+    St.CameraRightY          = Cam.Right.Y;
+    St.CameraRightZ          = Cam.Right.Z;
+    St.CameraUpX             = Cam.Up.X;
+    St.CameraUpY             = Cam.Up.Y;
+    St.CameraUpZ             = Cam.Up.Z;
+    St.CameraForwardX        = Cam.Forward.X;
+    St.CameraForwardY        = Cam.Forward.Y;
+    St.CameraForwardZ        = Cam.Forward.Z;
+    St.CameraTanHalfFov      = Cam.TanHalfFov;
+    St.CameraAspect          = Cam.Aspect;
+    St.ViewportWidthPx       = Cam.ViewW;
+    St.ViewportHeightPx      = Cam.ViewH;
+    St.HasCameraProjection   = true;
+    St.DepthOcclusionEnabled = Brush.CameraOcclusionEnabled;
+
+    const float MinDim      = static_cast<float>(std::min(Cam.ViewW, Cam.ViewH));
+    const float HalfSizePx  = std::max(6.0f, St.Scale * 0.28f * MinDim);
+    St.ScreenHalfSpanNormX  = HalfSizePx / static_cast<float>(Cam.ViewW);
+    St.ScreenHalfSpanNormY  = HalfSizePx / static_cast<float>(Cam.ViewH);
+
+    if (UseExplicitScreenCenter)
+    {
+        St.ScreenCenterNormX = ScreenNormX;
+        St.ScreenCenterNormY = ScreenNormY;
+    }
+    else
+    {
+        const float Rx = St.WorldX - Cam.Eye.X;
+        const float Ry = St.WorldY - Cam.Eye.Y;
+        const float Rz = St.WorldZ - Cam.Eye.Z;
+        const float Cz = std::max(0.05f, Rx * Cam.Forward.X + Ry * Cam.Forward.Y + Rz * Cam.Forward.Z);
+        const float Cx = Rx * Cam.Right.X + Ry * Cam.Right.Y + Rz * Cam.Right.Z;
+        const float Cy = Rx * Cam.Up.X    + Ry * Cam.Up.Y    + Rz * Cam.Up.Z;
+        St.ScreenCenterNormX = 0.5f + 0.5f * (Cx / (Cz * Cam.Aspect * Cam.TanHalfFov));
+        St.ScreenCenterNormY = 0.5f - 0.5f * (Cy / (Cz * Cam.TanHalfFov));
+    }
+}
+
+[[nodiscard]] PaintStrokeDabSpec ConstructStrokeDabFromBrush(
+    const PaintBrushProfile&      Brush,
+    const PaintSurfaceHitReading& Hit,
+    bool                          EraserMode,
+    bool                          ThreeDProjected,
+    float                         StrokeDirectionRad,
+    uint32_t                      SequenceOrdinal) noexcept
+{
+    PaintStrokeDabSpec Dab {};
+    Dab.U               = Hit.U;
+    Dab.V               = Hit.V;
+    Dab.WorldX          = Hit.WorldX;
+    Dab.WorldY          = Hit.WorldY;
+    Dab.WorldZ          = Hit.WorldZ;
+    Dab.NormalX         = Hit.NormalX;
+    Dab.NormalY         = Hit.NormalY;
+    Dab.NormalZ         = Hit.NormalZ;
+    Dab.PartFilter    = -1;
+    Dab.ThreeDProj    = ThreeDProjected;
+    Dab.EraserMode    = EraserMode;
+    Dab.EraseStrength = Brush.EraserStrength;
+    Dab.TipShape      = EraserMode && !Brush.EraseWithBrush ? BrushTipShape::Round : Brush.TipShape;
+    Dab.UseCustomTip  = !EraserMode && Brush.UseCustomGpuStamp && (Brush.TipShape == BrushTipShape::CustomImage);
+
+    const float RandSize  = (HashDeterministicFloat01(SequenceOrdinal * 17u + 3u) * 2.0f - 1.0f) * Brush.SizeJitter;
+    const float RandAng   = (HashDeterministicFloat01(SequenceOrdinal * 31u + 7u) * 2.0f - 1.0f) * Brush.AngleJitterDeg;
+    const float RandScatX = (HashDeterministicFloat01(SequenceOrdinal * 47u + 11u) * 2.0f - 1.0f) * Brush.PositionScatter * 0.035f;
+    const float RandScatY = (HashDeterministicFloat01(SequenceOrdinal * 61u + 19u) * 2.0f - 1.0f) * Brush.PositionScatter * 0.035f;
+    const float RandOp    = 1.0f - HashDeterministicFloat01(SequenceOrdinal * 79u + 23u) * Brush.OpacityJitter;
+
+    const int32_t BasePxRadius = EraserMode ? Brush.EraserRadius : Brush.PixelRadius;
+    const float   SizeScale    = std::max(0.15f, 1.0f + RandSize);
+    Dab.RadiusUv               = std::clamp((static_cast<float>(BasePxRadius) / 380.0f) * SizeScale, 0.004f, 0.35f);
+    Dab.WorldRadius            = std::clamp(Brush.SizeMeters * 0.42f * SizeScale * (static_cast<float>(BasePxRadius) / 26.0f), 0.012f, 0.85f);
+    Dab.U                      = Dab.U + RandScatX - std::floor(Dab.U + RandScatX);
+    Dab.V                      = Dab.V + RandScatY - std::floor(Dab.V + RandScatY);
+    Dab.WorldX                += RandScatX * 0.45f;
+    Dab.WorldY                += RandScatY * 0.45f;
+
+    const float BaseAngleDeg = Brush.TipAngleDeg + (Brush.FollowStrokeDirection ? (StrokeDirectionRad * (180.0f / Frontier::Constants::PiFloat)) : 0.0f);
+    Dab.TipAngleDeg          = BaseAngleDeg + RandAng;
+    Dab.TipRoundness         = std::clamp(Brush.TipRoundness, 0.10f, 1.0f);
+    Dab.Hardness             = EraserMode ? Brush.EraserHardness : Brush.Hardness;
+
+    const float BaseOpacity  = EraserMode ? Brush.EraserStrength : (Brush.Opacity * Brush.DeliveryRate);
+    Dab.Opacity              = std::clamp(BaseOpacity * std::max(Brush.MinOpacityFloor, RandOp), 0.02f, 1.0f);
+
+    ColorRgba DabColor = Brush.InkColor;
+    if (!EraserMode && Brush.ColourDynamicRule != 0u)
+    {
+        const float Span = static_cast<float>(std::max(1, Brush.GradientSpanDabs));
+        float MixT = 0.0f;
+        if (Brush.ColourDynamicRule == 1u) // Foreground <-> Secondary over stroke
+        {
+            const float RawT = static_cast<float>(SequenceOrdinal) / Span;
+            MixT = (Brush.GradientWrapStyle == 1u)
+                ? std::abs(std::fmod(RawT, 2.0f) - 1.0f)
+                : std::clamp(RawT, 0.0f, 1.0f);
+        }
+        else // Per-dab jitter between Foreground and Secondary
+        {
+            MixT = HashDeterministicFloat01(SequenceOrdinal * 97u + 41u);
+        }
+        DabColor = LerpColorRgba(Brush.InkColor, Brush.SecondaryColor, MixT);
+    }
+    if (!EraserMode && (Brush.LightnessJitter > 0.001f || Brush.HueJitter > 0.001f))
+    {
+        const float LumShift = (HashDeterministicFloat01(SequenceOrdinal * 113u + 53u) * 2.0f - 1.0f) * Brush.LightnessJitter * 65.0f;
+        DabColor.Red   = static_cast<uint8_t>(std::clamp(static_cast<float>(DabColor.Red)   + LumShift, 0.0f, 255.0f));
+        DabColor.Green = static_cast<uint8_t>(std::clamp(static_cast<float>(DabColor.Green) + LumShift, 0.0f, 255.0f));
+        DabColor.Blue  = static_cast<uint8_t>(std::clamp(static_cast<float>(DabColor.Blue)  + LumShift, 0.0f, 255.0f));
+    }
+    Dab.Tint       = DabColor;
+    Dab.Roughness  = Brush.Roughness;
+    Dab.Metalness  = Brush.Metalness;
+    Dab.HeightGain = Brush.HeightRelief;
+    Dab.GrainDepth = Brush.GrainDepth;
+    Dab.GrainScale = Brush.GrainScale;
+    return Dab;
 }
 
 } // namespace
@@ -607,6 +537,7 @@ void TexturePaintSession::ResetDefaults() noexcept
     DocumentName      = "Teapot Paint";
     ResolutionPx      = 512u;
     Study             = PaintStudyAsset::UtahTeapot;
+    CustomStudyMeshPath.clear();
     ViewportLayout    = PaintViewportLayout::ThreeDOnly;
     ViewChannelIndex  = 0u;
     ActiveTool        = PaintToolCategory::Brush;
@@ -621,6 +552,11 @@ void TexturePaintSession::ResetDefaults() noexcept
     StatusBanner      = "Vulkan GPU";
     InspectorStatus   = "Saved locally";
     ChannelGroupOpen  = { true, false, false, false, false };
+
+    HoverSurfaceHit   = PaintSurfaceHitReading{};
+    PreviousStrokeHit = PaintSurfaceHitReading{};
+    StrokeActive      = false;
+    ActiveCurvePoints3D.clear();
 
     ResetOrbitCamera();
 
@@ -642,7 +578,7 @@ void TexturePaintSession::ResetDefaults() noexcept
     CeramicCoat.PatternRepeats = 1;
     Layers.push_back(std::move(CeramicCoat));
 
-    // Layer 1 (top, selected): Hand Painted Layer (Paint layer with visible starter strokes)
+    // Layer 1 (top, selected): Hand Painted Layer (Paint layer with GPU starter strokes)
     PaintLayerEntry HandPainted {};
     HandPainted.Id               = 2u;
     HandPainted.Category         = PaintLayerCategory::Paint;
@@ -655,35 +591,36 @@ void TexturePaintSession::ResetDefaults() noexcept
     HandPainted.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Metalness)] = 0.65f;
     HandPainted.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Height)]    = 0.18f;
 
-    // Seed decorative hand-painted brushwork across the teapot body so the 3D teapot & thumbnail show rich strokes immediately
-    for (int Step = 0; Step < 14; ++Step)
+    for (int Step = 0; Step < 18; ++Step)
     {
-        const float T = static_cast<float>(Step) / 13.0f;
+        const float T = static_cast<float>(Step) / 17.0f;
         PaintStrokeDabSpec Dab {};
-        Dab.U          = 0.16f + T * 0.68f;
-        Dab.V          = 0.46f + 0.10f * std::sin(T * 6.28318f);
-        Dab.RadiusUv   = 0.075f - 0.02f * std::abs(T - 0.5f);
+        Dab.U          = 0.14f + T * 0.72f;
+        Dab.V          = 0.46f + 0.10f * std::sin(T * Frontier::Constants::TauFloat);
+        Dab.RadiusUv   = 0.072f - 0.02f * std::abs(T - 0.5f);
         Dab.Hardness   = 0.68f;
         Dab.Opacity    = 0.88f;
         Dab.Tint       = ColorRgba{ 232u, 194u, 122u, 255u };
         Dab.Roughness  = 0.22f;
         Dab.Metalness  = 0.72f;
         Dab.HeightGain = 0.16f;
+        Dab.ThreeDProj = false;
         HandPainted.StrokeDabs.push_back(Dab);
     }
-    for (int Step = 0; Step < 9; ++Step)
+    for (int Step = 0; Step < 12; ++Step)
     {
-        const float T = static_cast<float>(Step) / 8.0f;
+        const float T = static_cast<float>(Step) / 11.0f;
         PaintStrokeDabSpec AccentDab {};
-        AccentDab.U          = 0.22f + T * 0.54f;
-        AccentDab.V          = 0.64f - 0.06f * std::cos(T * 3.14159f);
-        AccentDab.RadiusUv   = 0.052f;
+        AccentDab.U          = 0.20f + T * 0.58f;
+        AccentDab.V          = 0.64f - 0.06f * std::cos(T * Frontier::Constants::PiFloat);
+        AccentDab.RadiusUv   = 0.050f;
         AccentDab.Hardness   = 0.74f;
         AccentDab.Opacity    = 0.82f;
         AccentDab.Tint       = ColorRgba{ 78u, 152u, 196u, 255u };
         AccentDab.Roughness  = 0.30f;
         AccentDab.Metalness  = 0.25f;
         AccentDab.HeightGain = 0.10f;
+        AccentDab.ThreeDProj = false;
         HandPainted.StrokeDabs.push_back(AccentDab);
     }
     Layers.push_back(std::move(HandPainted));
@@ -692,6 +629,7 @@ void TexturePaintSession::ResetDefaults() noexcept
     NextLayerId      = 3u;
     NextStampId      = 1u;
     NextGradientPtId = 3u;
+    ++UndoEpoch;
     ++ContentRevision;
 
     Brush = PaintBrushProfile{};
@@ -707,7 +645,8 @@ void TexturePaintSession::ResetDefaults() noexcept
 
 void TexturePaintSession::SelectTool(PaintToolCategory Tool) noexcept
 {
-    ActiveTool = Tool;
+    ActiveTool   = Tool;
+    StrokeActive = false;
     switch (Tool)
     {
         case PaintToolCategory::Brush:      InspectorTab = BrushInspectorTab::Brush;    break;
@@ -725,10 +664,13 @@ void TexturePaintSession::SelectTool(PaintToolCategory Tool) noexcept
 
 void TexturePaintSession::SelectStudy(PaintStudyAsset NextStudy) noexcept
 {
-    if (static_cast<std::size_t>(NextStudy) < PaintStudyEntries.size() && Study != NextStudy)
+    if (static_cast<std::size_t>(NextStudy) < PaintStudyEntries.size() && (Study != NextStudy || !CustomStudyMeshPath.empty()))
     {
         Study = NextStudy;
+        CustomStudyMeshPath.clear();
+        ActiveCurvePoints3D.clear();
         ResetOrbitCamera();
+        ++UndoEpoch;
         ++ContentRevision;
     }
 }
@@ -739,7 +681,8 @@ void TexturePaintSession::AssignResolution(uint32_t NextResPx) noexcept
     {
         PushUndoSnapshot();
         ResolutionPx    = NextResPx;
-        InspectorStatus = "Resolution updated";
+        InspectorStatus = "Resolution updated (GPU)";
+        ++UndoEpoch;
         ++ContentRevision;
     }
 }
@@ -750,15 +693,15 @@ void TexturePaintSession::SelectBrushPreset(uint32_t PresetIndex) noexcept
     {
         return;
     }
-    const auto& Preset        = BrushLibraryEntries[PresetIndex];
-    Brush.ActivePresetIndex   = PresetIndex;
-    Brush.TipShape            = Preset.TipShape;
-    Brush.PixelRadius         = Preset.PixelRadius;
-    Brush.Hardness            = Preset.Hardness;
-    Brush.Spacing             = Preset.Spacing;
-    Brush.DeliveryRate        = Preset.Delivery;
-    Brush.Stabilizer          = Preset.Stabilizer;
-    InspectorStatus           = std::string(Preset.Label) + " selected";
+    const auto& Preset      = BrushLibraryEntries[PresetIndex];
+    Brush.ActivePresetIndex = PresetIndex;
+    Brush.TipShape          = Preset.TipShape;
+    Brush.PixelRadius       = Preset.PixelRadius;
+    Brush.Hardness          = Preset.Hardness;
+    Brush.Spacing           = Preset.Spacing;
+    Brush.DeliveryRate      = Preset.Delivery;
+    Brush.Stabilizer        = Preset.Stabilizer;
+    InspectorStatus         = std::string(Preset.Label) + " selected";
 }
 
 void TexturePaintSession::SelectTextFont(uint32_t FontIndex) noexcept
@@ -769,6 +712,15 @@ void TexturePaintSession::SelectTextFont(uint32_t FontIndex) noexcept
         if (auto* Sel = AccessSelectedLayer())
         {
             Sel->TextFontIndex = FontIndex;
+            for (auto& St : Sel->Stamps)
+            {
+                if ((St.SourceKind == 2u || Sel->Category == PaintLayerCategory::Text) &&
+                    (St.Id == Sel->SelectedStampId || Sel->SelectedStampId == 0u))
+                {
+                    St.TextFontIndex = FontIndex;
+                }
+            }
+            ++UndoEpoch;
             ++ContentRevision;
         }
         InspectorStatus = std::string("Font: ") + FontPresetLabels[FontIndex];
@@ -787,6 +739,9 @@ void TexturePaintSession::ResetOrbitCamera() noexcept
     CameraPivotX         = 0.0f;
     CameraPivotY         = 0.0f;
     CameraPivotZ         = 0.44f;
+    UvZoomFraction       = 1.0f;
+    UvPanOffsetU         = 0.0f;
+    UvPanOffsetV         = 0.0f;
 }
 
 void TexturePaintSession::OrbitCameraByDelta(float DeltaYawRad, float DeltaPitchRad) noexcept
@@ -815,11 +770,6 @@ void TexturePaintSession::EnsureStudyGeometryPrepared()
     {
         GeometryCache = std::make_unique<PaintGeometryCacheStorage>();
     }
-    if (GeometryCache->CachedAsset != Study || GeometryCache->PreparedStudy.LowSurfaceVertices.empty())
-    {
-        GeometryCache->PreparedStudy = StudyGeometryBuilder::ConstructStudioStudy(MapToStudyGeometryCategory(Study));
-        GeometryCache->CachedAsset   = Study;
-    }
 }
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -832,7 +782,7 @@ void TexturePaintSession::PushUndoSnapshot() noexcept
     {
         UndoHistory.erase(UndoHistory.begin());
     }
-    UndoHistory.push_back(PaintDocumentSnapshot{ Layers, SelectedLayerId, NextLayerId, ResolutionPx });
+    UndoHistory.push_back(PaintDocumentSnapshot{ Layers, SelectedLayerId, NextLayerId, ResolutionPx, ActiveUvSetIndex });
     RedoHistory.clear();
 }
 
@@ -842,14 +792,16 @@ bool TexturePaintSession::ApplyUndo() noexcept
     {
         return false;
     }
-    RedoHistory.push_back(PaintDocumentSnapshot{ Layers, SelectedLayerId, NextLayerId, ResolutionPx });
+    RedoHistory.push_back(PaintDocumentSnapshot{ Layers, SelectedLayerId, NextLayerId, ResolutionPx, ActiveUvSetIndex });
     PaintDocumentSnapshot Prev = std::move(UndoHistory.back());
     UndoHistory.pop_back();
-    Layers          = std::move(Prev.Layers);
-    SelectedLayerId = Prev.SelectedLayerId;
-    NextLayerId     = Prev.NextLayerId;
-    ResolutionPx    = Prev.ResolutionPx;
-    InspectorStatus = "Undone";
+    Layers           = std::move(Prev.Layers);
+    SelectedLayerId  = Prev.SelectedLayerId;
+    NextLayerId      = Prev.NextLayerId;
+    ResolutionPx     = Prev.ResolutionPx;
+    ActiveUvSetIndex = Prev.ActiveUvSetIndex;
+    InspectorStatus  = "Undone";
+    ++UndoEpoch;
     ++ContentRevision;
     return true;
 }
@@ -860,16 +812,53 @@ bool TexturePaintSession::ApplyRedo() noexcept
     {
         return false;
     }
-    UndoHistory.push_back(PaintDocumentSnapshot{ Layers, SelectedLayerId, NextLayerId, ResolutionPx });
+    UndoHistory.push_back(PaintDocumentSnapshot{ Layers, SelectedLayerId, NextLayerId, ResolutionPx, ActiveUvSetIndex });
     PaintDocumentSnapshot Next = std::move(RedoHistory.back());
     RedoHistory.pop_back();
-    Layers          = std::move(Next.Layers);
-    SelectedLayerId = Next.SelectedLayerId;
-    NextLayerId     = Next.NextLayerId;
-    ResolutionPx    = Next.ResolutionPx;
-    InspectorStatus = "Redone";
+    Layers           = std::move(Next.Layers);
+    SelectedLayerId  = Next.SelectedLayerId;
+    NextLayerId      = Next.NextLayerId;
+    ResolutionPx     = Next.ResolutionPx;
+    ActiveUvSetIndex = Next.ActiveUvSetIndex;
+    InspectorStatus  = "Redone";
+    ++UndoEpoch;
     ++ContentRevision;
     return true;
+}
+
+void TexturePaintSession::SelectActiveUvSet(uint32_t UvSetOrdinal) noexcept
+{
+    const uint32_t Clamped = (UvSetOrdinal != 0u) ? 1u : 0u;
+    if (ActiveUvSetIndex == Clamped)
+    {
+        return;
+    }
+    PushUndoSnapshot();
+    ActiveUvSetIndex = Clamped;
+    HoverSurfaceHit  = PaintSurfaceHitReading{};
+    StrokeActive     = false;
+    InspectorStatus  = (ActiveUvSetIndex == 1u)
+        ? "UV1 active · non-overlapping disconnected islands"
+        : "UV0 active · primary mesh UV channel";
+    ++UndoEpoch;
+    ++ContentRevision;
+}
+
+void TexturePaintSession::ClearSelectedLayerPaint() noexcept
+{
+    auto* Sel = AccessSelectedLayer();
+    if (Sel == nullptr || Sel->Locked || Sel->Category == PaintLayerCategory::Folder)
+    {
+        return;
+    }
+    PushUndoSnapshot();
+    Sel->StrokeDabs.clear();
+    Sel->Stamps.clear();
+    Sel->FloodFills.clear();
+    Sel->SelectedStampId = 0u;
+    InspectorStatus      = "Layer paint cleared";
+    ++UndoEpoch;
+    ++ContentRevision;
 }
 
 void TexturePaintSession::AddLayer(PaintLayerCategory Category) noexcept
@@ -904,7 +893,9 @@ void TexturePaintSession::AddLayer(PaintLayerCategory Category) noexcept
     {
         case PaintLayerCategory::Fill:
             std::snprintf(NameBuf, sizeof(NameBuf), "Fill Layer %u", Created.Id);
-            Created.PrimerTint = Brush.InkColor;
+            Created.PrimerTint        = Brush.InkColor;
+            Created.SecondaryFillTint = Brush.SecondaryColor;
+            Created.UseCustomPattern  = Brush.UseCustomGpuPattern;
             Created.ChannelTints[static_cast<std::size_t>(PaintSurfaceChannel::Albedo)] = Brush.InkColor;
             break;
         case PaintLayerCategory::Material:
@@ -915,17 +906,59 @@ void TexturePaintSession::AddLayer(PaintLayerCategory Category) noexcept
             Created.ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Roughness)] = 0.24f;
             break;
         case PaintLayerCategory::Stamp:
+        {
             std::snprintf(NameBuf, sizeof(NameBuf), "Stamp Layer %u", Created.Id);
             Created.PrimerTint = Brush.StampTint;
-            Created.Stamps.push_back(PaintStampPlacement{ NextStampId++, Brush.ActiveStampName, true, false, 0.50f, 0.50f, 0.30f, 0.0f, 1.0f, 0.5f, Brush.StampTint });
-            Created.SelectedStampId = Created.Stamps.back().Id;
+            PaintStampPlacement St {};
+            St.Id           = NextStampId++;
+            St.Name         = Brush.UseCustomGpuStamp && !Brush.CustomStampTitle.empty() ? Brush.CustomStampTitle : Brush.ActiveStampName;
+            St.SourceKind   = Brush.UseCustomGpuStamp ? 1u : 0u;
+            St.ShapeOrdinal = GeometricRaster::VulkanTexturePaintRasterizer::ResolveStampPresetOrdinal(Brush.ActiveStampName);
+            St.ThreeDProj   = false;
+            St.U            = 0.50f;
+            St.V            = 0.50f;
+            St.Scale        = std::clamp(static_cast<float>(Brush.StampSizePx) / 256.0f, 0.08f, 1.2f);
+            St.RotationDeg  = Brush.StampRotationDeg;
+            St.Opacity      = Brush.Opacity;
+            St.Roughness    = Brush.Roughness;
+            St.Metalness    = Brush.Metalness;
+            St.HeightGain   = Brush.HeightRelief;
+            St.TintColor    = Brush.StampTint;
+            Created.Stamps.push_back(St);
+            Created.SelectedStampId = St.Id;
             break;
+        }
         case PaintLayerCategory::Text:
+        {
             std::snprintf(NameBuf, sizeof(NameBuf), "Text: %s", Brush.TextContent.substr(0u, 12u).c_str());
-            Created.PrimerTint = Brush.InkColor;
-            Created.Stamps.push_back(PaintStampPlacement{ NextStampId++, Brush.TextContent, true, false, 0.50f, 0.50f, 0.34f, 0.0f, 1.0f, 0.65f, Brush.InkColor });
-            Created.SelectedStampId = Created.Stamps.back().Id;
+            Created.PrimerTint     = Brush.InkColor;
+            Created.TextContent    = Brush.TextContent;
+            Created.TextFontIndex  = Brush.TextFontIndex;
+            Created.TextFontSizePx = static_cast<float>(Brush.TextSizePx);
+            Created.TextTint       = Brush.InkColor;
+            PaintStampPlacement St {};
+            St.Id              = NextStampId++;
+            St.Name            = Brush.TextContent;
+            St.SourceKind      = 2u;
+            St.GlyphText       = Brush.TextContent;
+            St.TextFontIndex   = Brush.TextFontIndex;
+            St.TextWeightIndex = Brush.TextWeightIndex;
+            St.TextAlignIndex  = Brush.TextAlignIndex;
+            St.TextItalic      = Brush.TextItalic;
+            St.ThreeDProj      = false;
+            St.U               = 0.50f;
+            St.V               = 0.50f;
+            St.Scale           = std::clamp(static_cast<float>(Brush.TextSizePx) / 180.0f, 0.12f, 1.4f);
+            St.RotationDeg     = Brush.TextArcDeg;
+            St.Opacity         = Brush.Opacity;
+            St.Roughness       = Brush.Roughness;
+            St.Metalness       = Brush.Metalness;
+            St.HeightGain      = Brush.HeightRelief;
+            St.TintColor       = Brush.InkColor;
+            Created.Stamps.push_back(St);
+            Created.SelectedStampId = St.Id;
             break;
+        }
         case PaintLayerCategory::WearGen:
             std::snprintf(NameBuf, sizeof(NameBuf), "Edge Wear %u", Created.Id);
             Created.PrimerTint = ColorRgba{ 212u, 176u, 122u, 255u };
@@ -936,7 +969,7 @@ void TexturePaintSession::AddLayer(PaintLayerCategory Category) noexcept
             std::snprintf(NameBuf, sizeof(NameBuf), "Gradient Layer");
             Created.PrimerTint = ColorRgba{ 181u, 140u, 255u, 255u };
             PaintGradientPointSpec Pt1 {};
-            Pt1.Id        = 1u;
+            Pt1.Id        = NextGradientPtId++;
             Pt1.Label     = "Point 1";
             Pt1.PositionX = -0.38f;
             Pt1.PositionY = -0.18f;
@@ -949,7 +982,7 @@ void TexturePaintSession::AddLayer(PaintLayerCategory Category) noexcept
             Pt1.Strength  = 1.00f;
 
             PaintGradientPointSpec Pt2 {};
-            Pt2.Id        = 2u;
+            Pt2.Id        = NextGradientPtId++;
             Pt2.Label     = "Point 2";
             Pt2.PositionX = 0.42f;
             Pt2.PositionY = 0.16f;
@@ -1002,6 +1035,7 @@ void TexturePaintSession::DuplicateSelectedLayer() noexcept
     Layers.insert(Layers.begin() + Idx + 1, std::move(Copy));
     SelectedLayerId = Layers[static_cast<std::size_t>(Idx + 1)].Id;
     InspectorStatus = "Layer duplicated";
+    ++UndoEpoch;
     ++ContentRevision;
 }
 
@@ -1034,6 +1068,7 @@ void TexturePaintSession::DeleteSelectedLayer() noexcept
     const int32_t NextIdx = std::clamp(Idx - 1, 0, static_cast<int32_t>(Layers.size()) - 1);
     SelectedLayerId       = Layers[static_cast<std::size_t>(NextIdx)].Id;
     InspectorStatus       = "Layer removed";
+    ++UndoEpoch;
     ++ContentRevision;
 }
 
@@ -1208,9 +1243,61 @@ void TexturePaintSession::AddStampToSelectedLayer(bool TextStampMode) noexcept
     }
     PushUndoSnapshot();
     PaintStampPlacement Placement {};
-    Placement.Id        = NextStampId++;
-    Placement.Name      = TextStampMode ? Brush.TextContent : Brush.ActiveStampName;
-    Placement.TintColor = TextStampMode ? Brush.InkColor : Brush.StampTint;
+    Placement.Id = NextStampId++;
+    if (TextStampMode)
+    {
+        Placement.SourceKind      = 2u;
+        Placement.Name            = Brush.TextContent;
+        Placement.GlyphText       = Brush.TextContent;
+        Placement.TextFontIndex   = Brush.TextFontIndex;
+        Placement.TextWeightIndex = Brush.TextWeightIndex;
+        Placement.TextAlignIndex  = Brush.TextAlignIndex;
+        Placement.TextItalic      = Brush.TextItalic;
+        Placement.Scale           = std::clamp(static_cast<float>(Brush.TextSizePx) / 180.0f, 0.08f, 1.5f);
+        Placement.RotationDeg     = Brush.TextArcDeg;
+        Placement.TintColor       = Brush.InkColor;
+    }
+    else
+    {
+        Placement.SourceKind   = Brush.UseCustomGpuStamp ? 1u : 0u;
+        Placement.Name         = Brush.UseCustomGpuStamp && !Brush.CustomStampTitle.empty() ? Brush.CustomStampTitle : Brush.ActiveStampName;
+        Placement.ShapeOrdinal = GeometricRaster::VulkanTexturePaintRasterizer::ResolveStampPresetOrdinal(Brush.ActiveStampName);
+        Placement.Scale        = std::clamp(static_cast<float>(Brush.StampSizePx) / 256.0f, 0.05f, 1.5f);
+        Placement.RotationDeg  = Brush.StampRotationDeg;
+        Placement.TintColor    = Brush.StampTint;
+    }
+    Placement.WorldRadius = Placement.Scale * 0.55f;
+    Placement.Opacity     = Brush.Opacity;
+    Placement.Roughness   = Brush.Roughness;
+    Placement.Metalness   = Brush.Metalness;
+    Placement.HeightGain  = Brush.HeightRelief;
+    Placement.ThreeDProj  = false;
+    if (HoverSurfaceHit.Hit)
+    {
+        Placement.U          = HoverSurfaceHit.U;
+        Placement.V          = HoverSurfaceHit.V;
+        Placement.WorldX     = HoverSurfaceHit.WorldX;
+        Placement.WorldY     = HoverSurfaceHit.WorldY;
+        Placement.WorldZ     = HoverSurfaceHit.WorldZ;
+        Placement.NormalX    = HoverSurfaceHit.NormalX;
+        Placement.NormalY    = HoverSurfaceHit.NormalY;
+        Placement.NormalZ    = HoverSurfaceHit.NormalZ;
+        Placement.TangentX   = HoverSurfaceHit.TangentX;
+        Placement.TangentY   = HoverSurfaceHit.TangentY;
+        Placement.TangentZ   = HoverSurfaceHit.TangentZ;
+        Placement.ThreeDProj = HoverSurfaceHit.FromThreeDView && Brush.StampThreeDProj;
+        if (Placement.ThreeDProj)
+        {
+            const EvaluatedCameraProjectionFrame Cam = EvaluateSessionCameraProjection(*this, AttachedGpuRasterizer);
+            PopulateStampCameraProjection(
+                Placement,
+                Cam,
+                Brush,
+                HoverSurfaceHit.ScreenNormX,
+                HoverSurfaceHit.ScreenNormY,
+                true);
+        }
+    }
     Sel->Stamps.push_back(std::move(Placement));
     Sel->SelectedStampId = Sel->Stamps.back().Id;
     ++ContentRevision;
@@ -1228,6 +1315,7 @@ void TexturePaintSession::RemoveStampFromSelectedLayer(uint32_t StampId) noexcep
         std::remove_if(Sel->Stamps.begin(), Sel->Stamps.end(), [StampId](const PaintStampPlacement& S) { return S.Id == StampId; }),
         Sel->Stamps.end());
     Sel->SelectedStampId = Sel->Stamps.empty() ? 0u : Sel->Stamps.front().Id;
+    ++UndoEpoch;
     ++ContentRevision;
 }
 
@@ -1240,17 +1328,27 @@ void TexturePaintSession::AddGradientPointToSelectedLayer() noexcept
     }
     PushUndoSnapshot();
     PaintGradientPointSpec NextPt {};
-    NextPt.Id   = NextGradientPtId++;
+    NextPt.Id = NextGradientPtId++;
     char LabelBuf[32];
     std::snprintf(LabelBuf, sizeof(LabelBuf), "Point %zu", Sel->GradientPoints.size() + 1u);
     NextPt.Label = LabelBuf;
 
-    if (!Sel->GradientPoints.empty())
+    if (HoverSurfaceHit.Hit)
     {
-        const auto& Ref = Sel->GradientPoints.back();
+        NextPt.PositionX = HoverSurfaceHit.WorldX;
+        NextPt.PositionY = HoverSurfaceHit.WorldY;
+        NextPt.PositionZ = HoverSurfaceHit.WorldZ;
+        NextPt.TintColor = Brush.InkColor;
+        NextPt.Roughness = Brush.Roughness;
+        NextPt.Metalness = Brush.Metalness;
+        NextPt.Height    = Brush.HeightRelief;
+    }
+    else if (!Sel->GradientPoints.empty())
+    {
+        const auto& Ref  = Sel->GradientPoints.back();
         NextPt.PositionX = -Ref.PositionX;
         NextPt.PositionY =  Ref.PositionY;
-        NextPt.PositionZ = -Ref.PositionZ + 0.45f;
+        NextPt.PositionZ =  std::clamp(Ref.PositionZ + 0.18f, -0.6f, 1.1f);
         NextPt.TintColor = Brush.InkColor;
         NextPt.Roughness = Ref.Roughness;
         NextPt.Metalness = Ref.Metalness;
@@ -1258,7 +1356,7 @@ void TexturePaintSession::AddGradientPointToSelectedLayer() noexcept
     }
     Sel->GradientPoints.push_back(NextPt);
     Sel->SelectedGradientPointIndex = static_cast<int32_t>(Sel->GradientPoints.size()) - 1;
-    InspectorStatus = "Point added · drag on model";
+    InspectorStatus = "Point added · drag on 3D model";
     ++ContentRevision;
 }
 
@@ -1289,8 +1387,115 @@ void TexturePaintSession::RemoveGradientPointFromSelectedLayer() noexcept
     ++ContentRevision;
 }
 
+bool TexturePaintSession::CommitActiveCurve3DStroke() noexcept
+{
+    if (ActiveCurvePoints3D.size() < 2u)
+    {
+        return false;
+    }
+    auto* Sel = AccessSelectedLayer();
+    if (Sel == nullptr || Sel->Locked || Sel->Category == PaintLayerCategory::Folder)
+    {
+        AddLayer(PaintLayerCategory::Paint);
+        Sel = AccessSelectedLayer();
+        if (Sel == nullptr)
+        {
+            return false;
+        }
+    }
+    else
+    {
+        PushUndoSnapshot();
+    }
+    EnsureStudyGeometryPrepared();
+
+    const std::size_t Count = ActiveCurvePoints3D.size();
+    const auto EvalCatmullRom = [&](std::size_t SegIdx, float LocalT) noexcept -> PaintSurfaceHitReading
+    {
+        const auto& P0 = ActiveCurvePoints3D[SegIdx > 0u ? SegIdx - 1u : 0u];
+        const auto& P1 = ActiveCurvePoints3D[SegIdx];
+        const auto& P2 = ActiveCurvePoints3D[std::min(Count - 1u, SegIdx + 1u)];
+        const auto& P3 = ActiveCurvePoints3D[std::min(Count - 1u, SegIdx + 2u)];
+
+        const float T2 = LocalT * LocalT;
+        const float T3 = T2 * LocalT;
+        const auto SplineScalar = [LocalT, T2, T3](float V0, float V1, float V2, float V3) noexcept -> float
+        {
+            return 0.5f * ((2.0f * V1) +
+                           (-V0 + V2) * LocalT +
+                           (2.0f * V0 - 5.0f * V1 + 4.0f * V2 - V3) * T2 +
+                           (-V0 + 3.0f * V1 - 3.0f * V2 + V3) * T3);
+        };
+
+        PaintSurfaceHitReading Sample = InterpolateSurfaceHit(P1, P2, LocalT);
+        Sample.WorldX = SplineScalar(P0.WorldX, P1.WorldX, P2.WorldX, P3.WorldX);
+        Sample.WorldY = SplineScalar(P0.WorldY, P1.WorldY, P2.WorldY, P3.WorldY);
+        Sample.WorldZ = SplineScalar(P0.WorldZ, P1.WorldZ, P2.WorldZ, P3.WorldZ);
+        return Sample;
+    };
+
+    const EvaluatedCameraProjectionFrame CurveCam = EvaluateSessionCameraProjection(*this, AttachedGpuRasterizer);
+    const float StepWorld = std::max(0.008f, Brush.SizeMeters * 0.40f * std::max(0.06f, Brush.Spacing) * (static_cast<float>(Brush.PixelRadius) / 26.0f));
+    for (std::size_t Seg = 0u; Seg + 1u < Count; ++Seg)
+    {
+        const auto& A = ActiveCurvePoints3D[Seg];
+        const auto& B = ActiveCurvePoints3D[Seg + 1u];
+        const float Dx = B.WorldX - A.WorldX;
+        const float Dy = B.WorldY - A.WorldY;
+        const float Dz = B.WorldZ - A.WorldZ;
+        const float SegDist = std::sqrt(Dx * Dx + Dy * Dy + Dz * Dz);
+        const uint32_t SubSteps = std::clamp(static_cast<uint32_t>(std::ceil(SegDist / StepWorld)), 4u, 96u);
+        const float dSx = (B.ScreenNormX - A.ScreenNormX) * static_cast<float>(CurveCam.ViewW);
+        const float dSy = (B.ScreenNormY - A.ScreenNormY) * static_cast<float>(CurveCam.ViewH);
+        const float SegAngleRad = (dSx * dSx + dSy * dSy > 1.0e-4f)
+            ? std::atan2(dSy, dSx)
+            : std::atan2(B.V - A.V, B.U - A.U);
+        for (uint32_t S = 0u; S <= SubSteps; ++S)
+        {
+            if (Seg > 0u && S == 0u)
+            {
+                continue;
+            }
+            const float LocalT = static_cast<float>(S) / static_cast<float>(SubSteps);
+            const PaintSurfaceHitReading SampleHit = EvalCatmullRom(Seg, LocalT);
+            PaintStrokeDabSpec Dab = ConstructStrokeDabFromBrush(
+                Brush,
+                SampleHit,
+                false,
+                true,
+                SegAngleRad,
+                GeometryCache->StrokeDabSequenceCounter++);
+
+            // Apply smooth endpoint taper
+            const float GlobalProgress = (static_cast<float>(Seg) + LocalT) / static_cast<float>(Count - 1u);
+            const float EndEdge        = std::min(GlobalProgress, 1.0f - GlobalProgress) * 2.0f;
+            const float TaperFactor    = std::clamp(1.0f - Brush.TaperSize * (1.0f - std::min(1.0f, EndEdge * 2.5f)), 0.18f, 1.0f);
+            Dab.RadiusUv    *= TaperFactor;
+            Dab.WorldRadius *= TaperFactor;
+            PopulateDabCameraProjection(
+                Dab,
+                CurveCam,
+                Brush,
+                static_cast<float>(Brush.PixelRadius) * TaperFactor,
+                SampleHit.ScreenNormX,
+                SampleHit.ScreenNormY,
+                false);
+            if (Brush.TaperOpacity > 0.01f)
+            {
+                Dab.Opacity *= std::clamp(1.0f - Brush.TaperOpacity * (1.0f - std::min(1.0f, EndEdge * 2.5f)), 0.10f, 1.0f);
+            }
+            Sel->StrokeDabs.push_back(Dab);
+        }
+    }
+
+    ActiveCurvePoints3D.clear();
+    InspectorStatus = "3D curve stroke committed (GPU)";
+    ++ContentRevision;
+    return true;
+}
+
 //------------------------------------------------------------------------------------------------------------------------
-//                                        3D SURFACE & 2D UV RASTERIZATION
+//                                     100% GPU VIEWPORT & THUMBNAIL DELEGATION
 //------------------------------------------------------------------------------------------------------------------------
 
 bool TexturePaintSession::ProjectWorldPointToViewport(
@@ -1305,52 +1510,29 @@ bool TexturePaintSession::ProjectWorldPointToViewport(
     {
         return false;
     }
-    const float CosP = std::cos(CameraPitchRadians);
-    const float SinP = std::sin(CameraPitchRadians);
-    const float CosY = std::cos(CameraYawRadians);
-    const float SinY = std::sin(CameraYawRadians);
+    const Mathematics::Axis3D Pivot { CameraPivotX, CameraPivotY, CameraPivotZ };
+    const Mathematics::WorldCoordinateBasis Basis = Mathematics::WorldCoordinateBasis::RightHandedZUp;
+    const Mathematics::Axis3D Eye = Pivot + Mathematics::EvaluateOrbitOffsetFromAngles(
+        CameraDistanceMeters, CameraYawRadians, CameraPitchRadians, Basis);
+    Mathematics::Axis3D Right {}, Up {}, Fwd {};
+    Mathematics::EvaluateOrthonormalCameraBasis(Eye, Pivot, Basis, Right, Up, Fwd);
 
-    const float EyeX = CameraPivotX + CameraDistanceMeters * CosP * CosY;
-    const float EyeY = CameraPivotY + CameraDistanceMeters * CosP * SinY;
-    const float EyeZ = CameraPivotZ + CameraDistanceMeters * SinP;
+    const float SafeAspect = ViewportWidth / std::max(1.0f, ViewportHeight);
+    const float FarZ       = std::max(32.0f, CameraDistanceMeters * 10.0f);
+    const Mathematics::ClipTransform4x4 ViewProj = Mathematics::ConstructVulkanPerspectiveViewClip(
+        Eye, Right, Up, Fwd, 41.5f, SafeAspect, 0.04f, FarZ);
 
-    float FwdX = CameraPivotX - EyeX;
-    float FwdY = CameraPivotY - EyeY;
-    float FwdZ = CameraPivotZ - EyeZ;
-    const float FwdLen = std::max(1.0e-5f, std::sqrt(FwdX * FwdX + FwdY * FwdY + FwdZ * FwdZ));
-    FwdX /= FwdLen; FwdY /= FwdLen; FwdZ /= FwdLen;
-
-    // Right = normalize(cross(Fwd, WorldUp(0,0,1)))
-    float RightX = FwdY;
-    float RightY = -FwdX;
-    float RightZ = 0.0f;
-    const float RightLen = std::max(1.0e-5f, std::sqrt(RightX * RightX + RightY * RightY));
-    RightX /= RightLen; RightY /= RightLen;
-
-    // CamUp = cross(Right, Fwd)
-    const float UpX = RightY * FwdZ - RightZ * FwdY;
-    const float UpY = RightZ * FwdX - RightX * FwdZ;
-    const float UpZ = RightX * FwdY - RightY * FwdX;
-
-    const float RelX = WorldX - EyeX;
-    const float RelY = WorldY - EyeY;
-    const float RelZ = WorldZ - EyeZ;
-
-    const float CamZ = RelX * FwdX + RelY * FwdY + RelZ * FwdZ;
-    if (CamZ <= 0.08f)
+    const float ClipX = ViewProj.Rows[0][0] * WorldX + ViewProj.Rows[0][1] * WorldY + ViewProj.Rows[0][2] * WorldZ + ViewProj.Rows[0][3];
+    const float ClipY = ViewProj.Rows[1][0] * WorldX + ViewProj.Rows[1][1] * WorldY + ViewProj.Rows[1][2] * WorldZ + ViewProj.Rows[1][3];
+    const float ClipW = ViewProj.Rows[3][0] * WorldX + ViewProj.Rows[3][1] * WorldY + ViewProj.Rows[3][2] * WorldZ + ViewProj.Rows[3][3];
+    if (ClipW <= 0.04f)
     {
         return false;
     }
-    const float CamX   = RelX * RightX + RelY * RightY + RelZ * RightZ;
-    const float CamY   = RelX * UpX    + RelY * UpY    + RelZ * UpZ;
-    const float Aspect = ViewportWidth / ViewportHeight;
-    const float TanHalfFov = 0.39f;
-
-    const float NdcX = CamX / (CamZ * TanHalfFov * Aspect);
-    const float NdcY = CamY / (CamZ * TanHalfFov);
-
+    const float NdcX = ClipX / ClipW;
+    const float NdcY = ClipY / ClipW;
     OutViewportPoint.X = (NdcX * 0.5f + 0.5f) * ViewportWidth;
-    OutViewportPoint.Y = (0.5f - NdcY * 0.5f) * ViewportHeight;
+    OutViewportPoint.Y = (NdcY * 0.5f + 0.5f) * ViewportHeight;
     return true;
 }
 
@@ -1359,370 +1541,11 @@ bool TexturePaintSession::RenderSpatialViewportRgba8(
     uint32_t              HeightPx,
     std::vector<uint8_t>& OutRgba8)
 {
-    if (WidthPx < 16u || HeightPx < 16u)
+    if (AttachedGpuRasterizer == nullptr || !AttachedGpuRasterizer->Ready() || WidthPx < 16u || HeightPx < 16u)
     {
         return false;
     }
-    EnsureStudyGeometryPrepared();
-    const auto& Verts = GeometryCache->PreparedStudy.LowSurfaceVertices;
-    if (Verts.size() < 3u)
-    {
-        return false;
-    }
-
-    const std::size_t PixelCount = static_cast<std::size_t>(WidthPx) * HeightPx;
-    OutRgba8.resize(PixelCount * 4u);
-
-    GeometryCache->LastViewportW = WidthPx;
-    GeometryCache->LastViewportH = HeightPx;
-    GeometryCache->HitMask.assign(PixelCount, 0u);
-    GeometryCache->HitUvU.assign(PixelCount, 0.0f);
-    GeometryCache->HitUvV.assign(PixelCount, 0.0f);
-    GeometryCache->HitWorldX.assign(PixelCount, 0.0f);
-    GeometryCache->HitWorldY.assign(PixelCount, 0.0f);
-    GeometryCache->HitWorldZ.assign(PixelCount, 0.0f);
-    GeometryCache->HitPart.assign(PixelCount, 0u);
-
-    // 1. Pre-evaluate 2D UV layer stack on a 192x192 UV grid for fast triangle shading
-    constexpr uint32_t AtlasDim = 192u;
-    std::vector<EvaluatedPbrTexel> UvAtlas(static_cast<std::size_t>(AtlasDim) * AtlasDim);
-    bool Has3DGradientOrWear = false;
-    for (const auto& L : Layers)
-    {
-        if (L.Visible && (L.Category == PaintLayerCategory::Gradient || L.Category == PaintLayerCategory::WearGen || L.PartFilter >= 0))
-        {
-            Has3DGradientOrWear = true;
-        }
-    }
-    for (uint32_t Av = 0u; Av < AtlasDim; ++Av)
-    {
-        const float V = (static_cast<float>(Av) + 0.5f) / static_cast<float>(AtlasDim);
-        for (uint32_t Au = 0u; Au < AtlasDim; ++Au)
-        {
-            const float U = (static_cast<float>(Au) + 0.5f) / static_cast<float>(AtlasDim);
-            UvAtlas[static_cast<std::size_t>(Av) * AtlasDim + Au] =
-                EvaluateLayerStackAtSurfacePoint(Layers, U, V, 0.0f, 0.0f, 0.45f, 0.65f, 0u);
-        }
-    }
-
-    // 2. Fill radial studio backdrop (#1a1c21 center -> #0e1014 vignette + subtle floor shadow)
-    const float InvW = 1.0f / static_cast<float>(WidthPx);
-    const float InvH = 1.0f / static_cast<float>(HeightPx);
-    for (uint32_t Py = 0u; Py < HeightPx; ++Py)
-    {
-        const float Ny = static_cast<float>(Py) * InvH;
-        const float Cy = Ny * 2.0f - 1.0f;
-        for (uint32_t Px = 0u; Px < WidthPx; ++Px)
-        {
-            const float Nx = static_cast<float>(Px) * InvW;
-            const float Cx = Nx * 2.0f - 1.0f;
-            const float RadSq = Cx * Cx + Cy * Cy;
-            const float Vig   = std::clamp(1.0f - 0.38f * RadSq, 0.35f, 1.0f);
-            // Subtle floor shadow ellipse around (0.0, 0.42)
-            const float FloorDx = Cx * 1.35f;
-            const float FloorDy = (Cy - 0.46f) * 3.8f;
-            const float FloorShadow = 1.0f - 0.32f * std::exp(-(FloorDx * FloorDx + FloorDy * FloorDy) * 2.4f);
-            const float BaseLum = (0.095f + 0.032f * (1.0f - Ny)) * Vig * FloorShadow;
-
-            const std::size_t Idx = (static_cast<std::size_t>(Py) * WidthPx + Px) * 4u;
-            OutRgba8[Idx + 0u] = static_cast<uint8_t>(std::clamp(BaseLum * 245.0f, 0.0f, 255.0f));
-            OutRgba8[Idx + 1u] = static_cast<uint8_t>(std::clamp(BaseLum * 250.0f, 0.0f, 255.0f));
-            OutRgba8[Idx + 2u] = static_cast<uint8_t>(std::clamp(BaseLum * 268.0f, 0.0f, 255.0f));
-            OutRgba8[Idx + 3u] = 255u;
-        }
-    }
-
-    // 3. Setup Camera basis (Right-Handed Z-Up matching StudyGeometryBuilder)
-    const float CosP = std::cos(CameraPitchRadians);
-    const float SinP = std::sin(CameraPitchRadians);
-    const float CosY = std::cos(CameraYawRadians);
-    const float SinY = std::sin(CameraYawRadians);
-
-    const float EyeX = CameraPivotX + CameraDistanceMeters * CosP * CosY;
-    const float EyeY = CameraPivotY + CameraDistanceMeters * CosP * SinY;
-    const float EyeZ = CameraPivotZ + CameraDistanceMeters * SinP;
-
-    float FwdX = CameraPivotX - EyeX;
-    float FwdY = CameraPivotY - EyeY;
-    float FwdZ = CameraPivotZ - EyeZ;
-    const float FwdLen = std::max(1.0e-5f, std::sqrt(FwdX * FwdX + FwdY * FwdY + FwdZ * FwdZ));
-    FwdX /= FwdLen; FwdY /= FwdLen; FwdZ /= FwdLen;
-
-    float RightX = FwdY;
-    float RightY = -FwdX;
-    float RightZ = 0.0f;
-    const float RightLen = std::max(1.0e-5f, std::sqrt(RightX * RightX + RightY * RightY));
-    RightX /= RightLen; RightY /= RightLen;
-
-    const float UpX = RightY * FwdZ - RightZ * FwdY;
-    const float UpY = RightZ * FwdX - RightX * FwdZ;
-    const float UpZ = RightX * FwdY - RightY * FwdX;
-
-    const float Aspect     = static_cast<float>(WidthPx) / static_cast<float>(HeightPx);
-    const float TanHalfFov = 0.39f;
-    const float HalfW      = 0.5f * static_cast<float>(WidthPx);
-    const float HalfH      = 0.5f * static_cast<float>(HeightPx);
-
-    std::vector<float> DepthBuffer(PixelCount, 1.0e30f);
-
-    struct ProjectedVertex
-    {
-        float ScreenX;
-        float ScreenY;
-        float CamZ;
-        float InvZ;
-    };
-
-    const auto ProjectVertex = [&](const GpuLowSurfaceVertex& Vtx) noexcept -> ProjectedVertex
-    {
-        const float Rx = Vtx.Position[0] - EyeX;
-        const float Ry = Vtx.Position[1] - EyeY;
-        const float Rz = Vtx.Position[2] - EyeZ;
-        const float Cz = Rx * FwdX   + Ry * FwdY   + Rz * FwdZ;
-        const float Cx = Rx * RightX + Ry * RightY + Rz * RightZ;
-        const float Cy = Rx * UpX    + Ry * UpY    + Rz * UpZ;
-        const float SafeZ = std::max(0.05f, Cz);
-        const float InvZ  = 1.0f / SafeZ;
-        const float NdcX  = (Cx * InvZ) / (TanHalfFov * Aspect);
-        const float NdcY  = (Cy * InvZ) / TanHalfFov;
-        return {
-            (NdcX + 1.0f) * HalfW,
-            (1.0f - NdcY) * HalfH,
-            Cz,
-            InvZ
-        };
-    };
-
-    // Studio key, fill & rim directions in Z-Up world space
-    const float KeyX = 0.48f,  KeyY = 0.42f,  KeyZ = 0.77f;
-    const float FillX = -0.68f, FillY = 0.52f, FillZ = 0.51f;
-    const float RimX = -0.32f, RimY = -0.78f, RimZ = 0.54f;
-
-    const std::size_t TriCount = Verts.size() / 3u;
-    for (std::size_t TriIdx = 0u; TriIdx < TriCount; ++TriIdx)
-    {
-        const auto& V0 = Verts[TriIdx * 3u + 0u];
-        const auto& V1 = Verts[TriIdx * 3u + 1u];
-        const auto& V2 = Verts[TriIdx * 3u + 2u];
-
-        const ProjectedVertex P0 = ProjectVertex(V0);
-        const ProjectedVertex P1 = ProjectVertex(V1);
-        const ProjectedVertex P2 = ProjectVertex(V2);
-
-        if (P0.CamZ <= 0.08f || P1.CamZ <= 0.08f || P2.CamZ <= 0.08f)
-        {
-            continue;
-        }
-
-        const float Area2 = (P1.ScreenX - P0.ScreenX) * (P2.ScreenY - P0.ScreenY) -
-                            (P1.ScreenY - P0.ScreenY) * (P2.ScreenX - P0.ScreenX);
-        if (std::abs(Area2) < 1.0e-3f)
-        {
-            continue;
-        }
-        const float InvArea = 1.0f / Area2;
-
-        const int MinX = std::max(0, static_cast<int>(std::floor(std::min({ P0.ScreenX, P1.ScreenX, P2.ScreenX }))));
-        const int MaxX = std::min(static_cast<int>(WidthPx) - 1, static_cast<int>(std::ceil(std::max({ P0.ScreenX, P1.ScreenX, P2.ScreenX }))));
-        const int MinY = std::max(0, static_cast<int>(std::floor(std::min({ P0.ScreenY, P1.ScreenY, P2.ScreenY }))));
-        const int MaxY = std::min(static_cast<int>(HeightPx) - 1, static_cast<int>(std::ceil(std::max({ P0.ScreenY, P1.ScreenY, P2.ScreenY }))));
-
-        if (MinX > MaxX || MinY > MaxY)
-        {
-            continue;
-        }
-
-        const uint32_t PartOrd = static_cast<uint32_t>(std::max(0.0f, V0.PartOrdinal)) % 4u;
-
-        for (int Py = MinY; Py <= MaxY; ++Py)
-        {
-            const float Sy = static_cast<float>(Py) + 0.5f;
-            for (int Px = MinX; Px <= MaxX; ++Px)
-            {
-                const float Sx = static_cast<float>(Px) + 0.5f;
-
-                float W0 = ((P1.ScreenX - Sx) * (P2.ScreenY - Sy) - (P1.ScreenY - Sy) * (P2.ScreenX - Sx)) * InvArea;
-                float W1 = ((P2.ScreenX - Sx) * (P0.ScreenY - Sy) - (P2.ScreenY - Sy) * (P0.ScreenX - Sx)) * InvArea;
-                float W2 = 1.0f - W0 - W1;
-                if (W0 < -1.0e-4f || W1 < -1.0e-4f || W2 < -1.0e-4f)
-                {
-                    continue;
-                }
-
-                const float PerspW0 = W0 * P0.InvZ;
-                const float PerspW1 = W1 * P1.InvZ;
-                const float PerspW2 = W2 * P2.InvZ;
-                const float InvSum  = 1.0f / std::max(1.0e-7f, PerspW0 + PerspW1 + PerspW2);
-                const float B0      = PerspW0 * InvSum;
-                const float B1      = PerspW1 * InvSum;
-                const float B2      = PerspW2 * InvSum;
-
-                const float DepthZ = B0 * P0.CamZ + B1 * P1.CamZ + B2 * P2.CamZ;
-                const std::size_t PixIdx = static_cast<std::size_t>(Py) * WidthPx + static_cast<std::size_t>(Px);
-                if (DepthZ >= DepthBuffer[PixIdx])
-                {
-                    continue;
-                }
-                DepthBuffer[PixIdx] = DepthZ;
-
-                const float U = std::clamp(B0 * V0.UvCoordU + B1 * V1.UvCoordU + B2 * V2.UvCoordU, 0.0f, 1.0f);
-                const float V = std::clamp(B0 * V0.UvCoordV + B1 * V1.UvCoordV + B2 * V2.UvCoordV, 0.0f, 1.0f);
-
-                const float Wx = B0 * V0.Position[0] + B1 * V1.Position[0] + B2 * V2.Position[0];
-                const float Wy = B0 * V0.Position[1] + B1 * V1.Position[1] + B2 * V2.Position[1];
-                const float Wz = B0 * V0.Position[2] + B1 * V1.Position[2] + B2 * V2.Position[2];
-
-                float Nx = B0 * V0.SmoothNormal[0] + B1 * V1.SmoothNormal[0] + B2 * V2.SmoothNormal[0];
-                float Ny = B0 * V0.SmoothNormal[1] + B1 * V1.SmoothNormal[1] + B2 * V2.SmoothNormal[1];
-                float Nz = B0 * V0.SmoothNormal[2] + B1 * V1.SmoothNormal[2] + B2 * V2.SmoothNormal[2];
-                const float NLen = std::max(1.0e-5f, std::sqrt(Nx * Nx + Ny * Ny + Nz * Nz));
-                Nx /= NLen; Ny /= NLen; Nz /= NLen;
-
-                // Record O(1) surface hit buffer for interactive 3D painting & picking
-                GeometryCache->HitMask[PixIdx]   = 1u;
-                GeometryCache->HitUvU[PixIdx]    = U;
-                GeometryCache->HitUvV[PixIdx]    = V;
-                GeometryCache->HitWorldX[PixIdx] = Wx;
-                GeometryCache->HitWorldY[PixIdx] = Wy;
-                GeometryCache->HitWorldZ[PixIdx] = Wz;
-                GeometryCache->HitPart[PixIdx]   = static_cast<uint8_t>(PartOrd);
-
-                EvaluatedPbrTexel Surf {};
-                if (Has3DGradientOrWear)
-                {
-                    Surf = EvaluateLayerStackAtSurfacePoint(Layers, U, V, Wx, Wy, Wz, Nz, PartOrd);
-                }
-                else
-                {
-                    const uint32_t Au = std::min(AtlasDim - 1u, static_cast<uint32_t>(U * static_cast<float>(AtlasDim)));
-                    const uint32_t Av = std::min(AtlasDim - 1u, static_cast<uint32_t>(V * static_cast<float>(AtlasDim)));
-                    Surf = UvAtlas[static_cast<std::size_t>(Av) * AtlasDim + Au];
-                }
-
-                float OutR = 0.0f;
-                float OutG = 0.0f;
-                float OutB = 0.0f;
-
-                if (ViewChannelIndex == 0u) // Full Lit OpenPBR
-                {
-                    float Vx = EyeX - Wx;
-                    float Vy = EyeY - Wy;
-                    float Vz = EyeZ - Wz;
-                    const float VLen = std::max(1.0e-5f, std::sqrt(Vx * Vx + Vy * Vy + Vz * Vz));
-                    Vx /= VLen; Vy /= VLen; Vz /= VLen;
-
-                    // Double-sided normal alignment for thin teapot rim
-                    if (Nx * Vx + Ny * Vy + Nz * Vz < 0.0f)
-                    {
-                        Nx = -Nx; Ny = -Ny; Nz = -Nz;
-                    }
-                    const float NdotV = std::max(0.02f, Nx * Vx + Ny * Vy + Nz * Vz);
-                    const float Rough = std::clamp(Surf.Roughness, 0.04f, 1.0f);
-                    const float Metal = std::clamp(Surf.Metalness, 0.0f, 1.0f);
-
-                    const float DiffR = Surf.AlbedoR * (1.0f - Metal);
-                    const float DiffG = Surf.AlbedoG * (1.0f - Metal);
-                    const float DiffB = Surf.AlbedoB * (1.0f - Metal);
-
-                    const float F0R = 0.04f * (1.0f - Metal) + Surf.AlbedoR * Metal;
-                    const float F0G = 0.04f * (1.0f - Metal) + Surf.AlbedoG * Metal;
-                    const float F0B = 0.04f * (1.0f - Metal) + Surf.AlbedoB * Metal;
-
-                    const float Fresnel = std::pow(1.0f - NdotV, 5.0f);
-                    const float SpecEnvScale = (1.0f - Rough * 0.72f);
-                    const float FrR = F0R + (std::max(1.0f - Rough, F0R) - F0R) * Fresnel;
-                    const float FrG = F0G + (std::max(1.0f - Rough, F0G) - F0G) * Fresnel;
-                    const float FrB = F0B + (std::max(1.0f - Rough, F0B) - F0B) * Fresnel;
-
-                    const auto AccumLight = [&](float Lx, float Ly, float Lz, float Lr, float Lg, float Lb) noexcept
-                    {
-                        const float NdotL = std::max(0.0f, Nx * Lx + Ny * Ly + Nz * Lz);
-                        if (NdotL <= 0.0f) return;
-                        float Hx = Lx + Vx, Hy = Ly + Vy, Hz = Lz + Vz;
-                        const float HLen = std::max(1.0e-5f, std::sqrt(Hx * Hx + Hy * Hy + Hz * Hz));
-                        Hx /= HLen; Hy /= HLen; Hz /= HLen;
-                        const float NdotH = std::max(0.0f, Nx * Hx + Ny * Hy + Nz * Hz);
-                        const float Alpha = Rough * Rough;
-                        const float A2    = std::max(0.001f, Alpha * Alpha);
-                        const float Denom = (NdotH * NdotH * (A2 - 1.0f) + 1.0f);
-                        const float D     = A2 / std::max(1.0e-4f, 3.14159f * Denom * Denom);
-                        const float Spec  = std::min(12.0f, D * 0.25f) * NdotL;
-
-                        OutR += (DiffR * (NdotL / 3.14159f) + FrR * Spec) * Lr;
-                        OutG += (DiffG * (NdotL / 3.14159f) + FrG * Spec) * Lg;
-                        OutB += (DiffB * (NdotL / 3.14159f) + FrB * Spec) * Lb;
-                    };
-
-                    AccumLight(KeyX,  KeyY,  KeyZ,  2.55f, 2.48f, 2.38f);
-                    AccumLight(FillX, FillY, FillZ, 1.15f, 1.28f, 1.48f);
-                    AccumLight(RimX,  RimY,  RimZ,  1.30f, 1.40f, 1.62f);
-
-                    // Studio hemisphere IBL
-                    const float SkyT = std::clamp(Nz * 0.5f + 0.5f, 0.0f, 1.0f);
-                    const float AmbR = 0.08f + 0.14f * SkyT;
-                    const float AmbG = 0.09f + 0.16f * SkyT;
-                    const float AmbB = 0.11f + 0.20f * SkyT;
-                    OutR += DiffR * AmbR + FrR * AmbR * 1.35f * SpecEnvScale + Surf.EmissiveR;
-                    OutG += DiffG * AmbG + FrG * AmbG * 1.35f * SpecEnvScale + Surf.EmissiveG;
-                    OutB += DiffB * AmbB + FrB * AmbB * 1.35f * SpecEnvScale + Surf.EmissiveB;
-                }
-                else if (ViewChannelIndex == 1u) // Albedo
-                {
-                    OutR = Surf.AlbedoR; OutG = Surf.AlbedoG; OutB = Surf.AlbedoB;
-                }
-                else if (ViewChannelIndex == 2u) // Roughness
-                {
-                    OutR = OutG = OutB = Surf.Roughness;
-                }
-                else if (ViewChannelIndex == 3u) // Metalness
-                {
-                    OutR = OutG = OutB = Surf.Metalness;
-                }
-                else if (ViewChannelIndex == 4u) // Height
-                {
-                    OutR = OutG = OutB = std::clamp(Surf.Height * 0.5f + 0.5f, 0.0f, 1.0f);
-                }
-                else if (ViewChannelIndex == 5u) // Normal
-                {
-                    OutR = Nx * 0.5f + 0.5f;
-                    OutG = Ny * 0.5f + 0.5f;
-                    OutB = Nz * 0.5f + 0.5f;
-                }
-                else
-                {
-                    OutR = Surf.AlbedoR; OutG = Surf.AlbedoG; OutB = Surf.AlbedoB;
-                }
-
-                if (WireframeOverlay)
-                {
-                    const float MinBary = std::min({ B0, B1, B2 });
-                    if (MinBary < 0.045f)
-                    {
-                        OutR = OutR * 0.35f + 0.60f;
-                        OutG = OutG * 0.35f + 0.62f;
-                        OutB = OutB * 0.35f + 0.52f;
-                    }
-                }
-
-                const std::size_t ByteIdx = PixIdx * 4u;
-                if (ViewChannelIndex == 0u)
-                {
-                    OutRgba8[ByteIdx + 0u] = EncodeAcesSrgbByte(OutR);
-                    OutRgba8[ByteIdx + 1u] = EncodeAcesSrgbByte(OutG);
-                    OutRgba8[ByteIdx + 2u] = EncodeAcesSrgbByte(OutB);
-                }
-                else
-                {
-                    OutRgba8[ByteIdx + 0u] = static_cast<uint8_t>(std::lround(std::clamp(OutR, 0.0f, 1.0f) * 255.0f));
-                    OutRgba8[ByteIdx + 1u] = static_cast<uint8_t>(std::lround(std::clamp(OutG, 0.0f, 1.0f) * 255.0f));
-                    OutRgba8[ByteIdx + 2u] = static_cast<uint8_t>(std::lround(std::clamp(OutB, 0.0f, 1.0f) * 255.0f));
-                }
-                OutRgba8[ByteIdx + 3u] = 255u;
-            }
-        }
-    }
-
-    return true;
+    return AttachedGpuRasterizer->RenderSpatialViewport(WidthPx, HeightPx, *this, &OutRgba8);
 }
 
 bool TexturePaintSession::RenderUvCanvasRgba8(
@@ -1730,74 +1553,11 @@ bool TexturePaintSession::RenderUvCanvasRgba8(
     uint32_t              HeightPx,
     std::vector<uint8_t>& OutRgba8)
 {
-    if (WidthPx < 16u || HeightPx < 16u)
+    if (AttachedGpuRasterizer == nullptr || !AttachedGpuRasterizer->Ready() || WidthPx < 16u || HeightPx < 16u)
     {
         return false;
     }
-    EnsureStudyGeometryPrepared();
-    OutRgba8.resize(static_cast<std::size_t>(WidthPx) * HeightPx * 4u);
-
-    for (uint32_t Py = 0u; Py < HeightPx; ++Py)
-    {
-        const float V = static_cast<float>(Py) / static_cast<float>(HeightPx);
-        for (uint32_t Px = 0u; Px < WidthPx; ++Px)
-        {
-            const float U = static_cast<float>(Px) / static_cast<float>(WidthPx);
-            const EvaluatedPbrTexel Surf = EvaluateLayerStackAtSurfacePoint(
-                Layers,
-                U,
-                V,
-                (U - 0.5f) * 1.4f,
-                (V - 0.5f) * 1.4f,
-                0.45f,
-                0.7f,
-                0u);
-            const std::size_t Idx = (static_cast<std::size_t>(Py) * WidthPx + Px) * 4u;
-            OutRgba8[Idx + 0u] = static_cast<uint8_t>(std::lround(std::clamp(Surf.AlbedoR, 0.0f, 1.0f) * 255.0f));
-            OutRgba8[Idx + 1u] = static_cast<uint8_t>(std::lround(std::clamp(Surf.AlbedoG, 0.0f, 1.0f) * 255.0f));
-            OutRgba8[Idx + 2u] = static_cast<uint8_t>(std::lround(std::clamp(Surf.AlbedoB, 0.0f, 1.0f) * 255.0f));
-            OutRgba8[Idx + 3u] = 255u;
-        }
-    }
-
-    // Subtle UV island wireframe overlay from PreparedStudy
-    const auto& Verts = GeometryCache->PreparedStudy.LowSurfaceVertices;
-    const auto DrawUvLine = [&](float U0, float V0, float U1, float V1) noexcept
-    {
-        const int X0 = static_cast<int>(std::clamp(U0, 0.0f, 0.999f) * static_cast<float>(WidthPx));
-        const int Y0 = static_cast<int>(std::clamp(V0, 0.0f, 0.999f) * static_cast<float>(HeightPx));
-        const int X1 = static_cast<int>(std::clamp(U1, 0.0f, 0.999f) * static_cast<float>(WidthPx));
-        const int Y1 = static_cast<int>(std::clamp(V1, 0.0f, 0.999f) * static_cast<float>(HeightPx));
-        const int Steps = std::max(std::abs(X1 - X0), std::abs(Y1 - Y0));
-        if (Steps == 0 || Steps > static_cast<int>(WidthPx) / 2)
-        {
-            return;
-        }
-        for (int S = 0; S <= Steps; ++S)
-        {
-            const int X = X0 + (X1 - X0) * S / Steps;
-            const int Y = Y0 + (Y1 - Y0) * S / Steps;
-            if (X >= 0 && X < static_cast<int>(WidthPx) && Y >= 0 && Y < static_cast<int>(HeightPx))
-            {
-                const std::size_t Idx = (static_cast<std::size_t>(Y) * WidthPx + static_cast<std::size_t>(X)) * 4u;
-                OutRgba8[Idx + 0u] = static_cast<uint8_t>((OutRgba8[Idx + 0u] * 3u + 235u) / 4u);
-                OutRgba8[Idx + 1u] = static_cast<uint8_t>((OutRgba8[Idx + 1u] * 3u + 240u) / 4u);
-                OutRgba8[Idx + 2u] = static_cast<uint8_t>((OutRgba8[Idx + 2u] * 3u + 210u) / 4u);
-            }
-        }
-    };
-
-    const std::size_t TriCount = Verts.size() / 3u;
-    for (std::size_t T = 0u; T < TriCount; T += 2u)
-    {
-        const auto& A = Verts[T * 3u + 0u];
-        const auto& B = Verts[T * 3u + 1u];
-        const auto& C = Verts[T * 3u + 2u];
-        DrawUvLine(A.UvCoordU, A.UvCoordV, B.UvCoordU, B.UvCoordV);
-        DrawUvLine(B.UvCoordU, B.UvCoordV, C.UvCoordU, C.UvCoordV);
-    }
-
-    return true;
+    return AttachedGpuRasterizer->RenderUvCanvasViewport(WidthPx, HeightPx, *this, &OutRgba8);
 }
 
 void TexturePaintSession::RenderLayerThumbnailRgba8(
@@ -1805,44 +1565,19 @@ void TexturePaintSession::RenderLayerThumbnailRgba8(
     uint32_t               ThumbSizePx,
     std::vector<uint8_t>&  OutRgba8) const noexcept
 {
-    const uint32_t Dim = std::max(8u, ThumbSizePx);
-    OutRgba8.resize(static_cast<std::size_t>(Dim) * Dim * 4u);
-    std::vector<PaintLayerEntry> SingleLayerStack { Layer };
-    SingleLayerStack[0].Visible = true;
-    SingleLayerStack[0].FolderOwnerId = 0u;
-
-    for (uint32_t Py = 0u; Py < Dim; ++Py)
+    if (AttachedGpuRasterizer != nullptr && AttachedGpuRasterizer->Ready())
     {
-        const float V = (static_cast<float>(Py) + 0.5f) / static_cast<float>(Dim);
-        for (uint32_t Px = 0u; Px < Dim; ++Px)
+        if (AttachedGpuRasterizer->ExtractLayerThumbnailRgba8(*this, Layer.Id, ThumbSizePx, OutRgba8))
         {
-            const float U = (static_cast<float>(Px) + 0.5f) / static_cast<float>(Dim);
-            const bool CheckerLight = (((Px / 6u) + (Py / 6u)) & 1u) == 0u;
-            const float CheckC = CheckerLight ? 0.16f : 0.10f;
-
-            EvaluatedPbrTexel Base {};
-            Base.AlbedoR = CheckC;
-            Base.AlbedoG = CheckC;
-            Base.AlbedoB = CheckC * 1.08f;
-
-            const EvaluatedPbrTexel Eval = EvaluateLayerStackAtSurfacePoint(
-                SingleLayerStack,
-                U,
-                V,
-                (U - 0.5f) * 1.2f,
-                (V - 0.5f) * 1.2f,
-                0.45f,
-                0.75f,
-                0u);
-
-            const std::size_t Idx = (static_cast<std::size_t>(Py) * Dim + Px) * 4u;
-            OutRgba8[Idx + 0u] = static_cast<uint8_t>(std::lround(std::clamp(Eval.AlbedoR, 0.0f, 1.0f) * 255.0f));
-            OutRgba8[Idx + 1u] = static_cast<uint8_t>(std::lround(std::clamp(Eval.AlbedoG, 0.0f, 1.0f) * 255.0f));
-            OutRgba8[Idx + 2u] = static_cast<uint8_t>(std::lround(std::clamp(Eval.AlbedoB, 0.0f, 1.0f) * 255.0f));
-            OutRgba8[Idx + 3u] = 255u;
+            return;
         }
     }
+    OutRgba8.assign(static_cast<std::size_t>(std::max(8u, ThumbSizePx)) * std::max(8u, ThumbSizePx) * 4u, 28u);
 }
+
+//------------------------------------------------------------------------------------------------------------------------
+//                                  100% GPU SURFACE PICKING, STROKES, STAMPS & FILLS
+//------------------------------------------------------------------------------------------------------------------------
 
 bool TexturePaintSession::ApplyViewportPointerStroke(
     float NormX,
@@ -1850,120 +1585,496 @@ bool TexturePaintSession::ApplyViewportPointerStroke(
     bool  InitialPress,
     bool  TwoDUvSpace) noexcept
 {
+    EnsureStudyGeometryPrepared();
+
+    PaintSurfaceHitReading Hit {};
+    if (TwoDUvSpace)
+    {
+        float Aspect = 1.0f;
+        if (AttachedGpuRasterizer != nullptr && AttachedGpuRasterizer->QueryUvHeightPx() > 0u)
+        {
+            Aspect = static_cast<float>(std::max(1u, AttachedGpuRasterizer->QueryUvWidthPx())) /
+                     static_cast<float>(std::max(1u, AttachedGpuRasterizer->QueryUvHeightPx()));
+        }
+        const float Zoom    = std::max(0.15f, UvZoomFraction);
+        const float ScaleX  = std::max(1.0f, Aspect);
+        const float ScaleY  = std::max(1.0f, 1.0f / std::max(1.0e-4f, Aspect));
+        const float SampleX = ((NormX - 0.5f) * ScaleX) / Zoom + 0.5f - UvPanOffsetU;
+        const float SampleY = ((NormY - 0.5f) * ScaleY) / Zoom + 0.5f - UvPanOffsetV;
+        if (SampleX < 0.0f || SampleX > 1.0f || SampleY < 0.0f || SampleY > 1.0f)
+        {
+            return false;
+        }
+        const float RawU = SampleX;
+        const float RawV = 1.0f - SampleY; // Canonical mesh V = 1.0 at top of 2D UV canvas (SampleY = 0.0)
+        if (AttachedGpuRasterizer != nullptr && AttachedGpuRasterizer->Ready())
+        {
+            Hit = AttachedGpuRasterizer->QueryUvSurfaceAttributesGpu(RawU, RawV);
+            if (!Hit.Hit && ActiveTool != PaintToolCategory::Move)
+            {
+                return false;
+            }
+        }
+        else
+        {
+            Hit.Hit = true;
+        }
+        Hit.U              = std::clamp(RawU, 0.0f, 1.0f);
+        Hit.V              = std::clamp(RawV, 0.0f, 1.0f);
+        Hit.ScreenNormX    = NormX;
+        Hit.ScreenNormY    = NormY;
+        Hit.FromThreeDView = false;
+    }
+    else
+    {
+        if (AttachedGpuRasterizer == nullptr || !AttachedGpuRasterizer->Ready())
+        {
+            return false;
+        }
+        const uint32_t ViewW = std::max(1u, AttachedGpuRasterizer->QuerySpatialWidthPx());
+        const uint32_t ViewH = std::max(1u, AttachedGpuRasterizer->QuerySpatialHeightPx());
+        const int32_t  Px    = std::clamp(static_cast<int32_t>(NormX * static_cast<float>(ViewW)), 0, static_cast<int32_t>(ViewW) - 1);
+        const int32_t  Py    = std::clamp(static_cast<int32_t>(NormY * static_cast<float>(ViewH)), 0, static_cast<int32_t>(ViewH) - 1);
+        Hit = AttachedGpuRasterizer->PickSpatialSurfaceGpu(Px, Py);
+        if (!Hit.Hit)
+        {
+            return false;
+        }
+        Hit.ScreenNormX    = NormX;
+        Hit.ScreenNormY    = NormY;
+        Hit.FromThreeDView = true;
+    }
+
+    HoverSurfaceHit = Hit;
+
+    // 1. GPU Eyedropper / Surface PBR Sampler (works even on locked layers)
+    if (ActiveTool == PaintToolCategory::Sample)
+    {
+        if (AttachedGpuRasterizer != nullptr && AttachedGpuRasterizer->Ready())
+        {
+            ColorRgba SampledAlbedo = Brush.InkColor;
+            float SampledRough = Brush.Roughness;
+            float SampledMetal = Brush.Metalness;
+            float SampledHeight = Brush.HeightRelief;
+            if (AttachedGpuRasterizer->SampleCompositedSurfaceAtUvGpu(
+                    Hit.U, Hit.V, SampledAlbedo, SampledRough, SampledMetal, SampledHeight))
+            {
+                Brush.InkColor     = SampledAlbedo;
+                Brush.StampTint    = SampledAlbedo;
+                Brush.Roughness    = SampledRough;
+                Brush.Metalness    = SampledMetal;
+                Brush.HeightRelief = SampledHeight;
+                InspectorStatus    = "Sampled GPU surface PBR";
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 2. 3D Surface Curve Tool: place / drag control points on the 3D surface
+    if (ActiveTool == PaintToolCategory::Curve3D)
+    {
+        if (InitialPress)
+        {
+            if (ActiveCurvePoints3D.size() < 32u)
+            {
+                ActiveCurvePoints3D.push_back(Hit);
+            }
+            InspectorStatus = "Curve knot placed · Commit Curve to stroke";
+        }
+        else if (!ActiveCurvePoints3D.empty())
+        {
+            ActiveCurvePoints3D.back() = Hit;
+        }
+        return true;
+    }
+
     auto* Sel = AccessSelectedLayer();
     if (Sel == nullptr || Sel->Locked)
     {
         return false;
     }
 
-    float TargetU = std::clamp(NormX, 0.0f, 1.0f);
-    float TargetV = std::clamp(NormY, 0.0f, 1.0f);
-    float WorldX  = (TargetU - 0.5f) * 1.2f;
-    float WorldY  = (TargetV - 0.5f) * 1.2f;
-    float WorldZ  = 0.45f;
-
-    if (!TwoDUvSpace && GeometryCache && GeometryCache->LastViewportW > 0u && GeometryCache->LastViewportH > 0u)
+    // 3. 3D Point Gradient Tool: hit-test existing 3D handles on press, drag in 3D world space
+    if (ActiveTool == PaintToolCategory::Gradient3D ||
+        (Sel->Category == PaintLayerCategory::Gradient && ActiveTool != PaintToolCategory::Brush && ActiveTool != PaintToolCategory::Eraser && ActiveTool != PaintToolCategory::Stamp && ActiveTool != PaintToolCategory::Text))
     {
-        const uint32_t Px = std::min(
-            GeometryCache->LastViewportW - 1u,
-            static_cast<uint32_t>(std::clamp(NormX, 0.0f, 1.0f) * static_cast<float>(GeometryCache->LastViewportW)));
-        const uint32_t Py = std::min(
-            GeometryCache->LastViewportH - 1u,
-            static_cast<uint32_t>(std::clamp(NormY, 0.0f, 1.0f) * static_cast<float>(GeometryCache->LastViewportH)));
-        const std::size_t PixIdx = static_cast<std::size_t>(Py) * GeometryCache->LastViewportW + Px;
-        if (PixIdx < GeometryCache->HitMask.size() && GeometryCache->HitMask[PixIdx] != 0u)
+        if (Sel->GradientPoints.empty())
         {
-            TargetU = GeometryCache->HitUvU[PixIdx];
-            TargetV = GeometryCache->HitUvV[PixIdx];
-            WorldX  = GeometryCache->HitWorldX[PixIdx];
-            WorldY  = GeometryCache->HitWorldY[PixIdx];
-            WorldZ  = GeometryCache->HitWorldZ[PixIdx];
+            return false;
+        }
+        if (InitialPress)
+        {
+            PushUndoSnapshot();
+            if (!TwoDUvSpace && AttachedGpuRasterizer != nullptr)
+            {
+                const float ViewW = static_cast<float>(std::max(1u, AttachedGpuRasterizer->QuerySpatialWidthPx()));
+                const float ViewH = static_cast<float>(std::max(1u, AttachedGpuRasterizer->QuerySpatialHeightPx()));
+                const float CurX  = NormX * ViewW;
+                const float CurY  = NormY * ViewH;
+                float BestDistSq  = 24.0f * 24.0f;
+                for (std::size_t I = 0u; I < Sel->GradientPoints.size(); ++I)
+                {
+                    Point2D ScreenPt {};
+                    if (ProjectWorldPointToViewport(
+                            Sel->GradientPoints[I].PositionX,
+                            Sel->GradientPoints[I].PositionY,
+                            Sel->GradientPoints[I].PositionZ,
+                            ViewW, ViewH, ScreenPt))
+                    {
+                        const float Dx = ScreenPt.X - CurX;
+                        const float Dy = ScreenPt.Y - CurY;
+                        const float D2 = Dx * Dx + Dy * Dy;
+                        if (D2 < BestDistSq)
+                        {
+                            BestDistSq = D2;
+                            Sel->SelectedGradientPointIndex = static_cast<int32_t>(I);
+                        }
+                    }
+                }
+            }
+        }
+        const int32_t PtIdx = std::clamp(Sel->SelectedGradientPointIndex, 0, static_cast<int32_t>(Sel->GradientPoints.size()) - 1);
+        auto& Pt     = Sel->GradientPoints[static_cast<std::size_t>(PtIdx)];
+        Pt.PositionX = Hit.WorldX;
+        Pt.PositionY = Hit.WorldY;
+        Pt.PositionZ = Hit.WorldZ;
+        InspectorStatus = Pt.Label + " positioned on 3D surface";
+        ++ContentRevision;
+        return true;
+    }
+
+    // 4. Move Tool: drag selected stamp or shift layer UV offset interactively
+    if (ActiveTool == PaintToolCategory::Move)
+    {
+        if (InitialPress)
+        {
+            PushUndoSnapshot();
+            PreviousStrokeHit = Hit;
+            StrokeActive      = true;
+            return true;
+        }
+        if (!Sel->Stamps.empty() && Sel->SelectedStampId != 0u)
+        {
+            for (auto& St : Sel->Stamps)
+            {
+                if (St.Id == Sel->SelectedStampId)
+                {
+                    St.U        = Hit.U;
+                    St.V        = Hit.V;
+                    St.WorldX   = Hit.WorldX;
+                    St.WorldY   = Hit.WorldY;
+                    St.WorldZ   = Hit.WorldZ;
+                    St.NormalX  = Hit.NormalX;
+                    St.NormalY  = Hit.NormalY;
+                    St.NormalZ  = Hit.NormalZ;
+                    St.TangentX = Hit.TangentX;
+                    St.TangentY = Hit.TangentY;
+                    St.TangentZ = Hit.TangentZ;
+                    ++ContentRevision;
+                    PreviousStrokeHit = Hit;
+                    return true;
+                }
+            }
+        }
+        const float DeltaU = Hit.U - PreviousStrokeHit.U;
+        const float DeltaV = Hit.V - PreviousStrokeHit.V;
+        Sel->LayerOffsetU  = std::clamp(Sel->LayerOffsetU - DeltaU, -1.0f, 1.0f);
+        Sel->LayerOffsetV  = std::clamp(Sel->LayerOffsetV - DeltaV, -1.0f, 1.0f);
+        Brush.MoveOffsetU  = static_cast<int32_t>(std::lround(Sel->LayerOffsetU * 100.0f));
+        Brush.MoveOffsetV  = static_cast<int32_t>(std::lround(Sel->LayerOffsetV * 100.0f));
+        PreviousStrokeHit  = Hit;
+        InspectorStatus    = "Layer UV shifted";
+        ++ContentRevision;
+        return true;
+    }
+
+    // 5. GPU Flood Fill Tool (UV Island, Asset Part, or Whole Study)
+    if (ActiveTool == PaintToolCategory::Fill)
+    {
+        if (!InitialPress)
+        {
+            return false;
+        }
+        if (Sel->Category == PaintLayerCategory::Folder)
+        {
+            return false;
+        }
+        PushUndoSnapshot();
+        if ((Sel->Category == PaintLayerCategory::Fill || Sel->Category == PaintLayerCategory::Material) &&
+            Brush.FillScope == PaintFillScope::WholeStudy)
+        {
+            Sel->PrimerTint        = Brush.InkColor;
+            Sel->SecondaryFillTint = Brush.SecondaryColor;
+            Sel->ChannelTints[static_cast<std::size_t>(PaintSurfaceChannel::Albedo)]       = Brush.InkColor;
+            Sel->ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Roughness)]  = Brush.Roughness;
+            Sel->ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Metalness)]  = Brush.Metalness;
+            Sel->ChannelScalars[static_cast<std::size_t>(PaintSurfaceChannel::Height)]     = Brush.HeightRelief;
         }
         else
+        {
+            PaintFloodFillCommand FillCmd {};
+            FillCmd.Scope         = Brush.FillScope;
+            FillCmd.TargetOrdinal = (Brush.FillScope == PaintFillScope::UvIsland)
+                ? Hit.IslandOrdinal
+                : (Brush.FillScope == PaintFillScope::AssetPart ? Hit.PartOrdinal : 0u);
+            FillCmd.UseGrain      = Brush.FillUseGrain;
+            FillCmd.GrainScale    = std::max(2.0f, Brush.GrainScale * 18.0f);
+            FillCmd.Tint          = Brush.InkColor;
+            FillCmd.Opacity       = Brush.Opacity;
+            FillCmd.Roughness     = Brush.Roughness;
+            FillCmd.Metalness     = Brush.Metalness;
+            FillCmd.Height        = Brush.HeightRelief;
+            Sel->FloodFills.push_back(FillCmd);
+        }
+        InspectorStatus = (Brush.FillScope == PaintFillScope::UvIsland)
+            ? "GPU UV island filled"
+            : (Brush.FillScope == PaintFillScope::AssetPart ? "GPU mesh part filled" : "GPU study filled");
+        ++ContentRevision;
+        return true;
+    }
+
+    // 6. GPU Stamp & Typography Text Projection Tool (works on ANY non-Folder layer!)
+    if (ActiveTool == PaintToolCategory::Stamp || ActiveTool == PaintToolCategory::Text)
+    {
+        if (Sel->Category == PaintLayerCategory::Folder)
+        {
+            AddLayer(ActiveTool == PaintToolCategory::Text ? PaintLayerCategory::Text : PaintLayerCategory::Stamp);
+            Sel = AccessSelectedLayer();
+            if (Sel == nullptr)
+            {
+                return false;
+            }
+        }
+        const bool IsText = (ActiveTool == PaintToolCategory::Text);
+        if (InitialPress)
+        {
+            PushUndoSnapshot();
+            PaintStampPlacement Placement {};
+            Placement.Id         = NextStampId++;
+            Placement.ThreeDProj = Brush.StampThreeDProj && !TwoDUvSpace;
+            Placement.U          = Hit.U;
+            Placement.V          = Hit.V;
+            Placement.WorldX     = Hit.WorldX;
+            Placement.WorldY     = Hit.WorldY;
+            Placement.WorldZ     = Hit.WorldZ;
+            Placement.NormalX    = Hit.NormalX;
+            Placement.NormalY    = Hit.NormalY;
+            Placement.NormalZ    = Hit.NormalZ;
+            Placement.TangentX   = Hit.TangentX;
+            Placement.TangentY   = Hit.TangentY;
+            Placement.TangentZ   = Hit.TangentZ;
+            Placement.Opacity    = Brush.Opacity;
+            Placement.Roughness  = Brush.Roughness;
+            Placement.Metalness  = Brush.Metalness;
+            Placement.HeightGain = Brush.HeightRelief;
+            if (IsText)
+            {
+                Placement.SourceKind      = 2u;
+                Placement.Name            = Brush.TextContent;
+                Placement.GlyphText       = Brush.TextContent;
+                Placement.TextFontIndex   = Brush.TextFontIndex;
+                Placement.TextWeightIndex = Brush.TextWeightIndex;
+                Placement.TextAlignIndex  = Brush.TextAlignIndex;
+                Placement.TextItalic      = Brush.TextItalic;
+                Placement.Scale           = std::clamp(static_cast<float>(Brush.TextSizePx) / 180.0f, 0.06f, 1.50f);
+                Placement.RotationDeg     = Brush.TextArcDeg;
+                Placement.TintColor       = Brush.InkColor;
+            }
+            else
+            {
+                Placement.SourceKind   = Brush.UseCustomGpuStamp ? 1u : 0u;
+                Placement.Name         = Brush.UseCustomGpuStamp && !Brush.CustomStampTitle.empty() ? Brush.CustomStampTitle : Brush.ActiveStampName;
+                Placement.ShapeOrdinal = GeometricRaster::VulkanTexturePaintRasterizer::ResolveStampPresetOrdinal(Brush.ActiveStampName);
+                Placement.Scale        = std::clamp(static_cast<float>(Brush.StampSizePx) / 256.0f, 0.04f, 1.50f);
+                Placement.RotationDeg  = Brush.StampRotationDeg;
+                Placement.TintColor    = Brush.StampTint;
+            }
+            Placement.WorldRadius = Placement.Scale * 0.55f;
+            if (Placement.ThreeDProj)
+            {
+                const EvaluatedCameraProjectionFrame Cam = EvaluateSessionCameraProjection(*this, AttachedGpuRasterizer);
+                PopulateStampCameraProjection(Placement, Cam, Brush, Hit.ScreenNormX, Hit.ScreenNormY, true);
+            }
+            Sel->Stamps.push_back(std::move(Placement));
+            Sel->SelectedStampId = Sel->Stamps.back().Id;
+            InspectorStatus      = IsText ? "GPU text stamp projected" : "GPU decal stamp projected";
+            ++ContentRevision;
+            return true;
+        }
+        else if (!Sel->Stamps.empty())
+        {
+            auto& ActiveSt    = Sel->Stamps.back();
+            ActiveSt.U        = Hit.U;
+            ActiveSt.V        = Hit.V;
+            ActiveSt.WorldX   = Hit.WorldX;
+            ActiveSt.WorldY   = Hit.WorldY;
+            ActiveSt.WorldZ   = Hit.WorldZ;
+            ActiveSt.NormalX  = Hit.NormalX;
+            ActiveSt.NormalY  = Hit.NormalY;
+            ActiveSt.NormalZ  = Hit.NormalZ;
+            ActiveSt.TangentX = Hit.TangentX;
+            ActiveSt.TangentY = Hit.TangentY;
+            ActiveSt.TangentZ = Hit.TangentZ;
+            if (ActiveSt.ThreeDProj && !TwoDUvSpace)
+            {
+                const EvaluatedCameraProjectionFrame Cam = EvaluateSessionCameraProjection(*this, AttachedGpuRasterizer);
+                PopulateStampCameraProjection(ActiveSt, Cam, Brush, Hit.ScreenNormX, Hit.ScreenNormY, true);
+            }
+            ++ContentRevision;
+            return true;
+        }
+    }
+
+    // 7. GPU Brush & Eraser Stroke Tool with Smooth Spacing Interpolation & Stabilizer (unlimited stroke length)
+    if (Sel->Category == PaintLayerCategory::Folder)
+    {
+        AddLayer(PaintLayerCategory::Paint);
+        Sel = AccessSelectedLayer();
+        if (Sel == nullptr)
         {
             return false;
         }
     }
 
-    if (InitialPress)
+    const bool EraserMode      = (ActiveTool == PaintToolCategory::Eraser);
+    const bool ThreeDProjected = !TwoDUvSpace;
+    const int32_t BasePxRadius = EraserMode ? Brush.EraserRadius : Brush.PixelRadius;
+    const EvaluatedCameraProjectionFrame StrokeCam = ThreeDProjected
+        ? EvaluateSessionCameraProjection(*this, AttachedGpuRasterizer)
+        : EvaluatedCameraProjectionFrame{};
+
+    if (InitialPress || !StrokeActive)
     {
         PushUndoSnapshot();
-    }
-
-    if (ActiveTool == PaintToolCategory::Sample)
-    {
-        const EvaluatedPbrTexel Sampled = EvaluateLayerStackAtSurfacePoint(Layers, TargetU, TargetV, WorldX, WorldY, WorldZ, 0.7f, 0u);
-        Brush.InkColor = ColorRgba{
-            static_cast<uint8_t>(std::lround(std::clamp(Sampled.AlbedoR, 0.0f, 1.0f) * 255.0f)),
-            static_cast<uint8_t>(std::lround(std::clamp(Sampled.AlbedoG, 0.0f, 1.0f) * 255.0f)),
-            static_cast<uint8_t>(std::lround(std::clamp(Sampled.AlbedoB, 0.0f, 1.0f) * 255.0f)),
-            255u,
-        };
-        InspectorStatus = "Sampled surface colour";
-        return true;
-    }
-
-    if (ActiveTool == PaintToolCategory::Fill)
-    {
-        Sel->PrimerTint = Brush.InkColor;
-        Sel->ChannelTints[static_cast<std::size_t>(PaintSurfaceChannel::Albedo)] = Brush.InkColor;
-        InspectorStatus = "Filled layer";
+        StrokeActive      = true;
+        PreviousStrokeHit = Hit;
+        PaintStrokeDabSpec FirstDab = ConstructStrokeDabFromBrush(
+            Brush,
+            Hit,
+            EraserMode,
+            ThreeDProjected,
+            0.0f,
+            GeometryCache->StrokeDabSequenceCounter++);
+        if (ThreeDProjected)
+        {
+            PopulateDabCameraProjection(
+                FirstDab,
+                StrokeCam,
+                Brush,
+                static_cast<float>(BasePxRadius),
+                Hit.ScreenNormX,
+                Hit.ScreenNormY,
+                true);
+        }
+        Sel->StrokeDabs.push_back(FirstDab);
         ++ContentRevision;
         return true;
     }
 
-    if (ActiveTool == PaintToolCategory::Gradient3D || Sel->Category == PaintLayerCategory::Gradient)
+    // Apply stabilizer smoothing toward the incoming GPU surface hit
+    const float SmoothAlpha = std::clamp(1.0f - Brush.Stabilizer * 0.78f, 0.15f, 1.0f);
+    PaintSurfaceHitReading SmoothedHit = InterpolateSurfaceHit(PreviousStrokeHit, Hit, SmoothAlpha);
+    if (ThreeDProjected && AttachedGpuRasterizer != nullptr && AttachedGpuRasterizer->Ready())
     {
-        if (!Sel->GradientPoints.empty())
+        const int32_t SmPx = std::clamp(static_cast<int32_t>(SmoothedHit.ScreenNormX * static_cast<float>(StrokeCam.ViewW)), 0, static_cast<int32_t>(StrokeCam.ViewW) - 1);
+        const int32_t SmPy = std::clamp(static_cast<int32_t>(SmoothedHit.ScreenNormY * static_cast<float>(StrokeCam.ViewH)), 0, static_cast<int32_t>(StrokeCam.ViewH) - 1);
+        const PaintSurfaceHitReading PickedSmoothed = AttachedGpuRasterizer->PickSpatialSurfaceGpu(SmPx, SmPy);
+        if (PickedSmoothed.Hit)
         {
-            const int32_t PtIdx = std::clamp(Sel->SelectedGradientPointIndex, 0, static_cast<int32_t>(Sel->GradientPoints.size()) - 1);
-            auto& Pt = Sel->GradientPoints[static_cast<std::size_t>(PtIdx)];
-            Pt.PositionX = WorldX;
-            Pt.PositionY = WorldY;
-            Pt.PositionZ = WorldZ;
-            ++ContentRevision;
-            return true;
+            const float SavedSx = SmoothedHit.ScreenNormX;
+            const float SavedSy = SmoothedHit.ScreenNormY;
+            SmoothedHit                = PickedSmoothed;
+            SmoothedHit.ScreenNormX    = SavedSx;
+            SmoothedHit.ScreenNormY    = SavedSy;
+            SmoothedHit.FromThreeDView = true;
         }
     }
 
-    if (ActiveTool == PaintToolCategory::Stamp || ActiveTool == PaintToolCategory::Text)
+    const float RadiusUv = std::clamp(static_cast<float>(BasePxRadius) / 380.0f, 0.004f, 0.35f);
+
+    if (ThreeDProjected)
     {
-        if (InitialPress)
+        const float dScreenPxX = (SmoothedHit.ScreenNormX - PreviousStrokeHit.ScreenNormX) * static_cast<float>(StrokeCam.ViewW);
+        const float dScreenPxY = (SmoothedHit.ScreenNormY - PreviousStrokeHit.ScreenNormY) * static_cast<float>(StrokeCam.ViewH);
+        const float DistPx     = std::sqrt(dScreenPxX * dScreenPxX + dScreenPxY * dScreenPxY);
+        const float StepPx     = std::max(1.5f, static_cast<float>(BasePxRadius) * std::max(0.08f, Brush.Spacing * 1.4f));
+        if (DistPx < StepPx * 0.45f)
         {
-            AddStampToSelectedLayer(ActiveTool == PaintToolCategory::Text);
+            return false;
         }
-        if (!Sel->Stamps.empty())
+        const uint32_t Steps    = std::clamp(static_cast<uint32_t>(std::ceil(DistPx / StepPx)), 1u, 32u);
+        const float    AngleRad = std::atan2(dScreenPxY, dScreenPxX);
+        for (uint32_t S = 1u; S <= Steps; ++S)
         {
-            Sel->Stamps.back().U = TargetU;
-            Sel->Stamps.back().V = TargetV;
-            ++ContentRevision;
-            return true;
+            const float T = static_cast<float>(S) / static_cast<float>(Steps);
+            PaintSurfaceHitReading StepHit = InterpolateSurfaceHit(PreviousStrokeHit, SmoothedHit, T);
+            if (AttachedGpuRasterizer != nullptr && AttachedGpuRasterizer->Ready())
+            {
+                const int32_t SPx = std::clamp(static_cast<int32_t>(StepHit.ScreenNormX * static_cast<float>(StrokeCam.ViewW)), 0, static_cast<int32_t>(StrokeCam.ViewW) - 1);
+                const int32_t SPy = std::clamp(static_cast<int32_t>(StepHit.ScreenNormY * static_cast<float>(StrokeCam.ViewH)), 0, static_cast<int32_t>(StrokeCam.ViewH) - 1);
+                const PaintSurfaceHitReading PickedStep = AttachedGpuRasterizer->PickSpatialSurfaceGpu(SPx, SPy);
+                if (PickedStep.Hit)
+                {
+                    const float StepSx = StepHit.ScreenNormX;
+                    const float StepSy = StepHit.ScreenNormY;
+                    StepHit                = PickedStep;
+                    StepHit.ScreenNormX    = StepSx;
+                    StepHit.ScreenNormY    = StepSy;
+                    StepHit.FromThreeDView = true;
+                }
+            }
+            PaintStrokeDabSpec Dab = ConstructStrokeDabFromBrush(
+                Brush,
+                StepHit,
+                EraserMode,
+                true,
+                AngleRad,
+                GeometryCache->StrokeDabSequenceCounter++);
+            PopulateDabCameraProjection(
+                Dab,
+                StrokeCam,
+                Brush,
+                static_cast<float>(BasePxRadius),
+                StepHit.ScreenNormX,
+                StepHit.ScreenNormY,
+                true);
+            Sel->StrokeDabs.push_back(Dab);
+        }
+    }
+    else
+    {
+        float Du = SmoothedHit.U - PreviousStrokeHit.U;
+        if (Du >  0.5f) Du -= 1.0f;
+        if (Du < -0.5f) Du += 1.0f;
+        float Dv = SmoothedHit.V - PreviousStrokeHit.V;
+        if (Dv >  0.5f) Dv -= 1.0f;
+        if (Dv < -0.5f) Dv += 1.0f;
+        const float DistUv = std::sqrt(Du * Du + Dv * Dv);
+        const float StepUv = std::max(0.0025f, RadiusUv * std::max(0.06f, Brush.Spacing * 1.8f));
+        if (DistUv < StepUv * 0.45f)
+        {
+            return false;
+        }
+        const uint32_t Steps    = std::clamp(static_cast<uint32_t>(std::ceil(DistUv / StepUv)), 1u, 32u);
+        const float    AngleRad = std::atan2(Dv, Du);
+        for (uint32_t S = 1u; S <= Steps; ++S)
+        {
+            const float T = static_cast<float>(S) / static_cast<float>(Steps);
+            const PaintSurfaceHitReading StepHit = InterpolateSurfaceHit(PreviousStrokeHit, SmoothedHit, T);
+            Sel->StrokeDabs.push_back(ConstructStrokeDabFromBrush(
+                Brush,
+                StepHit,
+                EraserMode,
+                false,
+                AngleRad,
+                GeometryCache->StrokeDabSequenceCounter++));
         }
     }
 
-    if (Sel->Category == PaintLayerCategory::Paint)
-    {
-        if (Sel->StrokeDabs.size() > 240u)
-        {
-            Sel->StrokeDabs.erase(Sel->StrokeDabs.begin());
-        }
-        PaintStrokeDabSpec Dab {};
-        Dab.U          = TargetU;
-        Dab.V          = TargetV;
-        Dab.RadiusUv   = std::clamp(static_cast<float>(Brush.PixelRadius) / 380.0f, 0.015f, 0.25f);
-        Dab.Hardness   = Brush.Hardness;
-        Dab.Opacity    = Brush.Opacity * Brush.DeliveryRate;
-        Dab.Tint       = Brush.InkColor;
-        Dab.Roughness  = Brush.Roughness;
-        Dab.Metalness  = Brush.Metalness;
-        Dab.HeightGain = Brush.HeightRelief;
-        Dab.EraserMode = (ActiveTool == PaintToolCategory::Eraser);
-        Sel->StrokeDabs.push_back(Dab);
-        ++ContentRevision;
-        return true;
-    }
-
-    return false;
+    PreviousStrokeHit = SmoothedHit;
+    ++ContentRevision;
+    return true;
 }
 
 //------------------------------------------------------------------------------------------------------------------------

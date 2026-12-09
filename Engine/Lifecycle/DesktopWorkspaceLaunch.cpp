@@ -25,6 +25,7 @@
 #include "Engine/Input/ImGuiInputAdapter.h"
 #include "Engine/Input/InputExtension.h"
 #include "Engine/Windowing/PlatformWindow.h"
+#include "Engine/Codecs/LosslessPngEncoder.h"
 #include "Engine/Workspaces/Fracture/FractureWorkspaceHost.h"
 #include "Engine/Workspaces/Material/MaterialWorkspaceHost.h"
 #include "Engine/Workspaces/ParametricSketcher/Interface/SketcherWorkspaceHost.h"
@@ -49,6 +50,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -56,6 +58,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <thread>
 
 #if defined(_WIN32)
 #include <windows.h>
@@ -107,111 +110,10 @@ struct Win32HighResTimerScope
 };
 #endif
 
-void AppendBigEndian32(std::vector<uint8_t>& Buffer, uint32_t Word)
-{
-    Buffer.push_back(static_cast<uint8_t>((Word >> 24u) & 0xFFu));
-    Buffer.push_back(static_cast<uint8_t>((Word >> 16u) & 0xFFu));
-    Buffer.push_back(static_cast<uint8_t>((Word >> 8u) & 0xFFu));
-    Buffer.push_back(static_cast<uint8_t>(Word & 0xFFu));
-}
 
-[[nodiscard]] uint32_t ComputeAdler32(const std::vector<uint8_t>& Bytes) noexcept
-{
-    uint32_t S1 = 1u;
-    uint32_t S2 = 0u;
-    for (const uint8_t Byte : Bytes)
-    {
-        S1 = (S1 + Byte) % 65521u;
-        S2 = (S2 + S1) % 65521u;
-    }
-    return (S2 << 16u) | S1;
-}
 
-[[nodiscard]] uint32_t ComputeCrc32(const uint8_t* Bytes, std::size_t Length) noexcept
-{
-    uint32_t Crc = 0xFFFFFFFFu;
-    for (std::size_t Idx = 0u; Idx < Length; ++Idx)
-    {
-        Crc ^= Bytes[Idx];
-        for (uint32_t Bit = 0u; Bit < 8u; ++Bit)
-        {
-            Crc = (Crc & 1u) != 0u ? ((Crc >> 1u) ^ 0xEDB88320u) : (Crc >> 1u);
-        }
-    }
-    return ~Crc;
-}
 
-void AppendPngChunk(std::vector<uint8_t>& Stream, const char Type[4], const std::vector<uint8_t>& Body)
-{
-    AppendBigEndian32(Stream, static_cast<uint32_t>(Body.size()));
-    const std::size_t TypeStart = Stream.size();
-    Stream.insert(Stream.end(), Type, Type + 4);
-    Stream.insert(Stream.end(), Body.begin(), Body.end());
-    AppendBigEndian32(Stream, ComputeCrc32(Stream.data() + TypeStart, 4u + Body.size()));
-}
 
-[[nodiscard]] bool WriteLosslessRgbaPng(
-    const std::filesystem::path& OutputPath,
-    const std::vector<uint8_t>&  RgbaPixels,
-    uint32_t                     WidthPx,
-    uint32_t                     HeightPx)
-{
-    if (WidthPx == 0u || HeightPx == 0u || RgbaPixels.size() < static_cast<std::size_t>(WidthPx) * HeightPx * 4u)
-    {
-        return false;
-    }
-    if (OutputPath.has_parent_path())
-    {
-        std::error_code Ec {};
-        std::filesystem::create_directories(OutputPath.parent_path(), Ec);
-    }
-
-    std::vector<uint8_t> RawScanlines {};
-    RawScanlines.reserve(static_cast<std::size_t>(HeightPx) * (1u + static_cast<std::size_t>(WidthPx) * 4u));
-    for (uint32_t Row = 0u; Row < HeightPx; ++Row)
-    {
-        RawScanlines.push_back(0u);
-        const std::size_t Start = static_cast<std::size_t>(Row) * WidthPx * 4u;
-        RawScanlines.insert(
-            RawScanlines.end(),
-            RgbaPixels.begin() + static_cast<std::ptrdiff_t>(Start),
-            RgbaPixels.begin() + static_cast<std::ptrdiff_t>(Start + WidthPx * 4u));
-    }
-
-    std::vector<uint8_t> Zlib { 0x78u, 0x01u };
-    std::size_t          Offset = 0u;
-    while (Offset < RawScanlines.size())
-    {
-        const uint16_t BlockLen = static_cast<uint16_t>(std::min<std::size_t>(RawScanlines.size() - Offset, 65535u));
-        const bool     Last     = (Offset + BlockLen == RawScanlines.size());
-        const uint16_t Neg      = static_cast<uint16_t>(~BlockLen);
-        Zlib.push_back(Last ? 0x01u : 0x00u);
-        Zlib.push_back(static_cast<uint8_t>(BlockLen & 0xFFu));
-        Zlib.push_back(static_cast<uint8_t>((BlockLen >> 8u) & 0xFFu));
-        Zlib.push_back(static_cast<uint8_t>(Neg & 0xFFu));
-        Zlib.push_back(static_cast<uint8_t>((Neg >> 8u) & 0xFFu));
-        Zlib.insert(Zlib.end(), RawScanlines.begin() + static_cast<std::ptrdiff_t>(Offset), RawScanlines.begin() + static_cast<std::ptrdiff_t>(Offset + BlockLen));
-        Offset += BlockLen;
-    }
-    AppendBigEndian32(Zlib, ComputeAdler32(RawScanlines));
-
-    std::vector<uint8_t> Png { 137u, 80u, 78u, 71u, 13u, 10u, 26u, 10u };
-    std::vector<uint8_t> Ihdr {};
-    AppendBigEndian32(Ihdr, WidthPx);
-    AppendBigEndian32(Ihdr, HeightPx);
-    Ihdr.insert(Ihdr.end(), { 8u, 6u, 0u, 0u, 0u });
-    AppendPngChunk(Png, "IHDR", Ihdr);
-    AppendPngChunk(Png, "IDAT", Zlib);
-    AppendPngChunk(Png, "IEND", {});
-
-    std::ofstream Out(OutputPath, std::ios::binary | std::ios::trunc);
-    if (!Out)
-    {
-        return false;
-    }
-    Out.write(reinterpret_cast<const char*>(Png.data()), static_cast<std::streamsize>(Png.size()));
-    return Out.good();
-}
 
 } // namespace
 
@@ -321,12 +223,67 @@ int LaunchDesktopWorkspace(
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* Info) -> LONG
     {
         const unsigned long Code = (Info && Info->ExceptionRecord) ? Info->ExceptionRecord->ExceptionCode : 0ul;
-        const void* Addr = (Info && Info->ExceptionRecord) ? Info->ExceptionRecord->ExceptionAddress : nullptr;
-        std::fprintf(stderr, "[FrontierHost] Windows unhandled exception 0x%08lX at %p\n", Code, Addr);
-        std::fflush(stderr);
+        const void*         Addr = (Info && Info->ExceptionRecord) ? Info->ExceptionRecord->ExceptionAddress : nullptr;
+
+        HMODULE ExeBase = GetModuleHandleW(nullptr);
+        HMODULE FaultMod = nullptr;
+        wchar_t FaultModNameW[MAX_PATH] = {};
+        if (Addr != nullptr &&
+            GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                reinterpret_cast<LPCWSTR>(Addr),
+                &FaultMod) &&
+            FaultMod != nullptr)
+        {
+            (void)GetModuleFileNameW(FaultMod, FaultModNameW, MAX_PATH);
+        }
+        const uintptr_t AddrVal     = reinterpret_cast<uintptr_t>(Addr);
+        const uintptr_t ExeBaseVal  = reinterpret_cast<uintptr_t>(ExeBase);
+        const uintptr_t ModBaseVal  = reinterpret_cast<uintptr_t>(FaultMod);
+        const uintptr_t FaultModRva = (ModBaseVal != 0u && AddrVal >= ModBaseVal) ? (AddrVal - ModBaseVal) : 0u;
+
+        void*          Frames[32] = {};
+        const USHORT   Captured   = CaptureStackBackTrace(0, 28, Frames, nullptr);
+
+        auto EmitDiagnostic = [&](std::FILE* Out) noexcept
+        {
+            if (Out == nullptr)
+            {
+                return;
+            }
+            std::fprintf(
+                Out,
+                "[FrontierHost] Windows unhandled exception 0x%08lX at %p (exeBase=%p modBase=%p rva=+0x%llX)\n",
+                Code,
+                Addr,
+                reinterpret_cast<const void*>(ExeBase),
+                reinterpret_cast<const void*>(FaultMod),
+                static_cast<unsigned long long>(FaultModRva));
+            for (USHORT I = 0; I < Captured; ++I)
+            {
+                HMODULE FrameMod = nullptr;
+                (void)GetModuleHandleExW(
+                    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                    reinterpret_cast<LPCWSTR>(Frames[I]),
+                    &FrameMod);
+                const uintptr_t FrameVal = reinterpret_cast<uintptr_t>(Frames[I]);
+                const uintptr_t FBaseVal = reinterpret_cast<uintptr_t>(FrameMod);
+                const uintptr_t FrameRva = (FBaseVal != 0u && FrameVal >= FBaseVal) ? (FrameVal - FBaseVal) : 0u;
+                std::fprintf(
+                    Out,
+                    "  [frame %02u] %p (mod=%p +0x%llX)\n",
+                    static_cast<unsigned>(I),
+                    Frames[I],
+                    reinterpret_cast<const void*>(FrameMod),
+                    static_cast<unsigned long long>(FrameRva));
+            }
+            std::fflush(Out);
+        };
+
+        EmitDiagnostic(stderr);
         if (std::FILE* Log = std::fopen("FrontierCrash.log", "a"))
         {
-            std::fprintf(Log, "[FrontierHost] Windows unhandled exception 0x%08lX at %p\n", Code, Addr);
+            EmitDiagnostic(Log);
             std::fclose(Log);
         }
         return EXCEPTION_EXECUTE_HANDLER;
@@ -426,6 +383,13 @@ int LaunchDesktopWorkspace(
             InitialOptions.OpenProjectBrowser = false;
             InitialOptions.WindowTitle        = "Frontier Baking";
         }
+        else if (Arg == "--standalone-paint" || Arg == "--standalone=paint" || Arg == "--workspace=paint" || Arg == "--workspace=texturepaint" || Arg == "--paint")
+        {
+            InitialOptions.InitialWorkspace   = WorkspaceCategory::TexturePaint;
+            InitialOptions.OpenWorldEditor    = false;
+            InitialOptions.OpenProjectBrowser = false;
+            InitialOptions.WindowTitle        = "Frontier Texture Paint";
+        }
         else if (Arg == "--standalone-material" || Arg == "--standalone=material" || Arg == "--workspace=material" || Arg == "--material")
         {
             InitialOptions.OpenWorldEditor    = false;
@@ -472,6 +436,27 @@ int LaunchDesktopWorkspace(
             InitialOptions.OpenProjectBrowser      = false;
             InitialOptions.OpenWorldEditor         = true;
         }
+        else if (Arg.starts_with("--lobby="))
+        {
+            const std::string_view LobbyArg = Arg.substr(8u);
+            if (LobbyArg == "2" || LobbyArg == "forest")
+            {
+                InitialOptions.StartupProjectSceneVariantIndex = 1u;
+            }
+            else if (LobbyArg == "3" || LobbyArg == "garage")
+            {
+                InitialOptions.StartupProjectSceneVariantIndex = 2u;
+            }
+            else
+            {
+                InitialOptions.StartupProjectSceneVariantIndex = 0u;
+            }
+        }
+        else if (Arg.starts_with("--scene-variant="))
+        {
+            InitialOptions.StartupProjectSceneVariantIndex =
+                static_cast<uint32_t>(std::max(0, std::atoi(std::string(Arg.substr(16u)).c_str())));
+        }
     }
 
 #if defined(_WIN32)
@@ -510,7 +495,8 @@ int LaunchDesktopWorkspace(
     };
 
     const bool StandaloneTexturePaintLaunch =
-        (EngineConfig.QueryWorkspaceCategory() == WorkspaceCategory::TexturePaint) &&
+        (EngineConfig.QueryWorkspaceCategory() == WorkspaceCategory::TexturePaint ||
+         (InitialOptions.InitialWorkspace == WorkspaceCategory::TexturePaint && !InitialOptions.OpenWorldEditor && !InitialOptions.OpenProjectBrowser)) &&
         !InitialOptions.OpenWorldEditor &&
         !InitialOptions.OpenProjectBrowser;
     const bool StandaloneVectorLaunch =
@@ -695,6 +681,12 @@ int LaunchDesktopWorkspace(
     auto& InputParticipant        = *InputParticipantPtr;
     InputParticipant.Initialize();
     GeometricRaster::ImGuiOverlayRasterization SwapchainPresenter {};
+    RenderPresentationSettings                 ActiveRenderSettings {};
+    auto ApplyHostRenderSettings = [&](const RenderPresentationSettings& Settings)
+    {
+        ActiveRenderSettings = Settings;
+        SwapchainPresenter.SetPresentModePreference(Settings.PresentMode == PresentSyncMode::VSyncFifo);
+    };
 
 #if FRONTIER_EDITOR_ENABLED
     std::unique_ptr<Workspaces::MaterialWorkspaceHost>           MaterialHostPtr;
@@ -736,6 +728,15 @@ int LaunchDesktopWorkspace(
         StandaloneControlCentre.AccessDraftAppearance().Theme = ThemePreset::Dark;
         StandaloneControlCentre.ApplyDraftAppearanceImmediate();
         StandaloneControlCentre.AccessNotificationStream().ClearPending();
+        StandaloneControlCentre.ConfigureRenderSettingsCallback(
+            [&](const RenderPresentationSettings& Settings)
+            {
+                ApplyHostRenderSettings(Settings);
+                if (EditorStackReady && EditorLoopPtr)
+                {
+                    EditorLoopPtr->AccessControlCentre().ConfigureRenderSettings(Settings, false);
+                }
+            });
         SharedThemeInitialized = true;
     };
 
@@ -765,8 +766,20 @@ int LaunchDesktopWorkspace(
         ProjectBrowserInitialized = true;
     };
 
-    auto EnsureEditorLifecycleReady = [&](const std::filesystem::path& ProjectSpaceFile, std::string_view ProjectTitle, bool BlankPlaneSkyScene = false) -> bool
+    auto EnsureEditorLifecycleReady = [&](
+        const std::filesystem::path& ProjectSpaceFile,
+        std::string_view             ProjectTitle,
+        bool                         BlankPlaneSkyScene = false,
+        uint32_t                     SceneVariantIndex  = 0u) -> bool
     {
+        const std::filesystem::path EffectiveProjectPath =
+            ProjectSpaceFile.empty() ? InitialOptions.StartupProjectSpacePath : ProjectSpaceFile;
+        std::string ResolvedTitle(ProjectTitle);
+        if (ResolvedTitle.empty() && !EffectiveProjectPath.empty())
+        {
+            ResolvedTitle = EffectiveProjectPath.stem().string();
+        }
+
         const bool JustInitialized = !EditorStackReady;
         if (!EditorStackReady)
         {
@@ -777,23 +790,36 @@ int LaunchDesktopWorkspace(
             Lifecycle::EditorStartupConfiguration EditorCfg {};
             EditorCfg.WindowDescriptor = Windowing::WindowConfigurationDescriptor::ConstructApplicationWindow(
                 InitialOptions.WindowTitle, InitialOptions.InitialWidthPx, InitialOptions.InitialHeightPx);
-            EditorCfg.FontRepositoryRoot      = RepositoryRootPath / "EngineContent/FontsArchives";
-            EditorCfg.ProjectSpacePath        = ProjectSpaceFile.empty() ? InitialOptions.StartupProjectSpacePath : ProjectSpaceFile;
-            EditorCfg.PopulateShowcaseScene   = true;
+            EditorCfg.FontRepositoryRoot         = RepositoryRootPath / "EngineContent/FontsArchives";
+            EditorCfg.ProjectSpacePath           = EffectiveProjectPath;
+            EditorCfg.ProjectSceneVariantIndex   = SceneVariantIndex;
+            EditorCfg.PopulateShowcaseScene      = true;
             EditorCfg.PopulateBlankPlaneSkyScene = BlankPlaneSkyScene;
             EditorCfg.PopulateApocalypticCityScene = InitialOptions.OpenApocalypticCity;
-            EditorCfg.VulkanDevice            = &DeviceInterchange;
-            EditorCfg.ImGuiPresenter          = &SwapchainPresenter;
-            EditorCfg.CompiledShaderDirectory = CompiledShaderDir;
+            EditorCfg.VulkanDevice               = &DeviceInterchange;
+            EditorCfg.ImGuiPresenter             = &SwapchainPresenter;
+            EditorCfg.CompiledShaderDirectory    = CompiledShaderDir;
+            EditorCfg.EventPumpCallback          = [&]() { DesktopWindow.PollOperatingEvents(InputParticipant); };
             if (!EditorLoopPtr->Initialize(EditorCfg))
             {
                 std::fprintf(stderr, "[FrontierHost] EditorLifecycle initialization failed.\n");
                 return false;
             }
+            EditorLoopPtr->AccessControlCentre().ConfigureRenderSettingsCallback(
+                [&](const RenderPresentationSettings& Settings)
+                {
+                    ApplyHostRenderSettings(Settings);
+                    StandaloneControlCentre.ConfigureRenderSettings(Settings, false);
+                });
             EditorLoopPtr->AssignReturnToProjectBrowserCallback(
                 [&]()
                 {
                     EnsureProjectBrowserReady();
+                    if (HostProjectBrowserPtr != nullptr)
+                    {
+                        HostProjectBrowserPtr->RefreshEntryThumbnailsFromDisk();
+                    }
+                    DesktopWindow.ApplyTitle(InitialOptions.WindowTitle);
                     CurrentSurface = ActiveHostSurface::ProjectBrowserSurface;
                 });
             auto& EditorBrowserPanel = EditorLoopPtr->AccessContentBrowser().AccessPanel();
@@ -805,15 +831,16 @@ int LaunchDesktopWorkspace(
         }
         if (!JustInitialized && BlankPlaneSkyScene && EditorStackReady)
         {
-            EditorLoopPtr->PopulateBlankPlaneSkySession();
+            EditorLoopPtr->OpenBlankProjectSpaceSession(EffectiveProjectPath, 640u, 384u);
         }
-        else if (!JustInitialized && !ProjectSpaceFile.empty() && EditorStackReady)
+        else if (!JustInitialized && !EffectiveProjectPath.empty() && EditorStackReady)
         {
-            EditorLoopPtr->OpenProjectSpaceSession(ProjectSpaceFile);
+            EditorLoopPtr->OpenProjectSpaceSession(EffectiveProjectPath, 640u, 384u, SceneVariantIndex);
         }
-        if (!ProjectTitle.empty())
+        if (!ResolvedTitle.empty())
         {
-            EditorLoopPtr->ConfigureActiveProjectTitle(ProjectTitle);
+            EditorLoopPtr->ConfigureActiveProjectTitle(ResolvedTitle);
+            DesktopWindow.ApplyTitle("Frontier — " + ResolvedTitle);
         }
         return true;
     };
@@ -862,6 +889,41 @@ int LaunchDesktopWorkspace(
         return true;
     };
 
+    auto EnsureTexturePaintHostReady = [&](const std::filesystem::path& OptionalAssetPath = {}) -> bool
+    {
+        EnsureSharedControlCentreReady();
+        if (!TexturePaintHostReady)
+        {
+            if (!TexturePaintHostPtr) TexturePaintHostPtr = std::make_unique<Workspaces::TexturePaintWorkspaceHost>();
+            if (!TexturePaintBrowserPtr) TexturePaintBrowserPtr = std::make_unique<Editor::Explorer::ContentBrowser>();
+            TexturePaintHostPtr->Initialize(&EngineConfig);
+            TexturePaintHostPtr->ConfigureRepositoryRoot(RepositoryRootPath);
+
+            std::string PaintVkDiag {};
+            if (!TexturePaintHostPtr->AttachVulkanDevice(&DeviceInterchange, CompiledShaderDir, RepositoryRootPath, &PaintVkDiag))
+            {
+                std::fprintf(stderr, "[FrontierHost] VulkanTexturePaintRasterizer initialization warning: %s\n", PaintVkDiag.c_str());
+            }
+            TexturePaintHostPtr->AttachImGuiPresenter(&SwapchainPresenter);
+
+            TexturePaintBrowserPtr->AttachThemeRepository(&StandaloneControlCentre.QueryThemeRepository());
+            TexturePaintHostPtr->AttachContentBrowser(TexturePaintBrowserPtr.get());
+            TexturePaintBrowserPtr->AccessPanel().ConfigureShelfExtent(
+                InitialOptions.OpenContentBrowser ? ContentShelfExtent::SplitHalf : ContentShelfExtent::Closed,
+                true);
+            (void)TexturePaintBrowserPtr->AccessPanel().ActivateCategory(ContentCategory::Colours);
+            TexturePaintHostReady = true;
+        }
+
+        const std::filesystem::path PathToLoad = OptionalAssetPath.empty() ? InitialOptions.StartupImportPath : OptionalAssetPath;
+        if (!PathToLoad.empty() && std::filesystem::exists(PathToLoad))
+        {
+            std::string ImportDiag {};
+            (void)TexturePaintHostPtr->IntakeExternalFileDrop(PathToLoad, ImportDiag);
+        }
+        return true;
+    };
+
     auto EnsurePatternHostReady = [&](const std::filesystem::path& VectorPath) -> bool
     {
         if (!EnsureVectorStackReady())
@@ -876,6 +938,20 @@ int LaunchDesktopWorkspace(
             PatternHostPtr->ConfigureLaunchPolicy(EngineConfig);
             PatternHostPtr->ConfigureRepositoryRoot(RepositoryRootPath);
             PatternHostPtr->AttachVulkanRasterizer(&VectorRasterizer);
+            PatternHostPtr->AttachImGuiPresenter(&SwapchainPresenter);
+            PatternHostPtr->AssignExternalBridgeCallback([&](std::string_view CommandTag)
+            {
+                if (CommandTag == "bridge.paint_pattern" && EnsureTexturePaintHostReady())
+                {
+                    (void)VectorRasterizer.RasterizeVectorCanvas(512u, 512u, PatternHostPtr->InspectSession(), nullptr, nullptr);
+                    (void)TexturePaintHostPtr->ReceivePatternFromVectorRasterizer(
+                        VectorRasterizer, PatternHostPtr->InspectSession().Document.DocumentName);
+                    if (!InitialOptions.IsolateStandaloneWorkspace)
+                    {
+                        CurrentSurface = ActiveHostSurface::TexturePaintWorkspaceSurface;
+                    }
+                }
+            });
 
             ThemeRepository ThemeRepo {};
             (void)PatternDock.Initialize(
@@ -920,6 +996,20 @@ int LaunchDesktopWorkspace(
             StampHostPtr->ConfigureLaunchPolicy(EngineConfig);
             StampHostPtr->ConfigureRepositoryRoot(RepositoryRootPath);
             StampHostPtr->AttachVulkanRasterizer(&VectorRasterizer);
+            StampHostPtr->AttachImGuiPresenter(&SwapchainPresenter);
+            StampHostPtr->AssignExternalBridgeCallback([&](std::string_view CommandTag)
+            {
+                if (CommandTag == "bridge.paint_stamp" && EnsureTexturePaintHostReady())
+                {
+                    (void)VectorRasterizer.RasterizeVectorCanvas(512u, 512u, StampHostPtr->InspectSession(), nullptr, nullptr);
+                    (void)TexturePaintHostPtr->ReceiveStampFromVectorRasterizer(
+                        VectorRasterizer, StampHostPtr->InspectSession().Document.DocumentName);
+                    if (!InitialOptions.IsolateStandaloneWorkspace)
+                    {
+                        CurrentSurface = ActiveHostSurface::TexturePaintWorkspaceSurface;
+                    }
+                }
+            });
 
             ThemeRepository ThemeRepo {};
             (void)StampDock.Initialize(
@@ -989,24 +1079,6 @@ int LaunchDesktopWorkspace(
         return true;
     };
 
-    auto EnsureTexturePaintHostReady = [&]() -> bool
-    {
-        EnsureSharedControlCentreReady();
-        if (!TexturePaintHostReady)
-        {
-            if (!TexturePaintHostPtr) TexturePaintHostPtr = std::make_unique<Workspaces::TexturePaintWorkspaceHost>();
-            if (!TexturePaintBrowserPtr) TexturePaintBrowserPtr = std::make_unique<Editor::Explorer::ContentBrowser>();
-            TexturePaintHostPtr->Initialize(&EngineConfig);
-            TexturePaintBrowserPtr->AttachThemeRepository(&StandaloneControlCentre.QueryThemeRepository());
-            TexturePaintBrowserPtr->AccessPanel().ConfigureShelfExtent(
-                InitialOptions.OpenContentBrowser ? ContentShelfExtent::SplitHalf : ContentShelfExtent::Closed,
-                true);
-            (void)TexturePaintBrowserPtr->AccessPanel().ActivateCategory(ContentCategory::Colours);
-            TexturePaintHostReady = true;
-        }
-        return true;
-    };
-
     auto EnsureMaterialHostReady = [&]() -> bool
     {
         EnsureSharedControlCentreReady();
@@ -1066,6 +1138,21 @@ int LaunchDesktopWorkspace(
             FractureBrowserPtr->AccessPanel().ConfigureShelfExtent(ContentShelfExtent::Closed, true);
             FractureHostPtr->AttachContentBrowserPanel(&FractureBrowserPtr->AccessPanel());
             FractureHostPtr->AttachVulkanDevice(DeviceInterchange, CompiledShaderDir);
+            FractureHostPtr->AccessViewport().ConfigureWorkspaceSwitchCallback(
+                [&](uint32_t WorkspaceIndex)
+                {
+                    if (WorkspaceIndex == static_cast<uint32_t>(EditorAuthoringWorkspace::Scene) &&
+                        EnsureEditorLifecycleReady(
+                            InitialOptions.StartupProjectSpacePath,
+                            {},
+                            false,
+                            InitialOptions.StartupProjectSceneVariantIndex) &&
+                        EditorLoopPtr != nullptr)
+                    {
+                        (void)EditorLoopPtr->ActivateAuthoringWorkspace(EditorAuthoringWorkspace::Scene);
+                        CurrentSurface = ActiveHostSurface::WorldEditorSurface;
+                    }
+                });
             FractureHostReady = true;
         }
         return true;
@@ -1084,6 +1171,7 @@ int LaunchDesktopWorkspace(
             SketcherBrowserPtr->AccessPanel().ConfigureWorkspaceDomain(WorkspaceCategory::GeometryCad);
             SketcherBrowserPtr->AccessPanel().ConfigureShelfExtent(ContentShelfExtent::Closed, true);
             SketcherHostPtr->AttachContentBrowserPanel(&SketcherBrowserPtr->AccessPanel());
+            SketcherHostPtr->AttachImGuiPresenter(&SwapchainPresenter);
 
             (void)SketcherDockPtr->Initialize(
                 Windowing::WindowConfigurationDescriptor::ConstructApplicationWindow(
@@ -1111,6 +1199,99 @@ int LaunchDesktopWorkspace(
         return true;
     };
 
+    std::optional<Editor::Explorer::BrowserWorkspaceLaunchDirective> PendingBrowserLaunchDirective {};
+    auto ExecuteBrowserLaunchDirective = [&](const Editor::Explorer::BrowserWorkspaceLaunchDirective& Directive)
+    {
+        DeviceInterchange.WaitQueueIdleSafe();
+        if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::BakingWorkspace)
+        {
+            if (EnsureBakingHostReady(Directive.SelectedFilePath))
+            {
+                CurrentSurface = ActiveHostSurface::BakingWorkspaceSurface;
+            }
+        }
+        else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::PatternWorkspace)
+        {
+            if (EnsurePatternHostReady(Directive.SelectedFilePath))
+            {
+                CurrentSurface = ActiveHostSurface::PatternWorkspaceSurface;
+            }
+        }
+        else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::StampWorkspace)
+        {
+            if (EnsureStampHostReady(Directive.SelectedFilePath))
+            {
+                CurrentSurface = ActiveHostSurface::StampWorkspaceSurface;
+            }
+        }
+        else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::UVWorkspace)
+        {
+            if (EnsureUvHostReady(Directive.SelectedFilePath))
+            {
+                CurrentSurface = ActiveHostSurface::UvWorkspaceSurface;
+            }
+        }
+        else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::FractureWorkspace)
+        {
+            if (EnsureFractureHostReady())
+            {
+                CurrentSurface = ActiveHostSurface::FractureWorkspaceSurface;
+            }
+        }
+        else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::ComponentEditorWorkspace)
+        {
+            if (EnsureComponentEditorHostReady())
+            {
+                CurrentSurface = ActiveHostSurface::ComponentEditorWorkspaceSurface;
+            }
+        }
+        else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::SketcherWorkspace)
+        {
+            const bool AlreadyInitialized = SketcherHostReady;
+            if (!Directive.SelectedFilePath.empty())
+            {
+                InitialOptions.StartupImportPath = Directive.SelectedFilePath;
+            }
+            if (EnsureSketcherHostReady())
+            {
+                if (AlreadyInitialized && !Directive.SelectedFilePath.empty() && SketcherHostPtr)
+                {
+                    (void)SketcherHostPtr->OpenDocumentPath(Directive.SelectedFilePath.string());
+                }
+                CurrentSurface = ActiveHostSurface::SketcherWorkspaceSurface;
+            }
+        }
+        else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::MaterialWorkspace)
+        {
+            if (EnsureMaterialHostReady())
+            {
+                CurrentSurface = ActiveHostSurface::MaterialWorkspaceSurface;
+            }
+        }
+        else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::TexturePaintWorkspace)
+        {
+            if (EnsureTexturePaintHostReady(Directive.SelectedFilePath))
+            {
+                CurrentSurface = ActiveHostSurface::TexturePaintWorkspaceSurface;
+            }
+        }
+        else
+        {
+            if (EnsureEditorLifecycleReady(
+                    Directive.SelectedFilePath,
+                    Directive.ProjectTitle,
+                    Directive.BlankPlaneSkyScene,
+                    Directive.SceneVariantIndex))
+            {
+                if (EditorLoopPtr)
+                {
+                    EditorLoopPtr->RefreshShowcaseViewportRaster();
+                }
+                CurrentSurface = ActiveHostSurface::WorldEditorSurface;
+            }
+        }
+    };
+
     auto BindProjectBrowserLaunchCallback = [&]()
     {
         if (!HostProjectBrowserPtr)
@@ -1120,78 +1301,9 @@ int LaunchDesktopWorkspace(
         HostProjectBrowserPtr->AssignLaunchWorkspaceCallback(
             [&](const Editor::Explorer::BrowserWorkspaceLaunchDirective& Directive)
             {
-                if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::BakingWorkspace)
-                {
-                    if (EnsureBakingHostReady(Directive.SelectedFilePath))
-                    {
-                        CurrentSurface = ActiveHostSurface::BakingWorkspaceSurface;
-                    }
-                }
-                else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::PatternWorkspace)
-                {
-                    if (EnsurePatternHostReady(Directive.SelectedFilePath))
-                    {
-                        CurrentSurface = ActiveHostSurface::PatternWorkspaceSurface;
-                    }
-                }
-                else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::StampWorkspace)
-                {
-                    if (EnsureStampHostReady(Directive.SelectedFilePath))
-                    {
-                        CurrentSurface = ActiveHostSurface::StampWorkspaceSurface;
-                    }
-                }
-                else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::UVWorkspace)
-                {
-                    if (EnsureUvHostReady(Directive.SelectedFilePath))
-                    {
-                        CurrentSurface = ActiveHostSurface::UvWorkspaceSurface;
-                    }
-                }
-                else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::FractureWorkspace)
-                {
-                    if (EnsureFractureHostReady())
-                    {
-                        CurrentSurface = ActiveHostSurface::FractureWorkspaceSurface;
-                    }
-                }
-                else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::ComponentEditorWorkspace)
-                {
-                    if (EnsureComponentEditorHostReady())
-                    {
-                        CurrentSurface = ActiveHostSurface::ComponentEditorWorkspaceSurface;
-                    }
-                }
-                else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::SketcherWorkspace)
-                {
-                    const bool AlreadyInitialized = SketcherHostReady;
-                    if (!Directive.SelectedFilePath.empty())
-                    {
-                        InitialOptions.StartupImportPath = Directive.SelectedFilePath;
-                    }
-                    if (EnsureSketcherHostReady())
-                    {
-                        if (AlreadyInitialized && !Directive.SelectedFilePath.empty() && SketcherHostPtr)
-                        {
-                            (void)SketcherHostPtr->OpenDocumentPath(Directive.SelectedFilePath.string());
-                        }
-                        CurrentSurface = ActiveHostSurface::SketcherWorkspaceSurface;
-                    }
-                }
-                else if (Directive.TargetWorkspace == Workspaces::HostWorkspaceTarget::MaterialWorkspace)
-                {
-                    if (EnsureMaterialHostReady())
-                    {
-                        CurrentSurface = ActiveHostSurface::MaterialWorkspaceSurface;
-                    }
-                }
-                else
-                {
-                    if (EnsureEditorLifecycleReady(Directive.SelectedFilePath, Directive.ProjectTitle, Directive.BlankPlaneSkyScene))
-                    {
-                        CurrentSurface = ActiveHostSurface::WorldEditorSurface;
-                    }
-                }
+                // Defer heavy level teardown/load out of the active ImGui draw-list build so swapchain
+                // semaphores and registered ImGui texture descriptors stay 100% valid through PresentImGuiBatches!
+                PendingBrowserLaunchDirective = Directive;
             });
     };
 
@@ -1209,7 +1321,11 @@ int LaunchDesktopWorkspace(
     }
     else if (CurrentSurface == ActiveHostSurface::WorldEditorSurface)
     {
-        if (!EnsureEditorLifecycleReady(InitialOptions.StartupProjectSpacePath, {}))
+        if (!EnsureEditorLifecycleReady(
+                InitialOptions.StartupProjectSpacePath,
+                {},
+                false,
+                InitialOptions.StartupProjectSceneVariantIndex))
         {
             ImGui::DestroyContext(GuiCtx);
             return 1;
@@ -1307,6 +1423,7 @@ int LaunchDesktopWorkspace(
     StandaloneControlCentre.AccessDraftAppearance().Theme = ThemePreset::Dark;
     StandaloneControlCentre.ApplyDraftAppearanceImmediate();
     StandaloneControlCentre.AccessNotificationStream().ClearPending();
+    StandaloneControlCentre.ConfigureRenderSettingsCallback(ApplyHostRenderSettings);
     StandaloneBrowserPanel.AttachThemeRepository(&StandaloneControlCentre.QueryThemeRepository());
 
     Workspaces::PatternStampWorkspaceHost& ActiveDevVectorHost =
@@ -1426,16 +1543,20 @@ int LaunchDesktopWorkspace(
         const auto   NowTick = std::chrono::steady_clock::now();
         const double Dt      = std::clamp(std::chrono::duration<double>(NowTick - LastTick).count(), 1.0e-4, 0.050);
         LastTick             = NowTick;
-        float        UiBuildMs = 0.0f;
+        float        EventPollMs = 0.0f;
+        float        UiBuildMs   = 0.0f;
 
         uint32_t SurfaceW = InitialOptions.InitialWidthPx;
         uint32_t SurfaceH = InitialOptions.InitialHeightPx;
 
 #if !defined(__ANDROID__)
+        const auto PollStart = std::chrono::steady_clock::now();
         InputParticipant.BeginTick();
         DesktopWindow.PollOperatingEvents(InputParticipant);
         (void)InputParticipant.TickExchange();
         Input::InputExtension::AssignActiveExtension(&InputParticipant);
+        EventPollMs = static_cast<float>(
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - PollStart).count());
 
         const auto Extent = DesktopWindow.InspectExtent();
         if (Extent.SurfacePixelWidth == 0u || Extent.SurfacePixelHeight == 0u)
@@ -1554,6 +1675,14 @@ int LaunchDesktopWorkspace(
                 (void)SketcherHostPtr->IntakeExternalFileDrop(DropFile, &DropDiag);
             }
         }
+        else if (CurrentSurface == ActiveHostSurface::TexturePaintWorkspaceSurface && TexturePaintHostReady && TexturePaintHostPtr)
+        {
+            for (const std::string& DropFile : DroppedPaths)
+            {
+                std::string DropDiag {};
+                (void)TexturePaintHostPtr->IntakeExternalFileDrop(DropFile, DropDiag);
+            }
+        }
 #else
         for (const std::string& DropFile : DroppedPaths)
         {
@@ -1614,6 +1743,7 @@ int LaunchDesktopWorkspace(
                      !Io.WantTextInput &&
                      !DesktopWindow.CloseRequested())
             {
+                DesktopWindow.WaitOperatingEventsTimeout(0.016);
                 continue;
             }
         }
@@ -1621,6 +1751,15 @@ int LaunchDesktopWorkspace(
 
         Io.DisplaySize = ImVec2(static_cast<float>(SurfaceW), static_cast<float>(SurfaceH));
         Io.DeltaTime   = static_cast<float>(Dt);
+
+#if FRONTIER_EDITOR_ENABLED
+        if (PendingBrowserLaunchDirective.has_value())
+        {
+            const auto DirectiveToRun = std::move(*PendingBrowserLaunchDirective);
+            PendingBrowserLaunchDirective.reset();
+            ExecuteBrowserLaunchDirective(DirectiveToRun);
+        }
+#endif
 
         SwapchainPresenter.PrepareImGuiFrame();
         ImGui::NewFrame();
@@ -1651,6 +1790,7 @@ int LaunchDesktopWorkspace(
         {
             const float HostUiScale = std::clamp(StandaloneControlCentre.QueryInterfaceScaleFactor(), 0.75f, 2.0f);
             ControlAppearance::ConfigureTheme(StandaloneControlCentre.QueryThemeRepository());
+
             PixelSpace StudioSurface(ImGui::GetForegroundDrawList(), Point2D{ 0.0f, 0.0f }, HostUiScale);
             const Point2D MouseLogical = StudioSurface.QueryMousePosition();
             ContentBrowserPointerInput PtrInput {};
@@ -1900,8 +2040,17 @@ int LaunchDesktopWorkspace(
 
                 if (CapsuleButton::Construct(TopOverlay, { PillX, 3.0f, 76.0f, 23.0f }, ButtonDescriptor{ "Projects", ButtonTone::Secondary, 10.2f, 11.5f }, Ptr).Pressed)
                 {
+                    if (CurrentSurface == ActiveHostSurface::WorldEditorSurface && EditorStackReady && EditorLoopPtr != nullptr)
+                    {
+                        (void)EditorLoopPtr->CaptureAndSaveActiveLevelScreenshot();
+                    }
                     EnsureProjectBrowserReady();
+                    if (HostProjectBrowserPtr != nullptr)
+                    {
+                        HostProjectBrowserPtr->RefreshEntryThumbnailsFromDisk();
+                    }
                     BindProjectBrowserLaunchCallback();
+                    DesktopWindow.ApplyTitle(InitialOptions.WindowTitle);
                     CurrentSurface = ActiveHostSurface::ProjectBrowserSurface;
                 }
             }
@@ -1950,7 +2099,7 @@ int LaunchDesktopWorkspace(
                 std::chrono::duration<double, std::milli>(PresentEnd - PresentStart).count());
             const float TotalFrameMs = static_cast<float>(
                 std::chrono::duration<double, std::milli>(PresentEnd - NowTick).count());
-            EditorLoopPtr->RecordFramePresentationTiming(UiBuildMs, PresentMs, TotalFrameMs);
+            EditorLoopPtr->RecordFramePresentationTiming(UiBuildMs, PresentMs, TotalFrameMs, EventPollMs);
             WorldDispatchedThisTick = EditorLoopPtr->QueryLatestViewportTiming().WorldDispatched;
         }
 #else
@@ -1976,6 +2125,25 @@ int LaunchDesktopWorkspace(
         }
         (void)WorldDispatchedThisTick;
 #endif
+        if (ActiveRenderSettings.FrameRateCapHz > 0u && InitialOptions.BoundedStepLimit == 0u)
+        {
+            const auto TargetPeriod = std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                std::chrono::duration<double>(1.0 / static_cast<double>(ActiveRenderSettings.FrameRateCapHz)));
+            const auto TargetDeadline = NowTick + TargetPeriod;
+            const auto ClockNow       = std::chrono::steady_clock::now();
+            if (ClockNow < TargetDeadline)
+            {
+                constexpr auto SpinGuard = std::chrono::microseconds(1200);
+                if (TargetDeadline - ClockNow > SpinGuard)
+                {
+                    std::this_thread::sleep_until(TargetDeadline - SpinGuard);
+                }
+                while (std::chrono::steady_clock::now() < TargetDeadline)
+                {
+                    std::this_thread::yield();
+                }
+            }
+        }
         ++ExecutedSteps;
     }
 
@@ -1985,7 +2153,7 @@ int LaunchDesktopWorkspace(
         uint32_t             CapW = 0u;
         uint32_t             CapH = 0u;
         if (!SwapchainPresenter.ReadbackLastPresentedRgba(CapturedRgba, CapW, CapH) ||
-            !WriteLosslessRgbaPng(InitialOptions.CapturePngOutputPath, CapturedRgba, CapW, CapH))
+            !Frontier::Codecs::WriteLosslessRgba8PngFile(InitialOptions.CapturePngOutputPath, CapW, CapH, CapturedRgba))
         {
             std::fprintf(stderr, "[FrontierHost] Failed to capture presented swapchain PNG.\n");
             SwapchainPresenter.TeardownOverlay();
@@ -1993,6 +2161,16 @@ int LaunchDesktopWorkspace(
             return 1;
         }
     }
+
+    // Capture a fresh screenshot of the active scene when closing the application while running in the World Editor.
+#if FRONTIER_EDITOR_ENABLED
+    if (CurrentSurface == ActiveHostSurface::WorldEditorSurface &&
+        EditorStackReady && EditorLoopPtr != nullptr &&
+        !DeviceInterchange.QueryDeviceLost())
+    {
+        (void)EditorLoopPtr->CaptureAndSaveActiveLevelScreenshot();
+    }
+#endif
 
     SwapchainPresenter.TeardownOverlay();
     ReleaseTimingLogOnExit();

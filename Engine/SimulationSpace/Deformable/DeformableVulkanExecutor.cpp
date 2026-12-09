@@ -315,8 +315,10 @@ bool DeformableVulkanExecutor::AttachVulkanInterchange(GeometricRaster::VulkanIn
 void DeformableVulkanExecutor::RetireCompletedCommandBuffersNonBlocking() noexcept
 {
     if (Interchange_ == nullptr || !Interchange_->Ready()) return;
+    const uint64_t latestSubmitted = Interchange_->QueryCurrentTimelineTick();
     if (InitCommand_.CmdBuffer != VK_NULL_HANDLE &&
-        Interchange_->QueryTimelineReached(InitCommand_.TimelineSignal))
+        InitCommand_.TimelineSignal < latestSubmitted &&
+        Interchange_->QueryTimelineReached(InitCommand_.TimelineSignal + 1ull))
     {
         Interchange_->FreeCommandBuffer(InitCommand_.CmdBuffer);
         InitCommand_ = {};
@@ -324,7 +326,8 @@ void DeformableVulkanExecutor::RetireCompletedCommandBuffersNonBlocking() noexce
     for (auto& pending : InFlightCommands_)
     {
         if (pending.CmdBuffer != VK_NULL_HANDLE &&
-            Interchange_->QueryTimelineReached(pending.TimelineSignal))
+            pending.TimelineSignal < latestSubmitted &&
+            Interchange_->QueryTimelineReached(pending.TimelineSignal + 1ull))
         {
             Interchange_->FreeCommandBuffer(pending.CmdBuffer);
             pending.CmdBuffer      = VK_NULL_HANDLE;
@@ -515,7 +518,11 @@ void DeformableVulkanExecutor::DispatchGpuAsync(
     {
         if (InFlightCommands_[slot].TimelineSignal > 0ull)
         {
-            (void)Interchange_->AwaitTimelineTick(InFlightCommands_[slot].TimelineSignal);
+            if (!Interchange_->AwaitTimelineTick(InFlightCommands_[slot].TimelineSignal, 60000000000ull) &&
+                !Interchange_->QueryDeviceLost())
+            {
+                return;
+            }
         }
         Interchange_->FreeCommandBuffer(InFlightCommands_[slot].CmdBuffer);
         InFlightCommands_[slot] = {};

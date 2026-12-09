@@ -64,6 +64,10 @@ void GradientComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
     if (!CellInsideDense(vol, cell - int3(0, 0, 1)) && !OpenFace(vol, cell - int3(0, 0, 1))) velocity.z = max(velocity.z, 0.0);
     if (!CellInsideDense(vol, cell + int3(0, 0, 1)) && !OpenFace(vol, cell + int3(0, 0, 1))) velocity.z = min(velocity.z, 0.0);
 
+    if (any(isnan(velocity) || isinf(velocity))) velocity = float3(0.0, 0.0, 0.0);
+    float speed = length(velocity);
+    if (speed > 24.0) velocity *= (24.0 / speed);
+
     gOutput[cell] = float4(velocity, 0.0);
 }
 

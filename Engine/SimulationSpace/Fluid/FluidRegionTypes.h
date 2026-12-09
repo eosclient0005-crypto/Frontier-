@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -35,7 +36,8 @@ inline constexpr int32_t  kLookupExtentY         = 16;        // [-] - Sparse ti
 inline constexpr int32_t  kLookupExtentZ         = 64;        // [-] - Sparse tile lookup Z span (64x16x64)
 inline constexpr size_t   kLookupTexelCount      = 64u * 16u * 64u; // 65536 texels (64 x 1024)
 inline constexpr int32_t  kSparseOutsideCell     = -1000000;  // [-] - Sentinel cell for inactive atlas pixels
-inline constexpr uint32_t kMaximumFluidColliders = 4u;        // [-] - Analytic sphere collider slots in ColliderChunk
+inline constexpr uint32_t kMaximumFluidColliders = 4u;        // [-] - Four spheres, or one oriented box in the same four words
+inline constexpr int32_t  FluidBoxColliderEncoding = -1;      // [-] - LookupOriginCount.w selects oriented-box packing
 inline constexpr uint32_t kMaximumReleaseSources = 6u;        // [-] - ReleaseSource slots in InjectFragment (MAX_EMITTERS = 6)
 
 //------------------------------------------------------------------------------------------------------------------------
@@ -72,9 +74,11 @@ enum class FluidFollowTargetOrdinal : uint32_t
 
 enum class ReleaseSourceShapeOrdinal : uint32_t
 {
-    Sphere = 0u,
-    Disc   = 1u,
-    Box    = 2u,
+    Sphere       = 0u,
+    Disc         = 1u,
+    Box          = 2u,
+    SpherePair   = 3u, // Two weighted flame seats; Orientation holds the midpoint-to-first-seat offset in metres
+    SweptCapsule = 4u, // Continuous swept contact-patch ribbon; Orientation holds (prevWorldPos - currWorldPos) in metres
 };
 
 enum class FluidDebrisKindOrdinal : uint32_t
@@ -118,6 +122,15 @@ struct FluidColliderSphere
     float                RadiusMeters = 0.5f;
 };
 
+struct FluidColliderBox
+{
+    std::array<float, 3>                CentreMeters     { 0.0f, 0.0f, 0.0f }; // [m] - Box centre in fluid Y-up coordinates
+    std::array<std::array<float, 3>, 3> Axes             {{
+        { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f }
+    }};                                                                      // [-] - Orthonormal world-space box axes
+    std::array<float, 3>                HalfExtentMeters { 1.0f, 1.0f, 1.0f }; // [m] - Extent along each box axis
+};
+
 /// 1:1 native representation of FluidEditor's Gas Domain parameters (ForceGeneratorCatalog.js L405-L441).
 struct FluidRegionParameters
 {
@@ -131,6 +144,7 @@ struct FluidRegionParameters
     std::array<uint32_t, 3>  Resolution          { 48u, 96u, 48u };
     float                    CellSizeMeters      = 0.0625f;
     std::array<int32_t, 3>   GridOrigin          { 0, 0, 0 };
+    std::array<float, 3>     GridCentreMeters    { 0.0f, 0.0f, 0.0f };
     FluidFollowTargetOrdinal FollowTarget        = FluidFollowTargetOrdinal::None;
     bool                     FollowHeight        = false;
     float                    TileSizeMeters      = 2.0f;
@@ -163,10 +177,12 @@ struct alignas(16) FluidVolumeUniformBlock
     std::array<int32_t, 4>              CellOriginSparse   { -24, -48, -24, 0 };   // xyz = uCellOrigin, w = isSparse (0/1)
     std::array<int32_t, 4>              AtlasTilesTexSize  { 7, 7, 336, 672 };     // xy = uTiles, zw = uTexSize
     std::array<int32_t, 4>              SparseLayout       { 24, 7, 5, 5 };        // x = uTileCells, y = uSlotsX, z = uSliceCols, w = uSliceRows
-    std::array<int32_t, 4>              LookupOriginCount  { -32, 0, -32, 0 };     // xyz = uLookupOrigin, w = uColliderCount (0..4)
-    std::array<std::array<float, 4>, 4> Colliders          {};                     // xyz = world centre, w = radius
+    std::array<int32_t, 4>              LookupOriginCount  { -32, 0, -32, 0 };     // xyz = uLookupOrigin, w = sphere count (0..4) or oriented box (-1)
+    std::array<std::array<float, 4>, 4> Colliders          {};                     // Spheres: centre/radius; box: centre + three axis/half-extent words
 };
 static_assert(sizeof(FluidVolumeUniformBlock) == 160u, "FluidVolumeUniformBlock must be 160 bytes");
+static_assert(offsetof(FluidVolumeUniformBlock, LookupOriginCount) == 80u);
+static_assert(offsetof(FluidVolumeUniformBlock, Colliders) == 96u);
 
 //------------------------------------------------------------------------------------------------------------------------
 //                                             GRID RESOLUTION HELPERS
@@ -244,14 +260,31 @@ inline void ResolveFluidRegionGrid(FluidRegionParameters& region) noexcept
     else ResolveFixedFluidRegion(region);
 }
 
-/// World-space centre of the Fixed/WorldGrid simulated window (ForceGeneratorCatalog.js L393-L397).
+/// World-space centre of the Fixed/WorldGrid simulated window (ForceGeneratorCatalog.js L393-L397 + 3D Gizmo GridCentreMeters).
 [[nodiscard]] inline std::array<float, 3> ComputeGridWindowCentre(const FluidRegionParameters& region) noexcept
 {
     return {
-        static_cast<float>(region.GridOrigin[0]) * static_cast<float>(region.TileCells[0]) * region.CellSizeMeters,
-        static_cast<float>(region.GridOrigin[1]) * static_cast<float>(region.TileCells[1]) * region.CellSizeMeters,
-        static_cast<float>(region.GridOrigin[2]) * static_cast<float>(region.TileCells[2]) * region.CellSizeMeters
+        region.GridCentreMeters[0] + static_cast<float>(region.GridOrigin[0]) * static_cast<float>(region.TileCells[0]) * region.CellSizeMeters,
+        region.GridCentreMeters[1] + static_cast<float>(region.GridOrigin[1]) * static_cast<float>(region.TileCells[1]) * region.CellSizeMeters,
+        region.GridCentreMeters[2] + static_cast<float>(region.GridOrigin[2]) * static_cast<float>(region.TileCells[2]) * region.CellSizeMeters
     };
+}
+
+/// Computes the exact world-space translation delta for moving a Fluid region to `targetCentreMeters` (1:1 moveFluidDomain).
+[[nodiscard]] inline std::array<float, 3> TranslateFluidRegionCentre(
+    FluidRegionParameters& region,
+    const std::array<float, 3>& targetCentreMeters) noexcept
+{
+    const std::array<float, 3> current = ComputeGridWindowCentre(region);
+    const std::array<float, 3> delta {
+        targetCentreMeters[0] - current[0],
+        targetCentreMeters[1] - current[1],
+        targetCentreMeters[2] - current[2]
+    };
+    region.GridCentreMeters[0] += delta[0];
+    region.GridCentreMeters[1] += delta[1];
+    region.GridCentreMeters[2] += delta[2];
+    return delta;
 }
 
 /// WorldGrid tile index containing a world position (ForceGeneratorCatalog.js L400-L403).

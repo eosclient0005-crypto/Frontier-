@@ -33,6 +33,11 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     int3 cell = int3(dispatchThreadId);
     if (!CellInsideDense(uParams.Volume, cell)) return;
+    if (SolidAtCell(uParams.Volume, cell))
+    {
+        gOutput[cell] = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
 
     float dt          = uParams.AdvectParams.x;
     float dissipation = uParams.AdvectParams.y;
@@ -41,9 +46,15 @@ void ComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
 
     float3 centre      = float3(cell) + 0.5;
     float3 velocity    = FetchCellDense(gVelocity, uParams.Volume, cell).xyz;
+    if (any(isnan(velocity) || isinf(velocity))) velocity = float3(0.0, 0.0, 0.0);
     float3 midpoint    = centre - direction * 0.5 * dt * velocity / cellSize;
-    float3 midVelocity = SampleVolumeDense(gVelocity, gLinearClamp, uParams.Volume, midpoint).xyz;
+    float3 midVelocity = SampleVolumeDenseOpenAware(gVelocity, gLinearClamp, uParams.Volume, midpoint).xyz;
+    if (any(isnan(midVelocity) || isinf(midVelocity))) midVelocity = float3(0.0, 0.0, 0.0);
     float3 origin      = centre - direction * dt * midVelocity / cellSize;
 
-    gOutput[cell] = SampleVolumeDense(gSource, gLinearClamp, uParams.Volume, origin) * dissipation;
+    float4 sampled = (direction > 0.0)
+        ? SampleVolumeDenseOpenAware(gSource, gLinearClamp, uParams.Volume, origin)
+        : SampleVolumeDense(gSource, gLinearClamp, uParams.Volume, origin);
+    if (any(isnan(sampled) || isinf(sampled))) sampled = float4(0.0, 0.0, 0.0, 0.0);
+    gOutput[cell] = sampled * dissipation;
 }

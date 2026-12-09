@@ -107,9 +107,14 @@ public:
         float&                           OutNdcX,
         float&                           OutNdcY) noexcept;
 
-    [[nodiscard]] VectorGpuEvaluationMetrics QueryLastMetrics() const noexcept { return LastMetrics; }
-    [[nodiscard]] uint32_t                   QueryLatestWidthPx() const noexcept { return FinalTarget.WidthPx; }
-    [[nodiscard]] uint32_t                   QueryLatestHeightPx() const noexcept { return FinalTarget.HeightPx; }
+    [[nodiscard]] VectorGpuEvaluationMetrics  QueryLastMetrics() const noexcept { return LastMetrics; }
+    [[nodiscard]] uint32_t                    QueryLatestWidthPx() const noexcept { return FinalTarget.WidthPx; }
+    [[nodiscard]] uint32_t                    QueryLatestHeightPx() const noexcept { return FinalTarget.HeightPx; }
+    [[nodiscard]] VkImageView                 QueryFinalColorView() const noexcept { return FinalTarget.ColorImage.ViewHandle; }
+    [[nodiscard]] uint64_t                    QueryFinalTargetGeneration() const noexcept { return FinalTargetGeneration; }
+    [[nodiscard]] const DeviceImageResource&  InspectStackedColorImage() const noexcept { return ScratchTargets.StackedColor; }
+    [[nodiscard]] const DeviceImageResource&  InspectStackedPbrAImage() const noexcept { return ScratchTargets.StackedPbrPackA; }
+    [[nodiscard]] VulkanInterchange*          AccessDeviceInterchange() const noexcept { return DeviceInterchange; }
     [[nodiscard]] const std::vector<uint8_t>& InspectLatestColorBytes() const noexcept { return CachedColorBytes; }
 
 private:
@@ -250,6 +255,7 @@ private:
 
     uint64_t                  CachedSessionSerial           = 0ull;
     uint64_t                  CachedGeometryRevision        = 0ull;
+    uint64_t                  FinalTargetGeneration         = 1ull;
     std::unordered_map<uint32_t, CompiledLayerGeometry> CachedLayerGeometry {};
     std::vector<uint8_t>      CachedColorBytes              {};
     std::deque<PendingAsyncVectorFrame> PendingAsyncFrames  {};

@@ -14,6 +14,8 @@
 #include "Engine/Input/InputExtension.h"
 #include "Engine/Workspaces/ParametricSketcher/Document/SketcherDocument.h"
 #include "Engine/Workspaces/ParametricSketcher/Document/SketcherImagePlane.h"
+#include "Engine/Workspaces/ParametricSketcher/Document/SolidArcModularComponent.h"
+#include "Exhibits/SoftwareCanvasRasterizer.h"
 #include "Engine/Workspaces/ParametricSketcher/Interface/SketcherIcons.h"
 #include "Engine/Workspaces/ParametricSketcher/Interface/SketcherProjectBrowser.h"
 #include "Engine/Workspaces/ParametricSketcher/Interface/SketcherStyleSheet.h"
@@ -632,12 +634,25 @@ int main()
         StepHostedFrame([&]() { Io.AddKeyEvent(ImGuiKey_Enter, false); });
         const bool BevelGizmoPlaced = !State.Bevel.ActiveCondition && State.Gizmo.OperationOriginCondition
                                    && State.Document.Selection.Bodies.size() == 1;
+        const bool PersistentBevelActive = State.BevelControls.ActiveCondition
+                                        && !State.BevelControls.StepLabel.empty()
+                                        && State.BevelControls.Handles.size() >= 3u;
         StepHostedFrame([&]() { Io.AddKeyEvent(ImGuiKey_V, true); });
         StepHostedFrame([&]() { Io.AddKeyEvent(ImGuiKey_V, false); });
         const bool VUnassigned = !State.Trim.ActiveCondition && !State.Bevel.ActiveCondition;
 
+        // Verify F3 live per-operation & frame profiler toggle + recorded operation stats.
+        StepHostedFrame([&]() { Io.AddKeyEvent(ImGuiKey_F3, true); });
+        StepHostedFrame([&]() { Io.AddKeyEvent(ImGuiKey_F3, false); });
+        const bool ProfilerToggledOn = State.ProfilerShown && !State.Profile.OperationStats.empty();
+        StepHostedFrame([&]() { Io.AddKeyEvent(ImGuiKey_F3, true); });
+        StepHostedFrame([&]() { Io.AddKeyEvent(ImGuiKey_F3, false); });
+        const bool ProfilerToggledOff = !State.ProfilerShown;
+
         // Verify Snap Filter & ContextAwareSnap defaults and Shift+A Line drawing mode
         if (!VerifyCheck(BevelGizmoPlaced, "Completed bevel places the gizmo at the edited feature") ||
+            !VerifyCheck(PersistentBevelActive, "Completed bevel keeps persistent blue + white variable-bevel controls active") ||
+            !VerifyCheck(ProfilerToggledOn && ProfilerToggledOff, "F3 toggles live per-operation profiler HUD with recorded timings") ||
             !VerifyCheck(VUnassigned, "Plain V has no assigned tool hotkey") ||
             !VerifyCheck(State.Picker.Enabled && State.Picker.ContextAwareSnap && State.Picker.Filter.CurveEnabled && State.Picker.Filter.EndpointEnabled,
                          "Snap Filter & ContextAwareSnap enabled by default"))
@@ -653,6 +668,14 @@ int main()
             Io.AddKeyEvent(ImGuiKey_A, true);
         });
         const bool LineDrawingStarted = State.Drawing.ActiveCondition && State.Drawing.Kind == SketcherDrawingCategory::Line;
+        const bool BevelControlsDismissedOnToolChange = !State.BevelControls.ActiveCondition;
+        if (!VerifyCheck(BevelControlsDismissedOnToolChange, "Changing active tool dismisses persistent variable-bevel controls"))
+        {
+            Host.Finalize();
+            Dock.Finalize();
+            ImGui::DestroyContext(Gui);
+            return 1;
+        }
         const uint64_t BeforeLine = State.Document.Revision;
         StepHostedFrame([&]()
         {
@@ -829,18 +852,23 @@ int main()
                 StrictFilterOk = (BlendsDiag.VisibleSolidArcs == 0u);
             }
 
-            // Navigate into Vehicles, verify all 3 .solidarc files appear and render in MatCap+B&W and B&W CAD
+            // Navigate into Vehicles, verify every on-disk .solidarc file appears and renders (budget: 4 thumbnails/frame)
+            size_t ExpectedVehicleSolidArcs = 0u;
+            for (const auto& Entry : std::filesystem::directory_iterator(VehiclesDir))
+                if (Entry.is_regular_file() && Entry.path().extension() == ".solidarc") ++ExpectedVehicleSolidArcs;
             (void)NavigateSketcherProjectBrowser(State, VehiclesDir);
             ConfigureSketcherBrowserPreviewStyle(State, SketcherCadPreviewStyle::MatcapOverlay);
-            for (int F = 0; F < 2; ++F)
+            SketcherBrowserDiagnostic VehDiag {};
+            for (int F = 0; F < 16; ++F)
             {
                 ImGui::NewFrame();
                 Host.BeginFrame(1.0 / 60.0);
                 Dock.PresentWindowImGuiPanes(Components::HostWindowToken{ 0u });
                 Host.EndFrame(1.0 / 60.0, true, true);
                 ImGui::Render();
+                VehDiag = InspectSketcherProjectBrowser(State);
+                if (VehDiag.VisibleSolidArcs >= ExpectedVehicleSolidArcs && VehDiag.RenderedPreviews >= ExpectedVehicleSolidArcs) break;
             }
-            const SketcherBrowserDiagnostic VehDiag = InspectSketcherProjectBrowser(State);
 
             std::vector<uint8_t> MatcapBwRgba {}, PureBwRgba {}, PureMatcapRgba {};
             const std::filesystem::path EgoistPath = VehiclesDir / "Egoist.solidarc";
@@ -857,7 +885,7 @@ int main()
 
             if (!VerifyCheck(FolderPreviewOk, "Project folder containing .solidarc renders live CAD preview") ||
                 !VerifyCheck(StrictFilterOk, "Browser hides non-.solidarc files (.blend/etc.) while allowing folder navigation") ||
-                !VerifyCheck(VehDiag.VisibleSolidArcs >= 3u && VehDiag.RenderedPreviews >= 3u, "Vehicles directory lists & previews all .solidarc files") ||
+                !VerifyCheck(ExpectedVehicleSolidArcs >= 1u && VehDiag.VisibleSolidArcs >= ExpectedVehicleSolidArcs && VehDiag.RenderedPreviews >= ExpectedVehicleSolidArcs, "Vehicles directory lists & previews all .solidarc files") ||
                 !VerifyCheck(RenderOk, "CAD preview renderer produces distinct MatCap+B&W, B&W CAD, and MatCap outputs") ||
                 !VerifyCheck(SelectOpenOk, "Activating a .solidarc file opens it into SolidArc and closes the browser"))
             {
@@ -866,6 +894,447 @@ int main()
                 ImGui::DestroyContext(Gui);
                 return 1;
             }
+        }
+        ++Passed;
+    }
+
+    // 11. Blender-style GG vertex slide, rail switching, C unclamp, Mode 2 GG edge slide, and Mode 1 B-Rep vertex priority over consumed sketch
+    {
+        auto& State = Host.AccessState();
+        auto StepFrame = [&](auto&& Inject)
+        {
+            Inject();
+            ImGui::NewFrame();
+            Host.BeginFrame(1.0 / 60.0);
+            Dock.PresentWindowImGuiPanes(Components::HostWindowToken{ 0u });
+            Host.EndFrame(1.0 / 60.0, true, true);
+            ImGui::Render();
+        };
+
+        // Build a fresh document with a consumed sketch extruded into a box so sketch points & B-Rep vertices share Z = 0 corners.
+        State.Document = CreateSketcherDocument("VertexSlideWs");
+        SketcherDrawingRequest BaseRect {};
+        BaseRect.Kind            = SketcherDrawingCategory::Rectangle;
+        BaseRect.GridPlane       = 0;
+        BaseRect.ClosedCondition = true;
+        BaseRect.FillCondition   = true;
+        BaseRect.Points          = { { -1.0, -0.8 }, { 1.0, 0.8 } };
+        (void)DrawSketcherSketch(State.Document, BaseRect);
+        const std::string RectLabel = State.Document.Tree.Steps.back().Label;
+        (void)ExtrudeSketcherSketch(State.Document, RectLabel, 1.2, GeometrySpace::Parametric::FeatureCombination::New);
+        RefreshSketcherScene(State, false);
+        FitOrbitCamera(State.Camera, State.Scene.BoundsLow, State.Scene.BoundsHigh);
+        State.PickMode           = SketcherPickMode::ControlPoint;
+        State.FocusedStep        = {};
+        State.Document.Selection = {};
+        State.SketchPoints       = {};
+        StepFrame([&]() {});
+        StepFrame([&]() {});
+
+        // Pick a visible B-Rep vertex at Z = 0 (coincident with the consumed rectangle sketch!) via recorded BodyVertex widget
+        int    ChosenVertIdx = -1;
+        ImVec4 VertBox {};
+        for (size_t VIdx = 0; VIdx < State.Scene.Vertices.size(); ++VIdx)
+        {
+            if (std::abs(State.Scene.Vertices[VIdx].Position[2]) > 1.0e-4) continue;
+            if (const ImVec4* Box = State.Widgets.Find("BodyVertex" + std::to_string(VIdx)))
+            {
+                VertBox       = *Box;
+                ChosenVertIdx = int(VIdx);
+                break;
+            }
+        }
+        const float ClickX = 0.5f * (VertBox.x + VertBox.z);
+        const float ClickY = 0.5f * (VertBox.y + VertBox.w);
+        StepFrame([&]() { Io.AddMousePosEvent(ClickX, ClickY); });
+        StepFrame([&]() { Io.AddMouseButtonEvent(ImGuiMouseButton_Left, true); });
+        StepFrame([&]() { Io.AddMouseButtonEvent(ImGuiMouseButton_Left, false); });
+        StepFrame([&]() {});
+
+        const bool PickedBodyVertOverConsumedSketch =
+            ChosenVertIdx >= 0 &&
+            State.Document.Selection.Vertices.size() == 1u &&
+            State.SketchPoints.Points.empty() &&
+            State.Gizmo.Target == SketcherGizmoTarget::Shape &&
+            State.Gizmo.VertexCondition;
+
+        // Press G -> free Move with 3 incident slide rails; press G again (GG) -> enters SlideCondition!
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_G, true); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_G, false); });
+        const bool FirstGHasRails = State.Transform.ActiveCondition && !State.Transform.SlideCondition &&
+                                    State.Transform.SlideRails.size() == 3u;
+
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_G, true); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_G, false); });
+        const bool SecondGEntersSlide = State.Transform.ActiveCondition && State.Transform.SlideCondition;
+
+        // Move cursor along the first rail's actual screen direction: 40% along -> (0, 1), then 250% along -> clamped < 1.0, then C -> > 1.0!
+        // Probe a tiny step to see each rail's screen vector, or compute from two screen steps:
+        // Try 4 cardinal diagonals to find one that advances strongly (> 0.25) along an incident rail:
+        float BestDx = 60.0f, BestDy = 0.0f;
+        double BestProbe = -1.0;
+        for (const auto& Dir : std::array<std::pair<float, float>, 4>{{ { 80.0f, -30.0f }, { -80.0f, -30.0f }, { 80.0f, 30.0f }, { -80.0f, 30.0f } }})
+        {
+            StepFrame([&]() { Io.AddMousePosEvent(ClickX + Dir.first, ClickY + Dir.second); });
+            if (State.Transform.SlideFactor > BestProbe)
+            {
+                BestProbe = State.Transform.SlideFactor;
+                BestDx    = Dir.first;
+                BestDy    = Dir.second;
+            }
+        }
+        StepFrame([&]() { Io.AddMousePosEvent(ClickX + BestDx, ClickY + BestDy); });
+        const int    FirstRail   = State.Transform.ActiveSlideRail;
+        const double FirstFactor = State.Transform.SlideFactor;
+        bool CollinearOnRail = false;
+        if (FirstRail >= 0 && FirstRail < int(State.Transform.SlideRails.size()))
+        {
+            const SketcherSlideRail& R = State.Transform.SlideRails[size_t(FirstRail)];
+            const GeometrySpace::Parametric::Vector3 Expected = R.Origin + (R.Target - R.Origin) * FirstFactor;
+            CollinearOnRail = GeometrySpace::Parametric::Distance(State.Transform.DisplayPivot, Expected) < 1.0e-5;
+        }
+
+        // Move 12x along that exact rail screen direction to confirm default clamping (< 1.0), then press C to unclamp (> 1.0), then C again
+        StepFrame([&]() { Io.AddMousePosEvent(ClickX + BestDx * 12.0f, ClickY + BestDy * 12.0f); });
+        const double ClampedFar = State.Transform.SlideFactor;
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_C, true); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_C, false); });
+        const double UnclampedFar = State.Transform.SlideFactor;
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_C, true); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_C, false); });
+
+        // Move cursor back to the moderate offset along that rail and commit with Enter
+        const uint64_t RevBeforeSlide = State.Document.Revision;
+        StepFrame([&]() { Io.AddMousePosEvent(ClickX + BestDx * 0.5f, ClickY + BestDy * 0.5f); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_Enter, true); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_Enter, false); });
+        RefreshSketcherScene(State, false);
+        const bool VertexSlideCommitted = !State.Transform.ActiveCondition &&
+                                          State.Document.Revision > RevBeforeSlide &&
+                                          State.Document.Summary.SoundCondition &&
+                                          !State.Scene.Edges.empty();
+
+        // Mode 2 GG Edge Slide: select an edge, press G then G, slide, and commit
+        State.PickMode = SketcherPickMode::Edge;
+        State.Document.Selection = {};
+        State.Document.Selection.Edges = { State.Scene.Edges.front().Name };
+        StepFrame([&]() { Io.AddMousePosEvent(620.0f, 360.0f); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_G, true); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_G, false); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_G, true); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_G, false); });
+        const bool EdgeSlideActive = State.Transform.ActiveCondition && State.Transform.SlideCondition &&
+                                     !State.Transform.SlideRails.empty() && State.Transform.SlideRails.front().EdgePair;
+        const uint64_t RevBeforeEdgeSlide = State.Document.Revision;
+        for (const auto& Dir : std::array<std::pair<float, float>, 4>{{ { 55.0f, -25.0f }, { -55.0f, -25.0f }, { 55.0f, 25.0f }, { -55.0f, 25.0f } }})
+        {
+            StepFrame([&]() { Io.AddMousePosEvent(620.0f + Dir.first, 360.0f + Dir.second); });
+            if (State.Transform.SlideFactor > 0.05) break;
+        }
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_Enter, true); });
+        StepFrame([&]() { Io.AddKeyEvent(ImGuiKey_Enter, false); });
+        RefreshSketcherScene(State, false);
+        const bool EdgeSlideCommitted = !State.Transform.ActiveCondition &&
+                                        State.Document.Revision > RevBeforeEdgeSlide &&
+                                        State.Document.Summary.SoundCondition;
+
+        if (!VerifyCheck(PickedBodyVertOverConsumedSketch, "Mode 1 click picks 3D B-Rep vertex over coincident consumed sketch point") ||
+            !VerifyCheck(FirstGHasRails && SecondGEntersSlide, "Pressing G then G (GG) enters incident-edge Vertex Slide mode") ||
+            !VerifyCheck(CollinearOnRail && ClampedFar > 0.0 && ClampedFar < 1.0 && UnclampedFar > 1.0,
+                         "GG slides collinearly along incident edge, clamps within (0, 1), and C unclamps past 1.0") ||
+            !VerifyCheck(VertexSlideCommitted, "GG Vertex Slide commits a sound B-Rep reshape") ||
+            !VerifyCheck(EdgeSlideActive && EdgeSlideCommitted, "Mode 2 GG Edge Slide slides edge along side rails and commits"))
+        {
+            Host.Finalize();
+            Dock.Finalize();
+            ImGui::DestroyContext(Gui);
+            return 1;
+        }
+        ++Passed;
+    }
+
+    // 11. Modular procedural component Inspector: tab click, generator instantiate, gated toggle + undo, colour channels & UI captures
+    {
+        auto& State = Host.AccessState();
+        auto StepModFrame = [&](auto&& InjectBeforeNewFrame)
+        {
+            InjectBeforeNewFrame();
+            ImGui::NewFrame();
+            Host.BeginFrame(1.0 / 60.0);
+            Dock.PresentWindowImGuiPanes(Components::HostWindowToken{ 0u });
+            Host.EndFrame(1.0 / 60.0, true, true);
+            ImGui::Render();
+        };
+
+        auto ClickWidget = [&](const std::string& Key) -> bool
+        {
+            for (int Attempt = 0; Attempt < 30; ++Attempt)
+            {
+                const ImVec4* Rect = State.Widgets.Find(Key);
+                if (Rect && !State.Widgets.ClippedCondition(Key) && State.Widgets.SettledCondition(Key))
+                {
+                    const float X = 0.5f * (Rect->x + Rect->z);
+                    const float Y = 0.5f * (Rect->y + Rect->w);
+                    StepModFrame([&]() { Io.AddMousePosEvent(X, Y); });
+                    StepModFrame([&]() { Io.AddMouseButtonEvent(ImGuiMouseButton_Left, true); });
+                    StepModFrame([&]() { Io.AddMouseButtonEvent(ImGuiMouseButton_Left, false); });
+                    StepModFrame([]() {});
+                    return true;
+                }
+                if (Rect) State.Widgets.RequestReveal(Key);
+                StepModFrame([]() {});
+            }
+            return false;
+        };
+
+        State.InspectorTab = SketcherInspectorTab::Geometry;
+        StepModFrame([]() {});
+        const char* TabKeys[5] = { "InspectorGeometry", "InspectorTransform", "InspectorTopology", "InspectorModular", "InspectorHistory" };
+        bool AllTabsFit = true;
+        float PrevRight = -1.0f;
+        for (const char* TabKey : TabKeys)
+        {
+            const ImVec4* R = State.Widgets.Find(TabKey);
+            if (!R || R->x < PrevRight - 0.01f || R->z > 1440.0f || R->z <= R->x) AllTabsFit = false;
+            else PrevRight = R->z;
+        }
+        const bool ClickMod1 = ClickWidget("InspectorModular") && State.InspectorTab == SketcherInspectorTab::Modular;
+        const bool ClickHist = ClickWidget("InspectorHistory") && State.InspectorTab == SketcherInspectorTab::History;
+        const bool ClickMod2 = ClickWidget("InspectorModular") && State.InspectorTab == SketcherInspectorTab::Modular;
+        const bool TabClicked = AllTabsFit && ClickMod1 && ClickHist && ClickMod2;
+
+        const bool WorkshopTab = ClickWidget("ModCat1") && State.Modular.LibraryCategory == 1;
+        const bool BuiltChest  = ClickWidget("ModGen:Workshop.ToolChest") &&
+                                 State.Document.Modular.ActiveCondition &&
+                                 State.Document.Modular.GeneratorId == "Workshop.ToolChest" &&
+                                 State.Document.Summary.SoundCondition &&
+                                 State.Document.Appearance.ColourChannels.size() == 4u;
+
+        StepModFrame([]() {});
+        const bool ControlsVisible = State.Widgets.Find("ModScalar:Width") != nullptr &&
+                                     State.Widgets.Find("ModScalar:DrawerRows") != nullptr &&
+                                     State.Widgets.Find("ModToggle:DoubleBank") != nullptr &&
+                                     State.Widgets.Find("ModToggle:TopHutchEnabled") != nullptr;
+        // Gated: HutchRows must be hidden until TopHutchEnabled is toggled on; BankSplitRatio visible only while DoubleBank is on.
+        const bool HutchGatedInitially = State.Widgets.Find("ModScalar:HutchRows") == nullptr;
+        const bool SplitVisibleInitially = State.Widgets.Find("ModScalar:BankSplitRatio") != nullptr;
+
+        const uint64_t RevBeforeToggle = State.Document.Revision;
+        const size_t BodiesDoubleBank  = State.Document.Summary.Bodies.size();
+        const bool ToggledSingleBank   = ClickWidget("ModToggle:DoubleBank") &&
+                                         State.Document.Modular.QueryReading("DoubleBank", 1.0) < 0.5 &&
+                                         State.Document.Revision > RevBeforeToggle &&
+                                         State.Document.Summary.Bodies.size() < BodiesDoubleBank;
+        StepModFrame([]() {});
+        const bool SplitHiddenWhenSingle = State.Widgets.Find("ModScalar:BankSplitRatio") == nullptr;
+
+        // Ctrl+Z restores DoubleBank = true
+        StepModFrame([&]()
+        {
+            Io.AddKeyEvent(ImGuiMod_Ctrl, true);
+            Io.AddKeyEvent(ImGuiKey_Z, true);
+        });
+        StepModFrame([&]()
+        {
+            Io.AddKeyEvent(ImGuiKey_Z, false);
+            Io.AddKeyEvent(ImGuiMod_Ctrl, false);
+        });
+        RefreshSketcherScene(State, false);
+        const bool UndoRestoredBank = State.Document.Modular.QueryReading("DoubleBank", 1.0) >= 0.5 &&
+                                      State.Document.Summary.Bodies.size() == BodiesDoubleBank;
+
+        // Scroll back to top so Modular Parameters + Colour Channels are captured in the Inspector proof frame.
+        State.Widgets.RequestReveal("ModScalar:Width");
+        for (int Tick = 0; Tick < 6; ++Tick) StepModFrame([]() {});
+        const bool ColourUiPresent = State.Widgets.Find("ModColour:PaintBody") != nullptr &&
+                                     State.Widgets.Find("ModMetal:ChromeTrim") != nullptr;
+
+        const std::filesystem::path UiDir = RepoRoot / "Exhibits/Images/SolidArcModularComponents";
+        Exhibits::SoftwareRasterCanvas Canvas(1440u, 900u, { 16u, 17u, 20u, 255u });
+        Canvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+        const bool WroteChestPng = Canvas.WritePngFile(UiDir / "ModularInspector_ToolChest_UI.png");
+
+        State.Widgets.RequestReveal("ModCat1");
+        for (int Tick = 0; Tick < 8; ++Tick) StepModFrame([]() {});
+        Exhibits::SoftwareRasterCanvas LibraryCanvas(1440u, 900u, { 16u, 17u, 20u, 255u });
+        LibraryCanvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+        const bool WroteLibraryPng = LibraryCanvas.WritePngFile(UiDir / "ModularInspector_Library_UI.png");
+
+        // Switch to Architecture → Modular Stair (dual-gated nested railing + stringer rules)
+        const bool BuiltStair = ClickWidget("ModCat0") && ClickWidget("ModGen:Architectural.Stair") &&
+                                State.Document.Modular.GeneratorId == "Architectural.Stair" &&
+                                State.Document.Summary.SoundCondition;
+        State.Widgets.RequestReveal("ModScalar:StepCount");
+        for (int Tick = 0; Tick < 6; ++Tick) StepModFrame([]() {});
+        Exhibits::SoftwareRasterCanvas StairCanvas(1440u, 900u, { 16u, 17u, 20u, 255u });
+        StairCanvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+        const bool WroteStairPng = StairCanvas.WritePngFile(UiDir / "ModularInspector_Stair_UI.png");
+
+        // ── Factory library chip (ModCat2): ISO 14122 Steel Access Stair + gated Top Landing + Jib slew ──────────
+        const bool FactoryTab = ClickWidget("ModCat2") && State.Modular.LibraryCategory == 2;
+        const bool BuiltFactoryStair = ClickWidget("ModGen:Factory.IndustrialStair") &&
+                                       State.Document.Modular.GeneratorId == "Factory.IndustrialStair" &&
+                                       State.Document.Summary.SoundCondition &&
+                                       State.Document.Appearance.ColourChannels.size() == 6u;
+        State.Widgets.RequestReveal("ModScalar:TotalRise");
+        for (int Tick = 0; Tick < 8; ++Tick) StepModFrame([]() {});
+        const bool FactoryLandingVisible = State.Widgets.Find("ModScalar:LandingDepth") != nullptr &&
+                                           State.Widgets.Find("ModToggle:LandingSupportPosts") != nullptr;
+        Exhibits::SoftwareRasterCanvas FactoryCanvas(1440u, 900u, { 16u, 17u, 20u, 255u });
+        FactoryCanvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+        const bool WroteFactoryPng = FactoryCanvas.WritePngFile(UiDir / "ModularFactory_Inspector_UI.png");
+
+        State.Widgets.RequestReveal("ModCat2");
+        for (int Tick = 0; Tick < 8; ++Tick) StepModFrame([]() {});
+        Exhibits::SoftwareRasterCanvas FactoryLibCanvas(1440u, 900u, { 16u, 17u, 20u, 255u });
+        FactoryLibCanvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+        const bool WroteFactoryLibPng = FactoryLibCanvas.WritePngFile(UiDir / "ModularFactory_Library_UI.png");
+
+        const size_t FactoryBodiesWithLanding = State.Document.Summary.Bodies.size();
+        const bool FactoryLandingToggledOff = ClickWidget("ModToggle:TopLandingEnabled") &&
+                                              State.Document.Summary.SoundCondition &&
+                                              State.Document.Summary.Bodies.size() < FactoryBodiesWithLanding;
+        StepModFrame([]() {});
+        const bool FactoryLandingGatedOff = State.Widgets.Find("ModScalar:LandingDepth") == nullptr &&
+                                            State.Widgets.Find("ModToggle:LandingSupportPosts") == nullptr;
+        const bool FactoryLandingRestored = ClickWidget("ModToggle:TopLandingEnabled") &&
+                                            State.Document.Summary.Bodies.size() == FactoryBodiesWithLanding;
+
+        // ── Cones library chip (ModCat3): MUTCD 28PVCS + dual-gated recessed collar control ──────────────────────
+        const bool ConesTab = ClickWidget("ModCat3") && State.Modular.LibraryCategory == 3;
+        State.Widgets.RequestReveal("ModCat3");
+        for (int Tick = 0; Tick < 8; ++Tick) StepModFrame([]() {});
+        Exhibits::SoftwareRasterCanvas ConesLibraryCanvas(1440u, 900u, { 16u, 17u, 20u, 255u });
+        ConesLibraryCanvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+        const bool WroteConesLibraryPng = ConesLibraryCanvas.WritePngFile(UiDir / "ModularCones_Library_UI.png");
+
+        const bool BuiltCone = ClickWidget("ModGen:Cones.MutcdStandard28") &&
+                               State.Document.Modular.GeneratorId == "Cones.MutcdStandard28" &&
+                               State.Document.Summary.SoundCondition &&
+                               State.Document.Appearance.ColourChannels.size() == 6u;
+        State.Widgets.RequestReveal("ModScalar:Height");
+        for (int Tick = 0; Tick < 8; ++Tick) StepModFrame([]() {});
+        const bool ConeControlsVisible = State.Widgets.Find("ModScalar:Height") != nullptr &&
+                                         State.Widgets.Find("ModScalar:TopHoleDiameter") != nullptr &&
+                                         State.Widgets.Find("ModToggle:ReflectiveCollars") != nullptr;
+        const bool RecessGatedInitially = State.Widgets.Find("ModScalar:RecessDepth") == nullptr;
+        Exhibits::SoftwareRasterCanvas ConesCanvas(1440u, 900u, { 16u, 17u, 20u, 255u });
+        ConesCanvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+        const bool WroteConesPng = ConesCanvas.WritePngFile(UiDir / "ModularCones_Inspector_UI.png");
+
+        SolidArcModularInstance RecessedCone = State.Document.Modular;
+        RecessedCone.AssignReading("ModelVariant", 2.0);
+        const bool RecessReauthored = ReauthorModularComponent(State.Document, RecessedCone, "28PVCS-R recessed").AcceptedCondition;
+        RefreshSketcherScene(State, false);
+        State.Widgets.RequestReveal("ModScalar:RecessDepth");
+        for (int Tick = 0; Tick < 10; ++Tick) StepModFrame([]() {});
+        const bool RecessRevealed = State.Widgets.Find("ModScalar:RecessDepth") != nullptr;
+
+        // ── History → Modifiers: click "+ Add" (Linear Array) then click "Var" (Mark as variable) on Count X ────
+        State.AddModifierKind         = 2; // LinearArray
+        State.InspectorTab            = SketcherInspectorTab::History;
+        State.Document.Selection      = {};
+        State.Document.Selection.Bodies = { State.Document.Summary.Bodies[1].Key }; // PVC shell
+        StepModFrame([]() {});
+        const bool AddedArray = ClickWidget("ModifierAdd") && State.Document.Tree.Modifiers.size() == 1u;
+        std::string ModLabel = AddedArray ? State.Document.Tree.Modifiers[0].Label : std::string{};
+        GeometrySpace::Parametric::FeatureModifier TightArray = AddedArray ? State.Document.Tree.Modifiers[0] : GeometrySpace::Parametric::FeatureModifier{};
+        TightArray.Distance = GeometrySpace::Parametric::FeatureScalar{ 0.55 };
+        if (AddedArray) UpdateSketcherModifier(State.Document, ModLabel, TightArray);
+        RefreshSketcherScene(State, false);
+        StepModFrame([]() {});
+        const bool ClickedModMark = AddedArray && ClickWidget("ModMarkVar:" + ModLabel + ":Count");
+        std::string BoundModVar = State.Document.Tree.Modifiers.empty() ? std::string{} : State.Document.Tree.Modifiers[0].Count.Parameter;
+        bool ModUserParamExists = false;
+        for (const GeometrySpace::Parametric::FeatureParameter& P : State.Document.Tree.Parameters)
+            if (!BoundModVar.empty() && P.Name == BoundModVar && SketcherUserVariableCondition(P)) ModUserParamExists = true;
+        // Re-author cone height and confirm the UI-created modifier + variable binding survive
+        SolidArcModularInstance TallerCone = State.Document.Modular;
+        TallerCone.AssignReading("Height", 0.80);
+        const bool SurvivedReauthor = ReauthorModularComponent(State.Document, TallerCone, "Height 0.80").AcceptedCondition &&
+                                      State.Document.Tree.Modifiers.size() == 1u &&
+                                      State.Document.Tree.Modifiers[0].Count.Parameter == BoundModVar;
+        RefreshSketcherScene(State, false);
+        State.Document.Selection = {};
+        FitOrbitCamera(State.Camera, State.Scene.BoundsLow, State.Scene.BoundsHigh);
+        State.Camera.Azimuth   = -0.85;
+        State.Camera.Elevation = 0.28;
+        FitOrbitCamera(State.Camera, State.Scene.BoundsLow, State.Scene.BoundsHigh);
+        State.Camera.Distance *= 1.18;
+        State.Widgets.RequestReveal("ModEnable:" + ModLabel);
+        for (int Tick = 0; Tick < 10; ++Tick) StepModFrame([]() {});
+        Exhibits::SoftwareRasterCanvas ModVarCanvas(1440u, 900u, { 16u, 17u, 20u, 255u });
+        ModVarCanvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+        const bool WroteModVarPng = ModVarCanvas.WritePngFile(UiDir / "ModifierStack_MarkAsVariable_UI.png");
+
+        // ── Geometry → Dimensions: "+ From Selection" on base → click "Mark as Variable" → bind & drive ──────────
+        State.Document.Selection        = {};
+        State.Document.Selection.Bodies = { State.Document.Summary.Bodies[0].Key };
+        State.Drawing.ActiveCondition        = false;
+        State.SurfaceTraceEnabled            = false;
+        State.DimensionTool.ActiveCondition  = true;
+        State.InspectorTab                   = SketcherInspectorTab::Geometry;
+        for (int Tick = 0; Tick < 4; ++Tick) StepModFrame([]() {});
+        const size_t DimsBefore = State.Document.Dimensions.size();
+        const bool AddedDims    = ClickWidget("DimFromSel") && State.Document.Dimensions.size() >= DimsBefore + 3u;
+        std::string ZDimId;
+        for (const SketcherDimension& Dim : State.Document.Dimensions)
+            if (Dim.AxisFilter == 2) ZDimId = Dim.Id;
+        const bool ClickedDimMark = !ZDimId.empty() && ClickWidget("DimMarkVar:" + ZDimId);
+        std::string DimVar;
+        for (const SketcherDimension& Dim : State.Document.Dimensions)
+            if (Dim.Id == ZDimId) DimVar = Dim.VariableName;
+        const bool BoundDimControl = BindSketcherDimensionControl(State.Document, ZDimId, "BaseThickness").AcceptedCondition;
+        const bool DroveDim        = DriveSketcherDimensionValue(State.Document, ZDimId, 0.065, true).AcceptedCondition &&
+                                     std::abs(State.Document.Modular.QueryReading("BaseThickness", 0.0) - 0.065) < 1.0e-9;
+        State.DimensionTool.ActiveCondition = false; // leave 2-point placement mode after creating dimensions
+        State.Drawing                       = {};
+        State.SurfaceTraceEnabled           = false;
+        RefreshSketcherScene(State, false);
+        State.Document.Selection = {};
+        State.Camera.Azimuth   = -0.85;
+        State.Camera.Elevation = 0.28;
+        FitOrbitCamera(State.Camera, State.Scene.BoundsLow, State.Scene.BoundsHigh);
+        State.Camera.Distance *= 1.22;
+        State.Widgets.RequestReveal("DimTwoPoint");
+        for (int Tick = 0; Tick < 12; ++Tick) StepModFrame([]() {});
+        const bool DimDriveUiVisible = State.Widgets.Find("DimDriveVal:" + ZDimId) != nullptr;
+        Exhibits::SoftwareRasterCanvas DimVarCanvas(1440u, 900u, { 16u, 17u, 20u, 255u });
+        DimVarCanvas.RasterizeImGuiBatches(ImGui::GetDrawData());
+        const bool WroteDimVarPng = DimVarCanvas.WritePngFile(UiDir / "DimensionTool_DrivingVariable_UI.png");
+
+        // Live preview routing: DisplayedSketcherScene / DisplayedSketcherAppearance follow staged modular preview.
+        State.Modular.Preview = std::make_unique<SketcherDocument>(CloneSketcherDocument(State.Document));
+        State.Modular.Preview->Appearance.ColourChannels.front().Emissive = 5.0f;
+        State.Modular.PreviewScene = State.Scene;
+        const bool PreviewRouted = &DisplayedSketcherScene(State) == &State.Modular.PreviewScene &&
+                                   DisplayedSketcherAppearance(State).ColourChannels.front().Emissive == 5.0f;
+        State.Modular.Preview.reset();
+        const bool PreviewCleared = &DisplayedSketcherScene(State) == &State.Scene;
+
+        if (!VerifyCheck(TabClicked, "Clicking 5th Inspector tab opens Modular panel") ||
+            !VerifyCheck(WorkshopTab && BuiltChest, "Workshop.ToolChest instantiates from Component Library") ||
+            !VerifyCheck(ControlsVisible && HutchGatedInitially && SplitVisibleInitially, "Modular scalar/count/toggle widgets register and obey visibility gate") ||
+            !VerifyCheck(ToggledSingleBank && SplitHiddenWhenSingle, "DoubleBank toggle re-authors ToolChest and hides BankSplitRatio") ||
+            !VerifyCheck(UndoRestoredBank, "Ctrl+Z restores modular reading and body count") ||
+            !VerifyCheck(BuiltStair && ColourUiPresent && WroteChestPng && WroteLibraryPng && WroteStairPng, "Colour channel UI + Inspector PNG captures written") ||
+            !VerifyCheck(FactoryTab && BuiltFactoryStair && FactoryLandingVisible && FactoryLandingToggledOff &&
+                         FactoryLandingGatedOff && FactoryLandingRestored && WroteFactoryPng && WroteFactoryLibPng,
+                         "Factory library chip + ISO 14122 stair gated Top Landing UI + PNG captures") ||
+            !VerifyCheck(PreviewRouted && PreviewCleared, "Staged modular preview routes scene + colour appearance") ||
+            !VerifyCheck(ConesTab && BuiltCone && ConeControlsVisible && RecessGatedInitially && RecessReauthored && RecessRevealed &&
+                         WroteConesLibraryPng && WroteConesPng, "Cones library chip + MUTCD 28PVCS dual-gated RecessDepth UI + PNG captures") ||
+            !VerifyCheck(AddedArray && ClickedModMark && ModUserParamExists && SurvivedReauthor && WroteModVarPng,
+                         "History → Modifier stack Var button marks Count as user variable and survives re-author") ||
+            !VerifyCheck(AddedDims && ClickedDimMark && !DimVar.empty() && BoundDimControl && DroveDim && DimDriveUiVisible && WroteDimVarPng,
+                         "Dimension card Mark as Variable -> bind BaseThickness -> drive 0.065 m UI"))
+        {
+            Host.Finalize();
+            Dock.Finalize();
+            TypographyRepository::AssignCurrent(nullptr);
+            ImGui::DestroyContext(Gui);
+            if (HasVulkan) Device.TeardownInterchange();
+            return 1;
         }
         ++Passed;
     }

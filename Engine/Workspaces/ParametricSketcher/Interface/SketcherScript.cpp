@@ -523,7 +523,7 @@ bool ObserveField(const SketcherWorkspaceStatus& State, const std::string& Field
         for (const auto& [Label, Sketch] : Document.Regeneration.Sketches) Total += double(Sketch.Points.size());
         return Numeric(Total);
     }
-    if (Field == "inspector-tab") return Numeric(int(State.InspectorTab));                               // 0 geometry · 1 transform · 2 topology · 3 history
+    if (Field == "inspector-tab") return Numeric(int(State.InspectorTab));                               // 0 geometry · 1 transform · 2 topology · 3 history · 4 modular
     if (Field == "flow-swap") return Numeric(State.FlowSwapCondition ? 1 : 0);
     if (Field == "trim-commits") return Numeric(double(State.Trim.Commits));
     if (Field == "trim-point")                                                               // Cut with Ctrl: the snapped point's source
@@ -645,6 +645,7 @@ bool ObserveField(const SketcherWorkspaceStatus& State, const std::string& Field
         return Numeric(Field == "joints" ? double(Document.Regeneration.Joints.size()) : Gap);
     }
     if (Field == "parameter-drag") return Numeric(double(State.ParameterDrag.Stagings));
+    if (Field == "modular-stagings") return Numeric(double(State.Modular.Stagings));
     if (Field.starts_with("bounds:"))
     {
         // "bounds:Block3" → "(x0, y0, z0) … (x1, y1, z1)" over that body's vertices at %.6f, Number = the x extent.

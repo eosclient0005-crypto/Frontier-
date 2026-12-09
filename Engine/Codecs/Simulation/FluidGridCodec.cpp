@@ -62,17 +62,21 @@ namespace FL = Frontier::SimulationSpace::Fluid;
 {
     switch (s)
     {
-        case FL::ReleaseSourceShapeOrdinal::Sphere: return "Sphere";
-        case FL::ReleaseSourceShapeOrdinal::Disc:   return "Disc";
-        case FL::ReleaseSourceShapeOrdinal::Box:    return "Box";
+        case FL::ReleaseSourceShapeOrdinal::Sphere:       return "Sphere";
+        case FL::ReleaseSourceShapeOrdinal::Disc:         return "Disc";
+        case FL::ReleaseSourceShapeOrdinal::Box:          return "Box";
+        case FL::ReleaseSourceShapeOrdinal::SpherePair:   return "SpherePair";
+        case FL::ReleaseSourceShapeOrdinal::SweptCapsule: return "SweptCapsule";
     }
     return "Sphere";
 }
 
 [[nodiscard]] FL::ReleaseSourceShapeOrdinal ParseSourceShapeToken(const std::string_view s) noexcept
 {
-    if (s == "Disc") return FL::ReleaseSourceShapeOrdinal::Disc;
-    if (s == "Box")  return FL::ReleaseSourceShapeOrdinal::Box;
+    if (s == "Disc")         return FL::ReleaseSourceShapeOrdinal::Disc;
+    if (s == "Box")          return FL::ReleaseSourceShapeOrdinal::Box;
+    if (s == "SpherePair")   return FL::ReleaseSourceShapeOrdinal::SpherePair;
+    if (s == "SweptCapsule") return FL::ReleaseSourceShapeOrdinal::SweptCapsule;
     return FL::ReleaseSourceShapeOrdinal::Sphere;
 }
 

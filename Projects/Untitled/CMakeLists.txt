@@ -29,3 +29,8 @@ add_executable(Untitled
 target_link_libraries(Untitled PRIVATE
     UntitledRuntimeLibrary
 )
+
+if(COMMAND frontier_stage_eos_runtime)
+    frontier_stage_eos_runtime(Untitled)
+endif()
+

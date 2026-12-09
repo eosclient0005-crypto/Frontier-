@@ -34,6 +34,7 @@ enum class HostWorkspaceTarget : uint8_t
     SketcherWorkspace        = 6u, // [-] - Open with Sketcher (SketcherWorkspaceHost parametric NURBS / B-rep CAD & 2D drawing sheet)
     MaterialWorkspace        = 7u, // [-] - Open with Material Studio (MaterialWorkspaceHost dynamic OpenPBR material preview)
     ComponentEditorWorkspace = 8u, // [-] - Open with Component Editor (ComponentWorkspaceHost 3-dock class, constraint & vehicle studio)
+    TexturePaintWorkspace    = 9u, // [-] - Open with Texture Paint (TexturePaintWorkspaceHost 3D & 2D GPU OpenPBR layer painting & decal stamps)
 };
 
 //------------------------------------------------------------------------------------------------------------------------

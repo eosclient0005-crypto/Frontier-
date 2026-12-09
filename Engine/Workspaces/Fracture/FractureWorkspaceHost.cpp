@@ -32,6 +32,11 @@ void FractureWorkspaceHost::AttachContentBrowserPanel(ContentBrowserPanel* Targe
     }
 }
 
+void FractureWorkspaceHost::Tick(double DeltaSeconds)
+{
+    Session.Tick(DeltaSeconds);
+}
+
 void FractureWorkspaceHost::RenderDockTabBar(
     PixelSpace&           Surface,
     Rectangle2D           BarRect,
@@ -110,7 +115,7 @@ void FractureWorkspaceHost::RenderStudio(
     // Project Zero root backdrop (#090909)
     Surface.FillRectangle(WindowBounds, ColorRgba { 9u, 9u, 9u, 255u }, 0.0f);
 
-    Session.Tick(DeltaSeconds);
+    Tick(DeltaSeconds);
 
     ControlPointer Pointer {};
     Pointer.X        = PointerInput.CursorX;

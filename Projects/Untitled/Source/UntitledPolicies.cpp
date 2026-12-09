@@ -9,6 +9,10 @@
 
 #include "Source/UntitledPolicies.h"
 
+#include "Engine/NetworkingSpace/Policies/AuthenticationScopePolicy.h"
+#include "Engine/NetworkingSpace/Transports/EpicOnlineTransport.h"
+#include "Engine/NetworkingSpace/Transports/PhotonRealtimeTransport.h"
+
 namespace Untitled
 {
 
@@ -72,10 +76,18 @@ UntitledPolicyBundle BuildUntitledPolicyBundle(uint64_t DrivingSeed) noexcept
     Bundle.DrivingPolicy   = BuildUntitledDrivingPolicy(DrivingSeed);
     Bundle.VehicleContract = Frontier::NetworkingSpace::BuildRealtimeKinematicContract(1001u, 30.0f);
 
-    Bundle.TransportInput.AccessTier = Frontier::NetworkingSpace::EntitlementAccessTier::StandardAccess;
+    Bundle.TransportInput.AccessTier = Frontier::NetworkingSpace::QueryPremiumMultiplayerEnvironmentEnabled()
+                                           ? Frontier::NetworkingSpace::EntitlementAccessTier::PremiumAccess
+                                           : Frontier::NetworkingSpace::EntitlementAccessTier::StandardAccess;
     Bundle.TransportInput.AvailabilityMask =
         static_cast<uint8_t>(Frontier::NetworkingSpace::TransportLinkAvailabilityMask::EnableLoopback) |
-        static_cast<uint8_t>(Frontier::NetworkingSpace::TransportLinkAvailabilityMask::EnableSovereignSocket);
+        static_cast<uint8_t>(Frontier::NetworkingSpace::TransportLinkAvailabilityMask::EnableSovereignSocket) |
+        (Frontier::NetworkingSpace::EpicOnlineTransport::QuerySdkCompiled()
+             ? static_cast<uint8_t>(Frontier::NetworkingSpace::TransportLinkAvailabilityMask::EnableEpicOnline)
+             : 0u) |
+        (Frontier::NetworkingSpace::PhotonRealtimeTransport::QuerySdkCompiled()
+             ? static_cast<uint8_t>(Frontier::NetworkingSpace::TransportLinkAvailabilityMask::EnablePhotonRealtime)
+             : 0u);
     return Bundle;
 }
 

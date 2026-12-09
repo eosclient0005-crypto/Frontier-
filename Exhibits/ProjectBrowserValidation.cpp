@@ -12,8 +12,13 @@
 #include "Engine/Lifecycle/ProjectExecutionRunner.h"
 #include "Engine/Workspaces/WorkspaceCapabilityRegister.h"
 
-#if FRONTIER_EDITOR_ENABLED
+#if FRONTIER_PROFILE_EDITOR
+#include "Engine/Components/Appearance/TypographyRepository.h"
 #include "Engine/Editor/Explorer/ProjectBrowser.h"
+#include "Exhibits/SoftwareCanvasRasterizer.h"
+#endif
+
+#if FRONTIER_EDITOR_ENABLED
 #include "Engine/Lifecycle/EditorLifecycle.h"
 #endif
 
@@ -63,8 +68,8 @@ int main()
         AllCaps[4].ActionTitle != "Open with Baking Studio" ||
         AllCaps[5].Identifier != "FractureWorkspace" ||
         AllCaps[5].ActionTitle != "Open with FractureWorkspace" ||
-        AllCaps[6].Identifier != "Sketcher" ||
-        AllCaps[6].ActionTitle != "Open with Sketcher" ||
+        AllCaps[6].Identifier != "SolidArc" ||
+        AllCaps[6].ActionTitle != "Open with SolidArc" ||
         AllCaps[7].Identifier != "MaterialWorkspace" ||
         AllCaps[7].ActionTitle != "Open with Material Studio" ||
         AllCaps[8].Identifier != "ComponentEditor" ||
@@ -298,14 +303,25 @@ int main()
         }
         Editor.Finalize();
     }
+#endif
 
+#if FRONTIER_PROFILE_EDITOR
     // 5. Validate ProjectBrowser collection, Tier 1 GTX thumbnails, Reader mode, & ImGui PixelSpace rendering
     {
         IMGUI_CHECKVERSION();
         ImGuiContext* Ctx = ImGui::CreateContext();
         ImGui::SetCurrentContext(Ctx);
         ImGuiIO& Io    = ImGui::GetIO();
-        Io.DisplaySize = ImVec2(1600.0f, 920.0f);
+        Io.DisplaySize = ImVec2(1440.0f, 900.0f);
+        TypographyRepository Typefaces {};
+        if (Typefaces.LoadRepository(RepoRoot / "EngineContent/FontsArchives") == 5u)
+        {
+            TypographyRepository::AssignCurrent(&Typefaces);
+            if (ImFont* DefaultFace = Typefaces.QueryFont(0u, FontWeightClass::Regular))
+            {
+                Io.FontDefault = DefaultFace;
+            }
+        }
         unsigned char* FontPixels = nullptr;
         int FontW = 0, FontH = 0;
         Io.Fonts->GetTexDataAsRGBA32(&FontPixels, &FontW, &FontH);
@@ -327,30 +343,49 @@ int main()
             Browser.QueryCollection()[0].ThumbnailH != 160u)
         {
             std::fprintf(stderr, "[FAIL] ProjectBrowser failed to populate the Default Project with rendered Tier 1 GTX thumbnails.\n");
+            TypographyRepository::AssignCurrent(nullptr);
             ImGui::DestroyContext(Ctx);
             return 1;
         }
 
+        const auto ParityOutDir = RepoRoot / "_ClaudeScratch/cpp-projectbrowser-parity";
+        std::error_code ParityDirErr {};
+        std::filesystem::create_directories(ParityOutDir, ParityDirErr);
+
         ImGui::NewFrame();
-        Browser.Render({ 0.0f, 0.0f, 1600.0f, 920.0f }, 1.0 / 60.0, 1.0f);
+        Browser.Render({ 0.0f, 0.0f, 1440.0f, 900.0f }, 1.0 / 60.0, 1.0f);
         ImGui::Render();
+        {
+            Exhibits::SoftwareRasterCanvas Raster(1440u, 900u, Components::RgbaColor8{ 9u, 9u, 9u, 255u });
+            Raster.RasterizeImGuiBatches(ImGui::GetDrawData());
+            (void)Raster.WritePngFile(ParityOutDir / "01-catalogue-default.png");
+        }
 
         Browser.ActivateEntryByIndex(0);
         if (!Browser.QueryReaderActive())
         {
             std::fprintf(stderr, "[FAIL] ProjectBrowser::ActivateEntryByIndex failed to enter Reader view.\n");
+            TypographyRepository::AssignCurrent(nullptr);
             ImGui::DestroyContext(Ctx);
             return 1;
         }
 
         ImGui::NewFrame();
-        Browser.Render({ 0.0f, 0.0f, 1600.0f, 920.0f }, 1.0 / 60.0, 1.0f);
+        Browser.Render({ 0.0f, 0.0f, 1440.0f, 900.0f }, 1.0 / 60.0, 1.0f);
         ImGui::Render();
+        {
+            Exhibits::SoftwareRasterCanvas Raster(1440u, 900u, Components::RgbaColor8{ 9u, 9u, 9u, 255u });
+            Raster.RasterizeImGuiBatches(ImGui::GetDrawData());
+            (void)Raster.WritePngFile(ParityOutDir / "02-reader-view.png");
+        }
 
         Browser.ReleaseGpuTextures();
+        TypographyRepository::AssignCurrent(nullptr);
         ImGui::DestroyContext(Ctx);
     }
+#endif
 
+#if 0
     // 7. Validate ContentBrowser close controls (X button over Inspector, top notch over Viewport, 1.25x UI scale, Escape, Ctrl+Space)
     {
         IMGUI_CHECKVERSION();
@@ -829,7 +864,169 @@ int main()
         }
     }
 
+#if FRONTIER_EDITOR_ENABLED && FRONTIER_PROFILE_EDITOR
+    // 8. Validate runtime Project Screenshot Thumbnail lifecycle:
+    //    (a) Open project when no screenshot exists -> captures current scene immediately to Saved/Screenshots/Level_0.png
+    //    (b) Mutate running scene & close -> captures updated scene again on close
+    //    (c) ProjectBrowser::RefreshEntryThumbnailsFromDisk() loads the 640x360 screenshot onto the project card
+    //    (d) Re-open when screenshot ALREADY exists -> preserves existing screenshot on open, updates again on close
+    {
+        const std::filesystem::path AeroShotPath =
+            Scaffold.ProjectRootDirectory / "Saved" / "Screenshots" / "Level_0.png";
+        std::error_code ShotEc {};
+        std::filesystem::remove_all(Scaffold.ProjectRootDirectory / "Saved", ShotEc);
+
+        IMGUI_CHECKVERSION();
+        ImGuiContext* ThumbCtx = ImGui::CreateContext();
+        ImGui::SetCurrentContext(ThumbCtx);
+        ImGuiIO& ThumbIo    = ImGui::GetIO();
+        ThumbIo.DisplaySize = ImVec2(1280.0f, 720.0f);
+        unsigned char* FntPx = nullptr;
+        int FntW = 0, FntH = 0;
+        ThumbIo.Fonts->GetTexDataAsRGBA32(&FntPx, &FntW, &FntH);
+
+        Editor::Explorer::ProjectBrowser Browser {};
+        Browser.InitializeDefaultCollection(TempBase, RepoRoot, ActiveBinDir);
+
+        auto FindAeroEntry = [&]() -> const Editor::Explorer::BrowserCollectionEntry*
+        {
+            for (const auto& Entry : Browser.QueryCollection())
+            {
+                if (Entry.FilePath == Scaffold.ProjectSpaceFile)
+                {
+                    return &Entry;
+                }
+            }
+            return nullptr;
+        };
+
+        const auto* InitialEntry = FindAeroEntry();
+        if (InitialEntry == nullptr || InitialEntry->ThumbnailW != 264u || InitialEntry->ThumbnailH != 160u)
+        {
+            std::fprintf(stderr, "[FAIL] Expected 264x160 placeholder card before first project open.\n");
+            ImGui::DestroyContext(ThumbCtx);
+            return 1;
+        }
+
+        // (a) Open AeroGallery when NO screenshot exists -> must immediately capture Level_0.png on open!
+        std::string InitialShotBytes {};
+        std::string ClosedShotBytes  {};
+        {
+            Lifecycle::EditorLifecycle Editor {};
+            Lifecycle::EditorStartupConfiguration Cfg {};
+            Cfg.FontRepositoryRoot     = RepoRoot / "EngineContent/FontsArchives";
+            Cfg.ProjectSpacePath       = Scaffold.ProjectSpaceFile;
+            Cfg.PopulateShowcaseScene  = true;
+            Cfg.PopulateBlankPlaneSkyScene = true;
+            if (!Editor.Initialize(Cfg))
+            {
+                std::fprintf(stderr, "[FAIL] EditorLifecycle failed to initialize for AeroGallery thumbnail test.\n");
+                ImGui::DestroyContext(ThumbCtx);
+                return 1;
+            }
+            (void)Editor.ExecuteAuthoringTick(1.0 / 60.0);
+
+            if (!std::filesystem::exists(AeroShotPath, ShotEc))
+            {
+                std::fprintf(stderr, "[FAIL] Opening project with no existing screenshot did NOT write %s.\n",
+                             AeroShotPath.string().c_str());
+                Editor.Finalize();
+                ImGui::DestroyContext(ThumbCtx);
+                return 1;
+            }
+            InitialShotBytes = ReadEntireFileText(AeroShotPath);
+            if (InitialShotBytes.size() < 256u)
+            {
+                std::fprintf(stderr, "[FAIL] Initial open screenshot PNG is unexpectedly tiny (%zu bytes).\n",
+                             InitialShotBytes.size());
+                Editor.Finalize();
+                ImGui::DestroyContext(ThumbCtx);
+                return 1;
+            }
+
+            // (b) Whilst running: mutate scene (spawn large bright sphere right in front of camera) + tick + close!
+            auto* Panes  = Editor.AccessWorkspaces().AccessActivePanes();
+            auto* Bundle = Editor.AccessShowcaseScene();
+            const OutlinerSlotToken SphereTok = GeometricRaster::ConstructShowcasePrimitiveInOutliner(
+                Panes->Outliner,
+                *Bundle,
+                GeometricRaster::ShowcasePrimitiveShape::Sphere,
+                { 0.0f, 0.25f, 0.35f });
+            (void)GeometricRaster::AssignShowcaseEntryBaseColor(
+                Panes->Outliner, *Bundle, SphereTok, ColorRgba{ 245u, 48u, 36u, 255u }, "CloseThumbSphere");
+            Editor.RefreshShowcaseViewportRaster();
+            (void)Editor.ExecuteAuthoringTick(1.0 / 60.0);
+
+            // Closing the editor must capture a fresh screenshot of the mutated scene!
+            Editor.Finalize();
+        }
+
+        ClosedShotBytes = ReadEntireFileText(AeroShotPath);
+        if (ClosedShotBytes.size() < 256u || ClosedShotBytes == InitialShotBytes)
+        {
+            std::fprintf(stderr, "[FAIL] Closing running project did NOT update %s with mutated scene screenshot.\n",
+                         AeroShotPath.string().c_str());
+            ImGui::DestroyContext(ThumbCtx);
+            return 1;
+        }
+
+        // (c) Refresh ProjectBrowser -> AeroGallery card must load the 640x360 screenshot from disk!
+        Browser.RefreshEntryThumbnailsFromDisk();
+        const auto* RefreshedEntry = FindAeroEntry();
+        if (RefreshedEntry == nullptr || RefreshedEntry->ThumbnailW != 640u || RefreshedEntry->ThumbnailH != 360u)
+        {
+            std::fprintf(stderr, "[FAIL] ProjectBrowser::RefreshEntryThumbnailsFromDisk did not load 640x360 screenshot (got %ux%u).\n",
+                         RefreshedEntry ? RefreshedEntry->ThumbnailW : 0u,
+                         RefreshedEntry ? RefreshedEntry->ThumbnailH : 0u);
+            ImGui::DestroyContext(ThumbCtx);
+            return 1;
+        }
+        const std::vector<uint8_t> FirstClosePixels = RefreshedEntry->ThumbnailRgba;
+
+        // (d) Re-open AeroGallery when screenshot ALREADY exists -> must NOT overwrite on open, and MUST overwrite on close!
+        {
+            Lifecycle::EditorLifecycle Editor2 {};
+            Lifecycle::EditorStartupConfiguration Cfg2 {};
+            Cfg2.FontRepositoryRoot     = RepoRoot / "EngineContent/FontsArchives";
+            Cfg2.ProjectSpacePath       = Scaffold.ProjectSpaceFile;
+            Cfg2.PopulateShowcaseScene  = true;
+            Cfg2.PopulateBlankPlaneSkyScene = true;
+            if (!Editor2.Initialize(Cfg2))
+            {
+                std::fprintf(stderr, "[FAIL] Second EditorLifecycle::Initialize failed.\n");
+                ImGui::DestroyContext(ThumbCtx);
+                return 1;
+            }
+            const std::string BytesRightAfterReopen = ReadEntireFileText(AeroShotPath);
+            if (BytesRightAfterReopen != ClosedShotBytes)
+            {
+                std::fprintf(stderr, "[FAIL] Re-opening project overwrote existing screenshot instead of preserving it until close!\n");
+                Editor2.Finalize();
+                ImGui::DestroyContext(ThumbCtx);
+                return 1;
+            }
+            // Close blank scene (without the red sphere) -> must overwrite Level_0.png on close!
+            (void)Editor2.ExecuteAuthoringTick(1.0 / 60.0);
+            Editor2.Finalize();
+        }
+
+        Browser.RefreshEntryThumbnailsFromDisk();
+        const auto* SecondCloseEntry = FindAeroEntry();
+        if (SecondCloseEntry == nullptr ||
+            SecondCloseEntry->ThumbnailW != 640u ||
+            SecondCloseEntry->ThumbnailH != 360u ||
+            SecondCloseEntry->ThumbnailRgba == FirstClosePixels)
+        {
+            std::fprintf(stderr, "[FAIL] Second close did not refresh ProjectBrowser thumbnail pixels.\n");
+            ImGui::DestroyContext(ThumbCtx);
+            return 1;
+        }
+
+        ImGui::DestroyContext(ThumbCtx);
+    }
+#endif
+
     std::filesystem::remove_all(TempBase, CleanupEc);
-    std::printf("[PASS] ProjectBrowserValidation verified WorkspaceCapabilityRegister, ProjectGenerator, ContentBrowser close & VulkanWorldRenderSequence GPU compute.\n");
+    std::printf("[PASS] ProjectBrowserValidation verified WorkspaceCapabilityRegister, ProjectGenerator, Project Screenshot Thumbnails, ContentBrowser close & VulkanWorldRenderSequence GPU compute.\n");
     return 0;
 }

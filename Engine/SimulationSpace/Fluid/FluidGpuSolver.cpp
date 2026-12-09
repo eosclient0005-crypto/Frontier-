@@ -9,9 +9,11 @@
 //------------------------------------------------------------------------------------------------------------------------
 
 #include "Engine/SimulationSpace/Fluid/FluidGpuSolver.h"
+#include "Engine/Mathematics/ScalarMath.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace Frontier::SimulationSpace::Fluid
 {
@@ -19,16 +21,6 @@ namespace Frontier::SimulationSpace::Fluid
 namespace
 {
 
-[[nodiscard]] float ClampF(const float x, const float lo, const float hi) noexcept { return std::clamp(x, lo, hi); }
-[[nodiscard]] float FractF(const float x) noexcept { return x - std::floor(x); }
-[[nodiscard]] float LerpF(const float a, const float b, const float t) noexcept { return a + (b - a) * t; }
-[[nodiscard]] float StepF(const float edge, const float x) noexcept { return (x < edge) ? 0.0f : 1.0f; }
-[[nodiscard]] float SmoothStepF(const float e0, const float e1, const float x) noexcept
-{
-    const float denom = e1 - e0;
-    const float t = (std::fabs(denom) > 1.0e-9f) ? ClampF((x - e0) / denom, 0.0f, 1.0f) : 0.0f;
-    return t * t * (3.0f - 2.0f * t);
-}
 
 [[nodiscard]] std::array<float, 4> Lerp4(
     const std::array<float, 4>& a,
@@ -36,10 +28,10 @@ namespace
     const float t) noexcept
 {
     return {
-        LerpF(a[0], b[0], t),
-        LerpF(a[1], b[1], t),
-        LerpF(a[2], b[2], t),
-        LerpF(a[3], b[3], t)
+        Frontier::Mathematics::InterpolateScalar(a[0], b[0], t),
+        Frontier::Mathematics::InterpolateScalar(a[1], b[1], t),
+        Frontier::Mathematics::InterpolateScalar(a[2], b[2], t),
+        Frontier::Mathematics::InterpolateScalar(a[3], b[3], t)
     };
 }
 
@@ -80,9 +72,9 @@ std::array<float, 4> FluidVolumeGridCpu::FetchClamped(const int32_t x, const int
 std::array<float, 4> FluidVolumeGridCpu::SampleTrilinear(const float cx, const float cy, const float cz) const noexcept
 {
     if (Cells.empty() || Width == 0u || Height == 0u || Depth == 0u) return { 0.0f, 0.0f, 0.0f, 0.0f };
-    const float px = ClampF(cx - 0.5f, 0.0f, static_cast<float>(Width)  - 1.0f);
-    const float py = ClampF(cy - 0.5f, 0.0f, static_cast<float>(Height) - 1.0f);
-    const float pz = ClampF(cz - 0.5f, 0.0f, static_cast<float>(Depth)  - 1.0f);
+    const float px = Frontier::Mathematics::ClampScalar(cx - 0.5f, 0.0f, static_cast<float>(Width)  - 1.0f);
+    const float py = Frontier::Mathematics::ClampScalar(cy - 0.5f, 0.0f, static_cast<float>(Height) - 1.0f);
+    const float pz = Frontier::Mathematics::ClampScalar(cz - 0.5f, 0.0f, static_cast<float>(Depth)  - 1.0f);
 
     const int32_t x0 = static_cast<int32_t>(std::floor(px));
     const int32_t y0 = static_cast<int32_t>(std::floor(py));
@@ -153,7 +145,7 @@ float EvaluateReleaseSourceMaskCpu(
     if (shape == 0)
     {
         const float dist = std::sqrt(rx * rx + ry * ry + rz * rz);
-        mask = 1.0f - SmoothStepF(radius - edge, radius, dist);
+        mask = 1.0f - Frontier::Mathematics::EvaluateSmoothStep(radius - edge, radius, dist);
     }
     else if (shape == 1)
     {
@@ -165,8 +157,53 @@ float EvaluateReleaseSourceMaskCpu(
         const float along = std::fabs(proj);
         const float px = rx - nx * proj, py = ry - ny * proj, pz = rz - nz * proj;
         const float radial = std::sqrt(px * px + py * py + pz * pz);
-        mask = (1.0f - SmoothStepF(radius - edge, radius, radial))
-             * (1.0f - SmoothStepF(edge * 0.6f, edge * 1.4f, along));
+        mask = (1.0f - Frontier::Mathematics::EvaluateSmoothStep(radius - edge, radius, radial))
+             * (1.0f - Frontier::Mathematics::EvaluateSmoothStep(edge * 0.6f, edge * 1.4f, along));
+    }
+    else if (shape == static_cast<int32_t>(ReleaseSourceShapeOrdinal::SpherePair))
+    {
+        const float FirstDistance = std::sqrt(
+            (rx - d[0]) * (rx - d[0]) + (ry - d[1]) * (ry - d[1]) + (rz - d[2]) * (rz - d[2]));
+        const float SecondDistance = std::sqrt(
+            (rx + d[0]) * (rx + d[0]) + (ry + d[1]) * (ry + d[1]) + (rz + d[2]) * (rz + d[2]));
+        const float FirstMask = 1.0f - Frontier::Mathematics::EvaluateSmoothStep(radius - edge, radius, FirstDistance);
+        const float SecondMask = 1.0f - Frontier::Mathematics::EvaluateSmoothStep(radius - edge, radius, SecondDistance);
+        mask = FirstMask * 0.6f + SecondMask * 0.4f;
+    }
+    else if (shape == static_cast<int32_t>(ReleaseSourceShapeOrdinal::SweptCapsule))
+    {
+        const float segLen2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        const float proj    = rx * d[0] + ry * d[1] + rz * d[2];
+        const float tSeg = (segLen2 > 1.0e-6f)
+            ? Frontier::Mathematics::ClampScalar(proj / segLen2, 0.0f, 1.0f)
+            : 0.0f;
+        const float dx = rx - d[0] * tSeg;
+        const float dy = ry - d[1] * tSeg;
+        const float dz = rz - d[2] * tSeg;
+        const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        const float jit  = c[2];
+        float wobble = 0.0f;
+        if (jit > 0.0f)
+        {
+            const float wScale  = 0.95f / radius;
+            const float tNow    = uniforms.InjectTiming[3];
+            const float srcSeed = static_cast<float>(sourceIndex) * 17.13f;
+            const float wn      = Frontier::SimulationSpace::ForceFields::ValueNoise({
+                worldPos[0] * wScale + srcSeed + tNow * 0.83f,
+                worldPos[1] * wScale - tNow * 1.19f,
+                worldPos[2] * wScale + srcSeed * 0.61f
+            });
+            wobble = (wn - 0.5f) * radius * 0.16f * Frontier::Mathematics::ClampScalar(jit, 0.0f, 1.0f);
+        }
+        float tailFade = 1.0f;
+        if (segLen2 > 1.0e-4f)
+        {
+            const float segLen = std::sqrt(segLen2);
+            const float overlapSpan = std::min(radius * 0.70f, segLen * 0.48f);
+            tailFade = 1.0f - Frontier::Mathematics::EvaluateSmoothStep(
+                segLen2 - segLen * overlapSpan, segLen2 + segLen * 0.18f, proj);
+        }
+        mask = (1.0f - Frontier::Mathematics::EvaluateSmoothStep(radius - edge, radius, std::max(0.0f, dist + wobble))) * tailFade;
     }
     else
     {
@@ -174,30 +211,34 @@ float EvaluateReleaseSourceMaskCpu(
         const float qy = std::fabs(ry) - radius;
         const float qz = std::fabs(rz) - radius;
         const float boxDist = std::max({ qx, qy, qz });
-        mask = 1.0f - SmoothStepF(-edge, 0.0f, boxDist);
+        mask = 1.0f - Frontier::Mathematics::EvaluateSmoothStep(-edge, 0.0f, boxDist);
     }
 
     const float simTime = uniforms.InjectTiming[3];
     const float jitter  = c[2];
     if (jitter > 0.0f)
     {
-        const float scale = 2.2f / radius;
+        const float scale    = 1.45f / radius;
+        const float srcPhase = static_cast<float>(sourceIndex) * 11.71f;
         const float n = Frontier::SimulationSpace::ForceFields::ValueNoise({
-            worldPos[0] * scale,
-            worldPos[1] * scale + simTime * 1.6f,
-            worldPos[2] * scale + simTime * 0.9f
+            worldPos[0] * scale + srcPhase,
+            worldPos[1] * scale + simTime * 1.27f,
+            worldPos[2] * scale - simTime * 0.79f + srcPhase * 0.37f
         });
-        mask *= LerpF(1.0f, SmoothStepF(0.25f, 0.8f, n) * 1.4f, ClampF(jitter, 0.0f, 1.0f));
+        const float mod = (shape == static_cast<int32_t>(ReleaseSourceShapeOrdinal::SweptCapsule))
+            ? (0.80f + 0.40f * Frontier::Mathematics::EvaluateSmoothStep(0.20f, 0.82f, n))
+            : (Frontier::Mathematics::EvaluateSmoothStep(0.25f, 0.8f, n) * 1.4f);
+        mask *= Frontier::Mathematics::InterpolateScalar(1.0f, mod, Frontier::Mathematics::ClampScalar(jitter, 0.0f, 1.0f));
     }
 
     const float pulse = d[3];
     if (pulse > 0.0f)
     {
-        const float phase = FractF(simTime / pulse);
-        mask *= std::exp(-phase * 7.0f) * StepF(phase, 0.45f);
+        const float phase = Frontier::Mathematics::EvaluateFractionalPart(simTime / pulse);
+        mask *= std::exp(-phase * 7.0f) * Frontier::Mathematics::EvaluateStep(phase, 0.45f);
     }
 
-    return ClampF(mask, 0.0f, 1.0f);
+    return Frontier::Mathematics::ClampScalar(mask, 0.0f, 1.0f);
 }
 
 void RunFluidAdvectCpu(
@@ -220,6 +261,12 @@ void RunFluidAdvectCpu(
         {
             for (uint32_t x = 0u; x < W; ++x)
             {
+                if (IsSolidAtFluidCell(uniforms.Volume, {
+                    static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(z) }))
+                {
+                    output.Cells[output.LinearIndex(static_cast<int32_t>(x), static_cast<int32_t>(y), static_cast<int32_t>(z))] = {};
+                    continue;
+                }
                 const float cx = static_cast<float>(x) + 0.5f;
                 const float cy = static_cast<float>(y) + 0.5f;
                 const float cz = static_cast<float>(z) + 0.5f;
@@ -270,6 +317,11 @@ void RunFluidMacCormackCpu(
                 const int32_t ix = static_cast<int32_t>(x);
                 const int32_t iy = static_cast<int32_t>(y);
                 const int32_t iz = static_cast<int32_t>(z);
+                if (IsSolidAtFluidCell(uniforms.Volume, { ix, iy, iz }))
+                {
+                    output.Cells[output.LinearIndex(ix, iy, iz)] = {};
+                    continue;
+                }
                 const float cx = static_cast<float>(x) + 0.5f;
                 const float cy = static_cast<float>(y) + 0.5f;
                 const float cz = static_cast<float>(z) + 0.5f;
@@ -292,9 +344,9 @@ void RunFluidMacCormackCpu(
                     corrected[c] = fwd[c] + 0.5f * (src[c] * dissipation - bwd[c]);
                 }
 
-                const int32_t bx = static_cast<int32_t>(std::floor(ClampF(ox - 0.5f, 0.0f, maxX)));
-                const int32_t by = static_cast<int32_t>(std::floor(ClampF(oy - 0.5f, 0.0f, maxY)));
-                const int32_t bz = static_cast<int32_t>(std::floor(ClampF(oz - 0.5f, 0.0f, maxZ)));
+                const int32_t bx = static_cast<int32_t>(std::floor(Frontier::Mathematics::ClampScalar(ox - 0.5f, 0.0f, maxX)));
+                const int32_t by = static_cast<int32_t>(std::floor(Frontier::Mathematics::ClampScalar(oy - 0.5f, 0.0f, maxY)));
+                const int32_t bz = static_cast<int32_t>(std::floor(Frontier::Mathematics::ClampScalar(oz - 0.5f, 0.0f, maxZ)));
                 std::array<float, 4> lo {  1.0e9f,  1.0e9f,  1.0e9f,  1.0e9f };
                 std::array<float, 4> hi { -1.0e9f, -1.0e9f, -1.0e9f, -1.0e9f };
                 for (int32_t dz = 0; dz < 2; ++dz)
@@ -322,12 +374,12 @@ void RunFluidMacCormackCpu(
 
                 const float speed   = std::sqrt(vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2]);
                 const float courant = speed * dt * invH;
-                const float blendW  = 1.0f - SmoothStepF(1.0f, 2.0f, courant);
+                const float blendW  = 1.0f - Frontier::Mathematics::EvaluateSmoothStep(1.0f, 2.0f, courant);
                 std::array<float, 4> result {};
                 for (size_t c = 0u; c < 4u; ++c)
                 {
-                    const float val = overshoot ? fwd[c] : LerpF(fwd[c], corrected[c], blendW);
-                    result[c] = ClampF(val, lo[c], hi[c]);
+                    const float val = overshoot ? fwd[c] : Frontier::Mathematics::InterpolateScalar(fwd[c], corrected[c], blendW);
+                    result[c] = Frontier::Mathematics::ClampScalar(val, lo[c], hi[c]);
                 }
                 output.Cells[output.LinearIndex(ix, iy, iz)] = result;
             }
@@ -366,6 +418,7 @@ void RunFluidInjectCpu(
     const int32_t mode  = static_cast<int32_t>(uniforms.InjectTiming[0] + 0.5f);
     const int32_t count = std::min(static_cast<int32_t>(uniforms.InjectTiming[1] + 0.5f), static_cast<int32_t>(kMaximumReleaseSources));
     const float dt      = uniforms.InjectTiming[2];
+    const float simTime = uniforms.InjectTiming[3];
     const float blend   = std::min(1.0f, dt * 10.0f);
 
     for (uint32_t z = 0u; z < D; ++z)
@@ -382,6 +435,11 @@ void RunFluidInjectCpu(
                     static_cast<float>(y) + 0.5f,
                     static_cast<float>(z) + 0.5f
                 });
+                if (IsSolidAtFluidWorld(uniforms.Volume, world))
+                {
+                    output.Cells[output.LinearIndex(ix, iy, iz)] = {};
+                    continue;
+                }
                 auto value = target.FetchClamped(ix, iy, iz);
 
                 for (int32_t i = 0; i < count; ++i)
@@ -390,20 +448,48 @@ void RunFluidInjectCpu(
                     if (mask <= 0.0f) continue;
                     const auto& b = uniforms.SourceVelDensity[static_cast<size_t>(i)];
                     const auto& c = uniforms.SourceTempFuelShape[static_cast<size_t>(i)];
+                    const auto& d = uniforms.SourceOrientPulse[static_cast<size_t>(i)];
+                    const int32_t srcShape = static_cast<int32_t>(c[3] + 0.5f);
+                    const float segLen = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                    const float sweptGain = (srcShape == static_cast<int32_t>(ReleaseSourceShapeOrdinal::SweptCapsule))
+                        ? std::clamp(1.0f + segLen * 3.8f, 1.0f, 3.6f)
+                        : 1.0f;
+                    const float effBlend = std::min(1.0f, blend * sweptGain);
+
+                    const float nCoarse = ForceFields::ValueNoise({
+                        world[0] * 0.46f + static_cast<float>(i) * 7.31f,
+                        world[1] * 0.46f - simTime * 0.58f,
+                        world[2] * 0.46f + simTime * 0.37f
+                    });
+                    const float nMed = ForceFields::ValueNoise({
+                        world[0] * 1.28f - simTime * 0.91f,
+                        world[1] * 1.28f + static_cast<float>(i) * 13.17f,
+                        world[2] * 1.28f - simTime * 0.53f
+                    });
+                    const float thermalPuff = std::clamp(nCoarse * 0.64f + nMed * 0.36f, 0.0f, 1.0f);
+                    const float tPlume = std::clamp((thermalPuff - 0.36f) / (0.64f - 0.36f), 0.0f, 1.0f);
+                    const float plumeLift = tPlume * tPlume * (3.0f - 2.0f * tPlume);
+                    const bool smokePlumeActive = (c[1] <= 0.01f && c[0] > 0.04f);
+
                     if (mode == 0)
                     {
                         if (b[0] * b[0] + b[1] * b[1] + b[2] * b[2] > 0.0f)
                         {
-                            const float w = mask * blend;
-                            value[0] = LerpF(value[0], b[0], w);
-                            value[1] = LerpF(value[1], b[1], w);
-                            value[2] = LerpF(value[2], b[2], w);
+                            const float w = std::min(1.0f, mask * effBlend);
+                            const float targetVy = (smokePlumeActive && b[1] > 0.0f)
+                                ? (b[1] * (0.42f + 1.30f * plumeLift))
+                                : b[1];
+                            value[0] = Frontier::Mathematics::InterpolateScalar(value[0], b[0], w);
+                            value[1] = Frontier::Mathematics::InterpolateScalar(value[1], targetVy, w);
+                            value[2] = Frontier::Mathematics::InterpolateScalar(value[2], b[2], w);
                         }
                     }
                     else
                     {
-                        value[0] = std::min(value[0] + mask * b[3] * dt * 6.0f, std::max(value[0], b[3] * 1.5f));
-                        value[1] = LerpF(value[1], std::max(value[1], c[0]), mask * blend);
+                        const float densRate = b[3] * (smokePlumeActive ? (0.76f + 0.48f * plumeLift) : 1.0f);
+                        const float tempVal  = c[0] * (smokePlumeActive ? (0.42f + 0.94f * plumeLift) : 1.0f);
+                        value[0] = std::min(value[0] + mask * densRate * dt * 6.0f, std::max(value[0], densRate * 1.5f));
+                        value[1] = Frontier::Mathematics::InterpolateScalar(value[1], std::max(value[1], tempVal), std::min(1.0f, mask * effBlend));
                         value[2] = std::min(value[2] + mask * c[1] * dt * 6.0f, std::max(value[2], c[1] * 1.5f));
                     }
                 }
@@ -511,24 +597,24 @@ namespace
     const int32_t cy,
     const int32_t cz) noexcept
 {
-    if (vol.GridBoundary[3] == 3)
+    if (vol.GridBoundary[3] == 3 && vol.CellOriginSparse[3] != 0)
     {
         return 1.0f;
     }
     const int32_t gx = vol.GridBoundary[0];
     const int32_t gy = vol.GridBoundary[1];
     const int32_t gz = vol.GridBoundary[2];
-    const float band = std::max(3.0f, static_cast<float>(std::max({ gx, gy, gz })) * 0.07f);
+    const float band = std::max(3.5f, static_cast<float>(std::max({ gx, gy, gz })) * 0.085f);
     float keep = 1.0f;
 
-    if (IsOpenFluidFace(vol, { cx, gy, cz })) keep *= SmoothStepF(0.0f, band, static_cast<float>(gy - 1 - cy));
-    if (IsOpenFluidFace(vol, { cx, -1, cz })) keep *= SmoothStepF(0.0f, band, static_cast<float>(cy));
-    if (IsOpenFluidFace(vol, { gx, cy, cz })) keep *= SmoothStepF(0.0f, band, static_cast<float>(gx - 1 - cx));
-    if (IsOpenFluidFace(vol, { -1, cy, cz })) keep *= SmoothStepF(0.0f, band, static_cast<float>(cx));
-    if (IsOpenFluidFace(vol, { cx, cy, gz })) keep *= SmoothStepF(0.0f, band, static_cast<float>(gz - 1 - cz));
-    if (IsOpenFluidFace(vol, { cx, cy, -1 })) keep *= SmoothStepF(0.0f, band, static_cast<float>(cz));
+    if (IsOpenFluidFace(vol, { cx, gy, cz })) keep *= Frontier::Mathematics::EvaluateSmoothStep(0.0f, band, static_cast<float>(gy - 1 - cy));
+    if (IsOpenFluidFace(vol, { cx, -1, cz })) keep *= Frontier::Mathematics::EvaluateSmoothStep(0.0f, band, static_cast<float>(cy));
+    if (IsOpenFluidFace(vol, { gx, cy, cz })) keep *= Frontier::Mathematics::EvaluateSmoothStep(0.0f, band, static_cast<float>(gx - 1 - cx));
+    if (IsOpenFluidFace(vol, { -1, cy, cz })) keep *= Frontier::Mathematics::EvaluateSmoothStep(0.0f, band, static_cast<float>(cx));
+    if (IsOpenFluidFace(vol, { cx, cy, gz })) keep *= Frontier::Mathematics::EvaluateSmoothStep(0.0f, band, static_cast<float>(gz - 1 - cz));
+    if (IsOpenFluidFace(vol, { cx, cy, -1 })) keep *= Frontier::Mathematics::EvaluateSmoothStep(0.0f, band, static_cast<float>(cz));
 
-    return LerpF(0.82f, 1.0f, keep);
+    return Frontier::Mathematics::InterpolateScalar(0.74f, 1.0f, keep);
 }
 
 [[nodiscard]] float SampleVelocityAxisCpu(
@@ -701,6 +787,11 @@ void RunFluidThermodynamicsCpu(
                 const int32_t iy = static_cast<int32_t>(y);
                 const int32_t iz = static_cast<int32_t>(z);
 
+                if (IsSolidAtFluidCell(uniforms.Volume, { ix, iy, iz }))
+                {
+                    outputState.Cells[outputState.LinearIndex(ix, iy, iz)] = {};
+                    continue;
+                }
                 const auto st = state.FetchClamped(ix, iy, iz);
                 const float sponge = EvaluateOutflowSpongeCpu(uniforms.Volume, ix, iy, iz);
                 float density     = st[0] * sponge;
@@ -712,7 +803,7 @@ void RunFluidThermodynamicsCpu(
                 {
                     const float burn = std::min(
                         fuel,
-                        combustion * 2.5f * dt * fuel * SmoothStepF(kIgnition, kIgnition + 1.0f, temperature));
+                        combustion * 2.5f * dt * fuel * Frontier::Mathematics::EvaluateSmoothStep(kIgnition, kIgnition + 1.0f, temperature));
                     reaction = burn / std::max(dt, 1.0e-4f);
                     fuel -= burn;
                     temperature += burn * 12.0f;
@@ -773,8 +864,8 @@ void RunFluidDivergenceCpu(
                 const auto st = state.FetchClamped(ix, iy, iz);
                 divergence -= expansion * 0.08f * st[3];
 
-                const float flame    = ClampF((st[1] - fireThreshold) / fireSoftness, 0.0f, 1.0f);
-                const float presence = SmoothStepF(fireThreshold * 0.7f, fireThreshold * 1.15f, st[1]);
+                const float flame    = Frontier::Mathematics::ClampScalar((st[1] - fireThreshold) / fireSoftness, 0.0f, 1.0f);
+                const float presence = Frontier::Mathematics::EvaluateSmoothStep(fireThreshold * 0.7f, fireThreshold * 1.15f, st[1]);
                 const float lightSrc = std::min(8.0f, presence * (0.2f + 4.0f * flame * flame));
 
                 outputDivergence.Cells[outputDivergence.LinearIndex(ix, iy, iz)] = { divergence, lightSrc, 0.0f, 0.0f };
@@ -1034,9 +1125,10 @@ void StepFluidSimulationCpu(
     const std::span<const FluidReleaseSourceParameters> sources,
     const std::span<const Frontier::SimulationSpace::ForceFields::ForceModelGpuRecord> forceRecords,
     const std::span<const FluidColliderSphere> colliders,
-    const float deltaTimeSeconds)
+    const float deltaTimeSeconds,
+    const FluidColliderBox* SolidBox)
 {
-    const auto volU = sim.TileBank.BuildVolumeUniforms(settings.Boundary, colliders);
+    const auto volU = sim.TileBank.BuildVolumeUniforms(settings.Boundary, colliders, SolidBox);
     const float simTime = static_cast<float>(sim.SimulationTime);
 
     // 1. Release source injection into velocity (mode 0) & scalar state (mode 1)
@@ -1117,11 +1209,52 @@ void StepFluidSimulationCpu(
     sim.StepCount += 1u;
 }
 
+namespace
+{
+
+bool ShiftFluidFieldsCpu(
+    FluidCpuSimulationState& sim,
+    const SparseTileRelocationResult& reloc,
+    const FluidBoundaryOrdinal boundary,
+    const std::span<const FluidColliderSphere> colliders,
+    const FluidColliderBox* SolidBox)
+{
+    if (!reloc.Moved)
+    {
+        return false;
+    }
+
+    if (reloc.ClearWhole)
+    {
+        sim.Velocity.Clear();
+        sim.State.Clear();
+        sim.Pressure.Clear();
+        return true;
+    }
+
+    const auto volU = sim.TileBank.BuildVolumeUniforms(boundary, colliders, SolidBox);
+    FluidGradientShiftUniformBlock shiftU { volU, { reloc.ShiftCells[0], reloc.ShiftCells[1], reloc.ShiftCells[2], 0 }, { 2, 3, 0, 0 } };
+
+    RunFluidShiftCpu(shiftU, sim.Velocity, sim.ScratchA);
+    std::swap(sim.Velocity, sim.ScratchA);
+
+    RunFluidShiftCpu(shiftU, sim.State, sim.ScratchA);
+    std::swap(sim.State, sim.ScratchA);
+
+    RunFluidShiftCpu(shiftU, sim.Pressure, sim.ScratchA);
+    std::swap(sim.Pressure, sim.ScratchA);
+
+    return true;
+}
+
+} // namespace
+
 bool RelocateFluidSimulationCpu(
     FluidCpuSimulationState& sim,
     const std::array<float, 3>& targetMeters,
     const FluidBoundaryOrdinal boundary,
-    const std::span<const FluidColliderSphere> colliders)
+    const std::span<const FluidColliderSphere> colliders,
+    const FluidColliderBox* SolidBox)
 {
     const float cellSize = std::max(sim.TileBank.QueryCellSizeMeters(), 1.0e-5f);
     const uint32_t tileCells = (sim.WorldTileCells > 0u) ? sim.WorldTileCells : 1u;
@@ -1139,32 +1272,7 @@ bool RelocateFluidSimulationCpu(
     };
 
     const auto reloc = sim.TileBank.RelocateFixedWindow(shift, newCentre);
-    if (!reloc.Moved)
-    {
-        return false;
-    }
-
-    if (reloc.ClearWhole)
-    {
-        sim.Velocity.Clear();
-        sim.State.Clear();
-        sim.Pressure.Clear();
-        return true;
-    }
-
-    const auto volU = sim.TileBank.BuildVolumeUniforms(boundary, colliders);
-    FluidGradientShiftUniformBlock shiftU { volU, { reloc.ShiftCells[0], reloc.ShiftCells[1], reloc.ShiftCells[2], 0 }, { 2, 3, 0, 0 } };
-
-    RunFluidShiftCpu(shiftU, sim.Velocity, sim.ScratchA);
-    std::swap(sim.Velocity, sim.ScratchA);
-
-    RunFluidShiftCpu(shiftU, sim.State, sim.ScratchA);
-    std::swap(sim.State, sim.ScratchA);
-
-    RunFluidShiftCpu(shiftU, sim.Pressure, sim.ScratchA);
-    std::swap(sim.Pressure, sim.ScratchA);
-
-    return true;
+    return ShiftFluidFieldsCpu(sim, reloc, boundary, colliders, SolidBox);
 }
 
 float MeasureMaxFluidDivergenceCpu(
@@ -1233,8 +1341,20 @@ bool FluidVulkanGpuExecutor::Initialize(
 {
     Teardown();
     GridCells_      = { std::max(4u, gridCells[0]), std::max(4u, gridCells[1]), std::max(4u, gridCells[2]) };
+    SunGridCells_   = { std::max(2u, (GridCells_[0] + 1u) / 2u), std::max(2u, (GridCells_[1] + 1u) / 2u), std::max(2u, (GridCells_[2] + 1u) / 2u) };
     CellSizeMeters_ = std::max(0.01f, cellSizeMeters);
+    LastPressureIdx_ = 0u;
     CentreMeters_   = centreMeters;
+    WorldCellOrigin_ = {
+        static_cast<int32_t>(std::floor(centreMeters[0] / CellSizeMeters_)),
+        static_cast<int32_t>(std::floor(centreMeters[1] / CellSizeMeters_)),
+        static_cast<int32_t>(std::floor(centreMeters[2] / CellSizeMeters_))
+    };
+    PendingShiftCells_   = { 0, 0, 0 };
+    PendingShiftActive_  = false;
+    StepAccumulatorSec_  = 0.0f;
+    ActiveFluidTimerSec_ = 0.0f;
+    WorldTileBank_.ConfigureInfinite(16u, CellSizeMeters_, 64u);
     SimTime_        = 0.0;
     ScratchOccupancy_.reserve(kMaxOccupancyFloat4s);
     ScratchOccupancy_.clear();
@@ -1266,9 +1386,91 @@ void FluidVulkanGpuExecutor::Teardown() noexcept
     ReleaseGpuResources();
 #endif
     ScratchOccupancy_.clear();
+    WorldTileBank_.ResetTiles();
+    PendingShiftCells_   = { 0, 0, 0 };
+    PendingShiftActive_  = false;
+    StepAccumulatorSec_  = 0.0f;
+    ActiveFluidTimerSec_ = 0.0f;
+    ResidentClearPending_ = false;
+    PresentationOrdinal_ = 0u;
+    PresentationLimitEnabled_ = false;
+    PresentationStepUsed_ = false;
     Telemetry_    = {};
     Initialized_  = false;
     GpuLiveReady_ = false;
+}
+
+bool FluidVulkanGpuExecutor::RelocateWorldGrid(
+    FluidCpuSimulationState& headlessFallbackState,
+    const std::array<float, 3>& targetWorldMeters,
+    FluidBoundaryOrdinal boundary,
+    std::span<const FluidColliderSphere> colliders,
+    const FluidColliderBox* SolidBox) noexcept
+{
+    if (!Initialized_) return false;
+
+    const float cell = std::max(1.0e-5f, CellSizeMeters_);
+    const std::array<int32_t, 3> shift {
+        static_cast<int32_t>(std::trunc((targetWorldMeters[0] - CentreMeters_[0]) / cell)),
+        static_cast<int32_t>(std::trunc((targetWorldMeters[1] - CentreMeters_[1]) / cell)),
+        static_cast<int32_t>(std::trunc((targetWorldMeters[2] - CentreMeters_[2]) / cell))
+    };
+    if (shift[0] == 0 && shift[1] == 0 && shift[2] == 0)
+    {
+        return false;
+    }
+
+    CentreMeters_[0]    += static_cast<float>(shift[0]) * cell;
+    CentreMeters_[1]    += static_cast<float>(shift[1]) * cell;
+    CentreMeters_[2]    += static_cast<float>(shift[2]) * cell;
+    WorldCellOrigin_[0] += shift[0];
+    WorldCellOrigin_[1] += shift[1];
+    WorldCellOrigin_[2] += shift[2];
+
+    // O(1) Idle Teleport: when idle early-out is active and no fluid exists yet, skip expensive 3D buffer shifts!
+    if (IdleEarlyOutEnabled_ && ActiveFluidTimerSec_ <= 0.0f)
+    {
+        if (headlessFallbackState.State.Width == GridCells_[0] &&
+            headlessFallbackState.State.Height == GridCells_[1] &&
+            headlessFallbackState.State.Depth == GridCells_[2])
+        {
+            (void)headlessFallbackState.TileBank.RelocateFixedWindow(shift, CentreMeters_);
+        }
+        return false;
+    }
+
+    Telemetry_.RelocationCount += 1ull;
+
+#if FRONTIER_FLUID_HAS_VULKAN
+    if (GpuLiveReady_ && Interchange_ != nullptr && Interchange_->Ready())
+    {
+        PendingShiftCells_[0] += shift[0];
+        PendingShiftCells_[1] += shift[1];
+        PendingShiftCells_[2] += shift[2];
+        PendingShiftActive_    = true;
+        return true;
+    }
+#endif
+
+    // Headless CPU mirror: relocate the CPU volume by the same exact integer whole-cell shift
+    if (headlessFallbackState.State.Width == GridCells_[0] &&
+        headlessFallbackState.State.Height == GridCells_[1] &&
+        headlessFallbackState.State.Depth == GridCells_[2])
+    {
+        const auto Relocation = headlessFallbackState.TileBank.RelocateFixedWindow(shift, CentreMeters_);
+        (void)ShiftFluidFieldsCpu(headlessFallbackState, Relocation, boundary, colliders, SolidBox);
+    }
+    return true;
+}
+
+void FluidVulkanGpuExecutor::ConfigurePresentationOrdinal(const uint64_t Ordinal) noexcept
+{
+    if (!PresentationLimitEnabled_ || PresentationOrdinal_ != Ordinal)
+    {
+        PresentationOrdinal_ = Ordinal;
+        PresentationStepUsed_ = false;
+    }
+    PresentationLimitEnabled_ = true;
 }
 
 void FluidVulkanGpuExecutor::ExecuteStep(
@@ -1277,11 +1479,85 @@ void FluidVulkanGpuExecutor::ExecuteStep(
     std::span<const FluidReleaseSourceParameters> sources,
     std::span<const Frontier::SimulationSpace::ForceFields::ForceModelGpuRecord> forceRecords,
     std::span<const FluidColliderSphere> colliders,
-    float deltaTimeSeconds)
+    float deltaTimeSeconds,
+    const FluidColliderBox* SolidBox)
 {
     if (!Initialized_ || deltaTimeSeconds <= 0.0f) return;
 
-    SimTime_ += static_cast<double>(deltaTimeSeconds);
+    // Track active emitting sources & pin their unbounded world tiles in SparseTileBank
+    bool anyEmitting = false;
+    std::array<SparsePinnedSource, 6u> pinnedSources {};
+    size_t pinnedCount = 0u;
+    for (size_t i = 0u; i < sources.size(); ++i)
+    {
+        const auto& s = sources[i];
+        if (s.Enabled && s.EnvelopeWeight > 0.0f &&
+            (s.Density > 1.0e-4f || s.Fuel > 1.0e-4f || s.Temperature > 0.05f))
+        {
+            anyEmitting = true;
+            if (pinnedCount < pinnedSources.size())
+            {
+                const float PairReach = (s.Shape == ReleaseSourceShapeOrdinal::SpherePair ||
+                                         s.Shape == ReleaseSourceShapeOrdinal::SweptCapsule)
+                    ? std::sqrt(s.Orientation[0] * s.Orientation[0] + s.Orientation[1] * s.Orientation[1] + s.Orientation[2] * s.Orientation[2])
+                    : 0.0f;
+                pinnedSources[pinnedCount++] = { s.PositionMeters, std::max(0.25f, s.RadiusMeters + PairReach) };
+            }
+        }
+    }
+
+    if (anyEmitting)
+    {
+        ActiveFluidTimerSec_ = IdleGraceSeconds_;
+        WorldTileBank_.ScheduleTiles(
+            std::span<const SparsePinnedSource>(pinnedSources.data(), pinnedCount),
+            Telemetry_.CompletedTicks,
+            {});
+    }
+    else if (ActiveFluidTimerSec_ > 0.0f)
+    {
+        ActiveFluidTimerSec_ = std::max(0.0f, ActiveFluidTimerSec_ - deltaTimeSeconds);
+    }
+
+    Telemetry_.HasActiveFluid      = (ActiveFluidTimerSec_ > 0.0f) || !IdleEarlyOutEnabled_;
+    Telemetry_.ResidentSparseTiles = WorldTileBank_.QueryResidentTileCount();
+
+    // Idle Early-Out: 0.00 ms GPU & 0.00 ms CPU when no tyre is emitting and existing smoke has dissipated!
+    if (IdleEarlyOutEnabled_ && ActiveFluidTimerSec_ <= 0.0f)
+    {
+        Telemetry_.IdleSkippedTicks += 1ull;
+        ResidentClearPending_ = (Telemetry_.CompletedTicks != 0u);
+        PendingShiftCells_  = { 0, 0, 0 };
+        PendingShiftActive_ = false;
+        return;
+    }
+
+    // Optional decoupled fixed-rate fluid stepping (e.g. 30 Hz fluid solve while game renders at 120+ FPS).
+    // Clamp accumulator to 1.15x period so CPU/HDD stalls never trigger back-to-back catch-up bursts (prevents LowVRAM WDDM TDR).
+    float stepDt = deltaTimeSeconds;
+    if (FixedStepRateHz_ > 1.0f)
+    {
+        const float fixedPeriod = 1.0f / FixedStepRateHz_;
+        StepAccumulatorSec_ = std::min(StepAccumulatorSec_ + deltaTimeSeconds, fixedPeriod * 1.15f);
+        if (StepAccumulatorSec_ < fixedPeriod)
+        {
+            Telemetry_.IdleSkippedTicks += 1ull;
+            return;
+        }
+        stepDt = fixedPeriod;
+    }
+    if (PresentationLimitEnabled_ && PresentationStepUsed_)
+    {
+        Telemetry_.IdleSkippedTicks += 1ull;
+        return;
+    }
+    if (FixedStepRateHz_ > 1.0f)
+    {
+        StepAccumulatorSec_ -= stepDt;
+    }
+    PresentationStepUsed_ = true;
+
+    SimTime_ += static_cast<double>(stepDt);
     const uint32_t nextSlot = (Telemetry_.ActiveRingSlot + 1u) % kTripleBufferSlots;
     Telemetry_.ActiveRingSlot = nextSlot;
 
@@ -1289,7 +1565,7 @@ void FluidVulkanGpuExecutor::ExecuteStep(
     if (GpuLiveReady_ && Interchange_ != nullptr && Interchange_->Ready())
     {
         // Real Async Vulkan 1.2 3D texture compute path: ZERO StepFluidSimulationCpu call, ZERO mid-frame stall!
-        DispatchGpuAsync(settings, sources, forceRecords, colliders, deltaTimeSeconds);
+        DispatchGpuAsync(settings, sources, forceRecords, colliders, stepDt, SolidBox);
         (void)OccupancyReadbackRing_.PollNonBlocking();
         Telemetry_.Route             = FluidExecutionRoute::VulkanComputeGpu;
         Telemetry_.RealGpuDispatched = true;
@@ -1299,7 +1575,14 @@ void FluidVulkanGpuExecutor::ExecuteStep(
 #endif
 
     // Strict headless CPU fallback ONLY when VulkanInterchange is unavailable/unready
-    StepFluidSimulationCpu(headlessFallbackState, settings, sources, forceRecords, colliders, deltaTimeSeconds);
+    if (ResidentClearPending_)
+    {
+        headlessFallbackState.State.Clear();
+        headlessFallbackState.Velocity.Clear();
+        headlessFallbackState.Pressure.Clear();
+        ResidentClearPending_ = false;
+    }
+    StepFluidSimulationCpu(headlessFallbackState, settings, sources, forceRecords, colliders, stepDt, SolidBox);
     Telemetry_.Route             = FluidExecutionRoute::HeadlessCpuMirror;
     Telemetry_.RealGpuDispatched = false;
     Telemetry_.CompletedTicks   += 1ull;
@@ -1335,8 +1618,10 @@ bool FluidVulkanGpuExecutor::PollAsyncOccupancyReadback() noexcept
 void FluidVulkanGpuExecutor::RetireCompletedCommandBuffersNonBlocking() noexcept
 {
     if (Interchange_ == nullptr || !Interchange_->Ready()) return;
+    const uint64_t latestSubmitted = Interchange_->QueryCurrentTimelineTick();
     if (InitCommand_.CmdBuffer != VK_NULL_HANDLE &&
-        Interchange_->QueryTimelineReached(InitCommand_.TimelineSignal))
+        InitCommand_.TimelineSignal < latestSubmitted &&
+        Interchange_->QueryTimelineReached(InitCommand_.TimelineSignal + 1ull))
     {
         Interchange_->FreeCommandBuffer(InitCommand_.CmdBuffer);
         InitCommand_ = {};
@@ -1344,7 +1629,8 @@ void FluidVulkanGpuExecutor::RetireCompletedCommandBuffersNonBlocking() noexcept
     for (auto& pending : InFlightCommands_)
     {
         if (pending.CmdBuffer != VK_NULL_HANDLE &&
-            Interchange_->QueryTimelineReached(pending.TimelineSignal))
+            pending.TimelineSignal < latestSubmitted &&
+            Interchange_->QueryTimelineReached(pending.TimelineSignal + 1ull))
         {
             Interchange_->FreeCommandBuffer(pending.CmdBuffer);
             pending.CmdBuffer      = VK_NULL_HANDLE;
@@ -1424,12 +1710,26 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
         VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
     };
     const auto spvMac    = shaderDir / "FluidMacCormackCompute.comp.spv";
+    const auto spvShift  = shaderDir / "FluidShiftCompute.comp.spv";
     const auto spvTracer = shaderDir / "FluidTracerUpdateCompute.comp.spv";
     const auto spvDebris = shaderDir / "FluidDebrisUpdateCompute.comp.spv";
-    ProgMacCormack_   = std::filesystem::exists(spvMac)    ? Encoder_.RegisterProgram(spvMac,    macSlots,          "ComputeEntry")             : UINT32_MAX;
-    ProgTracerUpdate_ = std::filesystem::exists(spvTracer) ? Encoder_.RegisterProgram(spvTracer, tracerDebrisSlots, "TracerUpdateComputeEntry") : UINT32_MAX;
-    ProgDebrisUpdate_ = std::filesystem::exists(spvDebris) ? Encoder_.RegisterProgram(spvDebris, tracerDebrisSlots, "DebrisUpdateComputeEntry") : UINT32_MAX;
+    const auto spvSun    = shaderDir / "FluidSunTransmittanceCompute.comp.spv";
+    const std::array<VkDescriptorType, 6> sunSlots {
+        VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+        VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+        VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,
+        VK_DESCRIPTOR_TYPE_SAMPLER,
+        VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+        VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
+    };
+    ProgMacCormack_       = std::filesystem::exists(spvMac)    ? Encoder_.RegisterProgram(spvMac,    macSlots,          "ComputeEntry")                 : UINT32_MAX;
+    ProgShift_            = std::filesystem::exists(spvShift)  ? Encoder_.RegisterProgram(spvShift,  gradSlots,         "ShiftComputeEntry")            : UINT32_MAX;
+    ProgTracerUpdate_     = std::filesystem::exists(spvTracer) ? Encoder_.RegisterProgram(spvTracer, tracerDebrisSlots, "TracerUpdateComputeEntry")     : UINT32_MAX;
+    ProgDebrisUpdate_     = std::filesystem::exists(spvDebris) ? Encoder_.RegisterProgram(spvDebris, tracerDebrisSlots, "DebrisUpdateComputeEntry")     : UINT32_MAX;
+    ProgSunTransmittance_ = std::filesystem::exists(spvSun)    ? Encoder_.RegisterProgram(spvSun,    sunSlots,          "ResolveSunTransmittanceEntry") : UINT32_MAX;
     Telemetry_.MacCormackPipelineReady = (ProgMacCormack_ != UINT32_MAX);
+    Telemetry_.ShiftPipelineReady      = (ProgShift_ != UINT32_MAX);
+    Telemetry_.VorticityPipelineReady  = (ProgCurl_ != UINT32_MAX && ProgVorticity_ != UINT32_MAX);
     Telemetry_.TracerDebrisReady       = (ProgTracerUpdate_ != UINT32_MAX && ProgDebrisUpdate_ != UINT32_MAX);
 
     if (ProgInject_ == UINT32_MAX || ProgAdvect_ == UINT32_MAX || ProgGradient_ == UINT32_MAX)
@@ -1467,6 +1767,9 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
     ImgDivergence_  = allocVol();
     ImgScratchA_    = allocVol();
     ImgScratchB_    = allocVol();
+    ImgSunLight_    = Interchange_->AllocateImage3D(
+        SunGridCells_[0], SunGridCells_[1], SunGridCells_[2],
+        VK_FORMAT_R16G16B16A16_SFLOAT, volUsage, VK_IMAGE_ASPECT_COLOR_BIT);
     ImgDummy2DFloat_ = Interchange_->AllocateImage2D(
         1u, 1u, VK_FORMAT_R16G16B16A16_SFLOAT,
         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
@@ -1475,21 +1778,23 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
         VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
 
     if (ImgVelocity_[0].ImageHandle == VK_NULL_HANDLE || ImgState_[0].ImageHandle == VK_NULL_HANDLE ||
+        ImgSunLight_.ImageHandle == VK_NULL_HANDLE ||
         ImgDummy2DFloat_.ImageHandle == VK_NULL_HANDLE || ImgDummy2DInt_.ImageHandle == VK_NULL_HANDLE)
     {
         ReleaseGpuResources();
         return false;
     }
 
-    // One-shot Vulkan 1.2 layout transition (UNDEFINED -> GENERAL) & zero-clear for all 12 GPU images before first use.
+    // One-shot Vulkan 1.2 layout transition (UNDEFINED -> GENERAL) & zero-clear for all 13 GPU images before first use.
     if (VkCommandBuffer initCmd = Interchange_->BeginSingleTimeCommands(); initCmd != VK_NULL_HANDLE)
     {
-        const std::array<VkImage, 12> allImages {
+        const std::array<VkImage, 13> allImages {
             ImgVelocity_[0].ImageHandle, ImgVelocity_[1].ImageHandle,
             ImgState_[0].ImageHandle,    ImgState_[1].ImageHandle,
             ImgPressure_[0].ImageHandle, ImgPressure_[1].ImageHandle,
             ImgCurl_.ImageHandle,        ImgDivergence_.ImageHandle,
             ImgScratchA_.ImageHandle,    ImgScratchB_.ImageHandle,
+            ImgSunLight_.ImageHandle,
             ImgDummy2DFloat_.ImageHandle, ImgDummy2DInt_.ImageHandle
         };
 
@@ -1500,7 +1805,7 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
         subRange.baseArrayLayer = 0u;
         subRange.layerCount     = 1u;
 
-        std::array<VkImageMemoryBarrier, 12> barriers {};
+        std::array<VkImageMemoryBarrier, 13> barriers {};
         for (size_t i = 0u; i < allImages.size(); ++i)
         {
             barriers[i].sType               = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -1521,7 +1826,7 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
             static_cast<uint32_t>(barriers.size()), barriers.data());
 
         VkClearColorValue zeroFloat {};
-        for (size_t i = 0u; i < 11u; ++i)
+        for (size_t i = 0u; i < 12u; ++i)
         {
             vkCmdClearColorImage(initCmd, allImages[i], VK_IMAGE_LAYOUT_GENERAL, &zeroFloat, 1u, &subRange);
         }
@@ -1546,11 +1851,23 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
         InitCommand_.TimelineSignal = Interchange_->DispatchCommandBufferAsync(initCmd);
     }
 
-    BufForceRecords_ = Encoder_.AllocateHostWritableBuffer(
-        64ull * sizeof(ForceFields::ForceModelGpuRecord), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     BufOccupancy_    = Encoder_.AllocateDeviceLocalBuffer(
         static_cast<uint64_t>(kMaxOccupancyFloat4s) * 16ull,
         VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+    BufCoverage_     = Encoder_.AllocateDeviceLocalBuffer(
+        32ull,
+        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    BufCoverageReset_ = Encoder_.AllocateHostWritableBuffer(
+        32ull,
+        VK_BUFFER_USAGE_TRANSFER_SRC_BIT);
+    if (BufCoverageReset_.HostAddress != nullptr)
+    {
+        const std::array<int32_t, 8> emptyAabb {
+            2147483647, 2147483647, 2147483647, 0,
+            -2147483647, -2147483647, -2147483647, 0
+        };
+        std::memcpy(BufCoverageReset_.HostAddress, emptyAabb.data(), sizeof(emptyAabb));
+    }
     BufTracers_[0]   = Encoder_.AllocateDeviceLocalBuffer(2048ull * 16ull, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     BufTracers_[1]   = Encoder_.AllocateDeviceLocalBuffer(2048ull * 16ull, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
     BufDebrisPos_[0] = Encoder_.AllocateDeviceLocalBuffer(2048ull * 16ull, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
@@ -1560,8 +1877,10 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
 
     for (uint32_t s = 0u; s < kTripleBufferSlots; ++s)
     {
+        BufForceRecords_[s]  = Encoder_.AllocateHostWritableBuffer(64ull * sizeof(ForceFields::ForceModelGpuRecord), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
         BufInjectUbo_[s]     = Encoder_.AllocateHostWritableBuffer(sizeof(FluidInjectUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufInjectVelUbo_[s]  = Encoder_.AllocateHostWritableBuffer(sizeof(FluidInjectUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+        BufVelAdvectUbo_[s]  = Encoder_.AllocateHostWritableBuffer(sizeof(FluidAdvectUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufAdvectUbo_[s]     = Encoder_.AllocateHostWritableBuffer(sizeof(FluidAdvectUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufAdvectBwdUbo_[s]  = Encoder_.AllocateHostWritableBuffer(sizeof(FluidAdvectUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufMacCormackUbo_[s] = Encoder_.AllocateHostWritableBuffer(sizeof(FluidMacCormackUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
@@ -1569,8 +1888,10 @@ bool FluidVulkanGpuExecutor::InitializeGpuResources(const std::filesystem::path&
         BufForcesUbo_[s]     = Encoder_.AllocateHostWritableBuffer(sizeof(FluidForcesUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufVortUbo_[s]       = Encoder_.AllocateHostWritableBuffer(sizeof(FluidVorticityUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufDivUbo_[s]        = Encoder_.AllocateHostWritableBuffer(sizeof(FluidDivergenceUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+        BufPressIter0Ubo_[s] = Encoder_.AllocateHostWritableBuffer(sizeof(FluidPressureUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufPressUbo_[s]      = Encoder_.AllocateHostWritableBuffer(sizeof(FluidPressureUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufGradUbo_[s]       = Encoder_.AllocateHostWritableBuffer(sizeof(FluidGradientShiftUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
+        BufSunUbo_[s]        = Encoder_.AllocateHostWritableBuffer(sizeof(FluidSunTransmittanceUniformBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufTracerUbo_[s]     = Encoder_.AllocateHostWritableBuffer(192ull, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
         BufDebrisUbo_[s]     = Encoder_.AllocateHostWritableBuffer(512ull, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT);
     }
@@ -1597,7 +1918,10 @@ void FluidVulkanGpuExecutor::ReleaseGpuResources() noexcept
         if (maxPendingTick > 0ull)
         {
             // Teardown-only synchronization so in-flight GPU command buffers complete before destroying resources.
-            (void)Interchange_->AwaitTimelineTick(maxPendingTick);
+            if (!Interchange_->AwaitTimelineTick(maxPendingTick, 60000000000ull))
+            {
+                Interchange_->WaitQueueIdleSafe();
+            }
         }
         if (InitCommand_.CmdBuffer != VK_NULL_HANDLE)
         {
@@ -1620,23 +1944,28 @@ void FluidVulkanGpuExecutor::ReleaseGpuResources() noexcept
         relImg(ImgState_[0]);    relImg(ImgState_[1]);
         relImg(ImgPressure_[0]); relImg(ImgPressure_[1]);
         relImg(ImgCurl_); relImg(ImgDivergence_); relImg(ImgScratchA_); relImg(ImgScratchB_);
+        relImg(ImgSunLight_);
         relImg(ImgDummy2DFloat_); relImg(ImgDummy2DInt_);
 
         auto relBuf = [&](GeometricRaster::DeviceBufferResource& b)
         {
             if (b.BufferHandle != VK_NULL_HANDLE) Interchange_->ReleaseBuffer(b);
         };
-        relBuf(BufForceRecords_);
         relBuf(BufOccupancy_);
+        relBuf(BufCoverage_);
+        relBuf(BufCoverageReset_);
         relBuf(BufTracers_[0]);   relBuf(BufTracers_[1]);
         relBuf(BufDebrisPos_[0]); relBuf(BufDebrisPos_[1]);
         relBuf(BufDebrisVel_[0]); relBuf(BufDebrisVel_[1]);
         for (uint32_t s = 0u; s < kTripleBufferSlots; ++s)
         {
+            relBuf(BufForceRecords_[s]);
             relBuf(BufInjectUbo_[s]); relBuf(BufInjectVelUbo_[s]);
+            relBuf(BufVelAdvectUbo_[s]);
             relBuf(BufAdvectUbo_[s]); relBuf(BufAdvectBwdUbo_[s]); relBuf(BufMacCormackUbo_[s]);
             relBuf(BufThermoUbo_[s]); relBuf(BufForcesUbo_[s]); relBuf(BufVortUbo_[s]);
-            relBuf(BufDivUbo_[s]);    relBuf(BufPressUbo_[s]);  relBuf(BufGradUbo_[s]);
+            relBuf(BufDivUbo_[s]);    relBuf(BufPressIter0Ubo_[s]); relBuf(BufPressUbo_[s]);  relBuf(BufGradUbo_[s]);
+            relBuf(BufSunUbo_[s]);
             relBuf(BufTracerUbo_[s]); relBuf(BufDebrisUbo_[s]);
         }
         if (LinearSampler_ != VK_NULL_HANDLE)
@@ -1648,7 +1977,7 @@ void FluidVulkanGpuExecutor::ReleaseGpuResources() noexcept
     Encoder_.TeardownEncoder();
     ProgInject_ = ProgAdvect_ = ProgMacCormack_ = ProgThermo_ = ProgForces_ = UINT32_MAX;
     ProgCurl_ = ProgVorticity_ = ProgDivergence_ = ProgPressure_ = ProgGradient_ = UINT32_MAX;
-    ProgOccupancy_ = ProgTracerUpdate_ = ProgDebrisUpdate_ = UINT32_MAX;
+    ProgShift_ = ProgOccupancy_ = ProgTracerUpdate_ = ProgDebrisUpdate_ = ProgSunTransmittance_ = UINT32_MAX;
     GpuLiveReady_ = false;
 }
 
@@ -1657,7 +1986,8 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
     std::span<const FluidReleaseSourceParameters> sources,
     std::span<const Frontier::SimulationSpace::ForceFields::ForceModelGpuRecord> forceRecords,
     std::span<const FluidColliderSphere> colliders,
-    float deltaTimeSeconds) noexcept
+    float deltaTimeSeconds,
+    const FluidColliderBox* SolidBox) noexcept
 {
     using namespace GeometricRaster;
     RetireCompletedCommandBuffersNonBlocking();
@@ -1668,11 +1998,18 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
     {
         if (InFlightCommands_[slot].TimelineSignal > 0ull)
         {
-            (void)Interchange_->AwaitTimelineTick(InFlightCommands_[slot].TimelineSignal);
+            if (!Interchange_->AwaitTimelineTick(InFlightCommands_[slot].TimelineSignal, 60000000000ull) &&
+                !Interchange_->QueryDeviceLost())
+            {
+                return;
+            }
         }
         Interchange_->FreeCommandBuffer(InFlightCommands_[slot].CmdBuffer);
         InFlightCommands_[slot] = {};
     }
+    // Select and reset the retired triple-buffered descriptor ring slot so pools never exhaust GPU budget!
+    Encoder_.SelectDescriptorRingSlot(slot);
+    Encoder_.ResetTransientDescriptors();
     const uint32_t gx = (GridCells_[0] + 7u) / 8u;
     const uint32_t gy = (GridCells_[1] + 7u) / 8u;
     const uint32_t gz = (GridCells_[2] + 3u) / 4u;
@@ -1680,33 +2017,32 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
     FluidVolumeUniformBlock vol {};
     vol.GridBoundary       = { static_cast<int32_t>(GridCells_[0]), static_cast<int32_t>(GridCells_[1]), static_cast<int32_t>(GridCells_[2]), static_cast<int32_t>(settings.Boundary) };
     vol.GridCentreCellSize = { CentreMeters_[0], CentreMeters_[1], CentreMeters_[2], CellSizeMeters_ };
-    vol.LookupOriginCount[3] = static_cast<int32_t>(std::min<size_t>(colliders.size(), 4u));
-    for (size_t i = 0u; i < std::min<size_t>(colliders.size(), 4u); ++i)
-    {
-        vol.Colliders[i] = { colliders[i].CentreMeters[0], colliders[i].CentreMeters[1], colliders[i].CentreMeters[2], colliders[i].RadiusMeters };
-    }
+    vol.CellOriginSparse   = {
+        static_cast<int32_t>(std::lround(CentreMeters_[0] / std::max(1.0e-5f, CellSizeMeters_) - 0.5f * static_cast<float>(GridCells_[0]))),
+        static_cast<int32_t>(std::lround(CentreMeters_[1] / std::max(1.0e-5f, CellSizeMeters_) - 0.5f * static_cast<float>(GridCells_[1]))),
+        static_cast<int32_t>(std::lround(CentreMeters_[2] / std::max(1.0e-5f, CellSizeMeters_) - 0.5f * static_cast<float>(GridCells_[2]))),
+        0
+    };
+    EncodeFluidColliderUniforms(vol, colliders, SolidBox);
 
-    if (!forceRecords.empty() && BufForceRecords_.HostAddress != nullptr)
+    if (!forceRecords.empty() && BufForceRecords_[slot].HostAddress != nullptr)
     {
         const size_t n = std::min<size_t>(forceRecords.size(), 64u);
-        std::memcpy(BufForceRecords_.HostAddress, forceRecords.data(), n * sizeof(ForceFields::ForceModelGpuRecord));
+        std::memcpy(BufForceRecords_[slot].HostAddress, forceRecords.data(), n * sizeof(ForceFields::ForceModelGpuRecord));
     }
 
-    FluidInjectUniformBlock injectStateU {};
-    injectStateU.Volume       = vol;
-    injectStateU.InjectTiming = { 1.0f, static_cast<float>(std::min<size_t>(sources.size(), 6u)), deltaTimeSeconds, static_cast<float>(SimTime_) };
-    for (size_t i = 0u; i < std::min<size_t>(sources.size(), 6u); ++i)
-    {
-        injectStateU.SourcePosRadius[i]     = { sources[i].PositionMeters[0], sources[i].PositionMeters[1], sources[i].PositionMeters[2], sources[i].RadiusMeters };
-        injectStateU.SourceVelDensity[i]    = { sources[i].VelocityMps[0], sources[i].VelocityMps[1], sources[i].VelocityMps[2], sources[i].Density };
-        injectStateU.SourceTempFuelShape[i] = { sources[i].Temperature, sources[i].Fuel, sources[i].Jitter, static_cast<float>(sources[i].Shape) };
-        injectStateU.SourceOrientPulse[i]   = { sources[i].Orientation[0], sources[i].Orientation[1], sources[i].Orientation[2], sources[i].PulseSeconds };
-    }
+    const FluidInjectUniformBlock injectStateU = BuildFluidInjectUniforms(
+        vol, 1u, sources, deltaTimeSeconds, static_cast<float>(SimTime_));
     if (BufInjectUbo_[slot].HostAddress) std::memcpy(BufInjectUbo_[slot].HostAddress, &injectStateU, sizeof(injectStateU));
 
     FluidInjectUniformBlock injectVelU = injectStateU;
     injectVelU.InjectTiming[0] = 0.0f; // mode 0 = velocity injection
     if (BufInjectVelUbo_[slot].HostAddress) std::memcpy(BufInjectVelUbo_[slot].HostAddress, &injectVelU, sizeof(injectVelU));
+
+    FluidAdvectUniformBlock velAdvU {};
+    velAdvU.Volume       = vol;
+    velAdvU.AdvectParams = { deltaTimeSeconds, settings.VelocityDissipation, 1.0f, 0.0f };
+    if (BufVelAdvectUbo_[slot].HostAddress) std::memcpy(BufVelAdvectUbo_[slot].HostAddress, &velAdvU, sizeof(velAdvU));
 
     FluidAdvectUniformBlock advU {};
     advU.Volume       = vol;
@@ -1739,14 +2075,27 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
     divU.DivergenceControl = { settings.Expansion, settings.FireThreshold, settings.FireSoftness, 0.0f };
     if (BufDivUbo_[slot].HostAddress) std::memcpy(BufDivUbo_[slot].HostAddress, &divU, sizeof(divU));
 
+    FluidPressureUniformBlock pressIter0U {};
+    pressIter0U.Volume          = vol;
+    pressIter0U.PressureControl = { 0.94f, 0.0f, 0.0f, 0.0f };
+    if (BufPressIter0Ubo_[slot].HostAddress) std::memcpy(BufPressIter0Ubo_[slot].HostAddress, &pressIter0U, sizeof(pressIter0U));
+
     FluidPressureUniformBlock pressU {};
     pressU.Volume          = vol;
     pressU.PressureControl = { 1.0f, 0.0f, 0.0f, 0.0f };
     if (BufPressUbo_[slot].HostAddress) std::memcpy(BufPressUbo_[slot].HostAddress, &pressU, sizeof(pressU));
 
     FluidGradientShiftUniformBlock gradU {};
-    gradU.Volume = vol;
+    gradU.Volume     = vol;
+    gradU.ShiftDelta = ResidentClearPending_
+        ? std::array<int32_t, 4>{ static_cast<int32_t>(GridCells_[0]), 0, 0, 0 }
+        : std::array<int32_t, 4>{ PendingShiftCells_[0], PendingShiftCells_[1], PendingShiftCells_[2], 0 };
     if (BufGradUbo_[slot].HostAddress) std::memcpy(BufGradUbo_[slot].HostAddress, &gradU, sizeof(gradU));
+
+    FluidVorticityUniformBlock vortU {};
+    vortU.Volume           = vol;
+    vortU.VorticityControl = { deltaTimeSeconds, settings.Vorticity, 0.0f, 0.0f };
+    if (BufVortUbo_[slot].HostAddress) std::memcpy(BufVortUbo_[slot].HostAddress, &vortU, sizeof(vortU));
 
     VkCommandBuffer cmd = Interchange_->BeginSingleTimeCommands();
     if (cmd == VK_NULL_HANDLE) return;
@@ -1761,9 +2110,39 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
                              0u, 1u, &mb, 0u, nullptr, 0u, nullptr);
     };
 
-    const uint32_t srcIdx = ActivePong_;
-    const uint32_t dstIdx = 1u - ActivePong_;
+    uint32_t srcIdx = ActivePong_;
+    uint32_t dstIdx = 1u - ActivePong_;
     uint64_t dispatches = 0ull;
+
+    // 0. World-Space Whole-Cell Rolling Relocation (keeps smoke & vortices anchored in infinite world space across turns!)
+    if ((PendingShiftActive_ || ResidentClearPending_) && ProgShift_ != UINT32_MAX)
+    {
+        const auto dispatchShift = [&](const DeviceImageResource& srcImg, const DeviceImageResource& dstImg)
+        {
+            const std::array<ComputeSlotDescriptor, 8> sShift {{
+                { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufGradUbo_[slot].BufferHandle, sizeof(gradU) },
+                { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, srcImg.ViewHandle,             VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+                { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+                { 3u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgDummy2DFloat_.ViewHandle,   VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+                { 4u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgDummy2DFloat_.ViewHandle,   VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+                { 5u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgDummy2DInt_.ViewHandle,     VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+                { 6u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, dstImg.ViewHandle,             VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+                { 7u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufOccupancy_.BufferHandle,     VK_WHOLE_SIZE }
+            }};
+            if (Encoder_.EncodeComputeDispatch(cmd, ProgShift_, sShift, gx, gy, gz)) ++dispatches;
+        };
+        dispatchShift(ImgState_[srcIdx],    ImgState_[dstIdx]);
+        dispatchShift(ImgVelocity_[srcIdx], ImgVelocity_[dstIdx]);
+        const uint32_t ShiftedPressureIndex = 1u - LastPressureIdx_;
+        dispatchShift(ImgPressure_[LastPressureIdx_], ImgPressure_[ShiftedPressureIndex]);
+        LastPressureIdx_ = ShiftedPressureIndex;
+        emitBarrier();
+        std::swap(srcIdx, dstIdx);
+        ActivePong_ = srcIdx;
+    }
+    PendingShiftCells_  = { 0, 0, 0 };
+    PendingShiftActive_ = false;
+    ResidentClearPending_ = false;
 
     // 1a. Inject State -> State[dstIdx], 1b. Inject Velocity -> Velocity[dstIdx]
     {
@@ -1782,13 +2161,25 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
         if (Encoder_.EncodeComputeDispatch(cmd, ProgInject_, sVel, gx, gy, gz)) ++dispatches;
         emitBarrier();
     }
-    // 2. Advect State[dstIdx] -> State[srcIdx] using Velocity[dstIdx]
+    // 2a. Self-advect & dissipate Velocity[dstIdx] -> Velocity[srcIdx] (matches CPU StepFluidGridCpu & PlumeAdvection!)
+    {
+        const std::array<ComputeSlotDescriptor, 5> sVelAdv {{
+            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufVelAdvectUbo_[slot].BufferHandle, sizeof(velAdvU) },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[dstIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[dstIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 3u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 4u, VK_DESCRIPTOR_TYPE_SAMPLER,        VK_NULL_HANDLE, 0ull, 0ull, VK_NULL_HANDLE,                  LinearSampler_, VK_IMAGE_LAYOUT_GENERAL }
+        }};
+        if (Encoder_.EncodeComputeDispatch(cmd, ProgAdvect_, sVelAdv, gx, gy, gz)) ++dispatches;
+        emitBarrier();
+    }
+    // 2b. Advect State[dstIdx] -> State[srcIdx] using self-advected Velocity[srcIdx]
     if (UseMacCormack_ && ProgMacCormack_ != UINT32_MAX)
     {
         // Selle et al. (2008) 3-pass MacCormack advection: forward (+dt) -> ScratchA, backward (-dt) -> ScratchB, correct -> State[srcIdx]
         const std::array<ComputeSlotDescriptor, 5> sFwd {{
             { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufAdvectUbo_[slot].BufferHandle, sizeof(advU) },
-            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[dstIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgState_[dstIdx].ViewHandle,    VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 3u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchA_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 4u, VK_DESCRIPTOR_TYPE_SAMPLER,        VK_NULL_HANDLE, 0ull, 0ull, VK_NULL_HANDLE,                  LinearSampler_, VK_IMAGE_LAYOUT_GENERAL }
@@ -1798,7 +2189,7 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
 
         const std::array<ComputeSlotDescriptor, 5> sBwd {{
             { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufAdvectBwdUbo_[slot].BufferHandle, sizeof(advBwdU) },
-            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[dstIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchA_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 3u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchB_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 4u, VK_DESCRIPTOR_TYPE_SAMPLER,        VK_NULL_HANDLE, 0ull, 0ull, VK_NULL_HANDLE,                  LinearSampler_, VK_IMAGE_LAYOUT_GENERAL }
@@ -1808,7 +2199,7 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
 
         const std::array<ComputeSlotDescriptor, 7> sCor {{
             { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufMacCormackUbo_[slot].BufferHandle, sizeof(macU) },
-            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[dstIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgState_[dstIdx].ViewHandle,    VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 3u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchA_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 4u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchB_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
@@ -1822,7 +2213,7 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
     {
         const std::array<ComputeSlotDescriptor, 5> s {{
             { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufAdvectUbo_[slot].BufferHandle, sizeof(advU) },
-            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[dstIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgState_[dstIdx].ViewHandle,    VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 3u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgState_[srcIdx].ViewHandle,    VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 4u, VK_DESCRIPTOR_TYPE_SAMPLER,        VK_NULL_HANDLE, 0ull, 0ull, VK_NULL_HANDLE,                  LinearSampler_, VK_IMAGE_LAYOUT_GENERAL }
@@ -1840,43 +2231,71 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
         if (Encoder_.EncodeComputeDispatch(cmd, ProgThermo_, s, gx, gy, gz)) ++dispatches;
         emitBarrier();
     }
-    // 4. Forces: Velocity[dstIdx] + State[dstIdx] -> Velocity[srcIdx]
+    // 4. Forces: Velocity[srcIdx] + State[dstIdx] -> ImgScratchA_ (distinct from ImgVelocity_[dstIdx] for zero-alias Step 7)
     {
         const std::array<ComputeSlotDescriptor, 5> s {{
-            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufForcesUbo_[slot].BufferHandle, sizeof(forcesU) },
-            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[dstIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufForcesUbo_[slot].BufferHandle,    sizeof(forcesU) },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgState_[dstIdx].ViewHandle,    VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
-            { 3u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufForceRecords_.BufferHandle,    VK_WHOLE_SIZE },
-            { 4u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL }
+            { 3u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufForceRecords_[slot].BufferHandle, VK_WHOLE_SIZE },
+            { 4u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchA_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL }
         }};
         if (Encoder_.EncodeComputeDispatch(cmd, ProgForces_, s, gx, gy, gz)) ++dispatches;
         emitBarrier();
     }
-    // 5. Divergence: Velocity[srcIdx] + State[dstIdx] -> ImgDivergence_ (distinct read-only ImgScratchA_ on unused slot 5)
+    // 4b. Vorticity Confinement: Curl(ImgScratchA_) -> ImgCurl_, then ImgScratchA_ + ImgCurl_ -> ImgScratchB_
+    VkImageView velForProjection = ImgScratchA_.ViewHandle;
+    if (settings.Vorticity > 1.0e-4f && ProgCurl_ != UINT32_MAX && ProgVorticity_ != UINT32_MAX)
+    {
+        const std::array<ComputeSlotDescriptor, 4> sCurl {{
+            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufVortUbo_[slot].BufferHandle, sizeof(vortU) },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchA_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchB_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 3u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgCurl_.ViewHandle,             VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL }
+        }};
+        if (Encoder_.EncodeComputeDispatch(cmd, ProgCurl_, sCurl, gx, gy, gz)) ++dispatches;
+        emitBarrier();
+
+        const std::array<ComputeSlotDescriptor, 4> sVort {{
+            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufVortUbo_[slot].BufferHandle, sizeof(vortU) },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchA_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgCurl_.ViewHandle,             VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 3u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchB_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL }
+        }};
+        if (Encoder_.EncodeComputeDispatch(cmd, ProgVorticity_, sVort, gx, gy, gz))
+        {
+            ++dispatches;
+            velForProjection = ImgScratchB_.ViewHandle;
+        }
+        emitBarrier();
+    }
+    // 5. Divergence: velForProjection + State[dstIdx] -> ImgDivergence_ (distinct read-only ImgCurl_ on unused slot 5)
     {
         const std::array<ComputeSlotDescriptor, 7> s {{
             { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufDivUbo_[slot].BufferHandle,   sizeof(divU) },
             { 1u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufPressUbo_[slot].BufferHandle, sizeof(pressU) },
-            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, velForProjection,                VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 3u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgState_[dstIdx].ViewHandle,    VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 4u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgPressure_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
-            { 5u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgScratchA_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 5u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgCurl_.ViewHandle,             VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 6u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgDivergence_.ViewHandle,       VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL }
         }};
         if (Encoder_.EncodeComputeDispatch(cmd, ProgDivergence_, s, gx, gy, gz)) ++dispatches;
         emitBarrier();
     }
 
-    // 6. Jacobi Pressure iterations
-    uint32_t pSrc = srcIdx;
+    // Pressure ping-pong depends on iteration parity, not velocity/state ping-pong.
+    // Sweep 0 gently damps warm-started pressure (0.94) so trapped null-modes decay when open boundaries shift.
+    uint32_t pSrc = LastPressureIdx_;
     const uint32_t jacobiIters = std::clamp(settings.PressureIterations, 2u, 48u);
     for (uint32_t iter = 0u; iter < jacobiIters; ++iter)
     {
         const uint32_t pDst = 1u - pSrc;
+        const VkBuffer pressBuf = (iter == 0u) ? BufPressIter0Ubo_[slot].BufferHandle : BufPressUbo_[slot].BufferHandle;
         const std::array<ComputeSlotDescriptor, 7> s {{
-            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufDivUbo_[slot].BufferHandle,   sizeof(divU) },
-            { 1u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufPressUbo_[slot].BufferHandle, sizeof(pressU) },
-            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufDivUbo_[slot].BufferHandle, sizeof(divU) },
+            { 1u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, pressBuf,                      sizeof(pressU) },
+            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, velForProjection,                VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 3u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgState_[dstIdx].ViewHandle,    VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 4u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgPressure_[pSrc].ViewHandle,   VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 5u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgDivergence_.ViewHandle,       VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
@@ -1887,12 +2306,12 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
         pSrc = pDst;
     }
 
-    // 7. Gradient Projection: Pressure[pSrc] + Velocity[srcIdx] -> Velocity[dstIdx] (aligns with State[dstIdx]!)
+    // 7. Gradient Projection: Pressure[pSrc] + velForProjection -> Velocity[dstIdx] (aligns with State[dstIdx]!)
     {
         const std::array<ComputeSlotDescriptor, 8> s {{
             { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufGradUbo_[slot].BufferHandle, sizeof(gradU) },
             { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgPressure_[pSrc].ViewHandle,   VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
-            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgVelocity_[srcIdx].ViewHandle, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, velForProjection,                VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 3u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgDummy2DFloat_.ViewHandle,     VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 4u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgDummy2DFloat_.ViewHandle,     VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
             { 5u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgDummy2DInt_.ViewHandle,       VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
@@ -1932,7 +2351,65 @@ void FluidVulkanGpuExecutor::DispatchGpuAsync(
         emitBarrier();
     }
 
-    ActivePong_ = dstIdx;
+    // 8. Half-Res Pre-Integrated Sun/Zenith Transmittance + Fire Glow + Atomic Coverage AABB
+    //    Eliminates nested 8-step shadow rays during screen raymarching (~8-35x fewer 3D texture taps, zero GPU TDR).
+    if (ProgSunTransmittance_ != UINT32_MAX &&
+        ImgSunLight_.ViewHandle != VK_NULL_HANDLE &&
+        BufCoverage_.BufferHandle != VK_NULL_HANDLE &&
+        BufCoverageReset_.BufferHandle != VK_NULL_HANDLE)
+    {
+        FluidSunTransmittanceUniformBlock sunU {};
+        sunU.Volume          = vol;
+        sunU.LightGridExtent = {
+            static_cast<int32_t>(SunGridCells_[0]),
+            static_cast<int32_t>(SunGridCells_[1]),
+            static_cast<int32_t>(SunGridCells_[2]),
+            0
+        };
+        const float sunLen = std::sqrt(
+            SunDirectionYUp_[0] * SunDirectionYUp_[0] +
+            SunDirectionYUp_[1] * SunDirectionYUp_[1] +
+            SunDirectionYUp_[2] * SunDirectionYUp_[2]);
+        const float invSun = (sunLen > 1.0e-5f) ? (1.0f / sunLen) : 1.0f;
+        sunU.SunDirDensityScale = {
+            SunDirectionYUp_[0] * invSun,
+            SunDirectionYUp_[1] * invSun,
+            SunDirectionYUp_[2] * invSun,
+            SunDensityScale_
+        };
+        sunU.OpticsThreshold = { SunAbsorption_, settings.FireThreshold, settings.FireSoftness, 0.0f };
+        if (BufSunUbo_[slot].HostAddress != nullptr)
+        {
+            std::memcpy(BufSunUbo_[slot].HostAddress, &sunU, sizeof(sunU));
+        }
+
+        // Reset atomic coverage AABB before reduction
+        VkBufferCopy covCopy { 0ull, 0ull, 32ull };
+        vkCmdCopyBuffer(cmd, BufCoverageReset_.BufferHandle, BufCoverage_.BufferHandle, 1u, &covCopy);
+        VkMemoryBarrier xferBarrier {};
+        xferBarrier.sType         = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
+        xferBarrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        xferBarrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             0u, 1u, &xferBarrier, 0u, nullptr, 0u, nullptr);
+
+        const std::array<ComputeSlotDescriptor, 6> sunSlots {{
+            { 0u, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, BufSunUbo_[slot].BufferHandle, sizeof(sunU) },
+            { 1u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgState_[dstIdx].ViewHandle,    VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 2u, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgPressure_[pSrc].ViewHandle,   VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 3u, VK_DESCRIPTOR_TYPE_SAMPLER,        VK_NULL_HANDLE, 0ull, 0ull, VK_NULL_HANDLE, LinearSampler_,  VK_IMAGE_LAYOUT_GENERAL },
+            { 4u, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,  VK_NULL_HANDLE, 0ull, 0ull, ImgSunLight_.ViewHandle,         VK_NULL_HANDLE, VK_IMAGE_LAYOUT_GENERAL },
+            { 5u, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, BufCoverage_.BufferHandle,     VK_WHOLE_SIZE }
+        }};
+        const uint32_t sgx = (SunGridCells_[0] + 3u) / 4u;
+        const uint32_t sgy = (SunGridCells_[1] + 3u) / 4u;
+        const uint32_t sgz = (SunGridCells_[2] + 3u) / 4u;
+        if (Encoder_.EncodeComputeDispatch(cmd, ProgSunTransmittance_, sunSlots, sgx, sgy, sgz)) ++dispatches;
+        emitBarrier();
+    }
+
+    ActivePong_      = dstIdx;
+    LastPressureIdx_ = pSrc;
 
     const bool encodedOcc = OccupancyReadbackRing_.EncodeAsyncCopy(cmd, BufOccupancy_.BufferHandle, kMaxOccupancyFloat4s);
     const uint64_t submittedSignal = Interchange_->DispatchCommandBufferAsync(cmd);
@@ -1953,17 +2430,30 @@ FluidGpuVolumeFeedHandle FluidVulkanGpuExecutor::InspectVolumeGpuFeed() const no
     FluidGpuVolumeFeedHandle feed {};
     feed.Route                 = Telemetry_.Route;
     feed.GridCells             = GridCells_;
+    feed.SunGridCells          = SunGridCells_;
     feed.CentreMeters          = CentreMeters_;
+    feed.WorldCellOrigin       = WorldCellOrigin_;
     feed.CellSizeMeters        = CellSizeMeters_;
     feed.LastSubmittedTimeline = Telemetry_.LastSubmittedTimeline;
+    feed.ResidentSparseTiles   = Telemetry_.ResidentSparseTiles;
     feed.GpuResident           = GpuLiveReady_ && Telemetry_.RealGpuDispatched;
+    feed.HasActiveFluid        = Telemetry_.HasActiveFluid;
 #if FRONTIER_FLUID_HAS_VULKAN
     if (GpuLiveReady_)
     {
-        feed.VelocityViewHandle = reinterpret_cast<uint64_t>(ImgVelocity_[ActivePong_].ViewHandle);
-        feed.StateViewHandle    = reinterpret_cast<uint64_t>(ImgState_[ActivePong_].ViewHandle);
-        feed.PressureViewHandle = reinterpret_cast<uint64_t>(ImgPressure_[0].ViewHandle);
-        feed.TracerBufferHandle = reinterpret_cast<uint64_t>(BufTracers_[ActivePong_].BufferHandle);
+        // A 30 Hz solve can leave a relocation pending during a faster render tick.
+        // Publish coordinates belonging to the resident textures until the shift is submitted.
+        for (uint32_t Axis = 0u; Axis < 3u; ++Axis)
+        {
+            feed.CentreMeters[Axis] -= static_cast<float>(PendingShiftCells_[Axis]) * CellSizeMeters_;
+            feed.WorldCellOrigin[Axis] -= PendingShiftCells_[Axis];
+        }
+        feed.VelocityViewHandle   = reinterpret_cast<uint64_t>(ImgVelocity_[ActivePong_].ViewHandle);
+        feed.StateViewHandle      = reinterpret_cast<uint64_t>(ImgState_[ActivePong_].ViewHandle);
+        feed.PressureViewHandle   = reinterpret_cast<uint64_t>(ImgPressure_[LastPressureIdx_].ViewHandle);
+        feed.SunLightViewHandle   = reinterpret_cast<uint64_t>(ImgSunLight_.ViewHandle);
+        feed.CoverageBufferHandle = reinterpret_cast<uint64_t>(BufCoverage_.BufferHandle);
+        feed.TracerBufferHandle   = reinterpret_cast<uint64_t>(BufTracers_[ActivePong_].BufferHandle);
     }
 #endif
     return feed;

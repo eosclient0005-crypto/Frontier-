@@ -23,6 +23,11 @@ void CurlComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     int3 cell = int3(dispatchThreadId);
     if (!CellInsideDense(uParams.Volume, cell)) return;
+    if (SolidAtCell(uParams.Volume, cell))
+    {
+        gOutput[cell] = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
 
     float3 xp = FetchCellDense(gVelocity, uParams.Volume, cell + int3(1, 0, 0)).xyz;
     float3 xm = FetchCellDense(gVelocity, uParams.Volume, cell - int3(1, 0, 0)).xyz;
@@ -36,6 +41,7 @@ void CurlComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
         (yp.z - ym.z) - (zp.y - zm.y),
         (zp.x - zm.x) - (xp.z - xm.z),
         (xp.y - xm.y) - (yp.x - ym.x)) * invTwoH;
+    if (any(isnan(curl) || isinf(curl))) curl = float3(0.0, 0.0, 0.0);
 
     gOutput[cell] = float4(curl, length(curl));
 }
@@ -46,6 +52,11 @@ void VorticityComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
 {
     int3 cell = int3(dispatchThreadId);
     if (!CellInsideDense(uParams.Volume, cell)) return;
+    if (SolidAtCell(uParams.Volume, cell))
+    {
+        gOutput[cell] = float4(0.0, 0.0, 0.0, 0.0);
+        return;
+    }
 
     float cellSize    = max(uParams.Volume.GridCentreCellSize.w, 1.0e-5);
     float deltaTime   = uParams.VorticityControl.x;
@@ -63,8 +74,16 @@ void VorticityComputeEntry(uint3 dispatchThreadId : SV_DispatchThreadID)
         FetchCellDense(gCurl, uParams.Volume, cell - int3(0, 0, 1)).w) * (0.5 / cellSize);
 
     float magnitude = length(eta);
-    float3 normal = (magnitude > 1.0e-5) ? (eta / magnitude) : float3(0.0, 0.0, 0.0);
-    float3 force = confinement * cellSize * cross(normal, centre.xyz);
+    // Gate vorticity confinement on active coherent shear and fade near outer walls so residual float16 noise never self-excites
+    float activity  = smoothstep(0.15, 0.85, centre.w);
+    float wallFade  = (uParams.Volume.GridBoundary.w != 0 && uParams.Volume.CellOriginSparse.w == 0)
+        ? EvaluateWindowSpongeFade(uParams.Volume, float3(cell) + 0.5)
+        : 1.0;
+    float3 normal   = (magnitude > 0.05) ? (eta / magnitude) : float3(0.0, 0.0, 0.0);
+    float3 force    = (confinement * activity * wallFade * cellSize) * cross(normal, centre.xyz);
+    force = force / (1.0 + 0.14 * length(force));
 
-    gOutput[cell] = float4(velocity + force * deltaTime, 0.0);
+    float3 nextVel  = velocity + force * deltaTime;
+    if (any(isnan(nextVel) || isinf(nextVel))) nextVel = float3(0.0, 0.0, 0.0);
+    gOutput[cell]   = float4(nextVel, 0.0);
 }

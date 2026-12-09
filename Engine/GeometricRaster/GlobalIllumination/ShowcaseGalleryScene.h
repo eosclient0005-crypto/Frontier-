@@ -20,6 +20,11 @@
 #include <string_view>
 #include <vector>
 
+namespace Frontier
+{
+class ThumbnailSheetRepository;
+}
+
 namespace Frontier::GeometricRaster
 {
 
@@ -44,7 +49,6 @@ struct ShowcaseGeometryAsset
 {
     GeometrySpace::PolygonNetwork                  Network  {}; // [-] - Authored polygon network primitive
     SpatialAcceleration::ClusterPyramid            Pyramid  {}; // [-] - Built 3-level cluster pyramid
-    DistanceFieldSpace::LocalSignedDistanceVolume  LocalSdf {}; // [-] - Optional per-asset signed local SDF volume
 };
 
 struct CachedLocalSmoothTriangle
@@ -60,14 +64,17 @@ struct CachedLocalSmoothTriangle
 
 struct ShowcaseWorldAssetEntry
 {
-    std::string            Title                {};                          // [-]   - Outliner & HTML mirror entry title
-    std::string            StableIdentifier     {};                          // [-]   - 1:1 HTML mirror row identifier
-    std::string            MaterialTitle        {};                          // [-]   - Assigned OpenPBR material identifier
+    std::string            Title                  {};                        // [-]   - Outliner & scene entry title
+    std::string            StableIdentifier       {};                        // [-]   - Stable scene outliner row identifier
+    std::string            ParentStableIdentifier {};                        // [-]   - Optional parent StableIdentifier for hierarchy
+    std::string            MaterialTitle          {};                        // [-]   - Assigned OpenPBR material identifier
     std::string            Subtitle             {};                          // [-]   - Outliner secondary summary caption
     std::string            AuthorNotes          {};                          // [-]   - Authored inspector documentation
     Mathematics::Axis3D    CenterWorld          {};                          // [m]   - World-space center coordinate
     Mathematics::Scalar3D  DimensionsMeters     {};                          // [m]   - Full X/Y/Z extent in meters
     Mathematics::Scalar3D  AuthoredDimensions   {};                          // [m]   - Base unscaled X/Y/Z extent in meters
+    float                  RotationXDegrees     = 0.0f;                      // [deg] - Rigid roll rotation around +X axis
+    float                  RotationYDegrees     = 0.0f;                      // [deg] - Rigid pitch rotation around +Y axis
     float                  RotationZDegrees     = 0.0f;                      // [deg] - Rigid yaw rotation around +Z axis
     uint16_t               MaterialSlot         = 0u;                        // [idx] - CompactMaterialRegister slot
     uint32_t               ClusterInstanceIndex = 0u;                        // [idx] - Index in Scene.ClusterInstances
@@ -81,19 +88,40 @@ struct ShowcaseWorldAssetEntry
 
 struct ShowcaseAreaLightLink
 {
-    OutlinerSlotToken      SlotToken            {};                        // [id]  - Bound OutlinerPanel light slot token
-    uint32_t               AreaLightIndex       = 0u;                      // [idx] - Index in Scene.AreaLights
-    Mathematics::LinearRGB BaseEmittedRadiance  { 7.5f, 6.6f, 5.4f };      // [nit] - Enabled radiance when visible
+    OutlinerSlotToken      SlotToken                  {};                        // [id]  - Bound OutlinerPanel light slot token
+    uint32_t               AreaLightIndex             = 0u;                      // [idx] - Index in Scene.AreaLights
+    Mathematics::LinearRGB BaseEmittedRadiance        { 7.5f, 6.6f, 5.4f };      // [nit] - Enabled radiance when visible
+    int32_t                CoupledDiffuserEntryIndex  = -1;                      // [idx] - Optional physical luminaire diffuser mesh coupled to this light
+    bool                   DiffuserSuppressedByLight  = false;                   // [-]   - True while light hide/delete suppressed the coupled diffuser
+};
+
+struct ShowcasePhotometricLightLink
+{
+    OutlinerSlotToken      SlotToken                  {};                        // [id]  - Bound OutlinerPanel photometric IES light slot token
+    uint32_t               RadiatorIndex              = 0u;                      // [idx] - Index in Scene.PhotometricRadiators
+    Mathematics::LinearRGB BasePeakIntensityRgb       { 16.0f, 15.0f, 13.0f };   // [cd]  - Enabled peak intensity when visible
+    int32_t                CoupledDiffuserEntryIndex  = -1;                      // [idx] - Optional physical luminaire fixture mesh coupled to this lamp
+    bool                   DiffuserSuppressedByLight  = false;                   // [-]   - True while lamp hide/delete suppressed the coupled fixture
+};
+
+struct ShowcaseHierarchyPoseSnapshot
+{
+    OutlinerSlotToken   Token       {};
+    Mathematics::Axis3D Position    { 0.0f, 0.0f, 0.0f };
+    Mathematics::Axis3D RotationDeg { 0.0f, 0.0f, 0.0f };
+    Mathematics::Axis3D Scale       { 1.0f, 1.0f, 1.0f };
 };
 
 struct ShowcaseWorldSceneBundle
 {
-    std::array<ShowcaseGeometryAsset, 8u>                  GeometryAssets       {}; // [-] - Persistent canonical cluster pyramid owners
-    std::vector<std::unique_ptr<ShowcaseGeometryAsset>>    DynamicGeometryAssets{}; // [-] - Heap-stable dynamically constructed geometry
-    WorldSceneSpecification                                Scene                {}; // [-] - Complete world scene specification
-    PerspectiveCameraBasis                                 EditorCamera         {}; // [-] - Canonical EditorCamera navigation frame
-    std::vector<ShowcaseWorldAssetEntry>                  Objects              {}; // [-] - Registered gallery & constructed geometry
-    std::vector<ShowcaseAreaLightLink>                  AreaLightBindings    {}; // [-] - Registered LTC polygonal area lights
+    std::array<ShowcaseGeometryAsset, 8u>                  GeometryAssets          {}; // [-] - Persistent canonical cluster pyramid owners
+    std::vector<std::unique_ptr<ShowcaseGeometryAsset>>    DynamicGeometryAssets   {}; // [-] - Heap-stable dynamically constructed geometry
+    WorldSceneSpecification                                Scene                   {}; // [-] - Complete world scene specification
+    PerspectiveCameraBasis                                 EditorCamera            {}; // [-] - Canonical EditorCamera navigation frame
+    std::vector<ShowcaseWorldAssetEntry>                   Objects                 {}; // [-] - Registered gallery & constructed geometry
+    std::vector<ShowcaseAreaLightLink>                     AreaLightBindings       {}; // [-] - Registered LTC polygonal area lights
+    std::vector<ShowcasePhotometricLightLink>              PhotometricLightBindings{}; // [-] - Registered IES photometric radiators
+    std::vector<ShowcaseHierarchyPoseSnapshot>             HierarchyPoseSnapshots  {}; // [-] - Cached Outliner transforms for fast child propagation
 
     OutlinerSlotToken                                      ShowcaseFolderToken  {}; // [id] - "Showcase" collection folder token
     OutlinerSlotToken                                      CamerasFolderToken   {}; // [id] - "Cameras" collection folder token
@@ -142,14 +170,27 @@ void RegisterShowcaseGalleryInOutliner(
 // Synchronizes OutlinerPanel visibility, shadow-caster switches, and transforms back into ShowcaseWorldSceneBundle
 bool SynchronizeShowcaseGalleryFromOutliner(
     const OutlinerPanel&      SourceOutliner,
-    ShowcaseWorldSceneBundle& InOutBundle);
+    ShowcaseWorldSceneBundle& InOutBundle,
+    bool                      DeferCpuAcceleration = false);
+
+// Propagates parent Outliner transform deltas (3D rotation, scale, translation) top-down to nested children.
+// When `PhysicsOwnsRigidGeometry` is true, only non-rigid children (lights/cameras) inherit parent motion unless
+// `GizmoDraggedRoot` is an ancestor of the child.
+bool PropagateShowcaseOutlinerHierarchyPoses(
+    OutlinerPanel&            InOutOutliner,
+    ShowcaseWorldSceneBundle& InOutBundle,
+    bool                      PhysicsOwnsRigidGeometry = false,
+    OutlinerSlotToken         GizmoDraggedRoot         = {},
+    std::vector<OutlinerSlotToken>* OptionalOutMovedSlots = nullptr);
 
 // Live bidirectional sync: adopts newly constructed Outliner entries, prunes deleted entries, and reports BVH rebuild need
 bool SynchronizeShowcaseGallerySceneLive(
     OutlinerPanel&            InOutOutliner,
     ShowcaseWorldSceneBundle& InOutBundle,
     bool&                     OutRequiresAccelerationRebuild,
-    bool                      DeferCpuAccelerationForGpuDynamic = false);
+    bool                      DeferCpuAccelerationForGpuDynamic = false,
+    bool                      PhysicsOwnsRigidGeometry          = false,
+    OutlinerSlotToken         GizmoDraggedRoot                  = {});
 
 // Rebuilds SceneTree (WideBoundingTree) across all visible opaque geometry
 void RebuildShowcaseSceneAcceleration(ShowcaseWorldSceneBundle& InOutBundle);
@@ -191,12 +232,22 @@ OutlinerSlotToken ConstructShowcaseModelInOutliner(
     Mathematics::Axis3D       WorldPosition,
     OutlinerSlotToken         ExplicitEnclosure = {});
 
-// Analytical 3D ray pick against visible Showcase geometry and area lights for NormalizedU/V in [0, 1]
+// Exact triangle-level 3D ray pick against visible Showcase geometry and area lights for NormalizedU/V in [0, 1]
 [[nodiscard]] OutlinerSlotToken PickShowcaseGalleryEntryAtUv(
     const OutlinerPanel&            SourceOutliner,
     const ShowcaseWorldSceneBundle& Bundle,
     float                           NormalizedU,
-    float                           NormalizedV) noexcept;
+    float                           NormalizedV,
+    float*                          OutHitDistanceMeters = nullptr) noexcept;
+
+// Depth-gated analytical pick against visible AreaLight quad handles; wins only if strictly closer than MaxDistanceMeters
+[[nodiscard]] OutlinerSlotToken PickShowcaseAreaLightAtUv(
+    const OutlinerPanel&            SourceOutliner,
+    const ShowcaseWorldSceneBundle& Bundle,
+    float                           NormalizedU,
+    float                           NormalizedV,
+    float                           MaxDistanceMeters,
+    float*                          OutHitDistanceMeters = nullptr) noexcept;
 
 // Raycasts the gallery floor / scene surfaces at NormalizedU/V in [0, 1] for Z-up (+Z) surface placement
 [[nodiscard]] Mathematics::Axis3D RaycastShowcasePlacementAtUv(
@@ -204,5 +255,19 @@ OutlinerSlotToken ConstructShowcaseModelInOutliner(
     float                           NormalizedU,
     float                           NormalizedV,
     float                           HalfHeightMeters) noexcept;
+
+// Captures real GPU OpenPBR 128x128 mesh screenshots for placed GeometryVolume rows in OutlinerPanel;
+// lights, cameras, folders, layers, and environment rows retain OutlinerNoIconTile (crisp SVG icons).
+uint32_t BakeShowcaseOutlinerIcons(
+    OutlinerPanel&                  InOutOutliner,
+    const ShowcaseWorldSceneBundle& Bundle,
+    ThumbnailSheetRepository&       InOutRepository);
+
+// Captures or refreshes a single placed GeometryVolume row's GPU OpenPBR mesh screenshot icon
+bool BakeSingleShowcaseOutlinerIcon(
+    OutlinerPanel&                  InOutOutliner,
+    const ShowcaseWorldSceneBundle& Bundle,
+    ThumbnailSheetRepository&       InOutRepository,
+    OutlinerSlotToken               TargetToken);
 
 } // namespace Frontier::GeometricRaster

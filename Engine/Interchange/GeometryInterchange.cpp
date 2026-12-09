@@ -9,6 +9,7 @@
 
 #include "Engine/Interchange/GeometryInterchange.h"
 #include "Engine/Interchange/IndexedTriangleStreamInterchange.h"
+#include "Engine/Serialization/Container/TextFormatPrimitives.h"
 
 #include <algorithm>
 #include <array>
@@ -40,18 +41,6 @@ namespace
     return Ext;
 }
 
-[[nodiscard]] std::string_view TrimAscii(std::string_view View) noexcept
-{
-    while (!View.empty() && std::isspace(static_cast<unsigned char>(View.front())))
-    {
-        View.remove_prefix(1u);
-    }
-    while (!View.empty() && std::isspace(static_cast<unsigned char>(View.back())))
-    {
-        View.remove_suffix(1u);
-    }
-    return View;
-}
 
 [[nodiscard]] Mathematics::Scalar3D LayerSwatchTint(uint32_t Index) noexcept
 {
@@ -327,7 +316,7 @@ bool GeometryInterchange::ImportWavefrontObjText(
         {
             LineEnd = ObjText.size();
         }
-        const std::string_view RawLine = TrimAscii(ObjText.substr(LineStart, LineEnd - LineStart));
+        const std::string_view RawLine = Frontier::Serialization::TrimAsciiView(ObjText.substr(LineStart, LineEnd - LineStart));
         LineStart = LineEnd + 1u;
 
         if (RawLine.empty() || RawLine.front() == '#')
@@ -365,7 +354,7 @@ bool GeometryInterchange::ImportWavefrontObjText(
         else if (RawLine.starts_with("o ") || RawLine.starts_with("g ") || RawLine.starts_with("usemtl "))
         {
             const std::size_t SpacePos = RawLine.find(' ');
-            const std::string GroupName(TrimAscii(RawLine.substr(SpacePos + 1u)));
+            const std::string GroupName(Frontier::Serialization::TrimAsciiView(RawLine.substr(SpacePos + 1u)));
             if (!GroupName.empty())
             {
                 if (RawLine.starts_with("o ") && OutAsset.Network.Faces.empty())
@@ -402,7 +391,7 @@ bool GeometryInterchange::ImportWavefrontObjText(
             std::vector<uint32_t>            FaceVerts {};
             std::vector<Mathematics::UVAxes> FaceUVs   {};
 
-            std::string_view Rest = TrimAscii(RawLine.substr(2u));
+            std::string_view Rest = Frontier::Serialization::TrimAsciiView(RawLine.substr(2u));
             while (!Rest.empty())
             {
                 std::size_t NextWs = 0u;
@@ -411,7 +400,7 @@ bool GeometryInterchange::ImportWavefrontObjText(
                     ++NextWs;
                 }
                 const std::string Token(Rest.substr(0u, NextWs));
-                Rest = TrimAscii(Rest.substr(NextWs));
+                Rest = Frontier::Serialization::TrimAsciiView(Rest.substr(NextWs));
 
                 int VIdx  = 0;
                 int VtIdx = 0;
@@ -616,7 +605,7 @@ namespace
     {
         return DefaultVal;
     }
-    const std::string_view Tail = TrimAscii(ObjSlice.substr(Colon + 1u));
+    const std::string_view Tail = Frontier::Serialization::TrimAsciiView(ObjSlice.substr(Colon + 1u));
     int Value = DefaultVal;
     (void)std::from_chars(Tail.data(), Tail.data() + Tail.size(), Value);
     return Value;
@@ -763,6 +752,7 @@ namespace
 
     const int PosAccIdx = ExtractJsonIntField(GltfJsonText, "POSITION", -1);
     const int UVAccIdx  = ExtractJsonIntField(GltfJsonText, "TEXCOORD_0", -1);
+    const int UV1AccIdx = ExtractJsonIntField(GltfJsonText, "TEXCOORD_1", -1);
     const int IndAccIdx = ExtractJsonIntField(GltfJsonText, "indices", -1);
 
     int PosCount = 0;
@@ -777,6 +767,10 @@ namespace
     int UVCount = 0;
     int UVType  = 0;
     const uint8_t* UVBytes = ResolveAccessorBytes(UVAccIdx, UVCount, UVType, sizeof(float) * 2u);
+
+    int UV1Count = 0;
+    int UV1Type  = 0;
+    const uint8_t* UV1Bytes = (UV1AccIdx >= 0) ? ResolveAccessorBytes(UV1AccIdx, UV1Count, UV1Type, sizeof(float) * 2u) : nullptr;
 
     // Weld identical 3D positions so UV-split glTF vertices reconstruct a connected half-edge PolygonNetwork
     struct QuantizedPos
@@ -799,9 +793,11 @@ namespace
     std::unordered_map<QuantizedPos, uint32_t, QuantizedHash> WeldedLookup {};
     std::vector<uint32_t>      RemappedVerts(static_cast<std::size_t>(PosCount));
     std::vector<Mathematics::UVAxes> RawUVs(static_cast<std::size_t>(PosCount), { 0.0f, 0.0f });
+    std::vector<Mathematics::UVAxes> RawUV1s(static_cast<std::size_t>(PosCount), { 0.0f, 0.0f });
 
     const float* PosFloats = reinterpret_cast<const float*>(PosBytes);
     const float* UVFloats  = (UVBytes != nullptr && UVType == 5126) ? reinterpret_cast<const float*>(UVBytes) : nullptr;
+    const float* UV1Floats = (UV1Bytes != nullptr && UV1Type == 5126) ? reinterpret_cast<const float*>(UV1Bytes) : nullptr;
 
     for (int Idx = 0; Idx < PosCount; ++Idx)
     {
@@ -843,6 +839,16 @@ namespace
         else
         {
             RawUVs[static_cast<std::size_t>(Idx)] = { P.X * 0.5f + 0.5f, P.Z * 0.5f + 0.5f };
+        }
+
+        if (UV1Floats != nullptr && Idx < UV1Count)
+        {
+            const float U1 = UV1Floats[Idx * 2 + 0];
+            const float V1 = UV1Floats[Idx * 2 + 1];
+            if (std::isfinite(U1) && std::isfinite(V1) && std::abs(U1) <= 100000.0f && std::abs(V1) <= 100000.0f)
+            {
+                RawUV1s[static_cast<std::size_t>(Idx)] = { U1, 1.0f - V1 };
+            }
         }
     }
 
@@ -909,7 +915,12 @@ namespace
             continue;
         }
         const std::array<Mathematics::UVAxes, 3u> LoopUV {{ RawUVs[RawI[0]], RawUVs[RawI[1]], RawUVs[RawI[2]] }};
-        (void)OutAsset.Network.AppendFace(LoopV, LoopUV, {}, ImportedLayer, 0u);
+        const uint32_t AppendedFace = OutAsset.Network.AppendFace(LoopV, LoopUV, {}, ImportedLayer, 0u);
+        if (UV1Floats != nullptr && AppendedFace != GeometrySpace::InvalidNetworkIndex)
+        {
+            const std::array<Mathematics::UVAxes, 3u> LoopUV1 {{ RawUV1s[RawI[0]], RawUV1s[RawI[1]], RawUV1s[RawI[2]] }};
+            OutAsset.Network.AssignSecondaryCornerUVLoop(AppendedFace, LoopUV1);
+        }
     }
 
     if (OutAsset.Network.Faces.empty())
@@ -1074,7 +1085,7 @@ bool GeometryInterchange::ImportStlBytes(
         {
             std::size_t End = Text.find('\n', Pos);
             if (End == std::string_view::npos) End = Text.size();
-            const std::string_view Line = TrimAscii(Text.substr(Pos, End - Pos));
+            const std::string_view Line = Frontier::Serialization::TrimAsciiView(Text.substr(Pos, End - Pos));
             Pos = End + 1u;
             if (Line.starts_with("vertex "))
             {
@@ -1143,7 +1154,7 @@ bool GeometryInterchange::ImportPlyBytes(
     {
         std::size_t LineEnd = Text.find('\n', Cursor);
         if (LineEnd == std::string_view::npos || LineEnd > HeaderEnd) LineEnd = HeaderEnd;
-        const std::string_view Line = TrimAscii(Text.substr(Cursor, LineEnd - Cursor));
+        const std::string_view Line = Frontier::Serialization::TrimAsciiView(Text.substr(Cursor, LineEnd - Cursor));
         Cursor = LineEnd + 1u;
         if (Line.starts_with("format binary_little_endian"))
         {
@@ -1190,7 +1201,7 @@ bool GeometryInterchange::ImportPlyBytes(
         std::string LineStr;
         for (uint32_t V = 0u; V < VertexCount && std::getline(Body, LineStr); )
         {
-            if (TrimAscii(LineStr).empty()) continue;
+            if (Frontier::Serialization::TrimAsciiView(LineStr).empty()) continue;
             std::istringstream Vs(LineStr);
             float X = 0.0f, Y = 0.0f, Z = 0.0f;
             Vs >> X >> Y >> Z;
@@ -1204,7 +1215,7 @@ bool GeometryInterchange::ImportPlyBytes(
         }
         for (uint32_t F = 0u; F < FaceCount && std::getline(Body, LineStr); )
         {
-            if (TrimAscii(LineStr).empty()) continue;
+            if (Frontier::Serialization::TrimAsciiView(LineStr).empty()) continue;
             std::istringstream Fs(LineStr);
             uint32_t N = 0u;
             Fs >> N;

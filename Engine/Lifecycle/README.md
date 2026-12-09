@@ -11,8 +11,8 @@
 | `LifecycleSequence.h` | All profiles | Shared lifecycle tick & phase state definitions |
 | `RuntimeLifecycle.{h,cpp}` | `Development`, `Shipping`, `Editor` | Base game/project runtime execution |
 | `WorkspaceLifecycle.{h,cpp}` | `Editor`, `Development` | Multi-document workspace session & `WorkspaceThread` wiring |
-| `EditorLifecycle.{h,cpp}` | `Editor` only | **Frontier World Editor**: `TieredWorldRenderSequence` + `ShowcaseGalleryScene`, GPU `TransformGizmo`, `Outliner`/`Viewport`/`Inspector`/`ControlCentre`/`ContentBrowser` + workspace hosting |
-| `DesktopWorkspaceLaunch.{h,cpp}` | `Editor` / Standalone | Shared GLFW/Vulkan/ImGui desktop window host, top workspace switcher pills (`Bake`, `Pattern`, `Stamp`, `UV`, `Fracture`, `Components`, `Projects`), `Shift` drop target |
+| `EditorLifecycle.{h,cpp}` | `Editor` only | **Frontier World Editor**: `TieredWorldRenderSequence` + `ShowcaseGalleryScene`, GPU `TransformGizmo`, `Outliner`/`Viewport`/`Inspector`/`ControlCentre`/`ContentBrowser` + Scene/Fracture hosting |
+| `DesktopWorkspaceLaunch.{h,cpp}` | `Editor` / Standalone | Shared GLFW/Vulkan/ImGui desktop window host, top workspace switcher pills (`Bake`, `Pattern`, `Stamp`, `UV`, `Fracture`, `Components`, `Projects`), viewport-header switch for standalone Fracture, `Shift` drop target |
 | `ProjectExecutionRunner.{h,cpp}` | All profiles | Project launch & execution loop |
 | `Frontier{Host,Editor,UV,Baking,Pattern,Stamp,Material,Fracture,Sketcher}Launch.cpp` | Desktop apps | 9 standalone/host CMake executable entry points |
 
@@ -25,7 +25,7 @@
 | **Top Launcher Strip (`DesktopWorkspaceLaunch`)** | Workspace pills: `Bake` · `Pattern` · `Stamp` · `UV` · `Fracture` · `Components` · `Projects` | Switch between standalone/hosted workspaces or open `ProjectBrowser` (`Shift` drop routes file to target) |
 | **`ControlCentrePanel` (`Ctrl+,`)** | Pages: `Appearance` (`Typography` / `Theme`), `Input` (Shortcut profile, Custom Shortcuts, mouse sensitivity, invert pitch), `Notifications`, `Project` | Configure `.ProjectSpace` preferences, fonts, themes & custom shortcut chords |
 | **`OutlinerPanel`** | Scene tree · `+` generic construct dropdown · Settings (`Import...`) · `Visible`/`Hidden` counters · `Search` + `Filter` chips · Showcase folders · 5-slot footer | Organize scene hierarchy, drag-reorder, `Shift` multi-select, right-click directive sheet |
-| **`ViewportPanel`** | Scene badge + `PREVIEW` tag · `ExecutionModeStrip` (`Edit`/`Simulate`/`Play` + `Rewind`) · `Construct` sheet · `Split Viewport` · `Projection` · `Header Debug` · `Diagnostics (F3)` · `Viewport Settings` | Toggle execution phase, spawn scene constructs, split panes, inspect telemetry |
+| **`ViewportPanel`** | `Workspace: Scene` dropdown (`Scene` / `Fracture`) · Scene badge + `PREVIEW` tag · `ExecutionModeStrip` (`Edit`/`Simulate`/`Play` + `Rewind`) · `Construct` sheet · `Split Viewport` · `Projection` · `Header Debug` · `Diagnostics (F3)` · `Viewport Settings` | Switch authoring workspaces from the viewport header, toggle execution phase, spawn scene constructs, split panes, inspect telemetry |
 | **`InspectorPanel`** | Entity properties, Showcase Folder Inspector, expandable `+ Add notes` / `Notes` | Inspect and edit selected scene entry transform, light, fog, wind, and material properties |
 | **`ContentBrowserPanel`** | `All` / `Project` / `Imported` / `Engine` tabs · Search · Layout switcher · Colour filters | Browse & drag-and-drop project assets into World Viewport |
 
@@ -63,7 +63,7 @@
 
 ## 🔍 4. C++ Naming Violations Audit (Read-Only)
 
-⚠️ Scanned `23` files under `Engine/Lifecycle/`. **Zero C++ edits were made.**
+⚠️ The `23`-file naming-audit counts below predate the viewport workspace selector; new selector identifiers were reviewed against `BannedWordsVocabulary.md`.
 
 | Category | Count | Offending Examples (File & Symbol) | Compliant Replacement |
 | :--- | :---: | :--- | :--- |

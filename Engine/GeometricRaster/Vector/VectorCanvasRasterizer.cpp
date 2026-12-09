@@ -1159,7 +1159,7 @@ bool VectorCanvasRasterizer::EnsureLayerScratch(uint32_t ExtentPx)
     ReleaseLayerScratch();
 
     const VkImageUsageFlags CoverUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
-    const VkImageUsageFlags StackUsage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    const VkImageUsageFlags StackUsage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 
     ScratchTargets.LayerCoverColor   = DeviceInterchange->AllocateImage2D(ExtentPx, ExtentPx, VK_FORMAT_R16G16B16A16_SFLOAT, CoverUsage, VK_IMAGE_ASPECT_COLOR_BIT);
     ScratchTargets.LayerCoverPick    = DeviceInterchange->AllocateImage2D(ExtentPx, ExtentPx, VK_FORMAT_R32G32B32A32_UINT,   CoverUsage, VK_IMAGE_ASPECT_COLOR_BIT);
@@ -1243,7 +1243,7 @@ bool VectorCanvasRasterizer::EnsureFinalTarget(uint32_t WidthPx, uint32_t Height
 
     FinalTarget.ColorImage = DeviceInterchange->AllocateImage2D(
         WidthPx, HeightPx, VK_FORMAT_R8G8B8A8_UNORM,
-        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
+        VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
     FinalTarget.PickImage = DeviceInterchange->AllocateImage2D(
         WidthPx, HeightPx, VK_FORMAT_R32G32B32A32_UINT,
         VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_IMAGE_ASPECT_COLOR_BIT);
@@ -1281,6 +1281,7 @@ bool VectorCanvasRasterizer::EnsureFinalTarget(uint32_t WidthPx, uint32_t Height
     FinalTarget.PickLayout = VK_IMAGE_LAYOUT_UNDEFINED;
     FinalTarget.WidthPx    = WidthPx;
     FinalTarget.HeightPx   = HeightPx;
+    ++FinalTargetGeneration;
     return true;
 }
 
@@ -1548,8 +1549,7 @@ bool VectorCanvasRasterizer::RasterizeVectorCanvas(
     const bool HardwareGpu = (DeviceInterchange != nullptr && DeviceInterchange->QueryHardwareAccelerated());
     const uint32_t ScratchExtent = HardwareGpu ? std::clamp(std::max(SafeW, SafeH) * 2u, 512u, 1024u) : 512u;
 
-    std::vector<uint8_t>* DestPtr = OptionalOutRGBA != nullptr ? OptionalOutRGBA : &CachedColorBytes;
-    const bool Ok = ExecuteCanvasRasterization(SafeW, SafeH, ScratchExtent, true, Session, OptionalGizmo2D, DestPtr);
+    const bool Ok = ExecuteCanvasRasterization(SafeW, SafeH, ScratchExtent, true, Session, OptionalGizmo2D, OptionalOutRGBA);
     if (Ok && OptionalOutRGBA != nullptr)
     {
         CachedColorBytes = *OptionalOutRGBA;
@@ -1846,6 +1846,13 @@ bool VectorCanvasRasterizer::ExecuteCanvasRasterization(
                         OvUni.PinPoints[P][2] = Pin.Active ? 1.0f : 0.0f;
                         UnpackColorRgba(Pin.Tint, OvUni.PinColors[P]);
                     }
+                }
+                else if (Sel->FillSource == Workspaces::PatternStampFillSourceMode::LinearGradient)
+                {
+                    OvUni.OverlayOptionBits[0]     |= 32u;
+                    OvUni.SelectedRotationSnap[3]   = Sel->GradientAngleDeg * Frontier::Constants::DegToRadFloat;
+                    UnpackColorRgba(Sel->FillTint,  OvUni.PinColors[10]);
+                    UnpackColorRgba(Sel->FillTintB, OvUni.PinColors[11]);
                 }
             }
 
@@ -2280,6 +2287,19 @@ bool VectorCanvasRasterizer::ExecuteCanvasRasterization(
             WidthPx,
             HeightPx,
             4u);
+    }
+    else
+    {
+        EncodeImageBarrier(
+            Cmd,
+            FinalTarget.ColorImage.ImageHandle,
+            VK_IMAGE_ASPECT_COLOR_BIT,
+            VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+            VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+            VK_ACCESS_SHADER_READ_BIT);
     }
 
     const uint64_t Signal = DeviceInterchange->DispatchCommandBufferAsync(Cmd);

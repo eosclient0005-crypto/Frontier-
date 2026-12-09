@@ -13,6 +13,7 @@
 #include "Engine/Input/InputExtension.h"
 #include "Engine/Lifecycle/LifecycleSequence.h"
 #include "Engine/Lifecycle/ProjectExecutionPolicy.h"
+#include "Engine/NetworkingSpace/NetworkingExtension.h"
 #include "Engine/Serialization/Configuration/BootConfigurationLoader.h"
 #include "Engine/Threading/Tasks/ExecutionChannels.h"
 #include "Engine/Threading/Threads/Streaming/AssetStreamThread.h"
@@ -53,6 +54,7 @@ struct FixedCadenceMetrics
     double   InterpolationAlpha   = 0.0;  // [-]     - Normalized [0..1) presentation blend factor
     bool     WorkerChannelsActive = false;// [-]     - True when opt-in ExecutionChannels are running
     bool     AssetStreamActive    = false;// [-]     - True when opt-in AssetStreamThread is running
+    bool     NetworkingActive     = false;// [-]     - True when opt-in NetworkingExtension has an active unsuspended transport
 };
 
 struct RuntimeLoopReading
@@ -95,7 +97,8 @@ public:
     [[nodiscard]] bool BootFromProjectRoot(
         const std::filesystem::path& ProjectRootPath,
         std::string&                 OutDiagnostic,
-        bool                         ForceHeadlessWindow = true);
+        bool                         ForceHeadlessWindow = true,
+        RuntimeDomainMask            AdditionalDomains   = RuntimeDomainMask::None);
 
     [[nodiscard]] bool ExecuteSingleTick(double Δt) noexcept;
     [[nodiscard]] bool ExecuteFixedCadenceTick(
@@ -125,8 +128,13 @@ public:
     [[nodiscard]] Input::InputExtension&                             AccessInput() noexcept;
     [[nodiscard]] const Input::InputExtension&                       InspectInput() const noexcept;
     [[nodiscard]] Windowing::HeadlessPlatformWindow*                 AccessHeadlessWindow() noexcept;
+#if !defined(__ANDROID__)
+    [[nodiscard]] Windowing::DesktopPlatformWindow*                  AccessDesktopWindow() noexcept;
+#endif
     [[nodiscard]] Threading::ExecutionChannels*                      AccessExecutionChannels() noexcept;
     [[nodiscard]] Threading::AssetStreamThread*                      AccessAssetStreamThread() noexcept;
+    [[nodiscard]] NetworkingSpace::NetworkingExtension*              AccessNetworking() noexcept;
+    [[nodiscard]] const NetworkingSpace::NetworkingExtension*        InspectNetworking() const noexcept;
 
 private:
     RuntimeLoopConfiguration                     ActiveConfig          {};     // [-]     - Applied loop and window configuration
@@ -138,8 +146,9 @@ private:
 #endif
     Input::InputExtension                        InputParticipant      {};     // [-]     - Bi-directional hardware input & feedback participant
     LifecycleSequence                            DomainSequence        {};     // [-]     - Registered Simulation/Audio/Raster participants
-    std::unique_ptr<Threading::ExecutionChannels> WorkerCluster        {};     // [-]     - Opt-in parallel task execution channels (allocated only if enabled)
-    std::unique_ptr<Threading::AssetStreamThread> StreamWorker         {};     // [-]     - Opt-in storage-aware slice streaming thread (allocated only if enabled)
+    std::unique_ptr<Threading::ExecutionChannels>         WorkerCluster      {};     // [-]     - Opt-in parallel task execution channels (allocated only if enabled)
+    std::unique_ptr<Threading::AssetStreamThread>         StreamWorker       {};     // [-]     - Opt-in storage-aware slice streaming thread (allocated only if enabled)
+    std::unique_ptr<NetworkingSpace::NetworkingExtension> NetworkParticipant {};     // [-]     - Opt-in EOS + Photon + UDP + Loopback orchestrator (allocated only if enabled)
     uint64_t                                     PolledTicksCounter    = 0u;   // [count] - Total OS poll iterations
     uint64_t                                     DrainedSignalsCounter = 0u;   // [count] - Cumulative drained input packets
     uint64_t                                     FlushedFeedbackCount  = 0u;   // [count] - Cumulative flushed OS feedback directives
@@ -192,6 +201,13 @@ inline Windowing::HeadlessPlatformWindow* RuntimeLifecycle::AccessHeadlessWindow
     return (!DesktopSurfaceBound && Initialized) ? &HeadlessSurface : nullptr;
 }
 
+#if !defined(__ANDROID__)
+inline Windowing::DesktopPlatformWindow* RuntimeLifecycle::AccessDesktopWindow() noexcept
+{
+    return (DesktopSurfaceBound && Initialized) ? &DesktopSurface : nullptr;
+}
+#endif
+
 inline Threading::ExecutionChannels* RuntimeLifecycle::AccessExecutionChannels() noexcept
 {
     return WorkerCluster.get();
@@ -200,6 +216,16 @@ inline Threading::ExecutionChannels* RuntimeLifecycle::AccessExecutionChannels()
 inline Threading::AssetStreamThread* RuntimeLifecycle::AccessAssetStreamThread() noexcept
 {
     return StreamWorker.get();
+}
+
+inline NetworkingSpace::NetworkingExtension* RuntimeLifecycle::AccessNetworking() noexcept
+{
+    return NetworkParticipant.get();
+}
+
+inline const NetworkingSpace::NetworkingExtension* RuntimeLifecycle::InspectNetworking() const noexcept
+{
+    return NetworkParticipant.get();
 }
 
 } // namespace Frontier::Lifecycle

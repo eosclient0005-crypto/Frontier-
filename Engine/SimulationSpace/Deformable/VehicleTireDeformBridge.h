@@ -53,17 +53,23 @@ struct VehicleWheelDeformInput
     float SteerAngleRad          = 0.0f;    // [rad]   - Steered wheel angle
     float CarcassTempKelvin      = 293.15f; // [K]     - Thermal carcass temperature (drives Ideal Gas pressure rise)
     float ColdPressurePsi        = 32.0f;   // [psi]   - Cold inflation pressure at 293.15 K
+    float LivePressurePsi        = -1.0f;   // [psi]   - Optional live Ideal-Gas PSI from VehicleDynamicsSolver (< 0 => derive from CarcassTemp)
+    float LateralForceNewtons    = 0.0f;    // [N]     - Contact-patch lateral force Fy (drives drift sidewall shear)
+    float LongitudinalForceNewtons = 0.0f;  // [N]     - Contact-patch longitudinal force Fx
+    bool  BlowoutActive          = false;   // [-]     - True after blowout -> collapses carcass onto rim keep-out
     float RoadBumpHeightMeters   = 0.0f;    // [m]     - Local curb / pothole obstacle height above road plane
     float RoadBumpOffsetXMeters  = 0.0f;    // [m]     - Longitudinal offset of curb obstacle relative to wheel hub
 };
 
 struct VehicleTireLodPolicy
 {
-    float LiveFemMaxDistanceMeters  = 18.0f; // [m] - Within 18 m -> Live 3D Neo-Hookean FEM
-    float LiveXpbdMaxDistanceMeters = 45.0f; // [m] - 18..45 m -> Live Pneumatic XPBD; beyond -> Baked 0-CPU VAT
-    float ReferenceCornerLoadN      = 3800.0f; // [N] - Nominal 1.0x quarter-car static wheel load
-    float AmbientTempKelvin         = 293.15f; // [K] - 20 C reference ambient temperature
-    bool  AllowAutoLodSwitch        = true;
+    float    LiveFemMaxDistanceMeters  = 18.0f; // [m] - Within 18 m -> Live 3D Neo-Hookean FEM
+    float    LiveXpbdMaxDistanceMeters = 45.0f; // [m] - 18..45 m -> Live Pneumatic XPBD; beyond -> Baked 0-CPU VAT
+    float    ReferenceCornerLoadN      = 3800.0f; // [N] - Nominal 1.0x quarter-car static wheel load
+    float    AmbientTempKelvin         = 293.15f; // [K] - 20 C reference ambient temperature
+    uint32_t MaxRealtimeSubsteps       = 4u;    // [cnt] - Substep cap for 60-120+ FPS interactive FEM solving
+    bool     AllowAutoLodSwitch        = true;
+    bool     AllowStationarySleepCache = true;  // [-] - Skip redundant FEM solves on parked/settled wheels (0.00 ms)
 };
 
 struct VehicleWheelDeformTelemetry
@@ -73,8 +79,10 @@ struct VehicleWheelDeformTelemetry
     float                                              EffectivePressurePsi     = 32.0f;  // [psi]
     float                                              NormalizedAxleLoad       = 1.0f;   // [x]
     float                                              RadialDeflectionMeters   = 0.0f;   // [m]
+    float                                              SidewallShearMeters      = 0.0f;   // [m]   - Lateral drift sidewall shear deflection
     float                                              ContactPatchLengthMeters = 0.0f;   // [m]
     float                                              PeakStrain               = 0.0f;   // [-]
+    bool                                               SkippedViaSleepCache     = false;  // [-]   - True when cached pose reused (0.00 ms)
     GeometrySpace::Deformation::AtlasPlaybackReading   VatReading               {};
 };
 
@@ -121,11 +129,15 @@ public:
 private:
     struct WheelSlot
     {
-        DeformableBody                                    FemBody      {};
-        DeformableSimulationConfiguration                 FemConfig    {};
-        DeformableBody                                    XpbdBody     {};
-        DeformableSimulationConfiguration                 XpbdConfig   {};
-        GeometrySpace::Deformation::VertexMotionAtlasPlayer VatPlayer  {};
+        DeformableBody                                    FemBody         {};
+        DeformableSimulationConfiguration                 FemConfig       {};
+        DeformableBody                                    XpbdBody        {};
+        DeformableSimulationConfiguration                 XpbdConfig      {};
+        GeometrySpace::Deformation::VertexMotionAtlasPlayer VatPlayer     {};
+        float                                             LastSolvedLoadN = -1.0f;
+        float                                             LastSolvedPsi   = -1.0f;
+        float                                             LastSolvedFyN   = 0.0f;
+        bool                                              HasSolvedOnce   = false;
     };
 
     VehicleTireLodPolicy                                 Policy_         {};
