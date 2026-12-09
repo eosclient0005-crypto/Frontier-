@@ -300,12 +300,10 @@ function buildLoftedHullGeometry() {
 }
 
 function attachWetDeckRainShader(material, stormUniforms) {
-  material.customProgramCacheKey = () => 'wet-deck-rain-v3';
+  material.customProgramCacheKey = () => 'wet-deck-rain-v4';
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uStormTime = stormUniforms.uTime;
-    shader.uniforms.uWashProgress = stormUniforms.uWashProgress;
-    shader.uniforms.uWashZ = stormUniforms.uWashZ;
-    shader.uniforms.uWashDir = stormUniforms.uWashDir;
+    shader.uniforms.uWetnessMaskTex = stormUniforms.uWetnessMaskTex;
     shader.uniforms.uVesselInvTransform = stormUniforms.uVesselInvTransform;
 
     shader.vertexShader = shader.vertexShader
@@ -326,15 +324,24 @@ function attachWetDeckRainShader(material, stormUniforms) {
         '#include <common>',
         `#include <common>
         uniform float uStormTime;
-        uniform float uWashProgress;
-        uniform float uWashZ;
-        uniform float uWashDir;
+        uniform sampler2D uWetnessMaskTex;
         varying vec3 vDeckLocalPos;
 
         float hashRain(vec2 p) {
           p = fract(p * vec2(234.34, 435.345));
           p += dot(p, p + 34.23);
           return fract(p.x * p.y);
+        }
+
+        float noiseRain(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hashRain(i), hashRain(i + vec2(1.0, 0.0)), f.x),
+            mix(hashRain(i + vec2(0.0, 1.0)), hashRain(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
         }
 
         float rainRippleRing(vec2 xz, float time) {
@@ -350,18 +357,83 @@ function attachWetDeckRainShader(material, stormUniforms) {
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        float ripA = rainRippleRing(vDeckLocalPos.xz * 0.85, uStormTime);
-        float ripB = rainRippleRing(vDeckLocalPos.xz * 1.35 + vec2(3.7, 1.9), uStormTime * 1.15);
-        float wetWash = 0.0;
-        if (uWashProgress > 0.001 && uWashProgress < 1.0 && vDeckLocalPos.y > 12.0 && vDeckLocalPos.y < 16.5) {
-          float waveFront = mix(-34.0 * uWashDir, 38.0 * uWashDir, uWashProgress);
-          float behindFront = (vDeckLocalPos.x - waveFront) * -uWashDir;
-          float bandZ = exp(-pow((vDeckLocalPos.z - uWashZ) / 42.0, 2.0));
-          wetWash = smoothstep(-3.0, 6.0, behindFront) * (1.0 - smoothstep(18.0, 44.0, behindFront)) * bandZ * (1.0 - uWashProgress * 0.55);
+        vec2 wetUv = vec2((vDeckLocalPos.x + 34.0) / 68.0, 1.0 - (vDeckLocalPos.z + 160.0) / 310.0);
+        vec4 wetSample = texture2D(uWetnessMaskTex, clamp(wetUv, 0.002, 0.998));
+        float puddleMicro = noiseRain(vDeckLocalPos.xz * 0.24) * 0.65 + noiseRain(vDeckLocalPos.xz * 0.65) * 0.35;
+
+        float wetnessMask = 0.0;
+        if (vDeckLocalPos.y > 11.5 && vDeckLocalPos.y < 19.8) {
+          // Main Deck, Forecastle, & Ramps: driven live by 2.5D shallow-water wetness mask + micro puddles
+          wetnessMask = clamp(wetSample.b * 0.95 + (puddleMicro - 0.42) * 0.55, 0.0, 1.0);
+        } else if (vDeckLocalPos.y <= 11.5) {
+          // Below Deck Cargo Hold: wet drainage streams pouring down ramps onto bilge floor
+          float rampDrain = exp(-pow((abs(vDeckLocalPos.x)) / 10.5, 2.0))
+            * (exp(-pow((vDeckLocalPos.z - 62.0) / 18.0, 2.0)) + exp(-pow((vDeckLocalPos.z + 36.0) / 18.0, 2.0)));
+          wetnessMask = clamp(0.28 + puddleMicro * 0.50 + rampDrain * 0.72, 0.0, 1.0);
+        } else {
+          // Above Deck Skyways: exposed rain slicks & puddles
+          wetnessMask = clamp(0.38 + (puddleMicro - 0.28) * 0.95, 0.0, 1.0);
         }
-        float rainGlaze = clamp((ripA + ripB) * 0.35 + wetWash * 0.85, 0.0, 0.92);
-        roughnessFactor = mix(roughnessFactor, 0.06, clamp(0.28 + rainGlaze * 0.65, 0.0, 0.95));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.45, 0.60, 0.66), wetWash * 0.45);`
+
+        float ripA = rainRippleRing(vDeckLocalPos.xz * 0.90, uStormTime);
+        float ripB = rainRippleRing(vDeckLocalPos.xz * 1.45 + vec2(3.7, 1.9), uStormTime * 1.15);
+        float activeRip = (ripA + ripB) * smoothstep(0.45, 0.92, wetnessMask);
+
+        float soakedFactor = smoothstep(0.32, 0.96, wetnessMask);
+        diffuseColor.rgb *= mix(1.0, 0.40, soakedFactor);
+        roughnessFactor = mix(max(0.46, roughnessFactor), 0.045, clamp(soakedFactor * 0.92 + activeRip * 0.35, 0.0, 0.97));`
+      );
+  };
+}
+
+function attachHullWetnessMask(material, stormUniforms) {
+  material.customProgramCacheKey = () => 'hull-wetness-v1';
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uStormTime = stormUniforms.uTime;
+    shader.uniforms.uVesselInvTransform = stormUniforms.uVesselInvTransform;
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform mat4 uVesselInvTransform;
+        varying vec3 vHullLocalPos;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vHullLocalPos = (uVesselInvTransform * modelMatrix * vec4(transformed, 1.0)).xyz;`
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform float uStormTime;
+        varying vec3 vHullLocalPos;
+        float hashHull(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.23);
+          return fract(p.x * p.y);
+        }
+        float noiseHull(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hashHull(i), hashHull(i + vec2(1.0, 0.0)), f.x),
+            mix(hashHull(i + vec2(0.0, 1.0)), hashHull(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        float sprayStreak = noiseHull(vec2(vHullLocalPos.z * 0.14, vHullLocalPos.y * 0.35 - uStormTime * 0.22));
+        float splashBand = 1.0 - smoothstep(4.5, 13.5 + sprayStreak * 4.5, vHullLocalPos.y);
+        diffuseColor.rgb *= mix(1.0, 0.56, splashBand);
+        roughnessFactor = mix(roughnessFactor, 0.11, splashBand * 0.85);`
       );
   };
 }
@@ -379,11 +451,13 @@ export class CargoVesselWorld {
     this.deckFloodLights = [];
     this.funnelPositions = [];
 
+    const fallbackBytes = new Uint8Array([0, 0, 110, 0]);
+    const fallbackTex = new THREE.DataTexture(fallbackBytes, 1, 1, THREE.RGBAFormat);
+    fallbackTex.needsUpdate = true;
+
     this.stormUniforms = {
       uTime: { value: 0 },
-      uWashProgress: { value: 0 },
-      uWashZ: { value: 0 },
-      uWashDir: { value: 1 },
+      uWetnessMaskTex: { value: fallbackTex },
       uLightning: { value: 0 },
       uVesselInvTransform: { value: new THREE.Matrix4() },
     };
@@ -398,6 +472,10 @@ export class CargoVesselWorld {
     this.buildForecastleHelipad();
   }
 
+  attachWaterMaskTexture(tex) {
+    this.stormUniforms.uWetnessMaskTex.value = tex;
+  }
+
   buildHullShell() {
     const hullMat = new THREE.MeshStandardMaterial({
       map: this.textures.hull.albedo,
@@ -408,6 +486,7 @@ export class CargoVesselWorld {
       metalness: 0.56,
       side: THREE.DoubleSide,
     });
+    attachHullWetnessMask(hullMat, this.stormUniforms);
     const hullSolid = new THREE.Mesh(buildLoftedHullGeometry(), hullMat);
     hullSolid.castShadow = true;
     hullSolid.receiveShadow = true;
@@ -1147,7 +1226,7 @@ export class CargoVesselWorld {
     this.vesselGroup.add(bowCrossbar);
   }
 
-  update(time, buoyancy, washEvent, lightningPower) {
+  update(time, buoyancy, lightningPower = 0) {
     this.vesselGroup.position.set(buoyancy.swayX || 0, buoyancy.heave, buoyancy.swayZ || 0);
     this.vesselGroup.rotation.order = 'YXZ';
     this.vesselGroup.rotation.y = buoyancy.yaw;
@@ -1175,14 +1254,6 @@ export class CargoVesselWorld {
       const pulse = Math.pow(Math.max(0, Math.sin(time * 3.1 + strobe.phase)), 8);
       strobe.light.intensity = 1.2 + pulse * strobe.peakIntensity;
       strobe.bulb.scale.setScalar(0.85 + pulse * 0.55);
-    }
-
-    if (washEvent && washEvent.active) {
-      this.stormUniforms.uWashProgress.value = washEvent.progress;
-      this.stormUniforms.uWashZ.value = washEvent.localZ;
-      this.stormUniforms.uWashDir.value = washEvent.dirX;
-    } else {
-      this.stormUniforms.uWashProgress.value = 0;
     }
   }
 }

@@ -4,6 +4,11 @@
 import * as THREE from 'three';
 
 function buildSoftSprayTexture() {
+  if (typeof document === 'undefined') {
+    const tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+    tex.needsUpdate = true;
+    return tex;
+  }
   const size = 128;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -141,15 +146,37 @@ export class StormAudio {
     this.engineOsc = null;
     this.engineGain = null;
     this.started = false;
+    this.pendingThunderDist = 0;
+    this.pendingThunderStamp = 0;
   }
 
   unlock() {
-    if (this.started) return;
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume?.().then(() => {
+          if (this.pendingThunderStamp && Date.now() - this.pendingThunderStamp < 2200) {
+            const d = this.pendingThunderDist;
+            this.pendingThunderStamp = 0;
+            this.playThunder(0.05, d);
+          }
+        }).catch(() => {});
+      }
+      return;
+    }
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtor) return;
     try {
       this.ctx = new AudioCtor();
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume?.().catch(() => {});
+      }
       this.started = true;
+
+      this.masterComp = this.ctx.createDynamicsCompressor();
+      this.masterComp.threshold.value = -10;
+      this.masterComp.knee.value = 18;
+      this.masterComp.ratio.value = 6;
+      this.masterComp.connect(this.ctx.destination);
 
       // Continuous ocean surf + howling gale wind noise bed
       const bufSize = this.ctx.sampleRate * 3;
@@ -176,7 +203,7 @@ export class StormAudio {
       this.windGain.gain.value = 0.09;
       surfSrc.connect(windFilter);
       windFilter.connect(this.windGain);
-      this.windGain.connect(this.ctx.destination);
+      this.windGain.connect(this.masterComp);
       surfSrc.start();
 
       // Subtle rugged 4x4 diesel engine rumble
@@ -190,8 +217,14 @@ export class StormAudio {
       this.engineGain.gain.value = 0.018;
       this.engineOsc.connect(engFilter);
       engFilter.connect(this.engineGain);
-      this.engineGain.connect(this.ctx.destination);
+      this.engineGain.connect(this.masterComp);
       this.engineOsc.start();
+
+      if (this.pendingThunderStamp && Date.now() - this.pendingThunderStamp < 2200) {
+        const d = this.pendingThunderDist;
+        this.pendingThunderStamp = 0;
+        setTimeout(() => this.playThunder(0.05, d), 60);
+      }
     } catch {
       this.started = false;
     }
@@ -212,28 +245,64 @@ export class StormAudio {
     }
   }
 
-  playThunder(delaySec = 0.35) {
-    if (!this.started || !this.ctx || this.ctx.state !== 'running') return;
+  playThunder(delaySec = 0.25, distance = 380) {
+    if (!this.started || !this.ctx || this.ctx.state !== 'running') {
+      this.pendingThunderDist = distance;
+      this.pendingThunderStamp = Date.now();
+      return;
+    }
     const t0 = this.ctx.currentTime + delaySec;
-    const dur = 2.6;
+    const prox = Math.max(0.45, 1.0 - (distance - 240) / 700);
+    const out = this.masterComp || this.ctx.destination;
+
+    // 1) Sharp initial thunder clap/crack audible on all speakers (420..1150 Hz)
+    const crackDur = 0.48;
+    const crackBuf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * crackDur), this.ctx.sampleRate);
+    const crackChan = crackBuf.getChannelData(0);
+    for (let i = 0; i < crackChan.length; i++) {
+      const u = i / crackChan.length;
+      const snap = Math.pow(1 - u, 2.8) * (0.75 + 0.25 * Math.sin(u * 48.0));
+      crackChan[i] = (Math.random() * 2 - 1) * snap;
+    }
+    const crackSrc = this.ctx.createBufferSource();
+    crackSrc.buffer = crackBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(720, t0);
+    bp.Q.value = 0.7;
+    const crackGain = this.ctx.createGain();
+    crackGain.gain.setValueAtTime(0.48 * prox, t0);
+    crackGain.gain.exponentialRampToValueAtTime(0.002, t0 + crackDur);
+    crackSrc.connect(bp);
+    bp.connect(crackGain);
+    crackGain.connect(out);
+    crackSrc.start(t0);
+
+    // 2) Rolling multi-echo low storm thunder boom (360 Hz -> 85 Hz over 3.2s)
+    const dur = 3.2;
     const buf = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * dur), this.ctx.sampleRate);
     const samples = buf.getChannelData(0);
+    let brown = 0;
     for (let i = 0; i < samples.length; i++) {
-      const env = Math.pow(1 - i / samples.length, 1.8);
-      samples[i] = (Math.random() * 2 - 1) * env;
+      const u = i / samples.length;
+      const echo = 0.55 + 0.45 * Math.max(0, Math.sin(u * 14.0)) + 0.3 * Math.max(0, Math.cos(u * 23.0));
+      const env = Math.pow(1 - u, 1.35) * echo;
+      const white = Math.random() * 2 - 1;
+      brown = (brown + 0.08 * white) / 1.08;
+      samples[i] = (white * 0.42 + brown * 1.45) * env;
     }
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(160, t0);
-    lp.frequency.exponentialRampToValueAtTime(48, t0 + dur);
+    lp.frequency.setValueAtTime(380, t0);
+    lp.frequency.exponentialRampToValueAtTime(88, t0 + dur);
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.24, t0);
-    gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    gain.gain.setValueAtTime(0.54 * prox, t0);
+    gain.gain.exponentialRampToValueAtTime(0.002, t0 + dur);
     src.connect(lp);
     lp.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(out);
     src.start(t0);
   }
 
@@ -250,7 +319,7 @@ export class StormAudio {
     gain.gain.setValueAtTime(vol, t0);
     gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.24);
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.masterComp || this.ctx.destination);
     osc.start(t0);
     osc.stop(t0 + 0.25);
   }
@@ -260,10 +329,11 @@ export class StormAtmosphere {
   constructor(scene) {
     this.scene = scene;
     this.audio = new StormAudio();
-    this.lightningTimer = 4.2;
+    this.lightningTimer = 1.4;
     this.lightningPower = 0;
+    this.lightningElapsed = 0;
     this.lightningDir = new THREE.Vector3(0.45, 0.65, -0.6).normalize();
-    this.lightningPos = new THREE.Vector3(260, 480, -680);
+    this.lightningPos = new THREE.Vector3(240, 320, -420);
 
     // 1) Storm Sky Dome
     this.skyUniforms = {
@@ -283,23 +353,80 @@ export class StormAtmosphere {
     this.skyDome = new THREE.Mesh(skyGeom, skyMat);
     scene.add(this.skyDome);
 
-    // 2) Lightning Directional Key Light + Bolt Line Geometry
-    this.lightningLight = new THREE.DirectionalLight(0xc8dcff, 0.0);
+    // 2) Volumetric 3D Ribbon Lightning Bolts + Overhead Cloud Flash Glow
+    this.lightningLight = new THREE.DirectionalLight(0xd4e6ff, 0.0);
     scene.add(this.lightningLight);
 
-    const boltSegments = 22;
-    const boltPositions = new Float32Array(boltSegments * 2 * 3);
+    this.boltSegmentCount = 42; // 24 trunk + 18 fork branches
+    const vertCount = this.boltSegmentCount * 8; // Two crossed planes per segment (4 verts * 2)
+    const idxCount = this.boltSegmentCount * 12;
+    const boltPos = new Float32Array(vertCount * 3);
+    const boltUv = new Float32Array(vertCount * 2);
+    const boltIndices = [];
+    for (let s = 0; s < this.boltSegmentCount; s++) {
+      for (let p = 0; p < 2; p++) {
+        const b = (s * 2 + p) * 4;
+        boltUv[b * 2] = 0;
+        boltUv[b * 2 + 1] = 0;
+        boltUv[(b + 1) * 2] = 1;
+        boltUv[(b + 1) * 2 + 1] = 0;
+        boltUv[(b + 2) * 2] = 1;
+        boltUv[(b + 2) * 2 + 1] = 1;
+        boltUv[(b + 3) * 2] = 0;
+        boltUv[(b + 3) * 2 + 1] = 1;
+        boltIndices.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      }
+    }
     const boltGeom = new THREE.BufferGeometry();
-    boltGeom.setAttribute('position', new THREE.BufferAttribute(boltPositions, 3));
-    this.boltMat = new THREE.LineBasicMaterial({
-      color: 0xeaf4ff,
+    boltGeom.setAttribute('position', new THREE.BufferAttribute(boltPos, 3));
+    boltGeom.setAttribute('uv', new THREE.BufferAttribute(boltUv, 2));
+    boltGeom.setIndex(boltIndices);
+
+    this.boltUniforms = {
+      uOpacity: { value: 0 },
+    };
+    const boltMat = new THREE.ShaderMaterial({
+      uniforms: this.boltUniforms,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          float distEdge = abs(vUv.x - 0.5) * 2.0;
+          float hotFilament = exp(-pow(distEdge * 4.5, 2.0));
+          float halo = exp(-pow(distEdge * 1.7, 2.0));
+          vec3 col = mix(vec3(0.45, 0.72, 1.0), vec3(1.0, 1.0, 1.0), hotFilament);
+          float alpha = uOpacity * clamp(halo * 0.95 + hotFilament * 1.2, 0.0, 1.0);
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(col * (1.2 + hotFilament * 1.4), alpha);
+        }
+      `,
       transparent: true,
-      opacity: 0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
     });
-    this.boltLines = new THREE.LineSegments(boltGeom, this.boltMat);
-    this.boltLines.frustumCulled = false;
-    scene.add(this.boltLines);
+    this.boltRibbons = new THREE.Mesh(boltGeom, boltMat);
+    this.boltRibbons.frustumCulled = false;
+    scene.add(this.boltRibbons);
+
+    this.cloudFlashSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(72, 12, 10),
+      new THREE.MeshBasicMaterial({
+        color: 0xaaccff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    scene.add(this.cloudFlashSphere);
 
     // 3) GPU Wind-Whipped Rain Curtain (4,500 streaks)
     const streakCount = 4500;
@@ -378,28 +505,64 @@ export class StormAtmosphere {
   }
 
   spawnBoltGeometry(originX, originZ) {
-    const attr = this.boltLines.geometry.attributes.position;
+    const posAttr = this.boltRibbons.geometry.attributes.position;
+    let segIdx = 0;
+
+    const writeCrossedSegment = (x0, y0, z0, x1, y1, z1, halfW) => {
+      if (segIdx >= this.boltSegmentCount) return;
+      const b0 = segIdx * 8;
+      // Plane 1: widen along X
+      posAttr.setXYZ(b0, x0 - halfW, y0, z0);
+      posAttr.setXYZ(b0 + 1, x0 + halfW, y0, z0);
+      posAttr.setXYZ(b0 + 2, x1 + halfW, y1, z1);
+      posAttr.setXYZ(b0 + 3, x1 - halfW, y1, z1);
+      // Plane 2: widen along Z so bolt is visible from every 360 degree angle
+      posAttr.setXYZ(b0 + 4, x0, y0, z0 - halfW);
+      posAttr.setXYZ(b0 + 5, x0, y0, z0 + halfW);
+      posAttr.setXYZ(b0 + 6, x1, y1, z1 + halfW);
+      posAttr.setXYZ(b0 + 7, x1, y1, z1 - halfW);
+      segIdx++;
+    };
+
     let cx = originX;
-    let cy = 360;
+    let cy = 320;
     let cz = originZ;
-    for (let i = 0; i < 22; i++) {
-      const idx = i * 2;
-      attr.setXYZ(idx, cx, cy, cz);
-      if (i < 16) {
-        cx += (Math.random() - 0.5) * 42;
-        cy -= 22;
-        cz += (Math.random() - 0.5) * 42;
-        attr.setXYZ(idx + 1, cx, cy, cz);
-      } else {
-        // Branch forks
-        const bx = originX + (Math.random() - 0.5) * 80;
-        const by = 220 - (i - 16) * 28;
-        const bz = originZ + (Math.random() - 0.5) * 80;
-        attr.setXYZ(idx, bx, by, bz);
-        attr.setXYZ(idx + 1, bx + (Math.random() - 0.5) * 55, by - 45, bz + (Math.random() - 0.5) * 55);
+    const forkPoints = [];
+    for (let i = 0; i < 24; i++) {
+      const nx = cx + (Math.random() - 0.5) * 28;
+      const ny = cy - 13.6;
+      const nz = cz + (Math.random() - 0.5) * 28;
+      writeCrossedSegment(cx, cy, cz, nx, ny, nz, 4.2);
+      if (i > 4 && i < 18 && i % 3 === 0) {
+        forkPoints.push({ x: nx, y: ny, z: nz });
+      }
+      cx = nx;
+      cy = ny;
+      cz = nz;
+    }
+
+    for (let f = 0; f < forkPoints.length; f++) {
+      let fx = forkPoints[f].x;
+      let fy = forkPoints[f].y;
+      let fz = forkPoints[f].z;
+      const dirX = (Math.random() - 0.5) * 44;
+      const dirZ = (Math.random() - 0.5) * 44;
+      for (let step = 0; step < 4; step++) {
+        const nfx = fx + dirX * 0.5 + (Math.random() - 0.5) * 14;
+        const nfy = fy - 18;
+        const nfz = fz + dirZ * 0.5 + (Math.random() - 0.5) * 14;
+        writeCrossedSegment(fx, fy, fz, nfx, nfy, nfz, 2.2);
+        fx = nfx;
+        fy = nfy;
+        fz = nfz;
       }
     }
-    attr.needsUpdate = true;
+
+    while (segIdx < this.boltSegmentCount) {
+      writeCrossedSegment(0, -999, 0, 0, -999, 0, 0.1);
+    }
+    posAttr.needsUpdate = true;
+    this.cloudFlashSphere.position.set(originX, 290, originZ);
   }
 
   spawnParticle(wx, wy, wz, vx, vy, vz, life, r, g, b) {
@@ -484,38 +647,60 @@ export class StormAtmosphere {
     this.skyDome.position.set(camera.position.x, 0, camera.position.z);
     this.skyUniforms.uTime.value = time;
 
-    // 2) Lightning Strike Cycle
+    // 2) Lightning Strike Cycle (visible across port/bow/starboard storm horizon + triple-flicker)
     this.lightningTimer -= dt;
     if (this.lightningTimer <= 0) {
-      this.lightningTimer = 5.0 + Math.random() * 6.5;
+      this.lightningTimer = 3.2 + Math.random() * 4.2;
       this.lightningPower = 1.0;
-      const sideAng = (Math.random() - 0.5) * Math.PI * 1.3 - Math.PI * 0.5;
-      const dist = 760 + Math.random() * 340;
-      const lx = Math.cos(sideAng) * dist;
-      const lz = Math.sin(sideAng) * dist;
-      this.lightningPos.set(lx, 420, lz);
-      this.lightningDir.set(lx, 320, lz).normalize();
-      this.lightningLight.position.copy(this.lightningDir).multiplyScalar(180);
+      this.lightningElapsed = 0;
+      const forwardLook = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      const aimYaw = Math.atan2(forwardLook.x, forwardLook.z);
+      const strikeYaw = aimYaw + (Math.random() - 0.5) * 1.45;
+      const dist = 260 + Math.random() * 260;
+      const lx = camera.position.x + Math.sin(strikeYaw) * dist;
+      const lz = camera.position.z + Math.cos(strikeYaw) * dist;
+      this.lightningPos.set(lx, 320, lz);
+      this.lightningDir.set(lx - camera.position.x, 260, lz - camera.position.z).normalize();
+      this.lightningLight.position.copy(this.lightningDir).multiplyScalar(240);
       this.spawnBoltGeometry(lx, lz);
-      this.audio.playThunder(0.25 + Math.random() * 0.55);
+      this.audio.playThunder(0.18 + Math.random() * 0.35, dist);
     }
 
-    if (this.lightningPower > 0.001) {
-      // Double-flicker decay
-      const flicker = Math.sin(time * 58.0) > 0.15 ? 1.0 : 0.45;
+    if (this.lightningPower > 0.005) {
+      this.lightningElapsed += dt;
+      // Triple-stroke electric flicker envelope over ~0.78s
+      const e = this.lightningElapsed;
+      const flicker =
+        e < 0.09
+          ? 1.0
+          : e < 0.16
+            ? 0.25
+            : e < 0.28
+              ? 0.95
+              : e < 0.36
+                ? 0.35
+                : e < 0.48
+                  ? 0.72
+                  : Math.max(0, 1.0 - (e - 0.48) * 3.0);
       const eff = this.lightningPower * flicker;
-      this.skyUniforms.uLightning.value = eff;
-      this.skyUniforms.uLightningPos.value.copy(this.lightningPos);
-      this.rainUniforms.uLightning.value = eff;
-      this.lightningLight.intensity = eff * 5.5;
-      this.boltMat.opacity = Math.min(1.0, eff * 1.4);
-      this.lightningPower *= Math.exp(-dt * 4.4);
+      this.skyUniforms.uLightning.value = eff * 1.25;
+      this.skyUniforms.uLightningPos.value.set(
+        this.lightningPos.x - camera.position.x,
+        this.lightningPos.y,
+        this.lightningPos.z - camera.position.z
+      );
+      this.rainUniforms.uLightning.value = eff * 1.25;
+      this.lightningLight.intensity = eff * 11.5;
+      this.boltUniforms.uOpacity.value = Math.min(1.0, eff * 1.35);
+      this.cloudFlashSphere.material.opacity = Math.min(0.65, eff * 0.58);
+      this.lightningPower *= Math.exp(-dt * 1.65);
     } else {
       this.lightningPower = 0;
       this.skyUniforms.uLightning.value = 0;
       this.rainUniforms.uLightning.value = 0;
       this.lightningLight.intensity = 0;
-      this.boltMat.opacity = 0;
+      this.boltUniforms.uOpacity.value = 0;
+      this.cloudFlashSphere.material.opacity = 0;
     }
 
     // 3) Funnel Diesel Smoke & Bow Wave Plumes

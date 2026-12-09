@@ -269,7 +269,7 @@ export class ShipVehicle {
     this.updateVisuals(0, 0);
   }
 
-  update(dt, time, input, buoyancy, washEvent, rogue) {
+  update(dt, time, input, buoyancy, deckWater, rogue) {
     if (this.overboard) {
       this.overboardTimer += dt;
       this.wVel.y -= 17.5 * dt;
@@ -336,19 +336,32 @@ export class ShipVehicle {
     if (Math.abs(vForward) < 0.1 && input.throttle === 0 && input.brake === 0) vForward = 0;
     vForward = THREE.MathUtils.clamp(vForward, -maxRev, maxFwd);
 
-    // Steering & wet steel lateral grip
+    // Steering & real shallow-water hydroplaning + wet steel grip
     const steerTarget = (input.steer * 0.62) / (1.0 + Math.abs(vForward) * 0.032);
     this.steerVisual += (steerTarget - this.steerVisual) * Math.min(1, dt * 11.0);
 
     let waveHydroplane = 0;
     let washPushX = 0;
-    if (washEvent && washEvent.active && this.y >= DECK_Y - 1.5 && this.y < UPPER_DECK_Y - 1.5) {
-      const waveFront = THREE.MathUtils.lerp(-34 * washEvent.dirX, 34 * washEvent.dirX, washEvent.progress);
-      const distToFront = (this.x - waveFront) * -washEvent.dirX;
-      const zBand = Math.exp(-Math.pow((this.z - washEvent.localZ) / 38.0, 2));
-      if (distToFront > -4.0 && distToFront < 28.0 && zBand > 0.14) {
-        waveHydroplane = 0.62 * zBand;
-        washPushX = washEvent.dirX * 17.5 * zBand;
+    let washPushZ = 0;
+    if (
+      deckWater &&
+      typeof deckWater.sampleDeckWater === 'function' &&
+      this.y >= DECK_Y - 1.5 &&
+      this.y < UPPER_DECK_Y - 1.5
+    ) {
+      const sw = deckWater.sampleDeckWater(this.x, this.z);
+      if (sw.depth > 0.05) {
+        waveHydroplane = Math.min(0.68, sw.depth * 0.65 + sw.wetness * 0.16);
+        const waterCoupling = Math.min(1.5, sw.depth) * 9.5;
+        washPushX = (sw.vx - this.vx) * waterCoupling;
+        washPushZ = (sw.vz - this.vz) * waterCoupling;
+        if (Math.abs(vForward) > 6.0 && Math.random() < 0.35) {
+          this.vesselGroup.updateMatrixWorld();
+          const sprayPt = new THREE.Vector3(this.x, this.y + 0.3, this.z).applyMatrix4(this.vesselGroup.matrixWorld);
+          this.spawnSprayParticle(sprayPt.x, sprayPt.y, sprayPt.z, (Math.random() - 0.5) * 4, 2.8, (Math.random() - 0.5) * 4, 0.9, 0.45, 1.0);
+        }
+      } else {
+        waveHydroplane = Math.max(0, (sw.wetness - 0.35) * 0.38);
       }
     }
 
@@ -371,7 +384,7 @@ export class ShipVehicle {
     // Couple ship roll/pitch/sway gravity onto wet steel deck!
     if (this.grounded) {
       const tiltAccelX = -12.5 * Math.sin(buoyancy.roll) - (buoyancy.swayAccelX || 0) * 0.7 + washPushX;
-      const tiltAccelZ = 11.5 * Math.sin(buoyancy.pitch) - (buoyancy.swayAccelZ || 0) * 0.7;
+      const tiltAccelZ = 11.5 * Math.sin(buoyancy.pitch) - (buoyancy.swayAccelZ || 0) * 0.7 + washPushZ;
       this.vx += tiltAccelX * dt;
       this.vz += tiltAccelZ * dt;
     }

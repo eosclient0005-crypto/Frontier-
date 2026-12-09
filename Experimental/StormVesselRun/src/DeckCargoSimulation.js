@@ -517,7 +517,7 @@ export class DeckCargoSimulation {
     }
   }
 
-  update(dt, time, buoyancy, washEvent, rogue) {
+  update(dt, time, buoyancy, deckWater, rogue) {
     const rollVel = (buoyancy.roll - this.prevRoll) / Math.max(dt, 0.004);
     const pitchVel = (buoyancy.pitch - this.prevPitch) / Math.max(dt, 0.004);
     const rollAccel = buoyancy.rollAccel !== undefined && buoyancy.rollAccel !== 0
@@ -577,15 +577,20 @@ export class DeckCargoSimulation {
 
       let washAccelX = 0;
       let washAccelZ = 0;
-      if (washEvent && washEvent.active && b.y - b.hy > DECK_Y - 1.5 && b.y - b.hy < UPPER_DECK_Y - 1.5) {
-        const waveFront = THREE.MathUtils.lerp(-34 * washEvent.dirX, 34 * washEvent.dirX, washEvent.progress);
-        const distToFront = (b.x - waveFront) * -washEvent.dirX;
-        const zBand = Math.exp(-Math.pow((b.z - washEvent.localZ) / 38.0, 2));
-        if (distToFront > -5.0 && distToFront < 30.0 && zBand > 0.14) {
-          const massEase = 1.0 / (0.6 + b.mass * 0.16);
-          washAccelX = washEvent.dirX * 30.0 * zBand * massEase;
-          washAccelZ = (Math.random() - 0.5) * 5.0 * zBand;
+      let wetLubrication = 1.0;
+      if (
+        deckWater &&
+        typeof deckWater.sampleDeckWater === 'function' &&
+        b.y - b.hy > DECK_Y - 1.5 &&
+        b.y - b.hy < UPPER_DECK_Y - 1.5
+      ) {
+        const sw = deckWater.sampleDeckWater(b.x, b.z);
+        if (sw.depth > 0.06) {
+          const dragCoupling = (Math.min(1.6, sw.depth) * 14.0) / (0.65 + b.mass * 0.16);
+          washAccelX = (sw.vx - b.vx) * dragCoupling;
+          washAccelZ = (sw.vz - b.vz) * dragCoupling;
         }
+        wetLubrication = 1.0 - Math.min(0.45, sw.wetness * 0.30 + sw.depth * 0.25);
       }
 
       if (grounded) {
@@ -595,7 +600,7 @@ export class DeckCargoSimulation {
 
         if (speedSq < 0.04) {
           const forceMag = Math.hypot(forceX, forceZ);
-          const staticThreshold = GRAVITY * b.frictionStatic;
+          const staticThreshold = GRAVITY * b.frictionStatic * wetLubrication;
           if (forceMag > staticThreshold) {
             b.vx += (forceX / forceMag) * (forceMag - staticThreshold) * dt * 1.45;
             b.vz += (forceZ / forceMag) * (forceMag - staticThreshold) * dt * 1.45;
@@ -604,7 +609,7 @@ export class DeckCargoSimulation {
           b.vx += forceX * dt;
           b.vz += forceZ * dt;
           const speed = Math.hypot(b.vx, b.vz);
-          const kineticDecel = GRAVITY * b.frictionKinetic;
+          const kineticDecel = GRAVITY * b.frictionKinetic * wetLubrication;
           const nextSpeed = Math.max(0, speed - kineticDecel * dt);
           const scale = nextSpeed / speed;
           b.vx *= scale;

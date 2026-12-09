@@ -1,11 +1,12 @@
 // main.js — Storm Vessel Run bootstrap: colossal 420m x 68m container ship racing/investigation
-// demo with Gerstner stormy ocean, 2.5D volumetric wave/spray particles, coupled VesselDynamics sway,
-// overtopping rogue waves, sliding/falling deck cargo, 4x4 truck, and WASD camera (zero UI overlay).
+// demo with physically coupled 55-panel Archimedes ocean wave response, real 2.5D Eulerian shallow-water
+// deck simulation, live GPU Wetness Mask, volumetric lightning & thunder, 3-level cargo, and 4x4 truck.
 
 import * as THREE from 'three';
 import { constructMaritimeTextures, buildStormEnvironmentTexture } from './MaritimeTextures.js';
-import { OceanSurface, VesselDynamics, evaluateOceanHeight } from './OceanShader.js';
+import { OceanSurface, VesselDynamics } from './OceanShader.js';
 import { CargoVesselWorld, DECK_Y, queryMainDeckY } from './CargoVesselWorld.js';
+import { DeckWaterSimulation } from './ShallowWater25D.js';
 import { DeckCargoSimulation } from './DeckCargoSimulation.js';
 import { StormAtmosphere } from './StormAtmosphere.js';
 import { WaveParticles25D } from './WaveParticles25D.js';
@@ -52,7 +53,7 @@ const ocean = new OceanSurface(scene);
 const vesselDynamics = new VesselDynamics();
 const vesselWorld = new CargoVesselWorld(scene, textures);
 const atmosphere = new StormAtmosphere(scene);
-const waveParticles = new WaveParticles25D(scene, 4000);
+const waveParticles = new WaveParticles25D(scene, 1800);
 
 const effectCallbacks = {
   spawnSplash: (wx, wy, wz, scale, count) => {
@@ -60,10 +61,13 @@ const effectCallbacks = {
   },
   triggerOceanRing: (wx, wz, strength) => ocean.triggerSplashRing(wx, wz, strength),
   spawnSprayParticle: (wx, wy, wz, vx, vy, vz, life) => {
-    waveParticles.spawnDynamicSprite(wx, wy, wz, vx, vy, vz, 1.8 + Math.random() * 1.6, life * 1.35, 1.0);
+    waveParticles.spawnDynamicSprite(wx, wy, wz, vx, vy, vz, 1.3 + Math.random() * 1.4, life * 1.15, 1.0);
   },
   playImpactSound: (mass, vel) => atmosphere.audio.playImpact(mass, vel),
 };
+
+const deckWater = new DeckWaterSimulation(vesselWorld.vesselGroup, effectCallbacks);
+vesselWorld.attachWaterMaskTexture(deckWater.maskTex);
 
 const cargoSim = new DeckCargoSimulation(scene, vesselWorld, textures, effectCallbacks);
 const truck = new ShipVehicle(scene, vesselWorld, effectCallbacks);
@@ -117,6 +121,9 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   keys[e.code] = false;
 });
+
+window.addEventListener('pointerdown', () => atmosphere.audio.unlock());
+window.addEventListener('touchstart', () => atmosphere.audio.unlock(), { passive: true });
 
 renderer.domElement.addEventListener('mousedown', (e) => {
   atmosphere.audio.unlock();
@@ -186,114 +193,49 @@ function readDriveInput() {
   };
 }
 
-// ── Rogue Wave & Deck Wash Event Scheduler ───────────────────────────────────
+// ── Traveling Oceanic Rogue Swell Packet ─────────────────────────────────────
+// Strictly modifies the real ocean surface only — ship roll/pitch/overtopping and
+// 2.5D deck flooding emerge physically from the 55-panel Archimedes hull solver.
 const rogueWave = {
   active: false,
   dirX: 1,
-  worldX: -110,
+  worldX: -155,
   worldZ: 0,
-  localZ: 0,
-  widthX: 48,
-  widthZ: 68,
+  widthX: 52,
+  widthZ: 74,
   amplitude: 0,
-  timer: 3.2,
+  timer: 4.5,
   elapsed: 0,
 };
 
-const washEvent = {
-  active: false,
-  dirX: 1,
-  localZ: 0,
-  progress: 0,
-};
+let slamSoundCooldown = 0;
 
-function stepRogueWaveCycle(dt, buoyancy) {
-  vesselWorld.vesselGroup.updateMatrixWorld();
+function stepRogueOceanSwell(dt) {
+  slamSoundCooldown = Math.max(0, slamSoundCooldown - dt);
 
-  // Natural 2.5D gunwale breach water surges onto Main Deck during deep lateral rolls
-  if (Math.random() < 0.72) {
-    waveParticles.spawnGunwaleBreachSurge(vesselWorld.vesselGroup.matrixWorld, buoyancy.roll);
-  }
-
-  // Dramatic 2.5D green-water bow overtopping surges during occasional pitch-down slams
-  const pitchSlam = Math.max(buoyancy.bowOvertopStrength || 0, buoyancy.pitch < -0.07 ? (-buoyancy.pitch - 0.06) * 8.0 : 0);
-  if (pitchSlam > 0.25 && Math.random() < 0.85) {
-    waveParticles.spawnBowOvertopWave(vesselWorld.vesselGroup.matrixWorld, Math.min(1.4, pitchSlam));
-    const bowWorld = new THREE.Vector3((Math.random() - 0.5) * 20, 15.2, -206).applyMatrix4(
-      vesselWorld.vesselGroup.matrixWorld
-    );
-    const seaBow = evaluateOceanHeight(bowWorld.x, bowWorld.z, simTime, rogueWave);
-    waveParticles.spawnSplashPlume(bowWorld.x, Math.max(seaBow, bowWorld.y - 2.0), bowWorld.z, 1.45, 16);
-  }
-
-  if (!rogueWave.active && !washEvent.active) {
+  if (!rogueWave.active) {
     rogueWave.timer -= dt;
     if (rogueWave.timer <= 0) {
       rogueWave.active = true;
       rogueWave.elapsed = 0;
       rogueWave.dirX = Math.random() < 0.5 ? 1 : -1;
-      rogueWave.localZ = (Math.random() - 0.5) * 185;
-      rogueWave.worldZ = rogueWave.localZ;
-      rogueWave.worldX = -rogueWave.dirX * 112.0;
+      rogueWave.worldZ = (Math.random() - 0.5) * 185;
+      rogueWave.worldX = -rogueWave.dirX * 155.0;
       rogueWave.amplitude = 0;
     }
     return;
   }
 
-  if (rogueWave.active) {
-    rogueWave.elapsed += dt;
-    const approachDur = 2.6;
-    const t = Math.min(1, rogueWave.elapsed / approachDur);
-    rogueWave.worldX = THREE.MathUtils.lerp(-rogueWave.dirX * 112.0, -rogueWave.dirX * 26.0, t);
-    rogueWave.amplitude = Math.sin(t * Math.PI * 0.72) * 17.5;
+  rogueWave.elapsed += dt;
+  const travelDuration = 8.0;
+  const u = Math.min(1, rogueWave.elapsed / travelDuration);
+  rogueWave.worldX = THREE.MathUtils.lerp(-rogueWave.dirX * 155.0, rogueWave.dirX * 155.0, u);
+  rogueWave.amplitude = Math.sin(u * Math.PI) * 16.5;
 
-    // 2.5D breaking crest sprites riding the approaching giant rogue wave face
-    if (rogueWave.amplitude > 4.0 && Math.random() < 0.90) {
-      const rx = rogueWave.worldX + (Math.random() - 0.5) * 20.0;
-      const rz = rogueWave.worldZ + (Math.random() - 0.5) * 86.0;
-      const ry = evaluateOceanHeight(rx, rz, simTime, rogueWave);
-      waveParticles.spawnDynamicSprite(
-        rx,
-        ry + 1.0,
-        rz,
-        rogueWave.dirX * 15.0,
-        3.5 + Math.random() * 6.5,
-        (Math.random() - 0.5) * 4.0,
-        9.5 + Math.random() * 8.5,
-        1.15,
-        0.0
-      );
-    }
-
-    if (rogueWave.elapsed >= approachDur && !washEvent.active) {
-      washEvent.active = true;
-      washEvent.dirX = rogueWave.dirX;
-      washEvent.localZ = rogueWave.localZ;
-      washEvent.progress = 0;
-      atmosphere.audio.playImpact(7.5, 13.0);
-    }
-
-    if (rogueWave.elapsed >= approachDur + 1.2) {
-      rogueWave.active = false;
-      rogueWave.amplitude = 0;
-    }
-  }
-
-  if (washEvent.active) {
-    washEvent.progress += dt * 0.36;
-    if (washEvent.progress < 0.85) {
-      waveParticles.spawnRogueDeckWall(
-        vesselWorld.vesselGroup.matrixWorld,
-        washEvent.dirX,
-        washEvent.localZ,
-        washEvent.progress
-      );
-    }
-    if (washEvent.progress >= 1.0) {
-      washEvent.active = false;
-      washEvent.progress = 0;
-      rogueWave.timer = 4.4 + Math.random() * 4.0;
-    }
+  if (rogueWave.elapsed >= travelDuration) {
+    rogueWave.active = false;
+    rogueWave.amplitude = 0;
+    rogueWave.timer = 7.5 + Math.random() * 6.5;
   }
 }
 
@@ -393,19 +335,54 @@ function tickLoop() {
   const dt = Math.min(clock.getDelta(), 0.05);
   simTime += dt;
 
-  // 1) Coupled 6-DOF hydrodynamic ship sway, heave, roll, pitch, and yaw
+  // 1) Ocean rogue swell travel + 55-panel 3D Archimedes hull buoyancy (real wave following)
+  stepRogueOceanSwell(dt);
   const buoyancy = vesselDynamics.step(dt, simTime, rogueWave);
-  stepRogueWaveCycle(dt, buoyancy);
 
-  // 2) Update 420m ship hull, propellers, 5 cranes, floodlights, rain-ripple deck, & wave wash
-  vesselWorld.update(simTime, buoyancy, washEvent, atmosphere.lightningPower);
+  // Spawn crisp sea spray at actual wave-overtop impacts
+  if (buoyancy.overtopEvents.length > 0) {
+    let maxOverflow = 0;
+    let peakEvent = null;
+    for (let i = 0; i < buoyancy.overtopEvents.length; i++) {
+      if (buoyancy.overtopEvents[i].overflow > maxOverflow) {
+        maxOverflow = buoyancy.overtopEvents[i].overflow;
+        peakEvent = buoyancy.overtopEvents[i];
+      }
+    }
+    if (peakEvent && maxOverflow > 1.35) {
+      const worldImpact = new THREE.Vector3(peakEvent.lx, DECK_Y + 0.8, peakEvent.lz).applyMatrix4(
+        vesselWorld.vesselGroup.matrixWorld
+      );
+      if (Math.random() < 0.55) {
+        waveParticles.spawnSplashPlume(worldImpact.x, worldImpact.y, worldImpact.z, 0.9, 6);
+      }
+      if (maxOverflow > 3.0 && slamSoundCooldown <= 0) {
+        atmosphere.audio.playImpact(6.5, Math.min(12.0, maxOverflow * 2.2));
+        slamSoundCooldown = 1.6;
+      }
+    }
+  }
 
-  // 3) Step 80+ sliding/tossed/falling cargo bodies
-  cargoSim.update(dt, simTime, buoyancy, washEvent, rogueWave);
+  // 2) Update 420m ship hull, propellers, 5 cranes, floodlights, & live Wetness Mask shader
+  vesselWorld.update(simTime, buoyancy, atmosphere.lightningPower);
 
-  // 4) Step drivable 4x4 vehicle & resolve container/obstacle impulses
+  // 3) Step real 2.5D shallow-water heightfield simulation across the ship deck
+  deckWater.step(
+    dt,
+    simTime,
+    buoyancy,
+    vesselWorld.vesselGroup,
+    camera,
+    atmosphere.lightningPower,
+    atmosphere.lightningDir
+  );
+
+  // 4) Step 80+ sliding/tossed/falling cargo bodies pushed by ship tilt & shallow-water waves
+  cargoSim.update(dt, simTime, buoyancy, deckWater, rogueWave);
+
+  // 5) Step drivable 4x4 vehicle & resolve container/obstacle impulses
   const driveInput = readDriveInput();
-  truck.update(dt, simTime, driveInput, buoyancy, washEvent, rogueWave);
+  truck.update(dt, simTime, driveInput, buoyancy, deckWater, rogueWave);
   if (!truck.overboard) {
     cargoSim.resolveVehicleCollisions(truck);
     truck.updateVisuals(dt, simTime, driveInput.brake > 0);
