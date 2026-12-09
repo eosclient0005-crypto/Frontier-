@@ -138,21 +138,6 @@ StudioFinishes = {
     'EngineAlloy':     {'Matcap': 'CncAluminium',     'BaseColour': (0.438, 0.450, 0.472), 'Metallic': 1.00, 'Roughness': 0.44},
     'CockpitGreen':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.258, 0.330, 0.198), 'Metallic': 0.00, 'Roughness': 0.72},
     'GunBlue':         {'Matcap': 'GunmetalAnodized', 'BaseColour': (0.088, 0.094, 0.104), 'Metallic': 1.00, 'Roughness': 0.30},
-    #-- Combat mechas: matte tactical olive/bronze armor plates over dark gunmetal inner structures & optics -
-    'MechaOlive':      {'Matcap': 'SatinPlastic',     'BaseColour': (0.285, 0.312, 0.168), 'Metallic': 0.12, 'Roughness': 0.56},
-    'MechaSlate':      {'Matcap': 'Gunmetal',         'BaseColour': (0.145, 0.155, 0.168), 'Metallic': 0.52, 'Roughness': 0.48},
-    'MechaHazard':     {'Matcap': 'SatinPlastic',     'BaseColour': (0.915, 0.720, 0.085), 'Metallic': 0.05, 'Roughness': 0.42},
-    'MechaGunmetal':   {'Matcap': 'GunmetalAnodized', 'BaseColour': (0.220, 0.232, 0.248), 'Metallic': 0.90, 'Roughness': 0.36},
-    'MechaMarkWhite':  {'Matcap': 'Ceramic',          'BaseColour': (0.860, 0.868, 0.855), 'Metallic': 0.00, 'Roughness': 0.50},
-    'MechaBronze':     {'Matcap': 'CadClay',          'BaseColour': (0.485, 0.395, 0.342), 'Metallic': 0.16, 'Roughness': 0.52},
-    'MechaBronzeDark': {'Matcap': 'CadClay',          'BaseColour': (0.315, 0.258, 0.228), 'Metallic': 0.22, 'Roughness': 0.58},
-    'MechaChassis':    {'Matcap': 'GunmetalAnodized', 'BaseColour': (0.078, 0.082, 0.090), 'Metallic': 0.92, 'Roughness': 0.38},
-    'OpticGreen':      {'Matcap': 'Ceramic',          'BaseColour': (0.240, 0.960, 0.440), 'Metallic': 0.00, 'Roughness': 0.16,
-                        'Emissive': (0.200, 0.950, 0.360)},
-    'OpticCrimson':    {'Matcap': 'Ceramic',          'BaseColour': (0.980, 0.160, 0.120), 'Metallic': 0.00, 'Roughness': 0.16,
-                        'Emissive': (0.960, 0.120, 0.080)},
-    'OpticAmber':      {'Matcap': 'Ceramic',          'BaseColour': (0.980, 0.620, 0.120), 'Metallic': 0.00, 'Roughness': 0.20,
-                        'Emissive': (0.920, 0.480, 0.060)},
 }
 
 

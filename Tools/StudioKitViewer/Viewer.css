@@ -17,7 +17,6 @@
   --Cargo:      #5fd0d6;
   --Industrial: #e6ce55;
   --Robotics:   #ff79c0;
-  --Mecha:      #a8c45e;
   --Accent:     #6fb0ff;
 }
 
@@ -109,7 +108,6 @@ body { display: flex; }
 #PartList button.Cargo.Active    { border-left-color: var(--Cargo); }
 #PartList button.Industrial.Active { border-left-color: var(--Industrial); }
 #PartList button.Robotics.Active { border-left-color: var(--Robotics); }
-#PartList button.Mecha.Active { border-left-color: var(--Mecha); }
 
 #PartList .Name { display: block; font-weight: 520; }
 
@@ -141,7 +139,6 @@ body { display: flex; }
 .Swatch.Cargo    { background: var(--Cargo); }
 .Swatch.Industrial { background: var(--Industrial); }
 .Swatch.Robotics { background: var(--Robotics); }
-.Swatch.Mecha { background: var(--Mecha); }
 
 /*--------------------------------------------------------------------------------------------------------------------- stage */
 
