@@ -315,7 +315,7 @@ export class LabyrinthWorld {
       this.exitBeacons.push(padRing);
     }
 
-    // 6) Dynamic Kinetic Mechanism Meshes (Doors, Shifting Walls, and -><- Crusher Jaws)
+    // 6) Dynamic Kinetic Mechanism Meshes (All 8 kinetic concrete wall/door designs)
     for (const h of maze.hazards) {
       if (h.kind === 'crusher') {
         const group = new THREE.Group();
@@ -323,7 +323,6 @@ export class LabyrinthWorld {
         const jawB = this.buildCrusherJawMesh(h, 1);
         group.add(jawA, jawB);
 
-        // Floor hydraulic steel slide rails
         const railGeo = new THREE.BoxGeometry(
           h.moveAxis === 'x' ? CORRIDOR_WIDTH : 0.45,
           0.08,
@@ -339,7 +338,6 @@ export class LabyrinthWorld {
           group.add(rail);
         }
 
-        // Overhead strobe housing
         const strobeMat = new THREE.MeshBasicMaterial({ color: 0xff4422 });
         const strobe = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 1.4), strobeMat);
         strobe.position.set(h.cx, h.yBase + h.height - 0.1, h.cz);
@@ -347,6 +345,120 @@ export class LabyrinthWorld {
 
         this.rootGroup.add(group);
         this.hazardVisuals.push({ id: h.id, kind: 'crusher', spec: h, jawA, jawB, strobeMat });
+      } else if (h.kind === 'drop_gate') {
+        const group = new THREE.Group();
+        const w = h.corridorAxis === 'x' ? h.thickness : h.width;
+        const d = h.corridorAxis === 'z' ? h.thickness : h.width;
+        const slabGroup = new THREE.Group();
+        const slab = new THREE.Mesh(makeScaledBoxGeometry(w, h.slabHeight, d, 4.5), this.materials.crusherFace);
+        slab.castShadow = true;
+        slab.receiveShadow = true;
+        slabGroup.add(slab);
+
+        // Hazard bumper lip along the bottom slamming face
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.44, d + 0.06), this.materials.hazard);
+        lip.position.y = -h.slabHeight * 0.5 + 0.22;
+        slabGroup.add(lip);
+
+        // Vertical steel guide pistons atop the slab
+        for (const off of [-3.6, 3.6]) {
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, h.openClearance + 1.2, 8), this.materials.steel);
+          rod.position.set(h.corridorAxis === 'z' ? off : 0, h.slabHeight * 0.5 + 2.2, h.corridorAxis === 'x' ? off : 0);
+          slabGroup.add(rod);
+        }
+        group.add(slabGroup);
+
+        // Overhead concrete/steel gantry arch spanning corridor
+        const gantryH = h.openClearance + h.slabHeight + 0.9;
+        const crossW = h.corridorAxis === 'x' ? h.thickness + 1.2 : h.width + 1.8;
+        const crossD = h.corridorAxis === 'z' ? h.thickness + 1.2 : h.width + 1.8;
+        const gantryBeam = new THREE.Mesh(new THREE.BoxGeometry(crossW, 0.9, crossD), this.materials.steel);
+        gantryBeam.position.set(h.cx, h.yBase + gantryH, h.cz);
+        group.add(gantryBeam);
+
+        for (const sideSign of [-1, 1]) {
+          const col = new THREE.Mesh(new THREE.BoxGeometry(0.8, gantryH, 0.8), this.materials.steel);
+          col.position.set(
+            h.cx + (h.corridorAxis === 'z' ? sideSign * (h.width * 0.5 + 0.15) : 0),
+            h.yBase + gantryH * 0.5,
+            h.cz + (h.corridorAxis === 'x' ? sideSign * (h.width * 0.5 + 0.15) : 0),
+          );
+          group.add(col);
+        }
+
+        // Deck impact target strip + overhead strobe
+        const targetStrip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.25, 0.05, d + 0.25), this.materials.hazard);
+        targetStrip.position.set(h.cx, h.yBase + 0.025, h.cz);
+        const strobeMat = new THREE.MeshBasicMaterial({ color: 0xff4422 });
+        const strobe = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.32, 1.8), strobeMat);
+        strobe.position.set(h.cx, h.yBase + h.openClearance + 0.2, h.cz);
+        group.add(targetStrip, strobe);
+
+        this.rootGroup.add(group);
+        this.hazardVisuals.push({ id: h.id, kind: 'drop_gate', spec: h, slabGroup, strobeMat });
+      } else if (h.kind === 'clam_gate') {
+        const group = new THREE.Group();
+        const w = h.corridorAxis === 'x' ? h.thickness : h.width;
+        const d = h.corridorAxis === 'z' ? h.thickness : h.width;
+
+        const lowGroup = new THREE.Group();
+        const lowSlab = new THREE.Mesh(makeScaledBoxGeometry(w, h.halfHeight, d, 4.5), this.materials.crusherFace);
+        lowSlab.castShadow = true;
+        lowSlab.receiveShadow = true;
+        const lowLip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.36, d + 0.06), this.materials.hazard);
+        lowLip.position.y = h.halfHeight * 0.5 - 0.18;
+        lowGroup.add(lowSlab, lowLip);
+
+        const highGroup = new THREE.Group();
+        const highSlab = new THREE.Mesh(makeScaledBoxGeometry(w, h.halfHeight, d, 4.5), this.materials.crusherFace);
+        highSlab.castShadow = true;
+        highSlab.receiveShadow = true;
+        const highLip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.36, d + 0.06), this.materials.hazard);
+        highLip.position.y = -h.halfHeight * 0.5 + 0.18;
+        highGroup.add(highSlab, highLip);
+
+        // Floor slot collar & overhead gantry frame
+        const slotFrame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.55, 0.07, d + 0.55), this.materials.steel);
+        slotFrame.position.set(h.cx, h.yBase + 0.035, h.cz);
+        const gantryH = h.openHalfGap * 2 + h.halfHeight + 0.6;
+        const gantryBeam = new THREE.Mesh(
+          new THREE.BoxGeometry(
+            h.corridorAxis === 'x' ? h.thickness + 1.1 : h.width + 1.6,
+            0.85,
+            h.corridorAxis === 'z' ? h.thickness + 1.1 : h.width + 1.6,
+          ),
+          this.materials.steel,
+        );
+        gantryBeam.position.set(h.cx, h.yBase + gantryH, h.cz);
+        const strobeMat = new THREE.MeshBasicMaterial({ color: 0xff4422 });
+        const strobe = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.28, 1.6), strobeMat);
+        strobe.position.set(h.cx, h.yBase + h.openHalfGap * 2 + 0.3, h.cz);
+
+        group.add(lowGroup, highGroup, slotFrame, gantryBeam, strobe);
+        this.rootGroup.add(group);
+        this.hazardVisuals.push({ id: h.id, kind: 'clam_gate', spec: h, lowGroup, highGroup, strobeMat });
+      } else if (h.kind === 'riser_wall') {
+        const group = new THREE.Group();
+        const w = h.corridorAxis === 'x' ? h.thickness : h.width;
+        const d = h.corridorAxis === 'z' ? h.thickness : h.width;
+        const riserGroup = new THREE.Group();
+        const block = new THREE.Mesh(makeScaledBoxGeometry(w, h.maxHeight, d, 5.0), this.materials.wall);
+        block.castShadow = true;
+        block.receiveShadow = true;
+        const capBand = new THREE.Mesh(new THREE.BoxGeometry(w + 0.07, 0.36, d + 0.07), this.materials.hazard);
+        capBand.position.y = h.maxHeight * 0.5 - 0.24;
+        riserGroup.add(block, capBand);
+
+        // Steel recessed pit collar on deck with status light bar
+        const pitCollar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.65, 0.08, d + 0.65), this.materials.steel);
+        pitCollar.position.set(h.cx, h.yBase + 0.03, h.cz);
+        const riserLampMat = new THREE.MeshBasicMaterial({ color: 0xff9f2e });
+        const pitGlow = new THREE.Mesh(new THREE.BoxGeometry(w + 0.72, 0.04, d + 0.72), riserLampMat);
+        pitGlow.position.set(h.cx, h.yBase + 0.055, h.cz);
+
+        group.add(riserGroup, pitCollar, pitGlow);
+        this.rootGroup.add(group);
+        this.hazardVisuals.push({ id: h.id, kind: 'riser_wall', spec: h, riserGroup, riserLampMat });
       } else if (h.kind === 'door') {
         const group = new THREE.Group();
         const spanW = h.isDouble ? CORRIDOR_WIDTH * 0.5 + 0.4 : CORRIDOR_WIDTH + 0.4;
@@ -360,7 +472,6 @@ export class LabyrinthWorld {
         slabA.receiveShadow = true;
         leafA.add(slabA);
 
-        // Hazard leading bumper edge on sliding door
         const edgeW = h.moveAxis === 'x' ? 0.36 : boxW + 0.04;
         const edgeD = h.moveAxis === 'z' ? 0.36 : boxD + 0.04;
         const edgeA = new THREE.Mesh(new THREE.BoxGeometry(edgeW, h.height * 0.96, edgeD), this.materials.hazard);
@@ -383,7 +494,6 @@ export class LabyrinthWorld {
           group.add(leafB);
         }
 
-        // Steel overhead guide beam & floor slot
         const trackGeo = new THREE.BoxGeometry(
           h.moveAxis === 'x' ? CORRIDOR_WIDTH + 2 : h.doorThickness + 0.5,
           0.35,
@@ -413,7 +523,6 @@ export class LabyrinthWorld {
         band.position.y = -h.height * 0.5 + 0.65;
         group.add(band);
 
-        // Floor track recess rail showing full travel envelope
         const railTrack = new THREE.Mesh(
           new THREE.BoxGeometry(
             h.moveAxis === 'x' ? h.amplitude * 2 + h.wallWidth : 0.7,
@@ -427,6 +536,72 @@ export class LabyrinthWorld {
 
         this.rootGroup.add(group);
         this.hazardVisuals.push({ id: h.id, kind: 'shifter', spec: h, blockGroup: group });
+      } else if (h.kind === 'wave_wall') {
+        const fins = [];
+        for (let f = 0; f < h.finCount; f++) {
+          const finShift = (f - (h.finCount - 1) * 0.5) * h.finSpacing;
+          const fw = h.moveAxis === 'x' ? h.finWidth : h.finThickness;
+          const fd = h.moveAxis === 'z' ? h.finWidth : h.finThickness;
+          const finGroup = new THREE.Group();
+          const mesh = new THREE.Mesh(makeScaledBoxGeometry(fw, h.height, fd, 4.5), this.materials.wall);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          const band = new THREE.Mesh(new THREE.BoxGeometry(fw + 0.06, 0.36, fd + 0.06), this.materials.hazard);
+          band.position.y = -h.height * 0.5 + 0.55;
+          finGroup.add(mesh, band);
+          this.rootGroup.add(finGroup);
+          fins.push(finGroup);
+
+          const slot = new THREE.Mesh(
+            new THREE.BoxGeometry(
+              h.moveAxis === 'x' ? h.amplitude * 2 + h.finWidth : 0.55,
+              0.08,
+              h.moveAxis === 'z' ? h.amplitude * 2 + h.finWidth : 0.55,
+            ),
+            this.materials.steel,
+          );
+          slot.position.set(
+            h.cx + (h.moveAxis === 'z' ? finShift : 0),
+            h.yBase + 0.04,
+            h.cz + (h.moveAxis === 'x' ? finShift : 0),
+          );
+          this.rootGroup.add(slot);
+        }
+        this.hazardVisuals.push({ id: h.id, kind: 'wave_wall', spec: h, fins });
+      } else if (h.kind === 'swing_gate') {
+        // Armored pivot column at corner
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.98, h.height + 0.9, 14), this.materials.steel);
+        post.position.set(h.pivotX, h.yBase + (h.height + 0.9) * 0.5, h.pivotZ);
+        post.castShadow = true;
+        const postBeacon = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.55, 0.55, 0.28, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffb338 }),
+        );
+        postBeacon.position.set(h.pivotX, h.yBase + h.height + 0.98, h.pivotZ);
+        this.rootGroup.add(post, postBeacon);
+
+        // Rotating concrete arm pivoted at corner
+        const pivotGroup = new THREE.Group();
+        pivotGroup.position.set(h.pivotX, h.yBase + h.height * 0.5, h.pivotZ);
+        const armSlab = new THREE.Mesh(makeScaledBoxGeometry(h.armLength, h.height, h.thickness, 4.5), this.materials.crusherFace);
+        armSlab.position.x = h.armLength * 0.5;
+        armSlab.castShadow = true;
+        armSlab.receiveShadow = true;
+        const tipBumper = new THREE.Mesh(new THREE.BoxGeometry(0.65, h.height * 0.96, h.thickness + 0.08), this.materials.hazard);
+        tipBumper.position.x = h.armLength - 0.30;
+        pivotGroup.add(armSlab, tipBumper);
+        this.rootGroup.add(pivotGroup);
+
+        // Sweeping floor arc track
+        const arcRing = new THREE.Mesh(
+          new THREE.RingGeometry(h.armLength - 0.35, h.armLength + 0.15, 24),
+          this.materials.steel,
+        );
+        arcRing.rotation.x = -Math.PI / 2;
+        arcRing.position.set(h.pivotX, h.yBase + 0.03, h.pivotZ);
+        this.rootGroup.add(arcRing);
+
+        this.hazardVisuals.push({ id: h.id, kind: 'swing_gate', spec: h, pivotGroup });
       }
     }
   }
@@ -440,7 +615,6 @@ export class LabyrinthWorld {
     body.receiveShadow = true;
     group.add(body);
 
-    // Steel ribbed ram plate facing inward (-><-)
     const plateW = h.moveAxis === 'x' ? 0.32 : h.jawLength * 0.94;
     const plateD = h.moveAxis === 'z' ? 0.32 : h.jawLength * 0.94;
     const plate = new THREE.Mesh(new THREE.BoxGeometry(plateW, h.height * 0.92, plateD), this.materials.hazard);
@@ -449,7 +623,6 @@ export class LabyrinthWorld {
     else plate.position.z = offsetMag;
     group.add(plate);
 
-    // Hydraulic steel cylinder arm behind the jaw
     const ramGeo = new THREE.CylinderGeometry(0.32, 0.32, 4.5, 10);
     if (h.moveAxis === 'x') ramGeo.rotateZ(Math.PI / 2);
     else ramGeo.rotateX(Math.PI / 2);
@@ -470,42 +643,52 @@ export class LabyrinthWorld {
 
       if (vis.kind === 'crusher' && inst.boxes.length === 2) {
         const [bA, bB] = inst.boxes;
-        vis.jawA.position.set(
-          (bA.minX + bA.maxX) * 0.5,
-          h.yBase + h.height * 0.5,
-          (bA.minZ + bA.maxZ) * 0.5,
-        );
-        vis.jawB.position.set(
-          (bB.minX + bB.maxX) * 0.5,
-          h.yBase + h.height * 0.5,
-          (bB.minZ + bB.maxZ) * 0.5,
-        );
+        vis.jawA.position.set((bA.minX + bA.maxX) * 0.5, h.yBase + h.height * 0.5, (bA.minZ + bA.maxZ) * 0.5);
+        vis.jawB.position.set((bB.minX + bB.maxX) * 0.5, h.yBase + h.height * 0.5, (bB.minZ + bB.maxZ) * 0.5);
         const pulse = inst.warning > 0.1 ? 0.4 + 0.6 * inst.warning : 0.15;
         vis.strobeMat.color.setRGB(1.0 * pulse, inst.slamming ? 0.08 : 0.35 * pulse, 0.05);
+      } else if (vis.kind === 'drop_gate' && inst.boxes.length >= 1) {
+        const b = inst.boxes[0];
+        vis.slabGroup.position.set((b.minX + b.maxX) * 0.5, (b.yMin + b.yMax) * 0.5, (b.minZ + b.maxZ) * 0.5);
+        const pulse = inst.warning > 0.1 ? 0.45 + 0.55 * inst.warning : 0.18;
+        vis.strobeMat.color.setRGB(1.0 * pulse, inst.slamming ? 0.06 : 0.32 * pulse, 0.05);
+      } else if (vis.kind === 'clam_gate' && inst.boxes.length === 2) {
+        const [bLow, bHigh] = inst.boxes;
+        vis.lowGroup.position.set(
+          (bLow.minX + bLow.maxX) * 0.5,
+          (bLow.yMin + bLow.yMax) * 0.5,
+          (bLow.minZ + bLow.maxZ) * 0.5,
+        );
+        vis.highGroup.position.set(
+          (bHigh.minX + bHigh.maxX) * 0.5,
+          (bHigh.yMin + bHigh.yMax) * 0.5,
+          (bHigh.minZ + bHigh.maxZ) * 0.5,
+        );
+        const pulse = inst.warning > 0.1 ? 0.45 + 0.55 * inst.warning : 0.18;
+        vis.strobeMat.color.setRGB(1.0 * pulse, inst.slamming ? 0.06 : 0.32 * pulse, 0.05);
+      } else if (vis.kind === 'riser_wall' && inst.boxes.length >= 1) {
+        const b = inst.boxes[0];
+        vis.riserGroup.position.set((b.minX + b.maxX) * 0.5, b.yMax - h.maxHeight * 0.5, (b.minZ + b.maxZ) * 0.5);
+        vis.riserLampMat.color.setHex(inst.warning > 0.45 ? 0xff4924 : b.yMax > h.yBase + 0.5 ? 0xff9f2e : 0x5bd480);
       } else if (vis.kind === 'door' && inst.boxes.length >= 1) {
         const bA = inst.boxes[0];
-        vis.leafA.position.set(
-          (bA.minX + bA.maxX) * 0.5,
-          h.yBase + h.height * 0.5,
-          (bA.minZ + bA.maxZ) * 0.5,
-        );
+        vis.leafA.position.set((bA.minX + bA.maxX) * 0.5, h.yBase + h.height * 0.5, (bA.minZ + bA.maxZ) * 0.5);
         if (vis.leafB && inst.boxes[1]) {
           const bB = inst.boxes[1];
-          vis.leafB.position.set(
-            (bB.minX + bB.maxX) * 0.5,
-            h.yBase + h.height * 0.5,
-            (bB.minZ + bB.maxZ) * 0.5,
-          );
+          vis.leafB.position.set((bB.minX + bB.maxX) * 0.5, h.yBase + h.height * 0.5, (bB.minZ + bB.maxZ) * 0.5);
         }
-        const warn = inst.warning > 0.5;
-        vis.doorStrobeMat.color.setHex(warn ? 0xff4924 : 0x5bd480);
+        vis.doorStrobeMat.color.setHex(inst.warning > 0.5 ? 0xff4924 : 0x5bd480);
       } else if (vis.kind === 'shifter' && inst.boxes.length >= 1) {
         const b = inst.boxes[0];
-        vis.blockGroup.position.set(
-          (b.minX + b.maxX) * 0.5,
-          h.yBase + h.height * 0.5,
-          (b.minZ + b.maxZ) * 0.5,
-        );
+        vis.blockGroup.position.set((b.minX + b.maxX) * 0.5, h.yBase + h.height * 0.5, (b.minZ + b.maxZ) * 0.5);
+      } else if (vis.kind === 'wave_wall' && inst.boxes.length === vis.fins.length) {
+        for (let i = 0; i < vis.fins.length; i++) {
+          const b = inst.boxes[i];
+          vis.fins[i].position.set((b.minX + b.maxX) * 0.5, h.yBase + h.height * 0.5, (b.minZ + b.maxZ) * 0.5);
+        }
+      } else if (vis.kind === 'swing_gate') {
+        // Three.js rotation around +Y rotates +X toward -Z, so negate world XZ atan2 angle!
+        vis.pivotGroup.rotation.y = -inst.swingAngle;
       }
     }
 

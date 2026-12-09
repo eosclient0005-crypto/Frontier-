@@ -203,21 +203,35 @@ function drawMinimap() {
     }
   }
 
-  // Dynamic hazards on minimap
+  // Dynamic hazards on minimap (all 8 kinetic designs)
   for (const inst of hazardSim.instances) {
     const h = inst.spec;
     for (const b of inst.boxes) {
       const [bx0, by0] = toM(b.minX, b.minZ);
       const [bx1, by1] = toM(b.maxX, b.maxZ);
-      minimap.fillStyle =
-        h.kind === 'crusher'
-          ? inst.warning > 0.3
-            ? '#ff3838'
-            : '#ff8a3d'
-          : h.kind === 'door'
-            ? '#f0be59'
-            : '#94a7be';
+      let col = '#94a7be';
+      if (h.kind === 'crusher' || h.kind === 'drop_gate' || h.kind === 'clam_gate') {
+        col = inst.warning > 0.3 ? '#ff3838' : '#ff8a3d';
+      } else if (h.kind === 'riser_wall') {
+        col = b.yMax > h.yBase + 0.5 ? '#ff7c3a' : '#4be08a';
+      } else if (h.kind === 'door') {
+        col = '#f0be59';
+      } else if (h.kind === 'wave_wall') {
+        col = '#c58eff';
+      }
+      minimap.fillStyle = col;
       minimap.fillRect(bx0, by0, Math.max(1.5, bx1 - bx0), Math.max(1.5, by1 - by0));
+    }
+    for (const o of inst.obbs) {
+      const [ox, oy] = toM(o.cx, o.cz);
+      minimap.save();
+      minimap.translate(ox, oy);
+      minimap.rotate(Math.atan2(o.sinA, o.cosA));
+      minimap.fillStyle = '#ff9c54';
+      const w = o.halfLen * 2 * scale;
+      const d = Math.max(1.8, o.halfThick * 2 * scale);
+      minimap.fillRect(-w * 0.5, -d * 0.5, w, d);
+      minimap.restore();
     }
   }
 
@@ -292,9 +306,14 @@ function frame() {
         shake = 1.25;
         flashAmt = 0.88;
         banner.className = 'panel crush';
-        bannerTitle.textContent = 'CRUSHED BY HYDRAULIC JAWS';
+        const isVert = col.crushed.axis === 'y';
+        bannerTitle.textContent = isVert
+          ? col.crushed.kind === 'clam_gate'
+            ? 'CRUSHED BY VERTICAL CLAM GATE'
+            : 'CRUSHED BY OVERHEAD DROP GATE'
+          : 'CRUSHED BY HYDRAULIC JAWS';
         bannerText.innerHTML =
-          `Too slow through <b>-><-</b> crusher! Survived <b>${fmtTime(runTime)}</b> · Close calls <b>${closeCalls}</b>`;
+          `Too slow through <b>${isVert ? 'VERTICAL SLAM' : '-><- JAW'}</b> trap! Survived <b>${fmtTime(runTime)}</b> · Close calls <b>${closeCalls}</b>`;
         banner.style.display = 'block';
         break;
       }
@@ -323,19 +342,31 @@ function frame() {
     }
   }
 
-  // Crusher proximity alert HUD
+  // Crusher / Overhead Slam proximity alert HUD
   let jawWarnDist = Infinity;
   let jawWarnUrgent = false;
+  let jawWarnKind = 'crusher';
   for (const inst of hazardSim.instances) {
-    if (inst.spec.kind !== 'crusher') continue;
+    if (inst.spec.kind !== 'crusher' && inst.spec.kind !== 'drop_gate' && inst.spec.kind !== 'clam_gate') continue;
     if (Math.abs(car.y - inst.spec.yBase) > 2.8) continue;
     const d = Math.hypot(car.x - inst.spec.cx, car.z - inst.spec.cz);
     if (d < 18 && d < jawWarnDist) {
       jawWarnDist = d;
       jawWarnUrgent = inst.warning > 0.25 || inst.slamming || inst.phaseName === 'CLAMPED';
+      jawWarnKind = inst.spec.kind;
     }
   }
-  jawAlert.style.display = jawWarnUrgent && !car.crushed && !finished ? 'block' : 'none';
+  if (jawWarnUrgent && !car.crushed && !finished) {
+    jawAlert.textContent =
+      jawWarnKind === 'drop_gate'
+        ? 'DROP GATE SLAMMING'
+        : jawWarnKind === 'clam_gate'
+          ? 'CLAM GATE CLOSING'
+          : 'CRUSHER JAWS ACTIVE';
+    jawAlert.style.display = 'block';
+  } else {
+    jawAlert.style.display = 'none';
+  }
 
   // Directional Sun tracks vehicle cleanly for crisp shadows everywhere
   sun.position.set(car.x + 56, car.y + 92, car.z + 42);

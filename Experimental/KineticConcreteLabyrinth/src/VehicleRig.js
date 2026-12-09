@@ -82,6 +82,10 @@ export class VehicleRig {
     this.vx = 0;
     this.vz = 0;
     this.speed = 0;
+    if (worldCrushAxis === 'y') {
+      this.crushLocalAxis = 'y';
+      return;
+    }
     // Map world crush axis ('x' | 'z') into car local X vs Z compression
     const f = this.forward();
     const axisDotForward = worldCrushAxis === 'x' ? Math.abs(f.x) : Math.abs(f.z);
@@ -216,7 +220,9 @@ export class VehicleRig {
 
     if (this.crushed) {
       const s = 1 - 0.66 * this.crushAmount;
-      if (this.crushLocalAxis === 'x') {
+      if (this.crushLocalAxis === 'y') {
+        bodyGroup.scale.set(1 + 0.30 * this.crushAmount, 1 - 0.78 * this.crushAmount, 1 + 0.22 * this.crushAmount);
+      } else if (this.crushLocalAxis === 'x') {
         bodyGroup.scale.set(s, 1 - 0.16 * this.crushAmount, 1 + 0.12 * this.crushAmount);
       } else {
         bodyGroup.scale.set(1 + 0.12 * this.crushAmount, 1 - 0.16 * this.crushAmount, s);

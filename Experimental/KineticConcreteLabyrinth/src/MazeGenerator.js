@@ -709,105 +709,229 @@ export function generateLabyrinth(seed = 240815, gridN = 9) {
   shuffle(candidateFlatEdges);
   shuffle(candidateCrossArms);
 
-  // Place Opposing -><- Crushing Jaws (`crusher`), Sliding Concrete Doors (`door`), and Shifting Walls (`shifter`)
-  const usedLocations = [];
-  const farFromUsed = (x, z, minSep = 20) =>
-    usedLocations.every((p) => Math.hypot(p.x - x, p.z - z) >= minSep);
+  // Place all 8 distinct kinetic concrete wall & door mechanisms across the labyrinth!
+  const usedEdgeCenters = [];
+  const usedJunctionCenters = [];
+  const farFromEdges = (x, z, minSep = 11.5) =>
+    usedEdgeCenters.every((p) => Math.hypot(p.x - x, p.z - z) >= minSep);
+  const farFromJunctions = (x, z, minSep = 20) =>
+    usedJunctionCenters.every((p) => Math.hypot(p.x - x, p.z - z) >= minSep);
+  const farFromEntrances = (x, z) =>
+    mazeEntrancesOk(entrances, x, z);
 
-  // Target counts scale cleanly with grid size
-  const crusherTarget = gridN >= 9 ? 6 : 4;
-  const doorTarget = gridN >= 9 ? 8 : 5;
-  const shifterTarget = gridN >= 9 ? 7 : 5;
-
-  let crusherCount = 0;
-  for (const cand of candidateFlatEdges) {
-    if (crusherCount >= crusherTarget) break;
-    if (!farFromUsed(cand.cx, cand.cz, 26)) continue;
-    usedLocations.push({ x: cand.cx, z: cand.cz });
-    hazards.push({
-      id: `crusher_${crusherCount + 1}`,
-      kind: 'crusher',
-      cx: cand.cx,
-      cz: cand.cz,
-      yBase: cand.y,
-      height: cand.isTunnel ? TUNNEL_CLEAR_HEIGHT - 0.15 : 5.2,
-      corridorAxis: cand.axis,
-      // Jaws close perpendicular to corridor travel axis
-      moveAxis: cand.axis === 'x' ? 'z' : 'x',
-      period: 5.2 + rng() * 1.8,
-      phase: rng() * Math.PI * 2,
-      jawThickness: 6.2,
-      jawLength: 6.2,
-      isTunnel: cand.isTunnel,
-    });
-    crusherCount++;
+  function mazeEntrancesOk(ents, x, z) {
+    return ents.every((ent) => Math.hypot(ent.spawnX - x, ent.spawnZ - z) >= 22);
   }
 
-  let doorCount = 0;
-  for (const cand of candidateFlatEdges) {
-    if (doorCount >= doorTarget) break;
-    if (!farFromUsed(cand.cx, cand.cz, 20)) continue;
-    usedLocations.push({ x: cand.cx, z: cand.cz });
-    hazards.push({
-      id: `door_${doorCount + 1}`,
-      kind: 'door',
-      cx: cand.cx,
-      cz: cand.cz,
-      yBase: cand.y,
-      height: cand.isTunnel ? TUNNEL_CLEAR_HEIGHT - 0.1 : 5.0,
-      corridorAxis: cand.axis,
-      moveAxis: cand.axis === 'x' ? 'z' : 'x',
-      period: 4.8 + rng() * 2.4,
-      phase: rng() * Math.PI * 2,
-      doorThickness: 1.5,
-      isDouble: rng() < 0.6,
-      isTunnel: cand.isTunnel,
-    });
-    doorCount++;
-  }
+  const scaleN = gridN >= 9;
+  const targets = {
+    drop_gate: scaleN ? 7 : 5,
+    clam_gate: scaleN ? 5 : 3,
+    riser_wall: scaleN ? 7 : 5,
+    crusher: scaleN ? 7 : 5,
+    door: scaleN ? 8 : 5,
+    swing_gate: scaleN ? 6 : 4,
+    wave_wall: scaleN ? 6 : 4,
+    shifter: scaleN ? 6 : 4,
+  };
+  const counts = Object.fromEntries(Object.keys(targets).map((k) => [k, 0]));
 
-  let shifterCount = 0;
+  const placeEdgeMechanism = (kind, requireOpenSky, minSep, factory) => {
+    for (const cand of candidateFlatEdges) {
+      if (counts[kind] >= targets[kind]) break;
+      if (requireOpenSky && cand.isTunnel) continue;
+      if (!farFromEntrances(cand.cx, cand.cz)) continue;
+      if (!farFromEdges(cand.cx, cand.cz, minSep)) continue;
+      usedEdgeCenters.push({ x: cand.cx, z: cand.cz });
+      hazards.push(factory(cand, counts[kind] + 1));
+      counts[kind]++;
+    }
+  };
+
+  // 1) Overhead Guillotine Drop-Down Doors (vertical down-closing concrete slabs)
+  placeEdgeMechanism('drop_gate', true, 14, (cand, idx) => ({
+    id: `drop_${idx}`,
+    kind: 'drop_gate',
+    cx: cand.cx,
+    cz: cand.cz,
+    yBase: cand.y,
+    slabHeight: 4.5,
+    openClearance: 4.35,
+    corridorAxis: cand.axis,
+    thickness: 1.7,
+    width: CORRIDOR_WIDTH - 0.3,
+    period: 5.0 + rng() * 2.0,
+    phase: rng() * Math.PI * 2,
+  }));
+
+  // 2) Vertical Split Clam-Gates (upper drops down + lower rises up -> <- vertically)
+  placeEdgeMechanism('clam_gate', true, 14, (cand, idx) => ({
+    id: `clam_${idx}`,
+    kind: 'clam_gate',
+    cx: cand.cx,
+    cz: cand.cz,
+    yBase: cand.y,
+    halfHeight: 2.3,
+    openHalfGap: 2.2,
+    corridorAxis: cand.axis,
+    thickness: 1.8,
+    width: CORRIDOR_WIDTH - 0.3,
+    period: 5.4 + rng() * 1.8,
+    phase: rng() * Math.PI * 2,
+  }));
+
+  // 3) Rising Up/Down Concrete Floor Walls (emerge vertically from recessed pits)
+  placeEdgeMechanism('riser_wall', false, 12, (cand, idx) => ({
+    id: `riser_${idx}`,
+    kind: 'riser_wall',
+    cx: cand.cx,
+    cz: cand.cz,
+    yBase: cand.y,
+    maxHeight: cand.isTunnel ? TUNNEL_CLEAR_HEIGHT - 0.15 : 4.6,
+    corridorAxis: cand.axis,
+    thickness: 2.2,
+    width: CORRIDOR_WIDTH - 0.4,
+    period: 4.8 + rng() * 2.2,
+    phase: rng() * Math.PI * 2,
+    isTunnel: cand.isTunnel,
+  }));
+
+  // 4) Horizontal Opposing -><- Crushing Jaws
+  placeEdgeMechanism('crusher', false, 13, (cand, idx) => ({
+    id: `crusher_${idx}`,
+    kind: 'crusher',
+    cx: cand.cx,
+    cz: cand.cz,
+    yBase: cand.y,
+    height: cand.isTunnel ? TUNNEL_CLEAR_HEIGHT - 0.15 : 5.2,
+    corridorAxis: cand.axis,
+    moveAxis: cand.axis === 'x' ? 'z' : 'x',
+    period: 5.2 + rng() * 1.8,
+    phase: rng() * Math.PI * 2,
+    jawThickness: 6.2,
+    jawLength: 6.2,
+    isTunnel: cand.isTunnel,
+  }));
+
+  // 5) Horizontal Sliding Concrete Bulkhead Doors
+  placeEdgeMechanism('door', false, 11, (cand, idx) => ({
+    id: `door_${idx}`,
+    kind: 'door',
+    cx: cand.cx,
+    cz: cand.cz,
+    yBase: cand.y,
+    height: cand.isTunnel ? TUNNEL_CLEAR_HEIGHT - 0.1 : 5.0,
+    corridorAxis: cand.axis,
+    moveAxis: cand.axis === 'x' ? 'z' : 'x',
+    period: 4.8 + rng() * 2.4,
+    phase: rng() * Math.PI * 2,
+    doorThickness: 1.5,
+    isDouble: rng() < 0.65,
+    isTunnel: cand.isTunnel,
+  }));
+
+  // 6) Rotating Sweeping Concrete Blast Gates inside wide junctions
   for (const cand of candidateCrossArms) {
-    if (shifterCount >= shifterTarget) break;
-    if (!farFromUsed(cand.cx, cand.cz, 24)) continue;
-    usedLocations.push({ x: cand.cx, z: cand.cz });
+    if (counts.swing_gate >= targets.swing_gate) break;
+    if (!farFromEntrances(cand.cx, cand.cz)) continue;
+    if (!farFromJunctions(cand.cx, cand.cz, 20)) continue;
+    usedJunctionCenters.push({ x: cand.cx, z: cand.cz });
+    const sx = rng() < 0.5 ? -1 : 1;
+    const sz = rng() < 0.5 ? -1 : 1;
     hazards.push({
-      id: `shifter_${shifterCount + 1}`,
+      id: `swing_${counts.swing_gate + 1}`,
+      kind: 'swing_gate',
+      cx: cand.cx,
+      cz: cand.cz,
+      pivotX: cand.cx + sx * 5.2,
+      pivotZ: cand.cz + sz * 5.2,
+      cornerSignX: sx,
+      cornerSignZ: sz,
+      yBase: cand.y,
+      height: 5.0,
+      armLength: 8.6,
+      thickness: 1.5,
+      period: 6.2 + rng() * 2.2,
+      phase: rng() * Math.PI * 2,
+    });
+    counts.swing_gate++;
+  }
+
+  // 7) 3-Fin Staggered Moving Concrete Wave Batteries
+  for (const cand of candidateCrossArms) {
+    if (counts.wave_wall >= targets.wave_wall) break;
+    if (!farFromEntrances(cand.cx, cand.cz)) continue;
+    if (!farFromJunctions(cand.cx, cand.cz, 20)) continue;
+    usedJunctionCenters.push({ x: cand.cx, z: cand.cz });
+    hazards.push({
+      id: `wave_${counts.wave_wall + 1}`,
+      kind: 'wave_wall',
+      cx: cand.cx,
+      cz: cand.cz,
+      yBase: cand.y,
+      height: 4.8,
+      moveAxis: cand.axis,
+      finSpacing: 3.6,
+      finCount: 3,
+      amplitude: 3.7,
+      finWidth: 2.8,
+      finThickness: 1.35,
+      period: 4.4 + rng() * 1.6,
+      phase: rng() * Math.PI * 2,
+    });
+    counts.wave_wall++;
+  }
+
+  // 8) Lateral Shifting Monolith Walls
+  for (const cand of candidateCrossArms) {
+    if (counts.shifter >= targets.shifter) break;
+    if (!farFromEntrances(cand.cx, cand.cz)) continue;
+    if (!farFromJunctions(cand.cx, cand.cz, 20)) continue;
+    usedJunctionCenters.push({ x: cand.cx, z: cand.cz });
+    hazards.push({
+      id: `shifter_${counts.shifter + 1}`,
       kind: 'shifter',
       cx: cand.cx,
       cz: cand.cz,
       yBase: cand.y,
       height: 5.4,
       moveAxis: cand.axis,
-      amplitude: 4.3, // oscillates across +-4.3m inside the 12m junction so 7.4m lane opens alternately!
-      period: 5.4 + rng() * 2.6,
+      amplitude: 4.3,
+      period: 5.2 + rng() * 2.4,
       phase: rng() * Math.PI * 2,
       wallWidth: cand.axis === 'x' ? 4.4 : 2.6,
       wallDepth: cand.axis === 'z' ? 4.4 : 2.6,
     });
-    shifterCount++;
+    counts.shifter++;
   }
 
-  // Fallback pass with looser spacing if any hazard quota came up short on compact seeds
-  for (const cand of candidateFlatEdges) {
-    if (crusherCount >= crusherTarget) break;
-    if (hazards.some((h) => Math.hypot(h.cx - cand.cx, h.cz - cand.cz) < 6)) continue;
-    hazards.push({
-      id: `crusher_${crusherCount + 1}`,
-      kind: 'crusher',
-      cx: cand.cx,
-      cz: cand.cz,
-      yBase: cand.y,
-      height: cand.isTunnel ? TUNNEL_CLEAR_HEIGHT - 0.15 : 5.2,
-      corridorAxis: cand.axis,
-      moveAxis: cand.axis === 'x' ? 'z' : 'x',
-      period: 5.4 + rng() * 1.6,
-      phase: rng() * Math.PI * 2,
-      jawThickness: 6.2,
-      jawLength: 6.2,
+  // Fallback fill on tighter seeds so all vertical/horizontal design quotas remain rich
+  const fallbackEdgeList = [
+    ['drop_gate', true, (cand, idx) => ({
+      id: `drop_${idx}`, kind: 'drop_gate', cx: cand.cx, cz: cand.cz, yBase: cand.y,
+      slabHeight: 4.5, openClearance: 4.35, corridorAxis: cand.axis, thickness: 1.7,
+      width: CORRIDOR_WIDTH - 0.3, period: 5.2 + rng() * 1.8, phase: rng() * Math.PI * 2,
+    })],
+    ['riser_wall', false, (cand, idx) => ({
+      id: `riser_${idx}`, kind: 'riser_wall', cx: cand.cx, cz: cand.cz, yBase: cand.y,
+      maxHeight: cand.isTunnel ? TUNNEL_CLEAR_HEIGHT - 0.15 : 4.6, corridorAxis: cand.axis,
+      thickness: 2.2, width: CORRIDOR_WIDTH - 0.4, period: 5.0 + rng() * 1.8, phase: rng() * Math.PI * 2,
       isTunnel: cand.isTunnel,
-    });
-    crusherCount++;
+    })],
+    ['clam_gate', true, (cand, idx) => ({
+      id: `clam_${idx}`, kind: 'clam_gate', cx: cand.cx, cz: cand.cz, yBase: cand.y,
+      halfHeight: 2.3, openHalfGap: 2.2, corridorAxis: cand.axis, thickness: 1.8,
+      width: CORRIDOR_WIDTH - 0.3, period: 5.4 + rng() * 1.8, phase: rng() * Math.PI * 2,
+    })],
+    ['crusher', false, (cand, idx) => ({
+      id: `crusher_${idx}`, kind: 'crusher', cx: cand.cx, cz: cand.cz, yBase: cand.y,
+      height: cand.isTunnel ? TUNNEL_CLEAR_HEIGHT - 0.15 : 5.2, corridorAxis: cand.axis,
+      moveAxis: cand.axis === 'x' ? 'z' : 'x', period: 5.2 + rng() * 1.6, phase: rng() * Math.PI * 2,
+      jawThickness: 6.2, jawLength: 6.2, isTunnel: cand.isTunnel,
+    })],
+  ];
+  for (const [kind, requireOpenSky, factory] of fallbackEdgeList) {
+    placeEdgeMechanism(kind, requireOpenSky, 9.0, factory);
   }
 
   return {

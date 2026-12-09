@@ -90,9 +90,33 @@ for (let i = 0; i < 20; i++) {
   const doors = maze.hazards.filter((h) => h.kind === 'door');
   const shifters = maze.hazards.filter((h) => h.kind === 'shifter');
   const crushers = maze.hazards.filter((h) => h.kind === 'crusher');
-  assert.ok(doors.length >= 4, `Seed ${seed} has moving sliding doors (${doors.length})`);
-  assert.ok(shifters.length >= 3, `Seed ${seed} has moving shifting walls (${shifters.length})`);
-  assert.ok(crushers.length >= 4, `Seed ${seed} has opposing -><- crusher jaws (${crushers.length})`);
+  const dropGates = maze.hazards.filter((h) => h.kind === 'drop_gate');
+  const clamGates = maze.hazards.filter((h) => h.kind === 'clam_gate');
+  const risers = maze.hazards.filter((h) => h.kind === 'riser_wall');
+  const swings = maze.hazards.filter((h) => h.kind === 'swing_gate');
+  const waves = maze.hazards.filter((h) => h.kind === 'wave_wall');
+
+  assert.ok(doors.length >= 3, `Seed ${seed} has sliding doors (${doors.length})`);
+  assert.ok(shifters.length >= 3, `Seed ${seed} has shifting monoliths (${shifters.length})`);
+  assert.ok(crushers.length >= 3, `Seed ${seed} has -><- crusher jaws (${crushers.length})`);
+  assert.ok(dropGates.length >= 3, `Seed ${seed} has overhead closing-down drop gates (${dropGates.length})`);
+  assert.ok(clamGates.length >= 2, `Seed ${seed} has vertical clam gates (${clamGates.length})`);
+  assert.ok(risers.length >= 3, `Seed ${seed} has up/down floor riser walls (${risers.length})`);
+  assert.ok(swings.length >= 2, `Seed ${seed} has rotating swing blast gates (${swings.length})`);
+  assert.ok(waves.length >= 2, `Seed ${seed} has 3-fin wave walls (${waves.length})`);
+  if (gridN === 9) {
+    assert.ok(maze.hazards.length >= 44, `9x9 seed ${seed} packs abundant moving walls (${maze.hazards.length})`);
+  }
+
+  // Ensure every moving hazard respects >= 20m spawn buffer from entrances
+  for (const h of maze.hazards) {
+    for (const ent of maze.entrances) {
+      assert.ok(
+        Math.hypot(h.cx - ent.spawnX, h.cz - ent.spawnZ) > 20,
+        `Hazard ${h.id} maintains safe spawn buffer from ${ent.id}`,
+      );
+    }
+  }
 
   verifyConnectivity(maze);
 
@@ -227,6 +251,80 @@ ok(`20 procedural seeds verified unique & 100% solvable (${totalRamps} ramps, ${
   const colRes = resolveMazeCollisions(overCar, maze, sim);
   assert.equal(colRes.impacts.length, 0, 'Vehicle on Overpass deck drives unimpeded above Underpass tunnel walls');
   ok(`Continuous ramp grade (${ramp.ha}m -> ${ramp.hb}m) & 3D wall isolation verified`);
+}
+
+// 5) Verify the 5 new moving designs: drop_gate, clam_gate, riser_wall, swing_gate, wave_wall
+{
+  const maze = generateLabyrinth(777333, 9);
+  const sim = new HazardSimulation(maze);
+
+  const dropInst = sim.instances.find((q) => q.spec.kind === 'drop_gate');
+  const clamInst = sim.instances.find((q) => q.spec.kind === 'clam_gate');
+  const riserInst = sim.instances.find((q) => q.spec.kind === 'riser_wall');
+  const swingInst = sim.instances.find((q) => q.spec.kind === 'swing_gate');
+  const waveInst = sim.instances.find((q) => q.spec.kind === 'wave_wall');
+
+  assert.ok(dropInst && clamInst && riserInst && swingInst && waveInst, 'All 5 new kinetic hazard instances present');
+
+  let dropMinClear = Infinity, dropMaxClear = -Infinity, sawDropCrush = false;
+  let clamMinGap = Infinity, clamMaxGap = -Infinity, sawClamCrush = false;
+  let riserMinTop = Infinity, riserMaxTop = -Infinity;
+  let swingMinAng = Infinity, swingMaxAng = -Infinity, sawSwingBounce = false;
+  let sawWaveMultiFin = false;
+
+  const makeCarAt = (x, z, y) => ({
+    x, z, y, vx: 6, vz: 6, speed: 8,
+    circles: [{ x, z: z + 0.9, r: 0.94 }, { x, z: z - 0.9, r: 0.94 }],
+    syncCircles() {
+      this.circles[0].x = this.x; this.circles[0].z = this.z + 0.9;
+      this.circles[1].x = this.x; this.circles[1].z = this.z - 0.9;
+    },
+  });
+
+  for (let t = 0; t <= 9.0; t += 0.05) {
+    sim.update(t, 0.05);
+
+    dropMinClear = Math.min(dropMinClear, dropInst.bottomClear);
+    dropMaxClear = Math.max(dropMaxClear, dropInst.bottomClear);
+    const dropRes = resolveMazeCollisions(makeCarAt(dropInst.spec.cx, dropInst.spec.cz, dropInst.spec.yBase), maze, sim);
+    if (dropRes.crushed && dropRes.crushed.axis === 'y') sawDropCrush = true;
+
+    clamMinGap = Math.min(clamMinGap, clamInst.gapMeters);
+    clamMaxGap = Math.max(clamMaxGap, clamInst.gapMeters);
+    const clamRes = resolveMazeCollisions(makeCarAt(clamInst.spec.cx, clamInst.spec.cz, clamInst.spec.yBase), maze, sim);
+    if (clamRes.crushed && clamRes.crushed.axis === 'y') sawClamCrush = true;
+
+    riserMinTop = Math.min(riserMinTop, riserInst.riserTopY - riserInst.spec.yBase);
+    riserMaxTop = Math.max(riserMaxTop, riserInst.riserTopY - riserInst.spec.yBase);
+
+    swingMinAng = Math.min(swingMinAng, swingInst.swingAngle);
+    swingMaxAng = Math.max(swingMaxAng, swingInst.swingAngle);
+    const o = swingInst.obbs[0];
+    if (o) {
+      const sCar = makeCarAt(o.cx, o.cz, swingInst.spec.yBase);
+      const sRes = resolveMazeCollisions(sCar, maze, sim);
+      if (sRes.impacts.length > 0 || Math.hypot(sCar.x - o.cx, sCar.z - o.cz) > 0.1) sawSwingBounce = true;
+    }
+
+    if (waveInst.boxes.length === 3) {
+      const centers = waveInst.boxes.map((b) =>
+        waveInst.spec.moveAxis === 'x' ? (b.minX + b.maxX) * 0.5 : (b.minZ + b.maxZ) * 0.5,
+      );
+      if (Math.max(...centers) - Math.min(...centers) > 1.2) sawWaveMultiFin = true;
+    }
+  }
+
+  assert.ok(dropMaxClear > 4.0 && dropMinClear < 0.1, `drop_gate slams top-down (${dropMinClear.toFixed(2)}m .. ${dropMaxClear.toFixed(2)}m)`);
+  assert.ok(sawDropCrush, 'drop_gate triggers vertical ("y") crush under closing overhead slab');
+  assert.ok(clamMaxGap > 4.0 && clamMinGap < 0.25, `clam_gate clamps vertically (${clamMinGap.toFixed(2)}m .. ${clamMaxGap.toFixed(2)}m)`);
+  assert.ok(sawClamCrush, 'clam_gate triggers vertical ("y") crush between top/bottom slabs');
+  assert.ok(
+    riserMinTop < 0.05 && riserMaxTop >= riserInst.spec.maxHeight - 0.05 && riserMaxTop >= 3.65,
+    `riser_wall moves up & down out of pit (${riserMinTop.toFixed(2)}m .. ${riserMaxTop.toFixed(2)}m / target ${riserInst.spec.maxHeight.toFixed(2)}m)`,
+  );
+  assert.ok(swingMaxAng - swingMinAng > 0.9 && sawSwingBounce, 'swing_gate rotates & deflects via 2D OBB');
+  assert.ok(sawWaveMultiFin, 'wave_wall operates 3 staggered oscillating concrete fins');
+  ok('All 5 new kinetic designs (drop_gate, clam_gate, riser_wall, swing_gate, wave_wall) verified');
 }
 
 console.log(`\nALL ${passed} CONCRETE LABYRINTH CHECKS PASSED`);
