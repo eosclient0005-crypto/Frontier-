@@ -53,7 +53,7 @@ const ocean = new OceanSurface(scene);
 const vesselDynamics = new VesselDynamics();
 const vesselWorld = new CargoVesselWorld(scene, textures);
 const atmosphere = new StormAtmosphere(scene);
-const waveParticles = new WaveParticles25D(scene, 1800);
+const waveParticles = new WaveParticles25D(scene, 2600);
 
 const effectCallbacks = {
   spawnSplash: (wx, wy, wz, scale, count) => {
@@ -325,21 +325,62 @@ function updateCamera(dt) {
 // ── Main Loop ────────────────────────────────────────────────────────────────
 const clock = new THREE.Clock();
 let simTime = 0;
+let splashCooldown = 0;
+let waveSlamSoundCooldown = 0;
 
 function tickLoop() {
   requestAnimationFrame(tickLoop);
   const dt = Math.min(clock.getDelta(), 0.05);
   simTime += dt;
+  splashCooldown = Math.max(0, splashCooldown - dt);
+  waveSlamSoundCooldown = Math.max(0, waveSlamSoundCooldown - dt);
 
   // 1) Ocean rogue swell travel + 55-panel 3D Archimedes hull buoyancy (real wave following)
   stepRogueOceanSwell(dt);
   const buoyancy = vesselDynamics.step(dt, simTime, rogueWave);
 
-  // 2) Update 420m ship hull, propellers, 5 cranes, floodlights, & live Wetness Mask shader
+  // 2) Detailed multi-layered ocean splashes where steep swells slam hull flanks & flared bow
+  if (splashCooldown <= 0 && buoyancy.splashImpacts && buoyancy.splashImpacts.length > 0) {
+    splashCooldown = 0.09;
+    let peakIntensity = 0;
+    let emitted = 0;
+    for (let i = 0; i < buoyancy.splashImpacts.length; i++) {
+      const imp = buoyancy.splashImpacts[i];
+      if (imp.intensity > peakIntensity) peakIntensity = imp.intensity;
+      if (imp.bowZone || Math.random() < 0.35) {
+        if (emitted < 4) {
+          waveParticles.spawnLayeredOceanSplash(
+            imp.wx,
+            imp.wy,
+            imp.wz,
+            imp.dirX,
+            imp.dirZ,
+            imp.intensity,
+            imp.bowZone
+          );
+          emitted++;
+        }
+      }
+    }
+    if (peakIntensity > 1.25 && waveSlamSoundCooldown <= 0) {
+      atmosphere.audio.playImpact(6.0, Math.min(11.0, peakIntensity * 5.2));
+      waveSlamSoundCooldown = 1.7;
+    }
+  }
+
+  // 3) Update 420m ship hull, propellers, 5 cranes, floodlights, & live Wetness Mask shader
   vesselWorld.update(simTime, buoyancy, atmosphere.lightningPower);
 
-  // 3) Update live storm-rain & sea-spray Wetness Mask (zero water on deck)
-  deckWater.step(dt, simTime, buoyancy);
+  // 4) Step strictly deck-contained 2.5D shallow-water heightfield & live Wetness Mask
+  deckWater.step(
+    dt,
+    simTime,
+    buoyancy,
+    vesselWorld.vesselGroup,
+    camera,
+    atmosphere.lightningPower,
+    atmosphere.lightningDir
+  );
 
   // 4) Step 80+ sliding/tossed/falling cargo bodies pushed by ship tilt & shallow-water waves
   cargoSim.update(dt, simTime, buoyancy, deckWater, rogueWave);

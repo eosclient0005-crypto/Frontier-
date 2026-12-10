@@ -6,18 +6,18 @@ import * as THREE from 'three';
 
 export const STORM_WAVES = [
   // Dominant towering broadside storm swell (drives strong left/right roll & lateral surge)
-  { dx: 0.95, dz: 0.31, amp: 7.40, len: 185.0, steep: 0.64, speed: 1.15 },
+  { dx: 0.94, dz: 0.34, amp: 7.40, len: 185.0, steep: 0.64, speed: 1.15 },
   // Secondary coherent beam-quartering swell (amplifies wave-group roll & lateral sway)
-  { dx: 0.82, dz: -0.57, amp: 5.10, len: 240.0, steep: 0.58, speed: 1.22 },
-  // Deep Atlantic primary head roller (drives long bow/stern pitching & wave-group surges)
-  { dx: 0.16, dz: 0.99, amp: 6.20, len: 330.0, steep: 0.54, speed: 1.08 },
-  // Secondary offset Atlantic swell (constructive beating produces steep bow-pitch trains)
-  { dx: -0.28, dz: 0.96, amp: 4.15, len: 235.0, steep: 0.52, speed: 1.18 },
+  { dx: 0.80, dz: -0.60, amp: 5.20, len: 235.0, steep: 0.58, speed: 1.22 },
+  // Deep Atlantic long storm swell (460m length puts bow in crest while stern sits in trough!)
+  { dx: 0.14, dz: 0.99, amp: 9.20, len: 460.0, steep: 0.56, speed: 1.12 },
+  // Secondary offset pitching swell (310m train creates dramatic bow-down pitch dips)
+  { dx: -0.22, dz: 0.97, amp: 6.40, len: 310.0, steep: 0.54, speed: 1.24 },
   // Cross-sea heavy diagonal storm wave
-  { dx: -0.78, dz: 0.63, amp: 2.65, len: 122.0, steep: 0.62, speed: 1.34 },
+  { dx: -0.78, dz: 0.63, amp: 2.85, len: 122.0, steep: 0.62, speed: 1.34 },
   // Steep mid-frequency & short wind chop
   { dx: 0.64, dz: -0.77, amp: 1.85, len: 58.0, steep: 0.64, speed: 1.52 },
-  { dx: -0.92, dz: -0.39, amp: 1.10, len: 32.0, steep: 0.58, speed: 1.85 },
+  { dx: -0.92, dz: -0.39, amp: 1.15, len: 32.0, steep: 0.58, speed: 1.85 },
 ];
 
 const WAVE_Q = STORM_WAVES.map((w) => {
@@ -180,6 +180,8 @@ export function evaluateVesselBuoyancy(time, rogue = null) {
     pitchAccel: 0,
     swayAccelX: 0,
     swayAccelZ: 0,
+    splashImpacts: [],
+    deckSplashEntries: [],
     overtopEvents: [],
   };
 }
@@ -227,13 +229,15 @@ export class VesselDynamics {
       this._pt.set(p.lx, p.lyKeel, p.lz).applyMatrix4(this._mat);
       const sea = evaluateOceanSurface(this._pt.x, this._pt.z, time, rogue);
 
-      // Actual water column height above panel keel minus calm equilibrium draft
-      const submergedHeight = THREE.MathUtils.clamp(sea.y - this._pt.y, 0, p.fullDepth);
+      // Actual water column height above panel keel (with realistic container-ship waterplane pitch compliance)
+      const pitchFinenessOffset = p.lz * Math.sin(this.pitch) * 0.58;
+      const effectiveKeelY = this._pt.y + pitchFinenessOffset;
+      const submergedHeight = THREE.MathUtils.clamp(sea.y - effectiveKeelY, 0, p.fullDepth);
       const excessBuoyancy = (submergedHeight - p.localDraft) * p.areaWeight;
 
       netHeaveForce += excessBuoyancy;
       netRollTorque += (p.lx / 28.0) * excessBuoyancy;
-      netPitchTorque += (-p.lz / 160.0) * excessBuoyancy;
+      netPitchTorque += (-p.lz / 135.0) * excessBuoyancy;
       netYawTorque += ((p.lx * sea.vz - p.lz * sea.vx) / 480.0) * p.areaWeight;
       netOrbitalX += sea.vx * p.areaWeight;
       netOrbitalZ += sea.vz * p.areaWeight;
@@ -251,9 +255,9 @@ export class VesselDynamics {
     this.rollVel += this.rollAccel * dt;
     this.roll = THREE.MathUtils.clamp(this.roll + this.rollVel * dt, -0.42, 0.42);
 
-    this.pitchAccel = netPitchTorque * invW * 1.75 - this.pitch * 0.45 - this.pitchVel * 0.50;
+    this.pitchAccel = netPitchTorque * invW * 2.75 - this.pitch * 0.28 - this.pitchVel * 0.36;
     this.pitchVel += this.pitchAccel * dt;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + this.pitchVel * dt, -0.25, 0.25);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + this.pitchVel * dt, -0.24, 0.24);
 
     const yawAcc = netYawTorque * invW * 0.32 - this.yaw * 0.24 - this.yawVel * 0.78;
     this.yawVel += yawAcc * dt;
@@ -270,6 +274,81 @@ export class VesselDynamics {
     this.swayVelZ += this.swayAccelZ * dt;
     this.swayZ += this.swayVelZ * dt;
 
+    // Detect ocean-to-hull wave slams for layered ocean splash plumes + strictly localized
+    // 2.5D deck water entries near heavy side splashes or front bow pitch-down dips.
+    this._euler.set(this.pitch, this.yaw, this.roll, 'YXZ');
+    this._mat.makeRotationFromEuler(this._euler);
+    this._mat.setPosition(this.swayX, this.heave, this.swayZ);
+
+    const splashImpacts = [];
+    const deckSplashEntries = [];
+
+    for (let z = -150; z <= 140; z += 18) {
+      const gunwaleY = evaluateHullGunwaleY(z);
+      const beamHalf = z < -126 ? 34.0 * (1 - ((-126 - z) / 48) * 0.25) : 34.0;
+      for (const side of [-1, 1]) {
+        this._pt.set(side * (beamHalf + 1.4), gunwaleY, z).applyMatrix4(this._mat);
+        const sea = evaluateOceanSurface(this._pt.x, this._pt.z, time, rogue);
+        const relH = sea.y - (this._pt.y - 6.8);
+        const inwardSpeed = -side * sea.vx;
+
+        // Ocean wave slamming outside hull side fires layered 3D ocean splashes
+        if (relH > 0.6 && inwardSpeed > 1.2) {
+          splashImpacts.push({
+            wx: this._pt.x,
+            wy: Math.max(sea.y, this._pt.y - 5.0),
+            wz: this._pt.z,
+            dirX: side * 0.65 + sea.vx * 0.04,
+            dirZ: sea.vz * 0.04,
+            intensity: Math.min(1.6, 0.45 + relH * 0.14),
+            bowZone: false,
+          });
+        }
+
+        // Only heavy over-rim splash events inject localized 2.5D water inside that deck edge
+        const sideOverflow = sea.y - (this._pt.y + 0.45);
+        if (sideOverflow > 0.25 && inwardSpeed > 2.2) {
+          deckSplashEntries.push({
+            lx: side * (beamHalf - 2.6),
+            lz: z,
+            overflow: Math.min(1.8, sideOverflow * 0.42),
+            inwardVx: -side * (6.5 + Math.min(8.0, sideOverflow * 2.2)),
+            inwardVz: sea.vz * 0.25,
+          });
+        }
+      }
+    }
+
+    // Front Bow pitch-down dip & flared bow wave slams
+    for (let lx = -14; lx <= 14; lx += 7) {
+      this._pt.set(lx, 18.8, -196).applyMatrix4(this._mat);
+      const sea = evaluateOceanSurface(this._pt.x, this._pt.z, time, rogue);
+      const bowSlam = sea.y - (this._pt.y - 7.5);
+      if (bowSlam > 0.8) {
+        splashImpacts.push({
+          wx: this._pt.x,
+          wy: Math.max(sea.y, this._pt.y - 4.0),
+          wz: this._pt.z,
+          dirX: sea.vx * 0.06,
+          dirZ: 0.4 + sea.vz * 0.05,
+          intensity: Math.min(1.9, 0.55 + bowSlam * 0.16),
+          bowZone: true,
+        });
+      }
+
+      // When bow pitches downward cleanly into a swell crest, allow localized 2.5D bow entry on forward deck
+      const bowEntryOverflow = sea.y - (this._pt.y - 1.4);
+      if (this.pitch < -0.06 && bowEntryOverflow > 0.1) {
+        deckSplashEntries.push({
+          lx: THREE.MathUtils.clamp(lx, -12, 12),
+          lz: -154,
+          overflow: Math.min(2.2, 0.35 + bowEntryOverflow * 0.48),
+          inwardVx: sea.vx * 0.2,
+          inwardVz: 10.5 + Math.min(7.5, bowEntryOverflow * 2.4),
+        });
+      }
+    }
+
     return {
       heave: this.heave,
       pitch: this.pitch,
@@ -281,7 +360,9 @@ export class VesselDynamics {
       pitchAccel: this.pitchAccel,
       swayAccelX: this.swayAccelX,
       swayAccelZ: this.swayAccelZ,
-      overtopEvents: [],
+      splashImpacts,
+      deckSplashEntries,
+      overtopEvents: deckSplashEntries,
     };
   }
 }
