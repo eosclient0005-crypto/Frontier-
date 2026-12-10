@@ -1,6 +1,6 @@
-// main.js — Storm Vessel Run bootstrap: colossal 420m x 68m container ship racing/investigation
-// demo with physically coupled 55-panel Archimedes ocean wave response, real 2.5D Eulerian shallow-water
-// deck simulation, live GPU Wetness Mask, volumetric lightning & thunder, 3-level cargo, and 4x4 truck.
+// main.js — Storm Vessel Run bootstrap: colossal 760m x 68m container supership racing/investigation
+// demo with physically coupled 85-panel ocean waterplane wave response, guaranteed freeboard clearance,
+// 2.5D deck wetness/water simulation, volumetric lightning & thunder, 3-level cargo, and 4x4 truck.
 
 import * as THREE from 'three';
 import { constructMaritimeTextures, buildStormEnvironmentTexture } from './MaritimeTextures.js';
@@ -32,15 +32,15 @@ const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerH
 
 // Storm lighting rig scaled to cover the 420m x 68m vessel
 const stormKeyLight = new THREE.DirectionalLight(0x8bb6d0, 1.42);
-stormKeyLight.position.set(-105, 165, -70);
+stormKeyLight.position.set(-105, 165, 220);
 stormKeyLight.castShadow = true;
 stormKeyLight.shadow.mapSize.set(2048, 2048);
-stormKeyLight.shadow.camera.left = -225;
-stormKeyLight.shadow.camera.right = 225;
-stormKeyLight.shadow.camera.top = 225;
-stormKeyLight.shadow.camera.bottom = -225;
+stormKeyLight.shadow.camera.left = -255;
+stormKeyLight.shadow.camera.right = 255;
+stormKeyLight.shadow.camera.top = 255;
+stormKeyLight.shadow.camera.bottom = -255;
 stormKeyLight.shadow.camera.near = 15;
-stormKeyLight.shadow.camera.far = 520;
+stormKeyLight.shadow.camera.far = 560;
 stormKeyLight.shadow.bias = -0.0005;
 scene.add(stormKeyLight, stormKeyLight.target);
 
@@ -53,7 +53,7 @@ const ocean = new OceanSurface(scene);
 const vesselDynamics = new VesselDynamics();
 const vesselWorld = new CargoVesselWorld(scene, textures);
 const atmosphere = new StormAtmosphere(scene);
-const waveParticles = new WaveParticles25D(scene, 2600);
+const waveParticles = new WaveParticles25D(scene, 5600);
 
 const effectCallbacks = {
   spawnSplash: (wx, wy, wz, scale, count) => {
@@ -80,7 +80,7 @@ let chaseOrbitYaw = 0;
 let chaseOrbitPitch = 0.18;
 let chaseDist = 13.5;
 
-const freeCamPos = new THREE.Vector3(0, 28, 160);
+const freeCamPos = new THREE.Vector3(0, 28, 328);
 let freeYaw = 0;
 let freePitch = -0.15;
 let draggingPointer = false;
@@ -197,8 +197,8 @@ function readDriveInput() {
 const rogueWave = null;
 
 // ── Camera Update (Chase Rig vs Free WASD Camera) ────────────────────────────
-const camPosSmooth = new THREE.Vector3(0, 23, 156);
-const camLookSmooth = new THREE.Vector3(0, 17, 96);
+const camPosSmooth = new THREE.Vector3(0, 23, 322);
+const camLookSmooth = new THREE.Vector3(0, 17, 260);
 
 function updateCamera(dt) {
   if (freeCameraActive) {
@@ -355,7 +355,7 @@ function tickLoop() {
 
   // 5) Update camera & keep directional storm shadow frustum centered near viewer
   updateCamera(dt);
-  const focusZ = freeCameraActive ? THREE.MathUtils.clamp(camera.position.z, -180, 180) : truck.z * 0.65;
+  const focusZ = freeCameraActive ? THREE.MathUtils.clamp(camera.position.z, -355, 355) : truck.z * 0.72;
   stormKeyLight.position.set(-105, 165, focusZ - 65);
   stormKeyLight.target.position.set(0, 14, focusZ);
 

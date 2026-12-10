@@ -204,7 +204,7 @@ export class ShipVehicle {
 
     this.x = 0;
     this.y = DECK_Y;
-    this.z = 138.0;
+    this.z = 304.0;
     this.heading = Math.PI; // Faces forward (-Z toward the bow forecastle)
     this.vx = 0;
     this.vy = 0;
@@ -248,7 +248,7 @@ export class ShipVehicle {
       this.vesselGroup.add(this.truckGroup);
     }
     this.x = 0;
-    this.z = 138.0;
+    this.z = 304.0;
     this.y = evaluateDeckElevation(this.x, this.z, DECK_Y + 0.5);
     this.heading = Math.PI;
     this.vx = 0;
@@ -316,10 +316,10 @@ export class ShipVehicle {
       : Math.min(1, this.boostCharge + dt * 0.25);
 
     const boostMult = wantsBoost ? 1.55 : 1.0;
-    const accel = 26.0 * boostMult;
-    const brake = 38.0;
-    const maxFwd = wantsBoost ? 54.0 : 38.0;
-    const maxRev = 16.0;
+    const accel = 30.0 * boostMult;
+    const brake = 42.0;
+    const maxFwd = wantsBoost ? 64.0 : 46.0;
+    const maxRev = 18.0;
 
     if (input.throttle > 0) {
       vForward += accel * input.throttle * dt * (vForward < 0 ? 2.4 : 1.0);
@@ -358,7 +358,7 @@ export class ShipVehicle {
         if (Math.abs(vForward) > 6.0 && Math.random() < 0.35) {
           this.vesselGroup.updateMatrixWorld();
           const sprayPt = new THREE.Vector3(this.x, this.y + 0.3, this.z).applyMatrix4(this.vesselGroup.matrixWorld);
-          this.spawnSprayParticle(sprayPt.x, sprayPt.y, sprayPt.z, (Math.random() - 0.5) * 4, 2.8, (Math.random() - 0.5) * 4, 0.9, 0.45, 1.0);
+          this.spawnSprayParticle(sprayPt.x, sprayPt.y, sprayPt.z, (Math.random() - 0.5) * 4, 2.8, (Math.random() - 0.5) * 4, 0.45);
         }
       } else {
         waveHydroplane = Math.max(0, (sw.wetness - 0.35) * 0.38);
@@ -484,18 +484,15 @@ export class ShipVehicle {
         (Math.random() - 0.5) * 4.0 + 4.0,
         2.5 + Math.random() * 2.5,
         (Math.random() - 0.5) * 4.0,
-        0.38,
-        0.72,
-        0.84,
-        0.90
+        0.55
       );
     }
 
     // Celebrate reaching the Bow Forecastle Helipad with emerald deck beacon burst (no UI)
-    if (!this.helipadReached && this.z < -182.0 && Math.abs(this.x) < 10.5 && this.y > DECK_Y + 3.2) {
+    if (!this.helipadReached && this.z < -350.0 && Math.abs(this.x) < 10.5 && this.y > DECK_Y + 3.2) {
       this.helipadReached = true;
       this.vesselGroup.updateMatrixWorld();
-      const heliWorld = new THREE.Vector3(0, this.y + 1.4, -192.0).applyMatrix4(this.vesselGroup.matrixWorld);
+      const heliWorld = new THREE.Vector3(0, this.y + 1.4, -362.0).applyMatrix4(this.vesselGroup.matrixWorld);
       this.spawnSplash(heliWorld.x, heliWorld.y, heliWorld.z, 1.35, 36);
     }
 

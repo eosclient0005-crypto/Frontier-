@@ -17,13 +17,13 @@ import {
 } from './CargoVesselWorld.js';
 
 export const WATER_GRID_NX = 48;
-export const WATER_GRID_NZ = 160;
+export const WATER_GRID_NZ = 240;
 export const WATER_MIN_X = -DECK_HALF_WIDTH;
 export const WATER_MAX_X = DECK_HALF_WIDTH;
-export const WATER_MIN_Z = -160.0;
-export const WATER_MAX_Z = 150.0;
+export const WATER_MIN_Z = -328.0;
+export const WATER_MAX_Z = 320.0;
 export const WATER_SPAN_X = WATER_MAX_X - WATER_MIN_X; // 68m
-export const WATER_SPAN_Z = WATER_MAX_Z - WATER_MIN_Z; // 310m
+export const WATER_SPAN_Z = WATER_MAX_Z - WATER_MIN_Z; // 648m
 
 const DECK_WATER_VERTEX_SHADER = /* glsl */ `
   uniform sampler2D uWaterMaskTex;
@@ -39,17 +39,17 @@ const DECK_WATER_VERTEX_SHADER = /* glsl */ `
   varying vec3 vSurfaceNormal;
 
   float deckHalfBoundV(float lz) {
-    if (lz >= -126.0) return 34.0;
-    if (lz >= -174.0) {
-      float t = (-126.0 - lz) / 48.0;
+    if (lz >= -294.0) return 34.0;
+    if (lz >= -344.0) {
+      float t = (-294.0 - lz) / 50.0;
       return 34.0 * (1.0 - t * 0.25);
     }
-    float t = min(1.0, (-174.0 - lz) / 42.0);
+    float t = min(1.0, (-344.0 - lz) / 44.0);
     return 34.0 * 0.75 * (1.0 - t * 0.76);
   }
 
   float inRampShaftV(vec2 xz) {
-    if (abs(xz.x) < 7.8 && ((xz.y < 102.5 && xz.y > 65.5) || (xz.y < -39.5 && xz.y > -76.5))) {
+    if (abs(xz.x) < 7.8 && ((xz.y < 216.5 && xz.y > 179.5) || (xz.y < -79.5 && xz.y > -116.5))) {
       return 1.0;
     }
     return 0.0;
@@ -69,11 +69,11 @@ const DECK_WATER_VERTEX_SHADER = /* glsl */ `
     float dU = texture2D(uWaterMaskTex, uv + vec2(0.0, uInvGridSize.y)).r * 2.2;
 
     float cellDx = 68.0 * uInvGridSize.x;
-    float cellDz = 310.0 * uInvGridSize.y;
+    float cellDz = 648.0 * uInvGridSize.y;
     vec3 localN = normalize(vec3((dL - dR) / max(0.2, 2.0 * cellDx), 1.0, (dU - dD) / max(0.2, 2.0 * cellDz)));
 
-    // Convert mesh-local pos (centered at z=-5) to ship-local coordinates
-    vec3 shipLocal = position + vec3(0.0, 0.0, -5.0);
+    // Convert mesh-local pos (centered at z=-4) to ship-local coordinates
+    vec3 shipLocal = position + vec3(0.0, 0.0, -4.0);
     float boundX = deckHalfBoundV(shipLocal.z);
     float insideValidDeck = step(abs(shipLocal.x), boundX - 0.3) * (1.0 - inRampShaftV(shipLocal.xz));
 
@@ -112,12 +112,12 @@ const DECK_WATER_FRAGMENT_SHADER = /* glsl */ `
   varying vec3 vSurfaceNormal;
 
   float deckHalfBoundF(float lz) {
-    if (lz >= -126.0) return 34.0;
-    if (lz >= -174.0) {
-      float t = (-126.0 - lz) / 48.0;
+    if (lz >= -294.0) return 34.0;
+    if (lz >= -344.0) {
+      float t = (-294.0 - lz) / 50.0;
       return 34.0 * (1.0 - t * 0.25);
     }
-    float t = min(1.0, (-174.0 - lz) / 42.0);
+    float t = min(1.0, (-344.0 - lz) / 44.0);
     return 34.0 * 0.75 * (1.0 - t * 0.76);
   }
 
@@ -152,10 +152,10 @@ const DECK_WATER_FRAGMENT_SHADER = /* glsl */ `
   void main() {
     // Hard deck-only seal: never draw outside deck rim or across open Below-Deck ramp holes
     float boundX = deckHalfBoundF(vLocalPos.z);
-    if (vDepth < 0.018 || abs(vLocalPos.x) > boundX - 0.35 || vLocalPos.z < -159.0 || vLocalPos.z > 148.0) {
+    if (vDepth < 0.018 || abs(vLocalPos.x) > boundX - 0.35 || vLocalPos.z < -327.0 || vLocalPos.z > 318.0) {
       discard;
     }
-    if (abs(vLocalPos.x) < 7.8 && ((vLocalPos.z < 102.5 && vLocalPos.z > 65.5) || (vLocalPos.z < -39.5 && vLocalPos.z > -76.5))) {
+    if (abs(vLocalPos.x) < 7.8 && ((vLocalPos.z < 216.5 && vLocalPos.z > 179.5) || (vLocalPos.z < -79.5 && vLocalPos.z > -116.5))) {
       discard;
     }
 
@@ -315,7 +315,7 @@ export class DeckWaterSimulation {
         const ax = Math.abs(x);
         const k = j * this.nx + i;
 
-        if (z > 147.5 || z < -158.5) {
+        if (z > 317.5 || z < -326.5) {
           this.cellZone[k] = 2;
           continue;
         }
@@ -582,7 +582,7 @@ export class DeckWaterSimulation {
     }
     if (vesselGroup) {
       vesselGroup.updateMatrixWorld();
-      const lightZ = [110, 30, -55, -140];
+      const lightZ = [240, 80, -80, -240];
       for (let i = 0; i < 4; i++) {
         this.uniforms.uDeckLights.value[i].set(0, 34, lightZ[i]).applyMatrix4(vesselGroup.matrixWorld);
       }

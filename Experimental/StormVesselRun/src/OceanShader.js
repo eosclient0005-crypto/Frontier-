@@ -1,23 +1,23 @@
-// OceanShader.js — Exact GPU/CPU synchronized Gerstner storm ocean with strong beam-rolling swells,
-// 55-panel 3D Archimedes hull buoyancy & hydrodynamic wave-orbital integration (VesselDynamics),
-// and watertight hull cutout ensuring zero ocean water enters the deck or cargo hold.
+// OceanShader.js — Exact GPU/CPU synchronized smooth Gerstner storm ocean with strong beam-rolling swells,
+// 75-panel 3D waterplane hull buoyancy with guaranteed reserve freeboard (ship never dips below sea),
+// watertight hull cutout, and zero vertex-cliff spikiness near the 760m vessel.
 
 import * as THREE from 'three';
 
 export const STORM_WAVES = [
-  // Primary coherent broadside storm roller (low dz avoids bow/stern cancellation, rolls whole hull left/right!)
-  { dx: 0.99, dz: 0.14, amp: 9.20, len: 215.0, steep: 0.62, speed: 1.15 },
-  // Secondary offset beam swell (wave-group beating swings ship strongly between port and starboard)
-  { dx: 0.96, dz: -0.28, amp: 5.80, len: 165.0, steep: 0.58, speed: 1.24 },
-  // Deep Atlantic long pitching swell (520m length lifts bow while stern drops into trough)
-  { dx: 0.08, dz: 0.997, amp: 11.80, len: 520.0, steep: 0.54, speed: 1.10 },
-  // Secondary Atlantic pitch train (350m interference produces periodic steep bow-down dips)
-  { dx: -0.16, dz: 0.987, amp: 7.20, len: 350.0, steep: 0.52, speed: 1.22 },
-  // Cross-sea heavy diagonal storm wave
-  { dx: -0.82, dz: 0.57, amp: 2.80, len: 118.0, steep: 0.60, speed: 1.36 },
-  // Steep mid-frequency & short surface chop
-  { dx: 0.64, dz: -0.77, amp: 1.95, len: 56.0, steep: 0.62, speed: 1.54 },
-  { dx: -0.92, dz: -0.39, amp: 1.20, len: 32.0, steep: 0.56, speed: 1.85 },
+  // Primary coherent broadside storm roller (tiny dz keeps all 760m broadside in phase -> strong L/R roll!)
+  { dx: 0.999, dz: 0.04, amp: 6.55, len: 144.0, steep: 0.42, speed: 1.18 },
+  // Secondary offset beam chop (sustained strong wave-to-wave L/R motion without long calm nulls)
+  { dx: 0.996, dz: -0.07, amp: 2.55, len: 88.0, steep: 0.36, speed: 1.26 },
+  // Deep ocean long pitching swell scaled to 760m hull length (lifts bow smoothly over crests)
+  { dx: 0.03, dz: 0.999, amp: 10.20, len: 920.0, steep: 0.36, speed: 1.12 },
+  // Secondary Atlantic pitch train (640m wave train drives natural bow-down & bow-up trim)
+  { dx: -0.06, dz: 0.998, amp: 6.20, len: 640.0, steep: 0.34, speed: 1.24 },
+  // Cross-sea heavy diagonal swell
+  { dx: -0.86, dz: 0.51, amp: 1.65, len: 148.0, steep: 0.38, speed: 1.32 },
+  // Smooth mid-frequency & long-chop ocean waves (min len 72m prevents spiky triangle aliasing)
+  { dx: 0.64, dz: -0.77, amp: 0.90, len: 94.0, steep: 0.36, speed: 1.48 },
+  { dx: -0.92, dz: -0.39, amp: 0.55, len: 72.0, steep: 0.32, speed: 1.65 },
 ];
 
 const WAVE_Q = STORM_WAVES.map((w) => {
@@ -65,11 +65,9 @@ export function evaluateOceanSurface(wx, wz, time, rogue = null) {
     const sinP = Math.sin(phase);
     const cosP = Math.cos(phase);
     y += w.amp * sinP;
-    // Orbital wave velocity at crest (+dir when sinP > 0)
     const orbitalSpd = w.amp * w.omega * sinP;
     vx += w.dx * orbitalSpd;
     vz += w.dz * orbitalSpd;
-    // Secondary Stokes drift contribution
     vx += w.dx * w.amp * w.k * cosP * 0.6;
     vz += w.dz * w.amp * w.k * cosP * 0.6;
   }
@@ -84,45 +82,49 @@ export function evaluateOceanHeight(wx, wz, time, rogue = null) {
   return evaluateOceanSurface(wx, wz, time, rogue).y;
 }
 
+function hullHalfBeamCpu(lz) {
+  if (lz > 328) {
+    const st = Math.min(1, (lz - 328) / 44);
+    return 34.4 * (1 - st * 0.26);
+  }
+  if (lz < -294) {
+    const bt = Math.min(1, (-294 - lz) / 94);
+    return 34.4 * Math.pow(Math.max(0.05, 1 - bt * 0.94), 0.72);
+  }
+  return 34.4;
+}
+
+function hullDeckHeightCpu(lz) {
+  if (lz > 328) {
+    const st = Math.min(1, (lz - 328) / 44);
+    return 14.2 + st * 2.1;
+  }
+  if (lz < -294) {
+    const bt = Math.min(1, (-294 - lz) / 94);
+    return 14.2 + Math.pow(bt, 1.35) * 6.0;
+  }
+  return 14.2;
+}
+
 function buildHullBuoyancyPanels() {
   const panels = [];
-  const zStations = [-196, -162, -124, -84, -44, 0, 44, 84, 124, 162, 190];
+  const zStations = [
+    -374, -342, -304, -258, -208, -156, -104, -52,
+    0, 52, 104, 156, 208, 258, 304, 340, 364,
+  ];
   const xFracs = [-0.88, -0.46, 0.0, 0.46, 0.88];
 
   for (let zi = 0; zi < zStations.length; zi++) {
     const lz = zStations[zi];
-    let halfBeam = 34.4;
-    let keelY = -10.5;
-    let deckY = 14.2;
-
-    if (lz > 162) {
-      const st = (lz - 162) / 40;
-      halfBeam = 34.4 * (1 - st * 0.26);
-      keelY = -10.5 + st * 11.8;
-      deckY = 14.2 + st * 2.1;
-    } else if (lz < -118) {
-      const bt = Math.min(1, (-118 - lz) / 100);
-      halfBeam = 34.4 * Math.pow(Math.max(0.05, 1 - bt * 0.94), 0.72);
-      keelY = -10.5 + Math.pow(bt, 2.2) * 12.2;
-      deckY = 14.2 + Math.pow(bt, 1.35) * 6.0;
-    }
-
-    const nominalDraft = Math.max(0.8, -keelY);
-    const fullDepth = deckY - keelY;
+    const halfBeam = hullHalfBeamCpu(lz);
     const beamWeight = halfBeam / 34.4;
 
     for (let xi = 0; xi < xFracs.length; xi++) {
       const xf = xFracs[xi];
       const lx = xf * halfBeam;
-      const lateralkeelCurve = keelY + Math.pow(Math.abs(xf), 2.4) * 3.8;
-      const localDraft = Math.max(0, -lateralkeelCurve);
       panels.push({
         lx,
-        lyKeel: lateralkeelCurve,
         lz,
-        nominalDraft,
-        fullDepth,
-        localDraft,
         areaWeight: beamWeight * (Math.abs(xf) > 0.7 ? 1.15 : 0.95),
       });
     }
@@ -132,18 +134,20 @@ function buildHullBuoyancyPanels() {
 
 const HULL_PANELS = buildHullBuoyancyPanels();
 
-function evaluateHullGunwaleY(lz) {
-  if (lz < -158) {
-    const t = Math.min(1, (-158 - lz) / 48);
-    return 14.2 + t * 5.2;
+function buildPerimeterStations() {
+  const pts = [];
+  for (let lz = -376; lz <= 368; lz += 14) {
+    const halfBeam = hullHalfBeamCpu(lz);
+    pts.push({ lx: -halfBeam, ly: 14.2, lz });
+    pts.push({ lx: halfBeam, ly: 14.2, lz });
+    if (lz <= -294 || lz >= 328) {
+      pts.push({ lx: 0, ly: 14.2, lz });
+    }
   }
-  // Breached gunwale spillways let waves spill in lower at the 5 gaps!
-  const gaps = [102, 46, -10, -66, -121];
-  for (let i = 0; i < gaps.length; i++) {
-    if (Math.abs(lz - gaps[i]) < 9.5) return 14.35;
-  }
-  return 15.85;
+  return pts;
 }
+
+const PERIMETER_STATIONS = buildPerimeterStations();
 
 export function evaluateVesselBuoyancy(time, rogue = null, offsetX = 0, offsetZ = 0) {
   let sumH = 0;
@@ -170,7 +174,7 @@ export function evaluateVesselBuoyancy(time, rogue = null, offsetX = 0, offsetZ 
   let sumOrbX = 0;
   let sumOrbZ = 0;
 
-  // Least-squares waterplane fit across all 55 hull panels:
+  // Weighted least-squares waterplane fit across the 85 hull panels:
   // Sea plane: y(lx, lz) = heave + lx * tan(roll) - lz * tan(pitch)
   for (let i = 0; i < samples.length; i++) {
     const { p, sea, w } = samples[i];
@@ -179,19 +183,38 @@ export function evaluateVesselBuoyancy(time, rogue = null, offsetX = 0, offsetZ 
     varRoll += w * p.lx * p.lx;
     covPitch += w * (-p.lz) * dy;
     varPitch += w * p.lz * p.lz;
-    sumYaw += ((p.lx * sea.vz - p.lz * sea.vx) / 600.0) * w;
+    sumYaw += ((p.lx * sea.vz - p.lz * sea.vx) / 1100.0) * w;
     sumOrbX += sea.vx * w;
     sumOrbZ += sea.vz * w;
   }
 
   const slopeRoll = covRoll / Math.max(1, varRoll);
   const slopePitch = covPitch / Math.max(1, varPitch);
+  const roll = THREE.MathUtils.clamp(Math.atan(slopeRoll), -0.38, 0.38);
+  const pitch = THREE.MathUtils.clamp(Math.atan(slopePitch), -0.22, 0.22);
+
+  // Reserve buoyant clearance: ensure NO gunwale or bow edge ever drops below local sea height
+  const sinR = Math.sin(roll);
+  const sinP = Math.sin(pitch);
+  const cosR = Math.cos(roll);
+  const cosP = Math.cos(pitch);
+  let clearanceHeave = meanHeave;
+
+  for (let i = 0; i < PERIMETER_STATIONS.length; i++) {
+    const st = PERIMETER_STATIONS[i];
+    const seaY = evaluateOceanHeight(offsetX + st.lx, offsetZ + st.lz, time, rogue);
+    const relDeckY = st.ly * cosR * cosP + st.lx * sinR - st.lz * sinP;
+    const minReqHeave = seaY + 3.8 - relDeckY;
+    if (minReqHeave > clearanceHeave) {
+      clearanceHeave = minReqHeave;
+    }
+  }
 
   return {
-    heave: THREE.MathUtils.clamp(meanHeave, -14.0, 14.0),
-    roll: THREE.MathUtils.clamp(Math.atan(slopeRoll), -0.44, 0.44),
-    pitch: THREE.MathUtils.clamp(Math.atan(slopePitch), -0.26, 0.26),
-    yaw: THREE.MathUtils.clamp((sumYaw * invW) * 0.22, -0.28, 0.28),
+    heave: THREE.MathUtils.clamp(clearanceHeave, -12.0, 22.0),
+    roll,
+    pitch,
+    yaw: THREE.MathUtils.clamp((sumYaw * invW) * 0.22, -0.24, 0.24),
     swayX: THREE.MathUtils.clamp((sumOrbX * invW) * 0.72, -10.0, 10.0),
     swayZ: THREE.MathUtils.clamp((sumOrbZ * invW) * 0.58, -7.0, 7.0),
     meanOrbX: sumOrbX * invW,
@@ -232,114 +255,100 @@ export class VesselDynamics {
   }
 
   step(dt, time, rogue = null) {
-    // Evaluate true instantaneous waterplane fit across all 55 hull points at ship world position
     const wavePlane = evaluateVesselBuoyancy(time, rogue, this.swayX, this.swayZ);
 
-    // Critically damped hydrodynamic coupling: follows every wave crest, trough, & slope cleanly
-    // with realistic massive-hull inertia and zero artificial 1 Hz spring bobbing/overshoot!
-    const kHeave = 14.0;
+    // Critically damped wave-plane tracking: follows every ocean swell cleanly with zero bobbing
+    const kHeave = 16.0;
     const cHeave = 2 * 0.96 * Math.sqrt(kHeave);
     const heaveAcc = (wavePlane.heave - this.heave) * kHeave - this.heaveVel * cHeave;
     this.heaveVel += heaveAcc * dt;
-    this.heave = THREE.MathUtils.clamp(this.heave + this.heaveVel * dt, -14.0, 14.0);
+    this.heave = THREE.MathUtils.clamp(this.heave + this.heaveVel * dt, -12.0, 22.0);
 
-    const kRoll = 10.5;
+    const kRoll = 11.0;
     const cRoll = 2 * 0.94 * Math.sqrt(kRoll);
     this.rollAccel = (wavePlane.roll - this.roll) * kRoll - this.rollVel * cRoll;
     this.rollVel += this.rollAccel * dt;
-    this.roll = THREE.MathUtils.clamp(this.roll + this.rollVel * dt, -0.44, 0.44);
+    this.roll = THREE.MathUtils.clamp(this.roll + this.rollVel * dt, -0.38, 0.38);
 
     const kPitch = 11.5;
     const cPitch = 2 * 0.94 * Math.sqrt(kPitch);
     this.pitchAccel = (wavePlane.pitch - this.pitch) * kPitch - this.pitchVel * cPitch;
     this.pitchVel += this.pitchAccel * dt;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + this.pitchVel * dt, -0.26, 0.26);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + this.pitchVel * dt, -0.22, 0.22);
 
     const kYaw = 5.5;
     const cYaw = 2 * 0.95 * Math.sqrt(kYaw);
     const yawAcc = (wavePlane.yaw - this.yaw) * kYaw - this.yawVel * cYaw;
     this.yawVel += yawAcc * dt;
-    this.yaw = THREE.MathUtils.clamp(this.yaw + this.yawVel * dt, -0.28, 0.28);
+    this.yaw = THREE.MathUtils.clamp(this.yaw + this.yawVel * dt, -0.24, 0.24);
 
-    // Orbital wave surge sway with soft mooring centering spring
-    this.swayAccelX = (wavePlane.meanOrbX * 0.92 - this.swayVelX) * 0.65 - this.swayX * 0.25;
+    // Orbital lateral/longitudinal wave surge with centering mooring spring
+    this.swayAccelX = (wavePlane.meanOrbX * 0.52 - this.swayVelX) * 0.65 - this.swayX * 0.24;
     this.swayVelX += this.swayAccelX * dt;
     this.swayX += this.swayVelX * dt;
 
-    this.swayAccelZ = (wavePlane.meanOrbZ * 0.78 - this.swayVelZ) * 0.55 - this.swayZ * 0.25;
+    this.swayAccelZ = (wavePlane.meanOrbZ * 0.45 - this.swayVelZ) * 0.58 - this.swayZ * 0.24;
     this.swayVelZ += this.swayAccelZ * dt;
     this.swayZ += this.swayVelZ * dt;
 
-    // Detect ocean-to-hull wave slams for layered ocean splash plumes + strictly localized
-    // 2.5D deck water entries near heavy side splashes or front bow pitch-down dips.
+    // Strict freeboard guard at current hull orientation so the ship NEVER dips under the sea
     this._euler.set(this.pitch, this.yaw, this.roll, 'YXZ');
     this._mat.makeRotationFromEuler(this._euler);
     this._mat.setPosition(this.swayX, this.heave, this.swayZ);
 
-    const splashImpacts = [];
-    const deckSplashEntries = [];
+    let maxUnderSea = 0;
+    for (let i = 0; i < PERIMETER_STATIONS.length; i++) {
+      const st = PERIMETER_STATIONS[i];
+      this._pt.set(st.lx, st.ly, st.lz).applyMatrix4(this._mat);
+      const seaY = evaluateOceanHeight(this._pt.x, this._pt.z, time, rogue);
+      const deficit = seaY + 3.4 - this._pt.y;
+      if (deficit > maxUnderSea) maxUnderSea = deficit;
+    }
+    if (maxUnderSea > 0) {
+      this.heave += maxUnderSea;
+      if (this.heaveVel < 0) this.heaveVel *= 0.25;
+      this._mat.setPosition(this.swayX, this.heave, this.swayZ);
+    }
 
-    for (let z = -150; z <= 140; z += 18) {
-      const gunwaleY = evaluateHullGunwaleY(z);
-      const beamHalf = z < -126 ? 34.0 * (1 - ((-126 - z) / 48) * 0.25) : 34.0;
+    // Detect ocean-to-hull waterline slams along the 760m hull flanks & flared bow (zero deck flooding)
+    const splashImpacts = [];
+    for (let z = -310; z <= 300; z += 28) {
+      const beamHalf = hullHalfBeamCpu(z);
+      const deckY = hullDeckHeightCpu(z);
       for (const side of [-1, 1]) {
-        this._pt.set(side * (beamHalf + 1.4), gunwaleY, z).applyMatrix4(this._mat);
+        this._pt.set(side * (beamHalf + 1.2), deckY, z).applyMatrix4(this._mat);
         const sea = evaluateOceanSurface(this._pt.x, this._pt.z, time, rogue);
-        const relH = sea.y - (this._pt.y - 9.2);
+        const relWaterline = sea.y - (this._pt.y - 11.4);
         const inwardSpeed = -side * sea.vx;
 
-        if (relH > 0.3 && inwardSpeed > 1.0) {
+        if (relWaterline > 0.2 && inwardSpeed > 0.8) {
           splashImpacts.push({
             wx: this._pt.x,
-            wy: Math.max(sea.y, this._pt.y - 6.0),
+            wy: Math.max(sea.y, this._pt.y - 8.5),
             wz: this._pt.z,
-            dirX: side * 0.65 + sea.vx * 0.04,
+            dirX: side * 0.72 + sea.vx * 0.04,
             dirZ: sea.vz * 0.04,
-            intensity: Math.min(1.6, 0.45 + relH * 0.14),
+            intensity: Math.min(1.5, 0.45 + relWaterline * 0.14),
             bowZone: false,
-          });
-        }
-
-        // Only sharp local wave crests exceeding dipped rim inject localized 2.5D splash water
-        const sideOverflow = sea.y - (this._pt.y - 2.2);
-        if (sideOverflow > 0.2 && inwardSpeed > 2.4 && Math.abs(this.roll) > 0.16) {
-          deckSplashEntries.push({
-            lx: side * (beamHalf - 2.6),
-            lz: z,
-            overflow: Math.min(1.8, sideOverflow * 0.42),
-            inwardVx: -side * (6.5 + Math.min(8.0, sideOverflow * 2.2)),
-            inwardVz: sea.vz * 0.25,
           });
         }
       }
     }
 
-    // Front Bow pitch-down dip & flared bow wave slams
-    for (let lx = -14; lx <= 14; lx += 7) {
-      this._pt.set(lx, 18.8, -196).applyMatrix4(this._mat);
+    // Flared bulbous bow cutwater wave slams
+    for (let lx = -12; lx <= 12; lx += 6) {
+      this._pt.set(lx, 18.8, -366).applyMatrix4(this._mat);
       const sea = evaluateOceanSurface(this._pt.x, this._pt.z, time, rogue);
-      const bowSlam = sea.y - (this._pt.y - 10.2);
-      if (bowSlam > 0.5) {
+      const bowSlam = sea.y - (this._pt.y - 12.6);
+      if (bowSlam > 0.2) {
         splashImpacts.push({
           wx: this._pt.x,
-          wy: Math.max(sea.y, this._pt.y - 5.0),
+          wy: Math.max(sea.y, this._pt.y - 8.0),
           wz: this._pt.z,
-          dirX: sea.vx * 0.06,
-          dirZ: 0.4 + sea.vz * 0.05,
-          intensity: Math.min(1.9, 0.55 + bowSlam * 0.16),
+          dirX: Math.sign(lx || 1) * 0.35 + sea.vx * 0.05,
+          dirZ: 0.45 + sea.vz * 0.04,
+          intensity: Math.min(1.75, 0.55 + bowSlam * 0.16),
           bowZone: true,
-        });
-      }
-
-      // When bow pitches downward cleanly into a steep head wave, admit localized 2.5D bow entry
-      const bowEntryOverflow = sea.y - (this._pt.y - 4.2);
-      if (this.pitch < -0.055 && bowEntryOverflow > 0.15) {
-        deckSplashEntries.push({
-          lx: THREE.MathUtils.clamp(lx, -12, 12),
-          lz: -154,
-          overflow: Math.min(2.2, 0.35 + bowEntryOverflow * 0.48),
-          inwardVx: sea.vx * 0.2,
-          inwardVz: 10.5 + Math.min(7.5, bowEntryOverflow * 2.4),
         });
       }
     }
@@ -356,14 +365,14 @@ export class VesselDynamics {
       swayAccelX: this.swayAccelX,
       swayAccelZ: this.swayAccelZ,
       splashImpacts,
-      deckSplashEntries,
-      overtopEvents: deckSplashEntries,
+      deckSplashEntries: [],
+      overtopEvents: [],
     };
   }
 }
 
 function createOceanSurfaceGeometry() {
-  const segs = 256;
+  const segs = 320;
   const geom = new THREE.PlaneGeometry(2, 2, segs, segs);
   geom.rotateX(-Math.PI / 2);
 
@@ -371,8 +380,8 @@ function createOceanSurfaceGeometry() {
   for (let i = 0; i < pos.count; i++) {
     const nx = pos.getX(i);
     const nz = pos.getZ(i);
-    const sx = Math.sign(nx) * (Math.abs(nx) * 280 + Math.pow(Math.abs(nx), 3.15) * 3100);
-    const sz = Math.sign(nz) * (Math.abs(nz) * 360 + Math.pow(Math.abs(nz), 3.15) * 3100);
+    const sx = Math.sign(nx) * (Math.abs(nx) * 240 + Math.pow(Math.abs(nx), 3.6) * 3400);
+    const sz = Math.sign(nz) * (Math.abs(nz) * 460 + Math.pow(Math.abs(nz), 3.6) * 3400);
     pos.setXYZ(i, sx, 0, sz);
   }
   geom.computeVertexNormals();
@@ -396,12 +405,12 @@ const OCEAN_VERTEX_SHADER = /* glsl */ `
   varying float vSplashHeight;
 
   float hullHalfBeamAtZ(float lz) {
-    if (lz > 162.0) {
-      float st = clamp((lz - 162.0) / 40.0, 0.0, 1.0);
+    if (lz > 328.0) {
+      float st = clamp((lz - 328.0) / 44.0, 0.0, 1.0);
       return 34.8 * (1.0 - st * 0.26);
     }
-    if (lz < -118.0) {
-      float bt = clamp((-118.0 - lz) / 100.0, 0.0, 1.0);
+    if (lz < -294.0) {
+      float bt = clamp((-294.0 - lz) / 94.0, 0.0, 1.0);
       return 34.8 * pow(max(0.02, 1.0 - bt * 0.96), 0.72);
     }
     return 34.8;
@@ -465,24 +474,20 @@ const OCEAN_VERTEX_SHADER = /* glsl */ `
       binormal.y += dHz;
     }
 
+    // Keep Gerstner vertex surface 100% smooth and continuous everywhere near the hull
+    // (no jagged vertex plunge cliff); fragment shader performs exact watertight hull clipping.
     vec3 vesselLocal = (uVesselInvTransform * vec4(displaced, 1.0)).xyz;
     float hullShapeX = hullHalfBeamAtZ(vesselLocal.z);
     vVesselLocal = vesselLocal;
 
-    // Watertight hull depression regardless of wave crest height so ocean never enters deck or hold
-    float insideHull = (1.0 - smoothstep(hullShapeX * 0.86, hullShapeX * 0.96, abs(vesselLocal.x)))
-      * (1.0 - smoothstep(192.0, 204.0, vesselLocal.z))
-      * (1.0 - smoothstep(206.0, 218.0, -vesselLocal.z));
-    displaced.y -= insideHull * 36.0;
-
-    float hullEdge = max(abs(vesselLocal.x) - hullShapeX, max(vesselLocal.z - 202.0, -218.0 - vesselLocal.z));
+    float hullEdge = max(abs(vesselLocal.x) - hullShapeX, max(vesselLocal.z - 372.0, -388.0 - vesselLocal.z));
     vHullDist = hullEdge;
 
     vec3 nrm = normalize(cross(binormal, tangent));
     vWaveNormal = nrm;
     vWorldPos = (modelMatrix * vec4(displaced, 1.0)).xyz;
-    vCrest = clamp((crestSum + 5.0) / 19.0, 0.0, 1.6);
-    vFoam = smoothstep(0.42, 0.88, 1.0 - nrm.y) + smoothstep(7.5, 16.0, displaced.y) * 0.85;
+    vCrest = clamp((crestSum + 4.0) / 14.0, 0.0, 1.5);
+    vFoam = smoothstep(0.18, 0.65, 1.0 - nrm.y) + smoothstep(4.2, 10.5, displaced.y) * 0.85;
     vSplashHeight = displaced.y;
 
     gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPos, 1.0);
@@ -508,12 +513,12 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
   varying float vSplashHeight;
 
   float hullBeamSeal(float lz) {
-    if (lz > 162.0) {
-      float st = clamp((lz - 162.0) / 40.0, 0.0, 1.0);
+    if (lz > 328.0) {
+      float st = clamp((lz - 328.0) / 44.0, 0.0, 1.0);
       return 34.8 * (1.0 - st * 0.26);
     }
-    if (lz < -118.0) {
-      float bt = clamp((-118.0 - lz) / 100.0, 0.0, 1.0);
+    if (lz < -294.0) {
+      float bt = clamp((-294.0 - lz) / 94.0, 0.0, 1.0);
       return 34.8 * pow(max(0.02, 1.0 - bt * 0.96), 0.72);
     }
     return 34.8;
@@ -539,17 +544,18 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
   float fbmWater(vec2 p) {
     float s = 0.0;
     float a = 0.5;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
       s += a * noise2(p);
-      p = p * 2.07 + vec2(1.7, -2.3);
+      p = p * 2.09 + vec2(1.7, -2.3);
       a *= 0.5;
     }
     return s;
   }
 
   void main() {
-    float sealHalf = hullBeamSeal(vVesselLocal.z) * mix(0.86, 0.93, clamp((vVesselLocal.y + 4.0) / 18.0, 0.0, 1.0));
-    if (vVesselLocal.z > -214.0 && vVesselLocal.z < 199.0 && abs(vVesselLocal.x) < sealHalf) {
+    float hFactor = clamp((vVesselLocal.y + 8.0) / 22.0, 0.0, 1.0);
+    float sealHalf = hullBeamSeal(vVesselLocal.z) * mix(0.76, 0.97, hFactor);
+    if (vVesselLocal.z > -386.0 && vVesselLocal.z < 369.0 && abs(vVesselLocal.x) < sealHalf && vVesselLocal.y < 23.0) {
       discard;
     }
 
@@ -557,22 +563,29 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
     float viewDist = length(viewVec);
     vec3 V = viewVec / max(viewDist, 0.001);
 
-    float detailFade = 1.0 - smoothstep(65.0, 620.0, viewDist);
-    vec2 uv1 = vWorldPos.xz * 0.11 + vec2(uTime * 0.65, uTime * 0.35);
-    vec2 uv2 = vWorldPos.xz * 0.27 - vec2(uTime * 0.42, -uTime * 0.88);
+    // Multi-scale wind-driven capillary ripples & choppy surface detail without jagged triangles
+    float detailFade = 1.0 - smoothstep(85.0, 780.0, viewDist);
+    vec2 uv1 = vWorldPos.xz * 0.14 + vec2(uTime * 0.72, uTime * 0.34);
+    vec2 uv2 = vWorldPos.xz * 0.36 - vec2(uTime * 0.48, -uTime * 0.92);
+    vec2 uv3 = vWorldPos.xz * 0.95 + vec2(-uTime * 0.65, uTime * 0.55);
     float n1 = fbmWater(uv1);
     float n2 = fbmWater(uv2);
-    vec3 ripple = vec3((n1 - 0.5) * 0.46 + (n2 - 0.5) * 0.30, 0.0, (n2 - 0.5) * 0.46 - (n1 - 0.5) * 0.26);
+    float n3 = noise2(uv3);
+    vec3 ripple = vec3(
+      (n1 - 0.5) * 0.38 + (n2 - 0.5) * 0.28 + (n3 - 0.5) * 0.16,
+      0.0,
+      (n2 - 0.5) * 0.38 - (n1 - 0.5) * 0.24 + (n3 - 0.5) * 0.14
+    );
     vec3 N = normalize(vWaveNormal + ripple * detailFade);
 
     vec3 R = reflect(-V, N);
     float skyGrad = clamp(R.y * 0.5 + 0.5, 0.0, 1.0);
-    vec3 stormOverheadShade = vec3(0.04, 0.08, 0.12) + vec3(0.32, 0.42, 0.55) * uLightning;
-    vec3 stormRimShade = vec3(0.18, 0.27, 0.33) + vec3(0.45, 0.54, 0.65) * uLightning;
+    vec3 stormOverheadShade = vec3(0.035, 0.072, 0.11) + vec3(0.32, 0.42, 0.55) * uLightning;
+    vec3 stormRimShade = vec3(0.16, 0.25, 0.31) + vec3(0.45, 0.54, 0.65) * uLightning;
     vec3 reflectedSky = mix(stormRimShade, stormOverheadShade, pow(skyGrad, 0.65));
 
-    vec3 deepWater = vec3(0.015, 0.055, 0.075);
-    vec3 crestScatter = vec3(0.06, 0.26, 0.25) + vec3(0.12, 0.26, 0.30) * uLightning;
+    vec3 deepWater = vec3(0.015, 0.052, 0.074);
+    vec3 crestScatter = vec3(0.055, 0.24, 0.24) + vec3(0.12, 0.24, 0.28) * uLightning;
     float sss = pow(clamp(vCrest, 0.0, 1.3), 1.65) * (0.35 + 0.65 * max(0.0, dot(V, -N * 0.4 + vec3(0.0, 0.6, 0.0))));
     vec3 waterBody = mix(deepWater, crestScatter, clamp(sss, 0.0, 0.94));
 
@@ -582,8 +595,8 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
 
     vec3 moonDir = normalize(vec3(-0.35, 0.55, -0.75));
     vec3 H = normalize(moonDir + V);
-    float specMoon = pow(max(dot(N, H), 0.0), 84.0) * 0.88;
-    color += vec3(0.46, 0.60, 0.72) * specMoon;
+    float specMoon = pow(max(dot(N, H), 0.0), 86.0) * 0.85;
+    color += vec3(0.48, 0.62, 0.74) * specMoon;
 
     if (uLightning > 0.01) {
       vec3 HL = normalize(uLightningDir + V);
@@ -599,18 +612,20 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
         vec3 L = toLight / max(d, 0.01);
         vec3 HL2 = normalize(L + V);
         float atten = 1.0 / (1.0 + 0.0018 * d * d);
-        float specShip = pow(max(dot(N, HL2), 0.0), 36.0) * atten * 4.4;
-        float diffShip = max(dot(N, L), 0.0) * atten * 0.55;
-        color += vec3(1.0, 0.72, 0.36) * (specShip + diffShip);
+        float specShip = pow(max(dot(N, HL2), 0.0), 38.0) * atten * 3.8;
+        float diffShip = max(dot(N, L), 0.0) * atten * 0.45;
+        color += vec3(1.0, 0.75, 0.42) * (specShip + diffShip);
       }
     }
 
-    float foamPattern = fbmWater(vWorldPos.xz * 0.22 + vec2(uTime * 0.55, -uTime * 0.28));
-    float foamVeins = fbmWater(vWorldPos.xz * 0.68 - vec2(uTime * 0.45, uTime * 0.62));
-    float crestFoam = smoothstep(0.38, 0.92, vFoam * 0.85 + (foamPattern - 0.36) * 0.75 + (foamVeins - 0.42) * 0.35);
+    // Domain-warped lacy ocean foam + wind-streaked whitecaps + hull Kelvin wake churning
+    vec2 foamWarp = vec2(n1, n2) * 2.2;
+    float foamPattern = fbmWater(vWorldPos.xz * 0.20 + foamWarp + vec2(uTime * 0.55, -uTime * 0.28));
+    float foamVeins = fbmWater(vWorldPos.xz * 0.72 - vec2(uTime * 0.45, uTime * 0.62));
+    float crestFoam = smoothstep(0.32, 0.90, vFoam * 0.88 + (foamPattern - 0.34) * 0.78 + (foamVeins - 0.44) * 0.36);
 
-    float wakeBand = exp(-abs(vHullDist - 2.2) * 0.16) * step(-2.5, vHullDist) * step(vHullDist, 24.0);
-    float wakeFoam = wakeBand * smoothstep(0.24, 0.74, foamPattern + 0.24);
+    float wakeBand = exp(-abs(vHullDist - 2.4) * 0.14) * step(-2.0, vHullDist) * step(vHullDist, 28.0);
+    float wakeFoam = wakeBand * smoothstep(0.20, 0.74, foamPattern + 0.28);
 
     float ringFoam = 0.0;
     for (int i = 0; i < 4; i++) {
@@ -623,8 +638,8 @@ const OCEAN_FRAGMENT_SHADER = /* glsl */ `
     }
 
     float totalFoam = clamp(crestFoam * 0.88 + wakeFoam * 0.95 + ringFoam, 0.0, 1.0);
-    vec3 foamColor = vec3(0.68, 0.77, 0.81) * (0.62 + 0.38 * max(0.2, N.y)) + vec3(0.32, 0.40, 0.48) * uLightning;
-    color = mix(color, foamColor, totalFoam * 0.90);
+    vec3 foamColor = vec3(0.70, 0.78, 0.83) * (0.64 + 0.36 * max(0.2, N.y)) + vec3(0.30, 0.38, 0.46) * uLightning;
+    color = mix(color, foamColor, totalFoam * 0.88);
 
     float fogFactor = 1.0 - exp(-pow(viewDist * uFogDensity, 2.0));
     vec3 fogTint = uFogColor + vec3(0.28, 0.36, 0.45) * uLightning;
@@ -664,10 +679,10 @@ export class OceanSurface {
       },
       uDeckLights: {
         value: [
-          new THREE.Vector3(0, 34, 110),
-          new THREE.Vector3(0, 34, 30),
-          new THREE.Vector3(0, 34, -55),
-          new THREE.Vector3(0, 34, -140),
+          new THREE.Vector3(0, 34, 240),
+          new THREE.Vector3(0, 34, 80),
+          new THREE.Vector3(0, 34, -80),
+          new THREE.Vector3(0, 34, -240),
         ],
       },
     };
@@ -712,7 +727,7 @@ export class OceanSurface {
     vesselGroup.updateMatrixWorld();
     this.uniforms.uVesselInvTransform.value.copy(vesselGroup.matrixWorld).invert();
 
-    const lightZ = [110, 30, -55, -140];
+    const lightZ = [240, 80, -80, -240];
     for (let i = 0; i < 4; i++) {
       this.uniforms.uDeckLights.value[i].set(0, 34, lightZ[i]).applyMatrix4(vesselGroup.matrixWorld);
     }
