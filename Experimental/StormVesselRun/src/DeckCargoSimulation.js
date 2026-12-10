@@ -307,8 +307,8 @@ export class DeckCargoSimulation {
       angYaw: 0,
       rollSpin: 0,
       tiltZ: 0,
-      frictionStatic: spec.cargoType === 'cableSpool' ? 0.04 : spec.cargoType === 'steelDrum' ? 0.08 : 0.13,
-      frictionKinetic: spec.cargoType === 'cableSpool' ? 0.025 : spec.cargoType === 'steelDrum' ? 0.05 : 0.085,
+      frictionStatic: spec.cargoType === 'cableSpool' ? 0.03 : spec.cargoType === 'steelDrum' ? 0.055 : 0.088,
+      frictionKinetic: spec.cargoType === 'cableSpool' ? 0.018 : spec.cargoType === 'steelDrum' ? 0.035 : 0.052,
       overboard: false,
     };
 

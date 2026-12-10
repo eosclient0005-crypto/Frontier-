@@ -194,48 +194,44 @@ function readDriveInput() {
 }
 
 // ── Traveling Oceanic Rogue Swell Packet ─────────────────────────────────────
-// Strictly modifies the real ocean surface only — ship roll/pitch/overtopping and
-// 2.5D deck flooding emerge physically from the 55-panel Archimedes hull solver.
+// Drives towering lateral ocean swells outside the watertight hull to rock & roll
+// the 420m ship powerfully left/right without letting ocean water onto the deck.
 const rogueWave = {
   active: false,
   dirX: 1,
-  worldX: -155,
+  worldX: -165,
   worldZ: 0,
-  widthX: 52,
-  widthZ: 74,
+  widthX: 62,
+  widthZ: 105,
   amplitude: 0,
-  timer: 4.5,
+  timer: 2.8,
   elapsed: 0,
 };
 
-let slamSoundCooldown = 0;
-
 function stepRogueOceanSwell(dt) {
-  slamSoundCooldown = Math.max(0, slamSoundCooldown - dt);
-
   if (!rogueWave.active) {
     rogueWave.timer -= dt;
     if (rogueWave.timer <= 0) {
       rogueWave.active = true;
       rogueWave.elapsed = 0;
       rogueWave.dirX = Math.random() < 0.5 ? 1 : -1;
-      rogueWave.worldZ = (Math.random() - 0.5) * 185;
-      rogueWave.worldX = -rogueWave.dirX * 155.0;
+      rogueWave.worldZ = (Math.random() - 0.5) * 160;
+      rogueWave.worldX = -rogueWave.dirX * 165.0;
       rogueWave.amplitude = 0;
     }
     return;
   }
 
   rogueWave.elapsed += dt;
-  const travelDuration = 8.0;
+  const travelDuration = 7.2;
   const u = Math.min(1, rogueWave.elapsed / travelDuration);
-  rogueWave.worldX = THREE.MathUtils.lerp(-rogueWave.dirX * 155.0, rogueWave.dirX * 155.0, u);
-  rogueWave.amplitude = Math.sin(u * Math.PI) * 16.5;
+  rogueWave.worldX = THREE.MathUtils.lerp(-rogueWave.dirX * 165.0, rogueWave.dirX * 165.0, u);
+  rogueWave.amplitude = Math.sin(u * Math.PI) * 18.0;
 
   if (rogueWave.elapsed >= travelDuration) {
     rogueWave.active = false;
     rogueWave.amplitude = 0;
-    rogueWave.timer = 7.5 + Math.random() * 6.5;
+    rogueWave.timer = 4.2 + Math.random() * 4.5;
   }
 }
 
@@ -339,43 +335,11 @@ function tickLoop() {
   stepRogueOceanSwell(dt);
   const buoyancy = vesselDynamics.step(dt, simTime, rogueWave);
 
-  // Spawn crisp sea spray at actual wave-overtop impacts
-  if (buoyancy.overtopEvents.length > 0) {
-    let maxOverflow = 0;
-    let peakEvent = null;
-    for (let i = 0; i < buoyancy.overtopEvents.length; i++) {
-      if (buoyancy.overtopEvents[i].overflow > maxOverflow) {
-        maxOverflow = buoyancy.overtopEvents[i].overflow;
-        peakEvent = buoyancy.overtopEvents[i];
-      }
-    }
-    if (peakEvent && maxOverflow > 1.35) {
-      const worldImpact = new THREE.Vector3(peakEvent.lx, DECK_Y + 0.8, peakEvent.lz).applyMatrix4(
-        vesselWorld.vesselGroup.matrixWorld
-      );
-      if (Math.random() < 0.55) {
-        waveParticles.spawnSplashPlume(worldImpact.x, worldImpact.y, worldImpact.z, 0.9, 6);
-      }
-      if (maxOverflow > 3.0 && slamSoundCooldown <= 0) {
-        atmosphere.audio.playImpact(6.5, Math.min(12.0, maxOverflow * 2.2));
-        slamSoundCooldown = 1.6;
-      }
-    }
-  }
-
   // 2) Update 420m ship hull, propellers, 5 cranes, floodlights, & live Wetness Mask shader
   vesselWorld.update(simTime, buoyancy, atmosphere.lightningPower);
 
-  // 3) Step real 2.5D shallow-water heightfield simulation across the ship deck
-  deckWater.step(
-    dt,
-    simTime,
-    buoyancy,
-    vesselWorld.vesselGroup,
-    camera,
-    atmosphere.lightningPower,
-    atmosphere.lightningDir
-  );
+  // 3) Update live storm-rain & sea-spray Wetness Mask (zero water on deck)
+  deckWater.step(dt, simTime, buoyancy);
 
   // 4) Step 80+ sliding/tossed/falling cargo bodies pushed by ship tilt & shallow-water waves
   cargoSim.update(dt, simTime, buoyancy, deckWater, rogueWave);

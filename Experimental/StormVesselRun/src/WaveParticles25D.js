@@ -266,18 +266,18 @@ export class WaveParticles25D {
       const side = Math.random() < 0.5 ? -1 : 1;
       const lz = -195 + Math.random() * 340;
       const taper = lz < -126 ? Math.max(0.18, 1 - ((-126 - lz) / 90) * 0.85) : 1;
-      pt.set(side * 33.8 * taper, 3.0, lz).applyMatrix4(vesselTransform);
+      pt.set(side * 35.8 * taper, 3.0, lz).applyMatrix4(vesselTransform);
       const seaY = evaluateOceanHeight(pt.x, pt.z, time, rogue);
-      if (seaY > pt.y + 1.5) {
+      if (seaY > pt.y + 1.5 && seaY < 13.8) {
         this.spawnDynamicSprite(
-          pt.x + side * 0.8,
+          pt.x + side * 1.4,
           seaY + 0.4,
           pt.z,
-          side * (2.5 + Math.random() * 4.5) + 4.5,
-          4.5 + Math.random() * 6.5,
+          side * (4.2 + Math.random() * 5.2),
+          4.2 + Math.random() * 5.8,
           1.5 + Math.random() * 3.0,
           1.6 + Math.random() * 2.0,
-          0.75 + Math.random() * 0.55,
+          0.70 + Math.random() * 0.50,
           1.0
         );
       }

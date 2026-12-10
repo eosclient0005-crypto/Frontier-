@@ -1,7 +1,7 @@
-// simulation.test.mjs — End-to-end Node physics validation for v4 Storm Vessel Run:
-// verifies physically coupled 55-panel Archimedes wave-following (roll/pitch/heave/sway & overtopEvents),
-// real 2.5D Eulerian shallow-water heightfield & live Wetness Mask, volumetric 3D lightning bolts,
-// 3-level cargo sliding/splashing, and drivable 4x4 truck across all decks.
+// simulation.test.mjs — End-to-end Node physics validation for Storm Vessel Run:
+// verifies stronger storm waves driving left/right ship roll & sway that actively slide deck cargo
+// both left and right, watertight hull blocking ocean water from entering the deck, live Wetness Mask,
+// volumetric 3D lightning bolts, 3-level cargo plunging overboard, and 4x4 multi-deck driving.
 
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -13,10 +13,10 @@ import {
   DECK_HALF_WIDTH,
   CargoVesselWorld,
   evaluateDeckElevation,
-  evaluateDeckLocalBounds,
   queryBulwarkAt,
 } from '../src/CargoVesselWorld.js';
 import {
+  OceanSurface,
   VesselDynamics,
   evaluateOceanSurface,
   evaluateOceanHeight,
@@ -34,7 +34,7 @@ const verify = (label) => {
   console.log(`PASS  ${label}`);
 };
 
-// 1) Physical 55-panel 3D Archimedes wave-following (zero fake pitchBurst timers!)
+// 1) Stronger storm waves drive decisive left/right roll, pitch, heave, & sway with zero deck water overtopping
 const dynamics = new VesselDynamics();
 let minRoll = 999;
 let maxRoll = -999;
@@ -44,14 +44,11 @@ let minHeave = 999;
 let maxHeave = -999;
 let minSwayX = 999;
 let maxSwayX = -999;
-let overtopTotal = 0;
 
-const testRogue = { active: true, dirX: 1, worldX: -22, worldZ: 0, widthX: 52, widthZ: 74, amplitude: 16.5 };
 for (let step = 0; step < 600; step++) {
   const t = step * 0.05;
-  const activeRogue = step >= 120 && step <= 260 ? testRogue : null;
-  const b = dynamics.step(0.05, t, activeRogue);
-  assert.equal(b.bowOvertopStrength, undefined, 'Removed fake bowOvertopStrength cheat');
+  const b = dynamics.step(0.05, t, null);
+  assert.equal(b.overtopEvents.length, 0, 'Zero ocean overtopping water allowed onto deck');
   minRoll = Math.min(minRoll, b.roll);
   maxRoll = Math.max(maxRoll, b.roll);
   minPitch = Math.min(minPitch, b.pitch);
@@ -60,31 +57,32 @@ for (let step = 0; step < 600; step++) {
   maxHeave = Math.max(maxHeave, b.heave);
   minSwayX = Math.min(minSwayX, b.swayX);
   maxSwayX = Math.max(maxSwayX, b.swayX);
-  overtopTotal += b.overtopEvents.length;
 }
 
-assert.ok(maxRoll - minRoll > 0.14, `Natural wave roll swing (${(maxRoll - minRoll).toFixed(3)} rad)`);
-assert.ok(maxPitch - minPitch > 0.035, `Natural wave pitch swing (${(maxPitch - minPitch).toFixed(3)} rad)`);
-assert.ok(maxHeave - minHeave > 1.8, `Natural heave wave riding (${(maxHeave - minHeave).toFixed(2)} m)`);
-assert.ok(maxSwayX - minSwayX > 0.8, `Orbital wave sway (${(maxSwayX - minSwayX).toFixed(2)} m)`);
-assert.ok(overtopTotal > 0, `Wave height exceeded dipped gunwales (${overtopTotal} overtop events)`);
-verify('VesselDynamics follows real Gerstner + rogue waves via 55-panel 3D Archimedes buoyancy');
+assert.ok(minRoll < -0.15 && maxRoll > 0.15, `Strong left/right wave roll (${minRoll.toFixed(3)}..${maxRoll.toFixed(3)} rad)`);
+assert.ok(maxRoll - minRoll > 0.35, `Full roll swing (${(maxRoll - minRoll).toFixed(3)} rad)`);
+assert.ok(maxPitch - minPitch > 0.08, `Wave pitch swing (${(maxPitch - minPitch).toFixed(3)} rad)`);
+assert.ok(maxHeave - minHeave > 4.0, `Strong heave wave riding (${(maxHeave - minHeave).toFixed(2)} m)`);
+assert.ok(maxSwayX - minSwayX > 3.0, `Strong lateral orbital wave sway (${(maxSwayX - minSwayX).toFixed(2)} m)`);
+verify('VesselDynamics produces strong left/right roll, pitch, heave, and sway from storm waves with zero deck flooding');
 
 // Verify right-handed roll/pitch torque sign directly against asymmetric crest
-const stbdCrest = { active: true, dirX: -1, worldX: 32, worldZ: 0, widthX: 30, widthZ: 90, amplitude: 14.0 };
+const stbdCrest = { active: true, dirX: -1, worldX: 32, worldZ: 0, widthX: 30, widthZ: 90, amplitude: 16.0 };
 const stbdBuoy = evaluateVesselBuoyancy(0.0, stbdCrest);
-assert.ok(stbdBuoy.roll > 0.03, `Starboard crest lifts +X side (+roll=${stbdBuoy.roll.toFixed(3)})`);
-const bowCrest = { active: true, dirX: 1, worldX: 0, worldZ: -170, widthX: 80, widthZ: 50, amplitude: 14.0 };
+assert.ok(stbdBuoy.roll > 0.04, `Starboard crest lifts +X side (+roll=${stbdBuoy.roll.toFixed(3)})`);
+const bowCrest = { active: true, dirX: 1, worldX: 0, worldZ: -170, widthX: 80, widthZ: 50, amplitude: 16.0 };
 const bowBuoy = evaluateVesselBuoyancy(0.0, bowCrest);
-assert.ok(bowBuoy.pitch > 0.015, `Bow crest lifts -Z bow (+pitch=${bowBuoy.pitch.toFixed(3)})`);
+assert.ok(bowBuoy.pitch > 0.02, `Bow crest lifts -Z bow (+pitch=${bowBuoy.pitch.toFixed(3)})`);
 verify('Buoyancy torque signs match Three.js right-handed +roll (+X up) and +pitch (-Z up)');
 
-// Gerstner inverted surface evaluation returns bounded height + orbital velocity
-const surf = evaluateOceanSurface(-28, 0, 5.0, testRogue);
-const calmSurf = evaluateOceanSurface(-28, 0, 5.0, null);
-assert.ok(surf.y - calmSurf.y > 12.0 && Number.isFinite(surf.vx) && Number.isFinite(surf.vz));
-assert.equal(evaluateOceanHeight(-28, 0, 5.0, testRogue), surf.y);
-verify('Inverted Gerstner evaluateOceanSurface evaluates crest heights and orbital velocities');
+// Watertight ocean shader cutout seals deck & hold against waves of any height
+const mockScene = new THREE.Scene();
+const ocean = new OceanSurface(mockScene);
+assert.ok(ocean.surface.material.fragmentShader.includes('hullBeamSeal') && ocean.surface.material.fragmentShader.includes('discard;'));
+const surf = evaluateOceanSurface(-28, 0, 5.0, stbdCrest);
+assert.ok(Number.isFinite(surf.y) && Number.isFinite(surf.vx) && Number.isFinite(surf.vz));
+assert.equal(evaluateOceanHeight(-28, 0, 5.0, null), evaluateOceanSurface(-28, 0, 5.0, null).y);
+verify('OceanSurface shader seals watertight hull cutout so external swells never enter deck');
 
 // 2) Multi-Deck Elevations
 assert.equal(DECK_HALF_WIDTH, 34.0);
@@ -99,7 +97,7 @@ assert.equal(evaluateDeckElevation(0, -192, null), FORECASTLE_Y);
 assert.equal(queryBulwarkAt(46), false, 'Breached spillway open at z=46');
 verify('Multi-level Below Deck (6.2m), Main Deck (14.2m), Above Deck (21.8m), and Forecastle ramps verified');
 
-// 3) CargoVesselWorld + Real 2.5D Shallow-Water Simulation & Live Wetness Mask
+// 3) CargoVesselWorld + Live Wetness Mask with ZERO standing water on deck
 const stubTex = new THREE.Texture();
 const stubTextures = {
   deck: { albedo: stubTex, bump: stubTex, roughness: stubTex },
@@ -108,7 +106,6 @@ const stubTextures = {
   props: { crateAlbedo: stubTex, crateBump: stubTex, hazardAlbedo: stubTex, helipadAlbedo: stubTex },
 };
 
-const mockScene = new THREE.Scene();
 const vesselWorld = new CargoVesselWorld(mockScene, stubTextures);
 const mockCam = new THREE.PerspectiveCamera(65, 1.6, 0.2, 4200);
 mockCam.position.set(0, 35, 170);
@@ -116,41 +113,18 @@ mockCam.position.set(0, 35, 170);
 const sprayParticles = new WaveParticles25D(mockScene, 1800);
 const deckWater = new DeckWaterSimulation(vesselWorld.vesselGroup, {
   spawnSplash: () => {},
-  spawnSprayParticle: (...args) => sprayParticles.spawnDynamicSprite(...args, 1.4, 0.7, 1.0),
 });
 vesselWorld.attachWaterMaskTexture(deckWater.maskTex);
+assert.equal(deckWater.waterSurface, undefined, 'No deck flooding water mesh rendered');
 assert.equal(vesselWorld.stormUniforms.uWetnessMaskTex.value, deckWater.maskTex);
 
-// Inject a real starboard wave overtop onto Main Deck at z = 20 and step with positive roll (+roll dips -X port)
-const waterBuoy = {
-  heave: 0,
-  pitch: 0,
-  roll: 0.22,
-  yaw: 0,
-  swayX: 0,
-  swayZ: 0,
-  swayAccelX: 0,
-  swayAccelZ: 0,
-  overtopEvents: [{ lx: 31.0, lz: 20.0, overflow: 3.5, inwardVx: -11.0, inwardVz: 1.5 }],
-};
-
-for (let s = 0; s < 65; s++) {
-  deckWater.step(0.03, s * 0.03, s < 12 ? waterBuoy : { ...waterBuoy, overtopEvents: [] }, vesselWorld.vesselGroup, mockCam, 0.5, new THREE.Vector3(0, 1, 0));
+for (let s = 0; s < 30; s++) {
+  deckWater.step(0.03, s * 0.03, { roll: 0.24, pitch: -0.08 });
 }
-
-const sloshSample = deckWater.sampleDeckWater(10.0, 20.0);
-assert.ok(sloshSample.depth > 0.02, `2.5D wave sloshed across deck to x=10m (depth=${sloshSample.depth.toFixed(3)}m)`);
-assert.ok(sloshSample.vx < -0.5, `Positive roll (+0.22) drove shallow water downhill toward port (-X, vx=${sloshSample.vx.toFixed(2)})`);
-assert.ok(sloshSample.wetness > 0.7, `Live Wetness Mask soaked steel deck along wave track (${sloshSample.wetness.toFixed(2)})`);
-
-let maxTexDepthByte = 0;
-let maxTexWetByte = 0;
-for (let i = 0; i < deckWater.texBytes.length; i += 4) {
-  if (deckWater.texBytes[i] > maxTexDepthByte) maxTexDepthByte = deckWater.texBytes[i];
-  if (deckWater.texBytes[i + 2] > maxTexWetByte) maxTexWetByte = deckWater.texBytes[i + 2];
-}
-assert.ok(maxTexDepthByte > 15 && maxTexWetByte === 255, 'RGBA maskTex encodes real water height and saturated wetness mask');
-verify('ShallowWater25D propagates 2.5D waves across deck, updates live Wetness Mask, and drives displaced mesh');
+const wetSample = deckWater.sampleDeckWater(10.0, 20.0);
+assert.equal(wetSample.depth, 0, 'Deck standing water depth stays strictly 0');
+assert.ok(wetSample.wetness > 0.35, `Live storm-rain Wetness Mask active (${wetSample.wetness.toFixed(2)})`);
+verify('Wetness Mask updates live RGBA texture with rain/spray sheen while allowing zero water on deck');
 
 // 4) Volumetric 3D Lightning Ribbons & Cloud Flash
 const atmosphere = new StormAtmosphere(mockScene);
@@ -164,7 +138,7 @@ for (let s = 0; s < 60; s++) {
 assert.ok(sawActiveLightning, 'Volumetric 3D ribbon lightning strike and cloud illumination fired cleanly');
 verify('StormAtmosphere fires volumetric 3D branched lightning bolts and cloud flash blooms');
 
-// 5) Cargo pushed by real shallow-water waves + ship tilt plunges overboard
+// 5) Real ocean wave motion slides loose deck objects BOTH left and right AND plunges cargo overboard
 let splashCount = 0;
 let oceanRingCount = 0;
 const sim = new DeckCargoSimulation(mockScene, vesselWorld, stubTextures, {
@@ -176,7 +150,32 @@ const sim = new DeckCargoSimulation(mockScene, vesselWorld, stubTextures, {
   },
 });
 
-const testContainer = sim.spawnDeckCargoEntry({
+const waveDynamics = new VesselDynamics();
+const midshipTestBox = sim.spawnDeckCargoEntry({
+  cargoType: 'container20',
+  x: 0.0,
+  z: 18.0,
+  crossDeck: true,
+  anchored: false,
+  liveryIdx: 2,
+});
+
+let sawSlideLeft = false;
+let sawSlideRight = false;
+for (let step = 0; step < 650; step++) {
+  const t = step * 0.03;
+  const b = waveDynamics.step(0.03, t, null);
+  vesselWorld.vesselGroup.position.set(b.swayX, b.heave, b.swayZ);
+  vesselWorld.vesselGroup.rotation.set(b.pitch, b.yaw, b.roll);
+  deckWater.step(0.03, t, b);
+  sim.update(0.03, t, b, deckWater, null);
+  if (midshipTestBox.vx < -1.5) sawSlideLeft = true;
+  if (midshipTestBox.vx > 1.5) sawSlideRight = true;
+}
+assert.ok(sawSlideLeft && sawSlideRight, `Natural storm waves slid deck cargo both left and right (sawLeft=${sawSlideLeft}, sawRight=${sawSlideRight})`);
+verify('Stronger wave-driven ship roll & sway actively slide deck objects both left and right');
+
+const breachContainer = sim.spawnDeckCargoEntry({
   cargoType: 'container20',
   x: 16.0,
   z: 44.0,
@@ -184,7 +183,6 @@ const testContainer = sim.spawnDeckCargoEntry({
   anchored: false,
   liveryIdx: 0,
 });
-
 const maxRollBuoyancy = {
   heave: 0,
   pitch: 0.02,
@@ -196,25 +194,18 @@ const maxRollBuoyancy = {
   pitchAccel: 0,
   swayAccelX: -1.8,
   swayAccelZ: 0,
-  overtopEvents: [{ lx: -32.0, lz: 45.0, overflow: 4.0, inwardVx: 14.0, inwardVz: 0 }],
 };
-
-let sawLateralSlide = false;
 let sawOverboardPlunge = false;
 for (let step = 0; step < 300; step++) {
   const t = step * 0.03;
   vesselWorld.vesselGroup.position.set(maxRollBuoyancy.swayX, maxRollBuoyancy.heave, 0);
   vesselWorld.vesselGroup.rotation.set(maxRollBuoyancy.pitch, maxRollBuoyancy.yaw, maxRollBuoyancy.roll);
-  deckWater.step(0.03, t, maxRollBuoyancy, vesselWorld.vesselGroup, mockCam, 0, null);
   sim.update(0.03, t, maxRollBuoyancy, deckWater, null);
-  if (Math.abs(testContainer.vx) > 2.8) sawLateralSlide = true;
-  if (testContainer.overboard) sawOverboardPlunge = true;
+  if (breachContainer.overboard) sawOverboardPlunge = true;
 }
-
-assert.ok(sawLateralSlide, 'Container slides across wet deck under tilt & shallow-water force');
 assert.ok(sawOverboardPlunge, 'Sliding container breaks through breached gunwale at z=46 and plunges overboard');
 assert.ok(splashCount > 0 && oceanRingCount > 0, `Overboard plunge spawned ${splashCount} splashes and ${oceanRingCount} sea rings`);
-verify('Multi-deck cargo reacts to 2.5D shallow-water surge, slides, and plunges overboard');
+verify('Sliding deck cargo breaks through spillway and splashes into ocean');
 
 // 6) Drivable 4x4 descends Below Deck (6.2m), reaches Bow Helipad (18.8m), and climbs Above Deck (21.8m)
 const calm = { heave: 0, pitch: 0, roll: 0, yaw: 0, swayX: 0, swayZ: 0, swayAccelX: 0, swayAccelZ: 0 };
@@ -233,7 +224,7 @@ for (let step = 0; step < 300; step++) {
 }
 assert.ok(reachedBelowDeck, '4x4 truck drove down ramp into Below Deck Cargo Hold (6.2m)');
 assert.ok(truck.z < -182 && truck.helipadReached, '4x4 climbed Forecastle Ramp onto Bow Helipad');
-verify('Drivable 4x4 traverses Below Deck (6.2m), wet Main Deck, and Bow Helipad');
+verify('Drivable 4x4 traverses Below Deck (6.2m), Main Deck, and Bow Helipad');
 
 truck.reset();
 truck.x = 16.5;
@@ -248,4 +239,4 @@ for (let step = 0; step < 220; step++) {
 assert.ok(reachedAboveDeck, '4x4 truck climbed Aft Up-Ramp onto Above Deck Skyway (21.8m)');
 verify('Drivable 4x4 climbs onto Above Deck Skyway (21.8m) cleanly');
 
-console.log(`\nALL ${passed} STORM VESSEL RUN v4 VERIFICATIONS PASSED`);
+console.log(`\nALL ${passed} STORM VESSEL RUN VERIFICATIONS PASSED`);

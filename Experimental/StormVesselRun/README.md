@@ -1,6 +1,6 @@
 # Storm Vessel Run
 
-Standalone stormy ocean mega-container ship (`420 m × 68 m`) 3D web demo with zero viewport UI, featuring real 55-panel 3D Archimedes hull buoyancy following Gerstner ocean waves, a 2.5D Eulerian shallow-water heightfield deck wave solver, a live GPU Wetness Mask across deck and hull plating, volumetric 3D branched lightning bolts with two-stage WebAudio thunder, multi-level Below/Main/Above deck driving ramps, and sliding/overboard deck cargo.
+Standalone stormy ocean mega-container ship (`420 m × 68 m`) 3D web demo with zero viewport UI, featuring powerful Gerstner storm swells coupled to 55-panel 3D Archimedes hull buoyancy (driving heavy left/right ship roll, pitch, heave, and sway that slide deck cargo back and forth), a watertight hull seal keeping ocean water strictly off the deck, a live GPU rain/spray Wetness Mask across deck and hull steel, volumetric 3D branched lightning bolts with two-stage WebAudio thunder, multi-level Below/Main/Above deck driving ramps, and sliding/overboard deck cargo.
 
 ## Controls
 
@@ -14,9 +14,9 @@ Standalone stormy ocean mega-container ship (`420 m × 68 m`) 3D web demo with z
 
 ## Architecture Highlights
 
-- **Wave-Following Ship Physics (`OceanShader.js`)**: Exact 2-iteration horizontal Gerstner inversion (`evaluateOceanSurface`) coupled to a 55-panel 3D Archimedes hull buoyancy integrator (`VesselDynamics`) that computes real heave, roll, pitch, yaw, orbital wave sway, and gunwale/bow `overtopEvents`.
-- **2.5D Shallow-Water & Dynamic Wetness Mask (`ShallowWater25D.js`)**: `48 × 160` Eulerian momentum-conserving shallow-water grid across the `68 m × 310 m` deck driving a GPU-displaced translucent foaming water mesh, ramp-shaft and breached-spillway drainage, hydroplaning/cargo coupling, and a live `RGBA` `DataTexture` Wetness Mask darkening and glazing wet steel plating (`CargoVesselWorld.js`).
-- **Volumetric Storm Lightning & Thunder (`StormAtmosphere.js` & `WaveParticles25D.js`)**: Crossed 3D ribbon lightning bolts with forked branches, cloud flash blooms, triple-stroke flicker, crisp wind-sheared sea-spray droplets, and two-stage crack-and-rumble WebAudio thunder.
+- **Powerful Wave-Following Ship Physics & Watertight Hull Seal (`OceanShader.js`)**: Exact 2-iteration horizontal Gerstner inversion (`evaluateOceanSurface`) with strong broadside and bow storm swells (`STORM_WAVES` + traveling lateral rogue swells) integrated across 55 hull panels (`VesselDynamics`) to rock the ship left and right strongly enough to slide heavy containers and equipment back and forth across the deck, while per-pixel shader `hullBeamSeal` clipping keeps ocean water strictly outside the hull and off all decks.
+- **Dynamic Wetness Mask (`ShallowWater25D.js` & `CargoVesselWorld.js`)**: `48 × 160` rain and outer-gunwale spray wetness grid updating a live `RGBA` `DataTexture` (`uWetnessMaskTex`) that darkens and glazes wet steel plating with raindrop ripples without flooding the deck.
+- **Volumetric Storm Lightning & Thunder (`StormAtmosphere.js` & `WaveParticles25D.js`)**: Crossed 3D ribbon lightning bolts with forked branches, cloud flash blooms, triple-stroke flicker, crisp external hull waterline spray, and two-stage crack-and-rumble WebAudio thunder.
 
 ## Running
 
