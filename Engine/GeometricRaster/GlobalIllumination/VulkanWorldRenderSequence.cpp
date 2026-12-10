@@ -11688,4 +11688,36 @@ bool VulkanWorldRenderSequence::RasterizeCockpitInstrumentSlotToAtlas(
         AtlasTexelOffset);
 }
 
+bool VulkanWorldRenderSequence::UploadCockpitSlotRgba8(
+    std::span<const uint32_t> SlotPixelsRgba8,
+    uint32_t                  AtlasTexelOffset,
+    uint32_t                  TotalAtlasTexels)
+{
+    if (BoundDevice == nullptr || !BoundDevice->Ready() || SlotPixelsRgba8.empty() || TotalAtlasTexels == 0u)
+    {
+        return false;
+    }
+    if ((static_cast<uint64_t>(AtlasTexelOffset) + static_cast<uint64_t>(SlotPixelsRgba8.size())) >
+        static_cast<uint64_t>(TotalAtlasTexels))
+    {
+        return false;
+    }
+
+    const uint64_t AtlasBytes = static_cast<uint64_t>(TotalAtlasTexels) * sizeof(uint32_t);
+    constexpr VkBufferUsageFlags kAtlasUsage =
+        VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    EnsureBufferCapacity(CockpitDisplayAtlasBuffer, AtlasBytes, kAtlasUsage);
+    if (CockpitDisplayAtlasBuffer.BufferHandle == VK_NULL_HANDLE ||
+        CockpitDisplayAtlasBuffer.HostAddress == nullptr)
+    {
+        return false;
+    }
+
+    std::memcpy(
+        static_cast<uint32_t*>(CockpitDisplayAtlasBuffer.HostAddress) + AtlasTexelOffset,
+        SlotPixelsRgba8.data(),
+        SlotPixelsRgba8.size() * sizeof(uint32_t));
+    return true;
+}
+
 } // namespace Frontier::GeometricRaster

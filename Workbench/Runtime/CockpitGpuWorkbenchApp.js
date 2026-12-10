@@ -132,6 +132,30 @@ function mat4Invert(m)
     return inv;
 }
 
+function solveCssMatrix3d(srcW, srcH, p0, p1, p2, p3)
+{
+    const x0 = p0[0], y0 = p0[1];
+    const x1 = p1[0], y1 = p1[1];
+    const x2 = p2[0], y2 = p2[1];
+    const x3 = p3[0], y3 = p3[1];
+    const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3;
+    const dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3;
+    const den = dx1 * dy2 - dx2 * dy1;
+    if (Math.abs(den) < 1e-6) return null;
+    const g = (sx * dy2 - sy * dx2) / den;
+    const h = (dx1 * sy - dy1 * sx) / den;
+    if (1 + g <= 0.05 || 1 + h <= 0.05 || 1 + g + h <= 0.05) return null;
+    const a = x1 - x0 + g * x1;
+    const b = x3 - x0 + h * x3;
+    const c = x0;
+    const d = y1 - y0 + g * y1;
+    const e = y3 - y0 + h * y3;
+    const f = y0;
+    const iw = 1.0 / srcW;
+    const ih = 1.0 / srcH;
+    return `matrix3d(${(a * iw).toFixed(7)}, ${(d * iw).toFixed(7)}, 0, ${(g * iw).toFixed(10)}, ${(b * ih).toFixed(7)}, ${(e * ih).toFixed(7)}, 0, ${(h * ih).toFixed(10)}, 0, 0, 1, 0, ${c.toFixed(3)}, ${f.toFixed(3)}, 0, 1)`;
+}
+
 function unprojectScreenRay(normX, normY, invViewProj)
 {
     const unproj = (zNdc) => {
@@ -347,6 +371,181 @@ class CockpitGpuWorkbench
         this.frameCount  = 0;
         this.cpuEncodeUs = 0.0;
         this.lastTimeMs  = performance.now();
+
+        this.clusterBrightness = 1.0;
+        const urlParams = new URLSearchParams(window.location.search);
+        this.frontierOsEnabled = (urlParams.get("os") === "frontier");
+        this._frontierOsSrcLoaded = false;
+        this._lastTelemetryPostMs = 0;
+        this._initFrontierSync();
+    }
+
+    _initFrontierSync()
+    {
+        this.frontierChannel = (typeof BroadcastChannel !== "undefined")
+            ? new BroadcastChannel("frontier-hmi-sync")
+            : null;
+        const applySync = msg => {
+            if (!msg || typeof msg !== "object" || msg.type !== "frontier-os-sync") return;
+            if (typeof msg.theme === "number" && msg.theme >= 0 && msg.theme <= 4)
+            {
+                const changed = (this.config.clusterTheme !== msg.theme);
+                this.config.clusterTheme = msg.theme;
+                if (changed && msg.bootAnim !== false) this.cluEncoder.beginBootSequence();
+            }
+            if (typeof msg.profile === "number" && msg.profile >= 0 && msg.profile <= 3)
+            {
+                this.config.driveProfile = msg.profile;
+            }
+            if (msg.bootReplay)
+            {
+                this.cluEncoder.beginBootSequence();
+            }
+            if (typeof msg.brightness === "number")
+            {
+                this.clusterBrightness = Math.max(0.2, Math.min(1.0, msg.brightness));
+            }
+            if (typeof msg.fuel === "number" && this.simulator?.reading)
+            {
+                this.simulator.reading.fuelLevel01 = Math.max(0.0, Math.min(1.0, msg.fuel));
+            }
+            this.syncUiButtons();
+        };
+        if (this.frontierChannel)
+        {
+            this.frontierChannel.addEventListener("message", ev => applySync(ev.data));
+        }
+        window.addEventListener("message", ev => applySync(ev.data));
+    }
+
+    _broadcastHostCommand(payload)
+    {
+        const packet = { type: "frontier-host-command", ...payload };
+        try { this.frontierChannel?.postMessage(packet); } catch (_) {}
+        const frame = document.getElementById("FrontierOsIframe");
+        try { frame?.contentWindow?.postMessage(packet, "*"); } catch (_) {}
+    }
+
+    _broadcastHostTelemetry(nowMs)
+    {
+        if ((nowMs - this._lastTelemetryPostMs) < 50) return;
+        this._lastTelemetryPostMs = nowMs;
+        const r = this.simulator?.reading;
+        if (!r) return;
+        const packet = {
+            type: "frontier-host-telemetry",
+            speedKph: r.speedKph || 0,
+            rpm: r.engineRpm || 0,
+            gear: r.activeGear ?? 0,
+            throttle: r.throttle01 || 0,
+            brake: r.brake01 || 0,
+            gLat: r.lateralG || 0,
+            gLong: r.longitudinalG || 0,
+            headingDeg: r.headingDegrees || 0,
+            fuel: r.fuelLevel01 ?? 0.64,
+        };
+        try { this.frontierChannel?.postMessage(packet); } catch (_) {}
+        if (this.frontierOsEnabled)
+        {
+            const frame = document.getElementById("FrontierOsIframe");
+            try { frame?.contentWindow?.postMessage(packet, "*"); } catch (_) {}
+        }
+    }
+
+    toggleFrontierOs(forceState)
+    {
+        this.frontierOsEnabled = (typeof forceState === "boolean") ? forceState : !this.frontierOsEnabled;
+        if (this.frontierOsEnabled && !this._frontierOsSrcLoaded)
+        {
+            const frame = document.getElementById("FrontierOsIframe");
+            if (frame)
+            {
+                frame.src = "./Experimental/OS/FrontierOS/index.html?nolock=1";
+                this._frontierOsSrcLoaded = true;
+            }
+        }
+        this.syncUiButtons();
+    }
+
+    updateFrontierOsOverlay(cam)
+    {
+        const mount = document.getElementById("FrontierOsCss3dMount");
+        const quad  = document.getElementById("FrontierOsCss3dQuad");
+        if (!mount || !quad) return;
+        if (!this.frontierOsEnabled)
+        {
+            mount.style.display = "none";
+            return;
+        }
+        if (!this._frontierOsSrcLoaded)
+        {
+            const frame = document.getElementById("FrontierOsIframe");
+            if (frame)
+            {
+                frame.src = "./Experimental/OS/FrontierOS/index.html?nolock=1";
+                this._frontierOsSrcLoaded = true;
+            }
+        }
+
+        const rect = this.canvas.getBoundingClientRect();
+        let matrixCss = null;
+
+        if (this.cameraMode === 4 || this.cameraMode === 6)
+        {
+            const box = (this.cameraMode === 4) ? this.studioHmiRect : this.tablet2DRect;
+            const x0 = rect.left + box.x0 * rect.width;
+            const x1 = rect.left + box.x1 * rect.width;
+            const y0 = rect.top  + box.y0 * rect.height;
+            const y1 = rect.top  + box.y1 * rect.height;
+            if ((x1 - x0) > 20 && (y1 - y0) > 20)
+            {
+                matrixCss = solveCssMatrix3d(1920, 1080, [x0, y0], [x1, y0], [x1, y1], [x0, y1]);
+            }
+        }
+        else if (cam && this.worldSurfaces[2])
+        {
+            const s = this.worldSurfaces[2];
+            const toCam = [cam.eye[0] - s.worldCenter[0], cam.eye[1] - s.worldCenter[1], cam.eye[2] - s.worldCenter[2]];
+            const facingDot = toCam[0] * s.worldNormal[0] + toCam[1] * s.worldNormal[1] + toCam[2] * s.worldNormal[2];
+            if (facingDot > 0.02)
+            {
+                const hw = s.halfSizeMeters[0], hh = s.halfSizeMeters[1];
+                const corner = (sx, sy) => [
+                    s.worldCenter[0] + s.worldRight[0] * (sx * hw) + s.worldUp[0] * (sy * hh),
+                    s.worldCenter[1] + s.worldRight[1] * (sx * hw) + s.worldUp[1] * (sy * hh),
+                    s.worldCenter[2] + s.worldRight[2] * (sx * hw) + s.worldUp[2] * (sy * hh),
+                ];
+                const proj = p => {
+                    const vp = cam.vp;
+                    const cx = vp[0] * p[0] + vp[4] * p[1] + vp[8]  * p[2] + vp[12];
+                    const cy = vp[1] * p[0] + vp[5] * p[1] + vp[9]  * p[2] + vp[13];
+                    const cw = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
+                    if (cw <= 0.05) return null;
+                    return [
+                        rect.left + ((cx / cw) * 0.5 + 0.5) * rect.width,
+                        rect.top  + (0.5 - (cy / cw) * 0.5) * rect.height,
+                    ];
+                };
+                const tl = proj(corner(-1,  1));
+                const tr = proj(corner( 1,  1));
+                const br = proj(corner( 1, -1));
+                const bl = proj(corner(-1, -1));
+                if (tl && tr && br && bl)
+                {
+                    matrixCss = solveCssMatrix3d(1920, 1080, tl, tr, br, bl);
+                }
+            }
+        }
+
+        if (matrixCss)
+        {
+            mount.style.display = "block";
+            quad.style.transform = matrixCss;
+        }
+        else
+        {
+            mount.style.display = "none";
+        }
     }
 
     async initialize()
@@ -539,12 +738,16 @@ class CockpitGpuWorkbench
             btn.addEventListener("click", () => {
                 this.config.clusterTheme = Number(btn.dataset.cluster);
                 this.cluEncoder.beginBootSequence();
+                this._broadcastHostCommand({ clusterTheme: this.config.clusterTheme, bootReplay: true });
                 this.syncUiButtons();
             });
         });
 
+        document.getElementById("BtnToggleFrontierOs")?.addEventListener("click", () => this.toggleFrontierOs());
+
         document.getElementById("BtnClusterBootCheck")?.addEventListener("click", () => {
             this.cluEncoder.beginBootSequence();
+            this._broadcastHostCommand({ bootReplay: true });
             this.syncUiButtons();
         });
 
@@ -925,6 +1128,11 @@ class CockpitGpuWorkbench
         toggleBtn?.classList.toggle("closed", !this.optionsDrawerOpen);
         if (stateBadge) stateBadge.textContent = this.optionsDrawerOpen ? "OPEN" : "CLOSED";
 
+        const fosBtn   = document.getElementById("BtnToggleFrontierOs");
+        const fosBadge = document.getElementById("FrontierOsStateBadge");
+        fosBtn?.classList.toggle("active", this.frontierOsEnabled);
+        if (fosBadge) fosBadge.textContent = this.frontierOsEnabled ? "3D CSS" : "NATIVE";
+
         const activePopupsEl = document.getElementById("ValActivePopups");
         if (activePopupsEl)
         {
@@ -1166,7 +1374,10 @@ class CockpitGpuWorkbench
             gl.uniform3fv(gl.getUniformLocation(this.surfaceProg, "uVirtualUp"), s.virtualUp);
             gl.uniform3fv(gl.getUniformLocation(this.surfaceProg, "uVirtualNormal"), s.virtualNormal);
             gl.uniform2fv(gl.getUniformLocation(this.surfaceProg, "uVirtualHalfMeters"), s.virtualHalfMeters);
-            gl.uniform1f(gl.getUniformLocation(this.surfaceProg, "uLuminanceGain"), s.luminanceGain);
+            const gain = (s.slot === "instrumentCluster")
+                ? (s.luminanceGain * (this.clusterBrightness ?? 1.0))
+                : s.luminanceGain;
+            gl.uniform1f(gl.getUniformLocation(this.surfaceProg, "uLuminanceGain"), gain);
             gl.uniform1f(gl.getUniformLocation(this.surfaceProg, "uGlassTintOpacity"), s.glassTintOpacity);
 
             gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -1369,9 +1580,17 @@ class CockpitGpuWorkbench
         this.renderInstrumentFbo(this.hmiFbo, this.hmiBuffer, 1.0, true, hmiAuxTex);
         this.renderInstrumentFbo(this.widgetFbo, this.widgetBuffer, 1.0, false);
 
+        this._broadcastHostTelemetry(nowMs);
+
         if (this.cameraMode === 4)
         {
             this.renderTriSurfaceStudioGrid();
+            this.updateFrontierOsOverlay(null);
+        }
+        else if (this.cameraMode === 6)
+        {
+            this.renderFullscreenTablet2D();
+            this.updateFrontierOsOverlay(null);
         }
         else
         {
@@ -1387,6 +1606,7 @@ class CockpitGpuWorkbench
 
             this.renderWorldScene(cam.vp, cam.eye, cam.interior);
             this.render3DCockpitDisplays(cam.vp, cam.eye);
+            this.updateFrontierOsOverlay(cam);
         }
 
         this.fpsAccum += 1.0 / dt;

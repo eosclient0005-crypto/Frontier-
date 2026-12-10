@@ -192,6 +192,12 @@ public:
         uint32_t                                                      AtlasTexelOffset,
         uint32_t                                                      TotalAtlasTexels);
 
+    // Uploads CPU-owned RGBA8 texels (e.g., FrontierOS web/screensaver surface) into one cockpit slot without disturbing GPU-owned slots.
+    [[nodiscard]] bool UploadCockpitSlotRgba8(
+        std::span<const uint32_t> SlotPixelsRgba8,
+        uint32_t                  AtlasTexelOffset,
+        uint32_t                  TotalAtlasTexels);
+
     // Returns the live Pass-1 G-Buffer world-position RGBA32F VkImageView (VK_IMAGE_LAYOUT_GENERAL) when
     // SurfelGi rendered the active frame, or VK_NULL_HANDLE otherwise (for depth-accurate volumetric smoke occlusion).
     [[nodiscard]] VkImageView QueryPrimaryGBufPosMatView() const noexcept;

@@ -490,6 +490,20 @@ struct HmiInteractiveConfiguration
     float                      MessengerThreadScrollPx      = 0.0f;  // [px] Distance scrolled DOWN in left thread list
     float                      MessengerThreadMaxScrollPx   = 0.0f;  // [px] Computed during encode for clamping & scrollbar
     std::array<std::vector<std::string>, 12u> MessengerExtraMessages {};
+
+    // FrontierOS cross-surface synchronization fields (Energy pods, brightness, boot replay & screensaver)
+    float                      ClusterBrightness01          = 1.0f;  // [0.2..1.0] Cluster luminance scale
+    bool                       BootAnimationEnabled         = true;  // Enables 4s boot splash on theme switch
+    bool                       FollowShiftProfile           = true;  // Synchronizes cluster accent with drive profile
+    uint8_t                    PowertrainOrdinal            = 3u;    // [0=Gas, 1=Diesel, 2=DualFuelElectric, 3=Electric]
+    float                      BatteryFraction01            = 0.82f; // [0..1] High-voltage traction reserve fraction
+    bool                       EnergyPodsVisible            = false; // Displays corner FrontierOS energy pods on cluster
+    std::array<uint8_t, 2u>    ActiveEnergyPodModes         { 0u, 1u }; // [0=Level..6=Route] Left & right corner pod types
+    bool                       ChargePortLocked             = true;
+    bool                       AmbientLightingEnabled       = false;
+    std::array<float, 3u>      AmbientAccentRgb             { 0.12f, 0.72f, 0.96f };
+    uint8_t                    ScreensaverSceneIndex        = 0u;    // [0..7] Active FrontierOS screensaver scene
+    bool                       ScreensaverActive            = false;
 };
 
 struct VehicleInstrumentReading

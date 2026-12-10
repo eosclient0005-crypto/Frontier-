@@ -254,6 +254,12 @@ int main(int ArgumentCount, char** ArgumentVector)
     std::string           InitialClusterTheme {};
     std::string           InitialHmiPage      {};
     bool                  TriggerInitialClusterBoot = false;
+    bool                  EnableWebExchange         = false;
+    uint16_t              WebExchangePort           = Frontier::Components::Instrumentation::TabletWebSurfaceExchange::DefaultExchangePort;
+    bool                  InitialScreensaverOn        = false;
+    uint8_t               InitialScreensaverScene     = 0u;
+    bool                  InitialEnergyPodsOn         = false;
+    float                 InitialClusterBrightness  = 1.0f;
     bool                  RequestEosLogin           = false;
     bool                  RequestEosPortal          = false;
 
@@ -419,6 +425,44 @@ int main(int ArgumentCount, char** ArgumentVector)
         else if (Arg == "--cluster-boot")
         {
             TriggerInitialClusterBoot = true;
+        }
+        else if (Arg == "--web-exchange")
+        {
+            EnableWebExchange = true;
+        }
+        else if (Arg.starts_with("--web-exchange-port="))
+        {
+            const long Parsed = std::strtol(RawArg + 20, nullptr, 10);
+            if (Parsed > 0L && Parsed <= 65535L)
+            {
+                EnableWebExchange = true;
+                WebExchangePort   = static_cast<uint16_t>(Parsed);
+            }
+        }
+        else if (Arg == "--hmi-screensaver")
+        {
+            InitialScreensaverOn = true;
+        }
+        else if (Arg.starts_with("--hmi-screensaver="))
+        {
+            const long Parsed = std::strtol(RawArg + 18, nullptr, 10);
+            if (Parsed >= 1L && Parsed <= 8L)
+            {
+                InitialScreensaverOn    = true;
+                InitialScreensaverScene = static_cast<uint8_t>(Parsed - 1L);
+            }
+        }
+        else if (Arg == "--energy-pods")
+        {
+            InitialEnergyPodsOn = true;
+        }
+        else if (Arg.starts_with("--cluster-brightness="))
+        {
+            const float Parsed = std::strtof(RawArg + 21, nullptr);
+            if (std::isfinite(Parsed))
+            {
+                InitialClusterBrightness = std::clamp(Parsed > 1.05f ? Parsed * 0.01f : Parsed, 0.2f, 1.0f);
+            }
         }
         else if (Arg == "--eos-login")
         {
@@ -738,6 +782,22 @@ int main(int ArgumentCount, char** ArgumentVector)
             else if (InitialHmiPage == "recents")     CockpitUi.SetHmiPage(HmiPageCategory::RecentAppsOverview);
             else if (InitialHmiPage == "messenger")   CockpitUi.SetHmiPage(HmiPageCategory::MessagingChatApp);
         }
+        if (InitialScreensaverOn)
+        {
+            CockpitUi.SetHmiScreensaver(true, InitialScreensaverScene);
+        }
+        if (InitialEnergyPodsOn)
+        {
+            CockpitUi.SetEnergyPodsEnabled(true, 0u, 1u);
+        }
+        if (InitialClusterBrightness < 0.995f)
+        {
+            CockpitUi.SetClusterBrightness(InitialClusterBrightness);
+        }
+        if (EnableWebExchange)
+        {
+            (void)CockpitUi.AccessWebSurfaceExchange().StartLoopbackServer(WebExchangePort);
+        }
     }
     const AutoSpace::VehicleCockpitAnchorLayout CockpitLayout = AutoSpace::QueryControlVehicleCockpitLayout();
     std::vector<uint8_t> HmiFeedRgba8 {};
@@ -1051,6 +1111,10 @@ int main(int ArgumentCount, char** ArgumentVector)
             if (InputReading.QueryKeyPressed(Frontier::Input::InputLogicalKey::N))
             {
                 CockpitUi.CycleQuickHmiPage();
+            }
+            if (InputReading.QueryKeyPressed(Frontier::Input::InputLogicalKey::J))
+            {
+                CockpitUi.CycleHmiScreensaverScene();
             }
         }
         if (InputReading.QueryKeyPressed(Frontier::Input::InputLogicalKey::F5))
@@ -1916,6 +1980,7 @@ int main(int ArgumentCount, char** ArgumentVector)
                   << "\n";
     }
 
+    CockpitUi.AccessWebSurfaceExchange().StopLoopbackServer();
     SimOverlayPass.TeardownOverlay();
     Session.AccessLobbyLifecycle().Shutdown();
     SwapchainPresenter.TeardownPresenter();

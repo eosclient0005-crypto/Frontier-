@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Frontier · Screensavers (.slang Live)</title>
+<style>
+  @font-face { font-family: 'Outfit'; font-weight: 100 900; font-display: swap; src: url('../src/fonts/outfit-latin-wght-normal.woff2') format('woff2-variations'); }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { font-family: 'Outfit', system-ui, sans-serif; color: #fff; -webkit-font-smoothing: antialiased; user-select: none; }
+  body.idle { cursor: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .ui { position: fixed; inset: 0; pointer-events: none; }
+  .fade { transition: opacity .8s ease; }
+  body.idle .fade, body.noui .fade { opacity: 0; }
+  body.noui .clock { opacity: 0; }
+  body.uiclock .fade { opacity: 0; }
+  .brand { position: absolute; left: 4.2vh; top: 3.6vh; display: flex; align-items: center; gap: 1.2vh; font-size: 1.6vh; letter-spacing: .32em; font-weight: 600; opacity: .8; }
+  .brand svg { width: 2.6vh; height: 2.6vh; }
+  .slang-pill { position: absolute; left: 4.2vh; top: 7.2vh; font-size: 1.1vh; letter-spacing: .12em; padding: .35vh 1vh; border-radius: 1.4vh; border: 1px solid rgba(110, 231, 183, .28); background: rgba(16, 42, 34, .45); color: rgba(167, 243, 208, .9); font-weight: 600; }
+  .keys { position: absolute; right: 4.2vh; top: 3.6vh; font-size: 1.35vh; letter-spacing: .06em; opacity: .55; text-align: right; line-height: 1.7; }
+  .keys b { display: inline-grid; place-items: center; min-width: 2.2vh; height: 2.2vh; padding: 0 .5vh; margin: 0 .2vh; border-radius: .6vh; background: rgba(255,255,255,.12); font-weight: 600; font-size: 1.15vh; }
+  .title { position: absolute; left: 4.2vh; bottom: 4vh; }
+  .title small { display: block; font-size: 1.4vh; letter-spacing: .3em; text-transform: uppercase; opacity: .6; font-weight: 600; margin-bottom: .8vh; }
+  .title h1 { margin: 0; font-size: 6.4vh; font-weight: 200; letter-spacing: -.02em; line-height: 1; }
+  .title p { margin: 1vh 0 0; font-size: 1.7vh; opacity: .65; font-weight: 400; }
+  .dots { position: absolute; left: 50%; bottom: 4.6vh; transform: translateX(-50%); display: flex; gap: 1vh; pointer-events: auto; }
+  .dots button { width: 4.4vh; height: .5vh; border: 0; border-radius: .3vh; background: rgba(255,255,255,.22); padding: 0; cursor: pointer; position: relative; overflow: hidden; }
+  .dots button i { position: absolute; inset: 0; width: 0; background: #fff; }
+  .dots button.on { background: rgba(255,255,255,.35); }
+  .clock { position: absolute; right: 4.2vh; bottom: 3.4vh; text-align: right; transition: opacity .8s ease; }
+  .clock b { display: block; font-size: 11vh; font-weight: 150; letter-spacing: -.03em; line-height: .95; font-variant-numeric: tabular-nums; }
+  .clock span { font-size: 2vh; opacity: .7; font-weight: 400; letter-spacing: .02em; }
+  .err { position: fixed; inset: 0; display: none; place-items: center; text-align: center; font-size: 2vh; opacity: .8; padding: 4vh; }
+  .paused { position: absolute; left: 50%; top: 4vh; transform: translateX(-50%); font-size: 1.3vh; letter-spacing: .3em; padding: .8vh 1.6vh; border-radius: 2vh; background: rgba(255,255,255,.12); display: none; }
+  body.is-paused .paused { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui">
+  <div class="brand fade"><svg viewBox="0 0 100 100"><path d="M62.6 30.2A26 26 0 1 0 62.6 69.8" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/><circle cx="74" cy="50" r="8.5" fill="#fff"/></svg>FRONTIER</div>
+  <div class="slang-pill fade" id="slangBadge">FETCHING .SLANG…</div>
+  <div class="keys fade"><b>1</b>–<b>8</b> scene · <b>Space</b> pause · <b>C</b> clock · <b>H</b> hide · <b>F</b> fullscreen</div>
+  <div class="paused">PAUSED</div>
+  <div class="title fade"><small id="tIdx">Screensaver 1 / 8</small><h1 id="tName">Filament</h1><p id="tSub"></p></div>
+  <div class="dots fade" id="dots"></div>
+  <div class="clock" id="clock"><b id="ck">00:00</b><span id="cd"></span></div>
+</div>
+<div class="err" id="err"></div>
+
+<script type="module">
+'use strict';
+import { fetchAndCompileScreensaverSlang } from './slangLoader.js';
+
+// Scene table: exact parity parameters synchronized with ScreensaverParticleSimulation.cpp + ScreensaverParticleRasterization.slang
+const flowerTotal = (k, c) => {
+  const nP = k.NF * k.NPET;
+  return nP * c.A * 18 + nP * c.B * 16 + c.C + nP * 3 * 36 + nP * c.D * 10
+       + k.NF * k.NSTA * 15 + k.NST * c.G * 60 + k.NST * c.G * 3 * 8
+       + k.NLF * 16 * 16 * 2 + c.E + c.F;
+};
+const ROSE_K = { NF: 3, NPET: 30, NST: 3, NLF: 6, NSTA: 0 };
+const TULIP_K = { NF: 5, NPET: 6, NST: 5, NLF: 10, NSTA: 6 };
+const LILY_K = { NF: 3, NPET: 6, NST: 3, NLF: 12, NSTA: 7 };
+const CHERRY_K = { NF: 28, NPET: 5, NST: 4, NLF: 8, NSTA: 8 };
+
+const SCENES = [
+  { name: 'Filament', sub: 'Nested strands flowing through a warped field', exposure: 1.0, bloom: 0.55, gain: 0.42, thr: 0.12,
+    counts: (q) => ({ A: Math.round(460 * q), B: 340, C: Math.round(5200 * q) }),
+    total: (c) => c.A * c.B + c.C,
+    cam: (t) => ({ eye: [0.25 * Math.sin(t * 0.05), 0.15 * Math.cos(t * 0.037), 6.3], at: [0.35, -0.05, 0], fov: 38, focus: 6.25, ap: 0.0135 }) },
+  { name: 'Abyss', sub: 'A deep-blue liquid front creeping outward', exposure: 1.0, bloom: 0.6, gain: 0.3, thr: 0.15,
+    counts: (q) => ({ A: Math.round(2100 * q), B: 120, C: 2 * 1500, D: Math.round(110000 * q), E: Math.round(26000 * q) }),
+    total: (c) => c.A * c.B + c.C + c.D + c.E, K: [-4.0, 0.08, 3.85],
+    cam: (t) => ({ eye: [0.18 * Math.sin(t * 0.045), 0.12 * Math.sin(t * 0.031), 4.25 + 0.15 * Math.sin(t * 0.02)], at: [0.05 * Math.sin(t * 0.03), 0, 0], fov: 45, focus: 4.25, ap: 0.012 }) },
+  { name: 'Bloom', sub: 'A particle flower that opens, sways and pulses from its core', exposure: 1.0, bloom: 0.65, gain: 0.42, thr: 0.12,
+    counts: (q) => ({ A: 7, B: Math.round(150 * q), C: 96, D: 5200, E: 2 * 900, F: Math.round(14000 * q), G: Math.round(80 * q), H: Math.round(14000 * q) }),
+    total: (c) => c.A * c.B * c.C + c.D + c.E + 400 + c.F + c.G * c.A * 2 * 10 + c.H,
+    cam: (t) => { const a = 0.35 + t * 0.016; return { eye: [4.6 * Math.sin(a), 3.1 + 0.15 * Math.sin(t * 0.05), 4.6 * Math.cos(a)], at: [0.2, 0.15, 0], fov: 44, focus: 5.5, ap: 0.014 }; } },
+  { name: 'Silk', sub: 'An iridescent ribbon of particles', exposure: 1.0, bloom: 0.6, gain: 0.3, thr: 0.12,
+    counts: (q) => ({ A: Math.round(1000 * q), B: 300, C: Math.round(30000 * q) }),
+    total: (c) => c.A * c.B + c.C,
+    cam: (t) => ({ eye: [0.7 * Math.sin(t * 0.04), 0.3 + 0.15 * Math.sin(t * 0.03), 5.3], at: [0.1 * Math.sin(t * 0.02), 0, 0], fov: 40, focus: 5.3, ap: 0.014 }) },
+  { name: 'Rose', sub: 'Roses grown from flowing particles', exposure: 1.0, bloom: 0.7, gain: 0.45, thr: 0.12,
+    counts: (q) => ({ A: Math.max(8, Math.round(18 * q)), B: Math.max(16, Math.round(48 * q)), C: Math.round(110000 * q), D: Math.max(5, Math.round(10 * q)), E: Math.round(12000 * q), F: Math.round(8000 * q), G: Math.max(14, Math.round(24 * q)) }),
+    total: (c) => flowerTotal(ROSE_K, c),
+    cam: (t) => ({ eye: [0.8 * Math.sin(t * 0.03), 1.0 + 0.2 * Math.sin(t * 0.04), 6.6], at: [0.0, -0.1, 0], fov: 40, focus: 6.55, ap: 0.014 }) },
+  { name: 'Tulips', sub: 'A row of tulips that breathe open', exposure: 1.0, bloom: 0.7, gain: 0.45, thr: 0.12,
+    counts: (q) => ({ A: Math.max(10, Math.round(24 * q)), B: Math.max(24, Math.round(70 * q)), C: Math.round(60000 * q), D: Math.max(5, Math.round(10 * q)), E: Math.round(6000 * q), F: Math.round(7000 * q), G: Math.max(10, Math.round(16 * q)) }),
+    total: (c) => flowerTotal(TULIP_K, c),
+    cam: (t) => ({ eye: [0.7 * Math.sin(t * 0.03), 0.6 + 0.2 * Math.sin(t * 0.04), 7.2], at: [0.0, -0.3, 0], fov: 42, focus: 7.1, ap: 0.014 }) },
+  { name: 'Lilies', sub: 'Stargazer lilies opening petal by petal', exposure: 1.0, bloom: 0.7, gain: 0.45, thr: 0.12,
+    counts: (q) => ({ A: Math.max(10, Math.round(22 * q)), B: Math.max(28, Math.round(80 * q)), C: Math.round(50000 * q), D: Math.max(5, Math.round(10 * q)), E: Math.round(8000 * q), F: Math.round(7000 * q), G: Math.max(10, Math.round(16 * q)) }),
+    total: (c) => flowerTotal(LILY_K, c),
+    cam: (t) => ({ eye: [0.8 * Math.sin(t * 0.03), 1.0 + 0.2 * Math.sin(t * 0.04), 6.6], at: [0.0, -0.1, 0], fov: 40, focus: 6.55, ap: 0.014 }) },
+  { name: 'Cherry blossom', sub: 'A blossoming branch shedding petals on the wind', exposure: 1.0, bloom: 0.7, gain: 0.45, thr: 0.12,
+    counts: (q) => ({ A: Math.max(6, Math.round(10 * q)), B: Math.max(10, Math.round(22 * q)), C: Math.round(50000 * q), D: Math.max(2, Math.round(4 * q)), E: Math.round(3500 * q), F: Math.round(6000 * q), G: Math.max(16, Math.round(30 * q)) }),
+    total: (c) => flowerTotal(CHERRY_K, c),
+    cam: (t) => ({ eye: [0.5 * Math.sin(t * 0.03), 0.2 + 0.15 * Math.sin(t * 0.04), 6.6], at: [0.0, 0.0, 0], fov: 42, focus: 6.6, ap: 0.014 }) },
+];
+
+const Q = new URLSearchParams(location.search);
+const QFIXED = { low: 0.4, med: 0.7, high: 1.0 }[Q.get('q')];
+let QUALITY = QFIXED ?? 1.0;
+const CYCLE = Q.has('cycle') ? +Q.get('cycle') : 30;
+const canvas = document.getElementById('c');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+const fail = (m) => { const e = document.getElementById('err'); e.style.display = 'grid'; e.textContent = m; throw new Error(m); };
+if (!gl) fail('WebGL2 is not available.');
+const HDR = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
+gl.getExtension('OES_texture_half_float_linear'); gl.getExtension('OES_texture_float_linear');
+
+const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+
+function target(w, h) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  if (HDR) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  return { t, f, w, h };
+}
+let T = null, W = 0, H = 0;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, QUALITY < 0.6 ? 1 : 1.5);
+  let w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
+  const maxPx = (QUALITY < 0.6 ? 1.3 : 2.6) * 1e6; const s = Math.min(1, Math.sqrt(maxPx / (w * h))); w = Math.round(w * s); h = Math.round(h * s);
+  if (w === W && h === H) return; W = w; H = h; canvas.width = w; canvas.height = h;
+  if (T) Object.values(T).forEach((x) => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.f); });
+  const h2 = (n) => [Math.max(1, Math.round(w / n)), Math.max(1, Math.round(h / n))];
+  T = { scene: target(w, h), half: target(...h2(2)), q1: target(...h2(4)), q2: target(...h2(4)), e1: target(...h2(8)), e2: target(...h2(8)) };
+}
+addEventListener('resize', resize); resize();
+
+function persp(fovy, asp, n, f) { const t = 1 / Math.tan(fovy / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; }
+function lookAt(e, c, up) {
+  let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; let l = Math.hypot(...z); z = z.map((v) => v / l);
+  let x = [up[1] * z[2] - up[2] * z[1], up[2] * z[0] - up[0] * z[2], up[0] * z[1] - up[1] * z[0]]; l = Math.hypot(...x); x = x.map((v) => v / l);
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1];
+}
+function mul(a, b) { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; }
+function project(m, p) { const x = m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12], y = m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13], w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; return [(x / w * 0.5 + 0.5) * W, (y / w * 0.5 + 0.5) * H, w]; }
+
+const SKIP = new Set((() => { try { return JSON.parse(sessionStorage.getItem('ss-skip') || '[]'); } catch { return []; } })());
+const nextScene = (i, d = 1) => { for (let k = 1; k <= SCENES.length; k++) { const j = (i + d * k + SCENES.length * k) % SCENES.length; if (!SKIP.has(j)) return j; } return i; };
+const st = { scene: Math.max(0, Math.min(SCENES.length - 1, (+Q.get('scene') || 1) - 1)), t: +Q.get('t') || 0, paused: false, fade: 0, switching: -1, since: 0, asleep: false };
+if (SKIP.has(st.scene)) st.scene = nextScene(st.scene);
+let lost = false;
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); if (lost) return; lost = true;
+  SKIP.add(st.scene); try { sessionStorage.setItem('ss-skip', JSON.stringify([...SKIP])); } catch {}
+  const q = new URLSearchParams(location.search); q.set('scene', nextScene(st.scene) + 1);
+  const e2 = document.getElementById('err'); e2.style.display = 'grid';
+  e2.textContent = `The graphics driver reset while drawing “${SCENES[st.scene].name}”. Restarting…`;
+  canvas.addEventListener('webglcontextrestored', () => location.replace('?' + q), { once: true });
+});
+
+let counts = SCENES.map((S) => S.counts(QUALITY));
+const perf = { dts: [] };
+function autoQuality(dt) {
+  if (QFIXED || st.paused || st.switching >= 0 || st.since < 1.5) return;
+  perf.dts.push(dt); if (perf.dts.length < 90) return;
+  const med = perf.dts.sort((a, b) => a - b)[45]; perf.dts = [];
+  if (med > 0.024 && QUALITY > 0.4) { QUALITY = QUALITY > 0.7 ? 0.7 : 0.4; counts = SCENES.map((S) => S.counts(QUALITY)); }
+}
+
+const $ = (id) => document.getElementById(id);
+const dots = $('dots');
+SCENES.forEach((S, i) => { const b = document.createElement('button'); b.title = S.name; b.append(document.createElement('i')); b.onclick = () => go(i); dots.append(b); });
+function ui() {
+  const S = SCENES[st.scene];
+  $('tIdx').textContent = `Screensaver ${st.scene + 1} / ${SCENES.length}`; $('tName').textContent = S.name; $('tSub').textContent = S.sub;
+  [...dots.children].forEach((b, i) => b.classList.toggle('on', i === st.scene));
+  document.title = `${S.name} · Frontier Screensavers (.slang)`;
+}
+function progress() { [...dots.children].forEach((b, i) => { b.firstChild.style.width = i === st.scene ? (CYCLE > 0 ? Math.min(100, st.since / CYCLE * 100) : 100) + '%' : '0'; }); }
+function go(i) { if (SKIP.has(i) || (i === st.scene && st.switching < 0)) return; st.switching = i; }
+function tick() { const d = new Date(); $('ck').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); $('cd').textContent = d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' }); }
+tick(); setInterval(tick, 1000);
+if (Q.get('clock') === '0') $('clock').style.display = 'none';
+if (Q.get('ui') === '0') document.body.classList.add('noui');
+if (Q.get('ui') === 'clock') document.body.classList.add('uiclock');
+
+let idleT; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 3500); };
+['pointermove', 'pointerdown', 'keydown'].forEach((e) => addEventListener(e, wake)); wake();
+addEventListener('keydown', (e) => {
+  if (e.key >= '1' && e.key <= String(SCENES.length)) go(+e.key - 1);
+  else if (e.key === 'ArrowRight') go(nextScene(st.scene));
+  else if (e.key === 'ArrowLeft') go(nextScene(st.scene, -1));
+  else if (e.key === ' ') { st.paused = !st.paused; document.body.classList.toggle('is-paused', st.paused); e.preventDefault(); }
+  else if (e.key === 'c' || e.key === 'C') { const c = $('clock'); c.style.display = c.style.display === 'none' ? '' : 'none'; }
+  else if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('noui');
+  else if (e.key === 'f' || e.key === 'F') toggleFs();
+});
+function toggleFs() { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }
+canvas.addEventListener('dblclick', toggleFs);
+
+let slangRuntime = null;
+function applySlangUniforms(u, vp, cam, proj, S, c, k2, thr, dirX, dirY) {
+  if (u.uParams_ViewProjection && vp) gl.uniformMatrix4fv(u.uParams_ViewProjection, false, vp);
+  if (u.uParams_ResolutionTimeScale) gl.uniform4f(u.uParams_ResolutionTimeScale, W, H, st.t, 1.0);
+  if (u.uParams_CameraOriginFocus) gl.uniform4f(u.uParams_CameraOriginFocus, cam.eye[0], cam.eye[1], cam.eye[2], cam.focus);
+  if (u.uParams_OpticsParameters) gl.uniform4f(u.uParams_OpticsParameters, H * proj[5] * 0.5, cam.ap, H * 0.035, S.gain * (HDR ? 1 : 0.6));
+  if (u.uParams_CountsVectorA) gl.uniform4f(u.uParams_CountsVectorA, c.A || 0, c.B || 0, c.C || 0, c.D || 0);
+  if (u.uParams_CountsVectorB) gl.uniform4f(u.uParams_CountsVectorB, c.E || 0, c.F || 0, c.G || 0, c.H || 0);
+  if (u.uParams_SceneAnchorVector) gl.uniform4f(u.uParams_SceneAnchorVector, k2[0], k2[1], k2[2], st.scene);
+  if (u.uParams_CompositeParameters) gl.uniform4f(u.uParams_CompositeParameters, S.exposure, S.bloom, st.fade, thr);
+  if (u.uParams_BlurStepDirection) gl.uniform4f(u.uParams_BlurStepDirection, dirX, dirY, 0, 0);
+}
+
+function fullscreenSlangPass(P, out, textures, vp, cam, proj, S, c, k2, thr = 0, dirX = 0, dirY = 0) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, out ? out.f : null);
+  gl.viewport(0, 0, out ? out.w : W, out ? out.h : H);
+  gl.useProgram(P.p);
+  let unit = 0;
+  for (const [samplerName, texObj] of Object.entries(textures)) {
+    if (P.u[samplerName] == null) continue;
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texObj.t);
+    gl.uniform1i(P.u[samplerName], unit++);
+  }
+  applySlangUniforms(P.u, vp, cam, proj, S, c, k2, thr, dirX, dirY);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+function render() {
+  if (!slangRuntime) return;
+  resize();
+  const S = SCENES[st.scene], P = slangRuntime.programs, c = counts[st.scene], t = st.t;
+  const cam = S.cam(t);
+  const proj = persp(cam.fov * Math.PI / 180, W / H, 0.05, 80);
+  const view = lookAt(cam.eye, cam.at, [0, 1, 0]);
+  const vp = mul(proj, view);
+
+  let K2 = S.K || [0, 0, 0];
+  if (st.scene === 1) {
+    const pc = project(vp, [S.K[0], S.K[1], 0]), pe = project(vp, [S.K[0] + S.K[2], S.K[1], 0]);
+    K2 = [pc[0], pc[1], Math.abs(pe[0] - pc[0])];
+  }
+
+  gl.disable(gl.BLEND);
+  fullscreenSlangPass(P.backdrop, T.scene, {}, vp, cam, proj, S, c, K2);
+
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.blendEquation(gl.FUNC_ADD);
+  gl.useProgram(P.capsule.p);
+  applySlangUniforms(P.capsule.u, vp, cam, proj, S, c, S.K || [0, 0, 0], 0, 0, 0);
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.total(c));
+  gl.disable(gl.BLEND);
+
+  fullscreenSlangPass(P.glare, T.half, { SourceHdrTexture: T.scene }, vp, cam, proj, S, c, K2, S.thr, 1 / W, 1 / H);
+  fullscreenSlangPass(P.glare, T.q1, { SourceHdrTexture: T.half }, vp, cam, proj, S, c, K2, 0, 1 / T.half.w, 1 / T.half.h);
+  fullscreenSlangPass(P.blur, T.q2, { SourceHdrTexture: T.q1 }, vp, cam, proj, S, c, K2, 0, 1 / T.q1.w, 0);
+  fullscreenSlangPass(P.blur, T.q1, { SourceHdrTexture: T.q2 }, vp, cam, proj, S, c, K2, 0, 0, 1 / T.q1.h);
+  fullscreenSlangPass(P.glare, T.e1, { SourceHdrTexture: T.q1 }, vp, cam, proj, S, c, K2, 0, 1 / T.q1.w, 1 / T.q1.h);
+  fullscreenSlangPass(P.blur, T.e2, { SourceHdrTexture: T.e1 }, vp, cam, proj, S, c, K2, 0, 1.5 / T.e1.w, 0);
+  fullscreenSlangPass(P.blur, T.e1, { SourceHdrTexture: T.e2 }, vp, cam, proj, S, c, K2, 0, 0, 1.5 / T.e1.h);
+  fullscreenSlangPass(P.composite, null, { SourceHdrTexture: T.scene, GlareHalfTexture: T.q1, GlareQuarterTexture: T.e1 }, vp, cam, proj, S, c, K2, 0, 0, 0);
+}
+
+let last = performance.now();
+function frame(now) {
+  if (lost || gl.isContextLost() || st.asleep) return;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!st.paused) { st.t += dt; st.since += dt; }
+  if (st.switching >= 0) {
+    st.fade = Math.max(0, st.fade - dt / 0.7);
+    if (st.fade === 0) { st.scene = st.switching; st.switching = -1; st.t = 0; st.since = 0; ui(); }
+  } else {
+    st.fade = Math.min(1, st.fade + dt / 1.4);
+  }
+  if (CYCLE > 0 && !st.paused && st.switching < 0 && st.since > CYCLE) go(nextScene(st.scene));
+  render();
+  autoQuality(dt);
+  progress();
+  requestAnimationFrame(frame);
+}
+
+window.__ss = {
+  set(i, t = 0) { st.scene = i; st.t = t; st.since = 0; st.switching = -1; st.fade = 1; ui(); render(); return true; },
+  pause(p = true) { st.paused = p; },
+  sleep(s = true) { if (!!st.asleep === s) return; st.asleep = s; if (!s && slangRuntime) { last = performance.now(); requestAnimationFrame(frame); } },
+  get state() { return { ...st, W, H, HDR, counts: counts[st.scene], slangUrl: slangRuntime?.loadedUrl || null }; },
+  counts,
+};
+
+ui();
+(async () => {
+  try {
+    slangRuntime = await fetchAndCompileScreensaverSlang(gl);
+    $('slangBadge').textContent = `SLANG LIVE · ScreensaverParticleRasterization.slang (${slangRuntime.byteLength} B)`;
+    console.info(`[slangLoader] Compiled 5 WebGL2 shader programs from ${slangRuntime.loadedUrl} (${slangRuntime.byteLength} bytes)`);
+    render();
+    window.__ss.ready = true;
+    if (!st.asleep) { last = performance.now(); requestAnimationFrame(frame); }
+  } catch (err) {
+    console.error(err);
+    fail(err.message || String(err));
+  }
+})();
+</script>
+</body>
+</html>

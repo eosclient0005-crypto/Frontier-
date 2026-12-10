@@ -875,6 +875,109 @@ void VehicleCockpitInstrumentation::CycleClusterTypeface()
     LoadClusterTypefaceByIndex(ClusterFontIndex_ + 1u);
 }
 
+void VehicleCockpitInstrumentation::SetHmiScreensaver(bool Enabled, uint8_t SceneIndex) noexcept
+{
+    HmiScreensaverOverride_          = Enabled;
+    HmiConfig_.ScreensaverActive     = Enabled;
+    HmiConfig_.ScreensaverSceneIndex = std::min<uint8_t>(SceneIndex, 7u);
+    InteractiveDirty_                = true;
+}
+
+void VehicleCockpitInstrumentation::CycleHmiScreensaverScene() noexcept
+{
+    if (!HmiScreensaverOverride_)
+    {
+        SetHmiScreensaver(true, 0u);
+    }
+    else if (HmiConfig_.ScreensaverSceneIndex < 7u)
+    {
+        SetHmiScreensaver(true, static_cast<uint8_t>(HmiConfig_.ScreensaverSceneIndex + 1u));
+    }
+    else
+    {
+        SetHmiScreensaver(false, 0u);
+    }
+}
+
+void VehicleCockpitInstrumentation::SetClusterBrightness(float Brightness01) noexcept
+{
+    HmiConfig_.ClusterBrightness01 = std::clamp(Brightness01, 0.2f, 1.0f);
+    InteractiveDirty_              = true;
+}
+
+void VehicleCockpitInstrumentation::SetEnergyPodsEnabled(
+    bool    Enabled,
+    uint8_t LeftPodMode,
+    uint8_t RightPodMode) noexcept
+{
+    HmiConfig_.EnergyPodsVisible       = Enabled;
+    HmiConfig_.ActiveEnergyPodModes[0] = std::min<uint8_t>(LeftPodMode, 6u);
+    HmiConfig_.ActiveEnergyPodModes[1] = std::min<uint8_t>(RightPodMode, 6u);
+    InteractiveDirty_                  = true;
+}
+
+void VehicleCockpitInstrumentation::SynchronizeWebSurfaceExchange(
+    const CockpitTelemetryReading& Telemetry) noexcept
+{
+    using namespace Frontier::Components::Instrumentation;
+    if (WebSurfaceExchange_.QueryLoopbackServerRunning())
+    {
+        WebSurfaceExchange_.PollLoopbackRequests();
+    }
+
+    VehicleWebTelemetryPacket OutTelemetry {};
+    OutTelemetry.SpeedKph           = Telemetry.SpeedKph;
+    OutTelemetry.EngineRpm          = Telemetry.EngineRpm;
+    OutTelemetry.ActiveGear         = Telemetry.Gear;
+    OutTelemetry.Throttle01         = Telemetry.Throttle01;
+    OutTelemetry.Brake01            = Telemetry.Brake01;
+    OutTelemetry.SteeringNormalized = Telemetry.SteerInput;
+    OutTelemetry.LateralAccelG      = Telemetry.LateralAccelG;
+    OutTelemetry.LongitudinalAccelG = Telemetry.LongitudinalAccelG;
+    OutTelemetry.FuelFraction01     = WebSyncCustomizedFuel_ ? WebSyncFuelFraction01_ : 0.78f;
+    OutTelemetry.BatteryFraction01  = HmiConfig_.BatteryFraction01;
+    OutTelemetry.EstimatedRangeKm   = (HmiConfig_.PowertrainOrdinal == 3u)
+        ? (480.0f * HmiConfig_.BatteryFraction01)
+        : (540.0f * OutTelemetry.FuelFraction01);
+    OutTelemetry.HeadingDegrees     = std::fmod(std::fmod(-Telemetry.VehicleYawDeg, 360.0f) + 360.0f, 360.0f);
+    WebSurfaceExchange_.PublishVehicleTelemetry(OutTelemetry);
+
+    const uint64_t IncomingRev = WebSurfaceExchange_.QuerySynchronizationRevision();
+    if (IncomingRev != LastWebSyncRev_)
+    {
+        const CockpitWebSynchronizationPacket SyncPkt = WebSurfaceExchange_.ReadWebSynchronization();
+        LastWebSyncRev_ = IncomingRev;
+
+        const ClusterDesignTheme NextTheme = static_cast<ClusterDesignTheme>(std::min<uint8_t>(SyncPkt.ClusterThemeIndex, 4u));
+        const bool ThemeChanged = (NextTheme != HmiConfig_.ClusterTheme);
+        HmiConfig_.ClusterTheme            = NextTheme;
+        HmiConfig_.DriveProfile            = static_cast<VehicleDriveProfile>(std::min<uint8_t>(SyncPkt.DriveProfileIndex, 3u));
+        HmiConfig_.BootAnimationEnabled    = SyncPkt.BootAnimationEnabled;
+        HmiConfig_.FollowShiftProfile      = SyncPkt.FollowShiftProfile;
+        HmiConfig_.ClusterBrightness01     = std::clamp(SyncPkt.ClusterBrightness01, 0.2f, 1.0f);
+        HmiConfig_.PowertrainOrdinal       = static_cast<uint8_t>(SyncPkt.PowertrainOrdinal);
+        HmiConfig_.BatteryFraction01       = std::clamp(SyncPkt.BatteryFraction01, 0.0f, 1.0f);
+        HmiConfig_.EnergyPodsVisible       = SyncPkt.EnergyPodsVisible;
+        HmiConfig_.ActiveEnergyPodModes[0] = static_cast<uint8_t>(SyncPkt.ActiveEnergyPods[0u]);
+        HmiConfig_.ActiveEnergyPodModes[1] = static_cast<uint8_t>(SyncPkt.ActiveEnergyPods[1u]);
+        HmiConfig_.ChargePortLocked        = SyncPkt.ChargePortLocked;
+        HmiConfig_.AmbientLightingEnabled  = SyncPkt.AmbientLightingEnabled;
+        HmiConfig_.AmbientAccentRgb        = SyncPkt.AmbientAccentRgb;
+        HmiConfig_.ScreensaverSceneIndex   = std::min<uint8_t>(SyncPkt.ScreensaverSceneIndex, 7u);
+        HmiConfig_.ScreensaverActive       = SyncPkt.ScreensaverActive;
+        WebSyncCustomizedFuel_             = true;
+        WebSyncFuelFraction01_             = std::clamp(SyncPkt.FuelFraction01, 0.0f, 1.0f);
+
+        if ((ThemeChanged && SyncPkt.BootAnimationEnabled) ||
+            (SyncPkt.BootReplaySerial != LastBootReplaySerial_))
+        {
+            LastBootReplaySerial_ = SyncPkt.BootReplaySerial;
+            ClusterEncoder_.BeginBootSequence();
+        }
+        InteractiveDirty_ = true;
+    }
+}
+
 Frontier::Components::Instrumentation::VehicleInstrumentReading
 VehicleCockpitInstrumentation::BuildInstrumentReading(
     const CockpitTelemetryReading& T) const noexcept
@@ -898,7 +1001,10 @@ VehicleCockpitInstrumentation::BuildInstrumentReading(
     R.TurboBoostBar      = std::clamp(-0.35f + R.Throttle01 * 1.95f * std::max(0.15f, RpmNorm), -0.4f, 2.1f);
     R.EngineTorqueNm     = R.Throttle01 * (320.0f + 380.0f * std::sin(RpmNorm * 3.14159265f));
     R.EnginePowerKw      = (R.EngineTorqueNm * R.EngineRpm) / 9549.0f;
-    R.FuelFraction01     = 0.78f;
+    R.FuelFraction01     = WebSyncCustomizedFuel_ ? WebSyncFuelFraction01_ : 0.78f;
+    R.EstimatedRangeKm   = (HmiConfig_.PowertrainOrdinal == 3u)
+        ? (480.0f * HmiConfig_.BatteryFraction01)
+        : (440.0f * R.FuelFraction01 + 100.0f * HmiConfig_.BatteryFraction01 * (HmiConfig_.PowertrainOrdinal == 2u ? 1.0f : 0.0f));
     R.CoolantTempCelsius = 88.0f + RpmNorm * 8.0f;
     R.OilTempCelsius     = 94.0f + RpmNorm * 14.0f;
     R.HeadingDegrees     = std::fmod(std::fmod(-T.VehicleYawDeg, 360.0f) + 360.0f, 360.0f);
@@ -1103,6 +1209,8 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
         Scene.CockpitDisplayAtlasRgba8.assign(TotalTexels_, 0u);
     }
 
+    SynchronizeWebSurfaceExchange(Telemetry);
+
     // Keep 3D world-space display quad anchors locked to the moving chassis every frame (< 1 us CPU!)
     Scene.CockpitDisplays = BuildWorldDisplaySpecs(VehiclePosWorld, VehicleYawDeg, HmiPanel, IncludeInCarDisplays);
 
@@ -1225,7 +1333,102 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
         const RgbaColor TabletClear  { 0.020f, 0.024f, 0.030f, 1.0f };
         const RgbaColor ClusterClear { 0.012f, 0.015f, 0.020f, 1.0f };
 
-        if (OptionalGpuRenderer != nullptr)
+        const bool ExternalSlot0Active = WebSurfaceExchange_.QueryExternalSurfaceActive();
+        const bool ScreensaverSlot0Active = !ExternalSlot0Active && QueryHmiScreensaverActive();
+
+        if (ExternalSlot0Active || ScreensaverSlot0Active)
+        {
+            bool Slot0PixelsUpdated = false;
+            if (ExternalSlot0Active)
+            {
+                Slot0PixelsUpdated = WebSurfaceExchange_.CopySurfaceRgba8IfUpdated(
+                    HmiWidthPx,
+                    HmiHeightPx,
+                    Slot0ExchangeWords_,
+                    LastWebSurfaceRev_);
+            }
+            else if (FirstInit || InteractiveDirty_ || ((NowSec - LastScreensaverSec_) >= (1.0 / 30.0)))
+            {
+                using Frontier::ParticleSpace::ScreensaverParticleSimulation;
+                constexpr uint32_t kSsW = 480u;
+                constexpr uint32_t kSsH = 270u;
+                ScreensaverParticleSimulation::RenderScreensaverRgba8(
+                    static_cast<uint32_t>(HmiConfig_.ScreensaverSceneIndex),
+                    kSsW,
+                    kSsH,
+                    static_cast<float>(ElapsedSeconds_),
+                    ScreensaverRgba8_);
+
+                Slot0ExchangeWords_.resize(static_cast<std::size_t>(HmiWidthPx) * HmiHeightPx);
+                for (uint32_t Y = 0u; Y < HmiHeightPx; ++Y)
+                {
+                    const uint32_t SrcY = ((HmiHeightPx - 1u - Y) * kSsH) / HmiHeightPx;
+                    const uint8_t* SrcRow = ScreensaverRgba8_.data() + static_cast<std::size_t>(SrcY) * kSsW * 4u;
+                    uint32_t* DstRow = Slot0ExchangeWords_.data() + static_cast<std::size_t>(Y) * HmiWidthPx;
+                    for (uint32_t X = 0u; X < HmiWidthPx; ++X)
+                    {
+                        const uint32_t SrcX = (X * kSsW) / HmiWidthPx;
+                        const std::size_t B = static_cast<std::size_t>(SrcX) * 4u;
+                        DstRow[X] = PackRgba8(SrcRow[B + 0u], SrcRow[B + 1u], SrcRow[B + 2u], 255u);
+                    }
+                }
+                LastScreensaverSec_ = NowSec;
+                Slot0PixelsUpdated  = true;
+            }
+
+            if (Slot0PixelsUpdated &&
+                Slot0ExchangeWords_.size() == static_cast<std::size_t>(HmiWidthPx) * HmiHeightPx)
+            {
+                std::memcpy(
+                    Scene.CockpitDisplayAtlasRgba8.data() + HmiOffset_,
+                    Slot0ExchangeWords_.data(),
+                    Slot0ExchangeWords_.size() * sizeof(uint32_t));
+                InteractiveDirty_ = true;
+            }
+
+            bool ClusterOk = false;
+            if (OptionalGpuRenderer != nullptr)
+            {
+                ClusterOk = OptionalGpuRenderer->RasterizeCockpitInstrumentSlotToAtlas(
+                    1u,
+                    ClusterPrimitives_,
+                    ClusterTypeface_,
+                    {},
+                    0u,
+                    0u,
+                    {},
+                    0u,
+                    0u,
+                    ClusterClear,
+                    static_cast<float>(Reading.ElapsedSeconds),
+                    ClusterOffset_,
+                    TotalTexels_);
+
+                if (Slot0PixelsUpdated)
+                {
+                    (void)OptionalGpuRenderer->UploadCockpitSlotRgba8(
+                        std::span<const uint32_t>(
+                            Scene.CockpitDisplayAtlasRgba8.data() + HmiOffset_,
+                            static_cast<std::size_t>(HmiWidthPx) * HmiHeightPx),
+                        HmiOffset_,
+                        TotalTexels_);
+                }
+            }
+
+            if (!ClusterOk && (FirstInit || InteractiveDirty_ || ((NowSec - LastRasterClockSec_) >= (1.0 / 30.0))))
+            {
+                RasterizePrimitiveStreamToPackedAtlas(
+                    ClusterPrimitives_,
+                    ClusterTypeface_,
+                    {},
+                    ClusterClear,
+                    Scene.CockpitDisplayAtlasRgba8.data() + ClusterOffset_);
+            }
+
+            GpuRasterizedSlots01 = true;
+            Scene.CockpitDisplayGpuOwnedSlotsMask = ClusterOk ? (1u << 1u) : 0u;
+        }
+        else if (OptionalGpuRenderer != nullptr)
         {
             const bool HmiOk = OptionalGpuRenderer->RasterizeCockpitInstrumentSlotToAtlas(
                 0u,
@@ -1258,13 +1461,10 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
                 TotalTexels_);
 
             GpuRasterizedSlots01 = (HmiOk && ClusterOk);
+            Scene.CockpitDisplayGpuOwnedSlotsMask = GpuRasterizedSlots01 ? ((1u << 0u) | (1u << 1u)) : 0u;
         }
 
-        if (GpuRasterizedSlots01)
-        {
-            Scene.CockpitDisplayGpuOwnedSlotsMask = (1u << 0u) | (1u << 1u);
-        }
-        else
+        if (!GpuRasterizedSlots01)
         {
             // Seamless exact C++20 software fallback when Vulkan GPU rasterizer is unavailable
             Scene.CockpitDisplayGpuOwnedSlotsMask = 0u;
@@ -1314,6 +1514,13 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiConfig_.ActivePage));
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiConfig_.ClusterTheme));
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiConfig_.HoveredCommand));
+    InteractiveSig = MixHash(InteractiveSig, HmiConfig_.EnergyPodsVisible ? 1ull : 0ull);
+    InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(std::lround(HmiConfig_.ClusterBrightness01 * 100.0f)));
+    InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiConfig_.PowertrainOrdinal));
+    InteractiveSig = MixHash(InteractiveSig, HmiConfig_.ScreensaverActive ? 1ull : 0ull);
+    InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiConfig_.ScreensaverSceneIndex));
+    InteractiveSig = MixHash(InteractiveSig, LastWebSurfaceRev_);
+    InteractiveSig = MixHash(InteractiveSig, LastWebSyncRev_);
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(Telemetry.MainRenderEngine));
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(Telemetry.ActiveHmiRenderEngine));
 

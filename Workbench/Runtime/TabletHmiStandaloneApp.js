@@ -499,6 +499,33 @@ class TabletHmiStandaloneApp
             this.syncFontTexture();
             this.syncFontDropdown();
         });
+
+        this.frontierChannel = (typeof BroadcastChannel !== "undefined")
+            ? new BroadcastChannel("frontier-hmi-sync")
+            : null;
+        this._lastTelPostMs = 0;
+        const fosBtn = document.getElementById("BtnFrontierOsTablet");
+        const fosFrame = document.getElementById("FrontierOsTabletFrame");
+        const setFrontierMode = enabled => {
+            this.frontierOsActive = !!enabled;
+            fosBtn?.classList.toggle("active", this.frontierOsActive);
+            if (this.frontierOsActive && fosFrame)
+            {
+                if (!fosFrame.src) fosFrame.src = "./Experimental/OS/FrontierOS/index.html?nolock=1";
+                fosFrame.style.display = "block";
+                this.canvas.style.display = "none";
+            }
+            else if (fosFrame)
+            {
+                fosFrame.style.display = "none";
+                this.canvas.style.display = "block";
+            }
+        };
+        fosBtn?.addEventListener("click", () => setFrontierMode(!this.frontierOsActive));
+        if (new URLSearchParams(window.location.search).get("os") === "frontier")
+        {
+            setFrontierMode(true);
+        }
     }
 
     tick(nowMs)
@@ -508,6 +535,27 @@ class TabletHmiStandaloneApp
 
         this.simulator.advance(dt, this.config);
         CenterConsoleHmiEncoder.advanceApplicationTimeline(dt, this.config);
+
+        if ((nowMs - (this._lastTelPostMs || 0)) >= 50)
+        {
+            this._lastTelPostMs = nowMs;
+            const r = this.simulator.reading;
+            const pkt = {
+                type: "frontier-host-telemetry",
+                speedKph: r.speedKph || 0,
+                rpm: r.engineRpm || 0,
+                gear: r.activeGear ?? 0,
+                throttle: r.throttle01 || 0,
+                brake: r.brake01 || 0,
+                gLat: r.lateralG || 0,
+                gLong: r.longitudinalG || 0,
+                headingDeg: r.headingDegrees || 0,
+                fuel: r.fuelLevel01 ?? 0.64,
+            };
+            try { this.frontierChannel?.postMessage(pkt); } catch (_) {}
+            const fosFrame = document.getElementById("FrontierOsTabletFrame");
+            try { if (this.frontierOsActive) fosFrame?.contentWindow?.postMessage(pkt, "*"); } catch (_) {}
+        }
 
         const gl = this.gl;
         if (this.hmiEncoder.advanceWaveformSamples(this.simulator.reading))

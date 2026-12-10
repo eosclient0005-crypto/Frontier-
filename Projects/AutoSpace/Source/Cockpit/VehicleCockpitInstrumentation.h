@@ -17,9 +17,11 @@
 #include "Engine/Components/Instrumentation/InstrumentClusterEncoder.h"
 #include "Engine/Components/Instrumentation/InstrumentPrimitiveBuffer.h"
 #include "Engine/Components/Instrumentation/InstrumentPrimitiveSoftwareRasterizer.h"
+#include "Engine/Components/Instrumentation/TabletWebSurfaceExchange.h"
 #include "Engine/Components/Instrumentation/VehicleInstrumentReading.h"
 #include "Engine/GeometricRaster/GlobalIllumination/TieredWorldRenderSequence.h"
 #include "Engine/Mathematics/CoordinateSpace.h"
+#include "Engine/ParticleSpace/ScreensaverParticleSimulation.h"
 #include "Engine/SimulationSpace/PhysicsSpace/VehicleDynamicsSolver.h"
 #include "Source/Geometry/StudioProceduralSurface.h"
 
@@ -204,6 +206,23 @@ public:
     void SetHmiPage(Frontier::Components::Instrumentation::HmiPageCategory Page) noexcept;
     void CycleQuickHmiPage() noexcept;
     void CycleClusterTypeface();
+    void SetHmiScreensaver(bool Enabled, uint8_t SceneIndex = 0u) noexcept;
+    void CycleHmiScreensaverScene() noexcept;
+    void SetClusterBrightness(float Brightness01) noexcept;
+    void SetEnergyPodsEnabled(bool Enabled, uint8_t LeftPodMode = 0u, uint8_t RightPodMode = 1u) noexcept;
+
+    [[nodiscard]] Frontier::Components::Instrumentation::TabletWebSurfaceExchange& AccessWebSurfaceExchange() noexcept
+    {
+        return WebSurfaceExchange_;
+    }
+    [[nodiscard]] const Frontier::Components::Instrumentation::TabletWebSurfaceExchange& InspectWebSurfaceExchange() const noexcept
+    {
+        return WebSurfaceExchange_;
+    }
+    [[nodiscard]] bool QueryHmiScreensaverActive() const noexcept
+    {
+        return HmiConfig_.ScreensaverActive || HmiScreensaverOverride_;
+    }
 
     [[nodiscard]] Frontier::Components::Instrumentation::ClusterDesignTheme QueryClusterTheme() const noexcept
     {
@@ -250,6 +269,7 @@ public:
 private:
     void LoadClusterTypefaceByIndex(uint32_t FontIndex);
     void EnsureStudioAssetsLoaded();
+    void SynchronizeWebSurfaceExchange(const CockpitTelemetryReading& Telemetry) noexcept;
     [[nodiscard]] Frontier::Components::Instrumentation::VehicleInstrumentReading BuildInstrumentReading(
         const CockpitTelemetryReading& Telemetry) const noexcept;
 
@@ -279,6 +299,7 @@ private:
     Frontier::Components::Instrumentation::ProceduralTypefaceSheet     ClusterTypeface_   {};
     Frontier::Components::Instrumentation::HmiInteractiveConfiguration HmiConfig_         {};
     Frontier::Components::Instrumentation::VehicleStudioAssets         StudioAssets_      {};
+    Frontier::Components::Instrumentation::TabletWebSurfaceExchange    WebSurfaceExchange_ {};
     bool                                                               StudioLoadTried_   = false;
     uint32_t                                                           ClusterFontIndex_  = 0u;
     double                                                             ElapsedSeconds_    = 0.0;
@@ -288,8 +309,17 @@ private:
     std::array<float, 4u>                                              WheelTreadTempC_   { 48.0f, 48.0f, 46.0f, 46.0f };
     std::vector<uint8_t>                                               StudioScratchRgba8_ {};
     std::vector<uint8_t>                                               FlippedFeedRgba8_   {};
+    std::vector<uint32_t>                                              Slot0ExchangeWords_ {};
+    std::vector<uint8_t>                                               ScreensaverRgba8_   {};
     double                                                             LastStudioClockSec_ = -100.0;
+    double                                                             LastScreensaverSec_ = -100.0;
     uint64_t                                                           LastStudioSig_      = 0ull;
+    uint64_t                                                           LastWebSurfaceRev_  = 0ull;
+    uint64_t                                                           LastWebSyncRev_     = 1ull;
+    uint32_t                                                           LastBootReplaySerial_ = 0u;
+    bool                                                               HmiScreensaverOverride_ = false;
+    bool                                                               WebSyncCustomizedFuel_  = false;
+    float                                                              WebSyncFuelFraction01_  = 0.64f;
     bool                                                               InteractiveDirty_   = true;
 
     uint64_t                    LastInteractiveSig_ = 0ull;

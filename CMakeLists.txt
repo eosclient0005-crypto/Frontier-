@@ -914,6 +914,13 @@ frontier_compile_particlespace_slang_shader(ParticleXpbdCompute.slang           
 frontier_compile_particlespace_slang_shader(ParticleXpbdCompute.slang               SolveFaceBatchComputeEntry        compute  ParticleXpbdSolveFace.comp.spv)
 frontier_compile_particlespace_slang_shader(ParticleXpbdCompute.slang               SolveHingeBatchComputeEntry       compute  ParticleXpbdSolveHinge.comp.spv)
 frontier_compile_particlespace_slang_shader(ParticleXpbdCompute.slang               FinalizeSubstepComputeEntry       compute  ParticleXpbdFinalizeSubstep.comp.spv)
+frontier_compile_particlespace_slang_shader(ScreensaverParticleRasterization.slang  ScreensaverCapsuleVertexEntry          vertex   ScreensaverCapsule.vert.spv)
+frontier_compile_particlespace_slang_shader(ScreensaverParticleRasterization.slang  ScreensaverCapsuleFragmentEntry        fragment ScreensaverCapsule.frag.spv)
+frontier_compile_particlespace_slang_shader(ScreensaverParticleRasterization.slang  ScreensaverFullscreenVertexEntry       vertex   ScreensaverFullscreen.vert.spv)
+frontier_compile_particlespace_slang_shader(ScreensaverParticleRasterization.slang  ScreensaverBackdropFragmentEntry       fragment ScreensaverBackdrop.frag.spv)
+frontier_compile_particlespace_slang_shader(ScreensaverParticleRasterization.slang  ScreensaverGlareThresholdFragmentEntry fragment ScreensaverGlareThreshold.frag.spv)
+frontier_compile_particlespace_slang_shader(ScreensaverParticleRasterization.slang  ScreensaverGaussianBlurFragmentEntry   fragment ScreensaverGaussianBlur.frag.spv)
+frontier_compile_particlespace_slang_shader(ScreensaverParticleRasterization.slang  ScreensaverTonemapCompositeFragmentEntry fragment ScreensaverTonemapComposite.frag.spv)
 
 function(frontier_compile_fluid_slang_shader SLANG_REL_PATH ENTRY_NAME SHADER_UNIT OUT_SPV_NAME)
     set(IN_SLANG "${CMAKE_SOURCE_DIR}/Engine/Shaders/Fluid/${SLANG_REL_PATH}")
@@ -1244,6 +1251,7 @@ set(FRONTIER_ENGINE_SOURCES
     Engine/Components/Instrumentation/InstrumentSpringMotion.cpp
     Engine/Components/Instrumentation/ModularGaugeComponents.cpp
     Engine/Components/Instrumentation/ReusableClusterWidgets.cpp
+    Engine/Components/Instrumentation/TabletWebSurfaceExchange.cpp
     Engine/Components/Instrumentation/WindshieldOpticalHudEncoder.cpp
     Engine/GeometricRaster/Instrumentation/CockpitSurfaceRegister.cpp
     Engine/GeometricRaster/Instrumentation/VulkanInstrumentSurfaceRasterizer.cpp
@@ -1511,6 +1519,7 @@ set(FRONTIER_ENGINE_SOURCES
     Engine/ParticleSpace/ParticleGpuRenderer.cpp
     Engine/ParticleSpace/ParticleSpatialHash.cpp
     Engine/ParticleSpace/ParticleXpbdNetworkBuilder.cpp
+    Engine/ParticleSpace/ScreensaverParticleSimulation.cpp
     Engine/SimulationSpace/Fluid/SparseTileBank.cpp
     Engine/SimulationSpace/Fluid/FluidGpuSolver.cpp
     Engine/SimulationSpace/Fluid/VehicleTyreFluidCoupling.cpp
@@ -2094,6 +2103,12 @@ if(BUILD_TESTING)
     target_compile_definitions(VehicleInstrumentationValidation PRIVATE "FRONTIER_REPO_ROOT_DIR=\"${CMAKE_SOURCE_DIR}\"")
     target_link_libraries(VehicleInstrumentationValidation PRIVATE FrontierEngine)
     add_test(NAME VehicleInstrumentationValidation COMMAND VehicleInstrumentationValidation)
+
+    add_executable(ScreensaverParticleParityValidation Exhibits/ScreensaverParticleParityValidation.cpp)
+    target_include_directories(ScreensaverParticleParityValidation PRIVATE "${CMAKE_SOURCE_DIR}")
+    target_compile_definitions(ScreensaverParticleParityValidation PRIVATE "FRONTIER_REPO_ROOT_DIR=\"${CMAKE_SOURCE_DIR}\"")
+    target_link_libraries(ScreensaverParticleParityValidation PRIVATE FrontierEngine)
+    add_test(NAME ScreensaverParticleParityValidation COMMAND ScreensaverParticleParityValidation)
 
     if(FRONTIER_PROFILE STREQUAL "Editor")
         add_executable(ObjectPickingAndOutlineValidation Exhibits/ObjectPickingAndOutlineValidation.cpp)

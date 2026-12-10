@@ -22,6 +22,143 @@ namespace
 constexpr float PiConst  = 3.14159265359f;
 constexpr float DegToRad = PiConst / 180.0f;
 
+void AppendCornerEnergyPod(
+    InstrumentPrimitiveBuffer&         OutBuffer,
+    const ProceduralTypefaceSheet&     Typeface,
+    const VehicleInstrumentReading&    Reading,
+    const HmiInteractiveConfiguration& Configuration,
+    float                              CenterX,
+    float                              CenterY,
+    uint8_t                            PodOrdinal)
+{
+    const float RadiusPx = 64.0f;
+    const RgbaColor PodOrange { 1.00f, 0.353f, 0.122f, 0.98f };
+    const RgbaColor PodRed    { 1.00f, 0.231f, 0.180f, 0.98f };
+    const RgbaColor PodGrey   { 0.333f, 0.337f, 0.361f, 0.85f };
+    const RgbaColor PodTrack  { 0.173f, 0.176f, 0.192f, 0.96f };
+    const RgbaColor PodDisc   { 0.102f, 0.102f, 0.114f, 0.96f };
+    const RgbaColor PodRim    { 0.220f, 0.225f, 0.250f, 0.92f };
+    const RgbaColor TextWhite { 0.949f, 0.949f, 0.949f, 0.98f };
+    const RgbaColor TextDim   { 0.553f, 0.557f, 0.580f, 0.95f };
+
+    PanelBoxParameters Disc {};
+    Disc.CenterX           = CenterX;
+    Disc.CenterY           = CenterY;
+    Disc.WidthPx           = RadiusPx * 2.0f;
+    Disc.HeightPx          = RadiusPx * 2.0f;
+    Disc.CornerRadiusPx    = RadiusPx;
+    Disc.BorderThicknessPx = 2.0f;
+    Disc.PrimaryColor      = PodDisc;
+    Disc.SecondaryColor    = PodRim;
+    ModularGaugeComponents::AppendRoundedPanel(OutBuffer, Disc);
+
+    const bool EvActive = (Configuration.PowertrainOrdinal == 3u) ||
+                          (Configuration.PowertrainOrdinal == 2u && Reading.Throttle01 < 0.45f);
+    const float Energy01 = std::clamp(
+        EvActive ? Configuration.BatteryFraction01 : Reading.FuelFraction01,
+        0.0f,
+        1.0f);
+    const bool LowEnergy = (Energy01 < 0.18f);
+
+    const float StartAngleRad = 20.0f * DegToRad;
+    const float SweepAngleRad = 280.0f * DegToRad;
+    float FillFrac = Energy01;
+    char CenterLabel[24] {};
+    char SubLabel[24] {};
+
+    switch (PodOrdinal)
+    {
+        case 1u: // Range
+            FillFrac = std::clamp(Reading.EstimatedRangeKm / 650.0f, 0.02f, 1.0f);
+            std::snprintf(CenterLabel, sizeof(CenterLabel), "%.0f", std::max(0.0f, Reading.EstimatedRangeKm));
+            std::snprintf(SubLabel, sizeof(SubLabel), "KM RNG");
+            break;
+        case 2u: // Efficiency
+        {
+            const float Cons = std::clamp(8.5f + Reading.Throttle01 * 24.0f - Reading.Brake01 * 12.0f, 0.0f, 45.0f);
+            FillFrac = std::clamp(Cons / 45.0f, 0.02f, 1.0f);
+            if (Reading.Brake01 > 0.05f && Configuration.PowertrainOrdinal >= 2u)
+            {
+                std::snprintf(CenterLabel, sizeof(CenterLabel), "-");
+                std::snprintf(SubLabel, sizeof(SubLabel), "REGEN");
+            }
+            else
+            {
+                std::snprintf(CenterLabel, sizeof(CenterLabel), "%.1f", Cons);
+                std::snprintf(SubLabel, sizeof(SubLabel), EvActive ? "KWH" : "L/100");
+            }
+            break;
+        }
+        case 3u: // ChargeFlap
+            FillFrac = Configuration.ChargePortLocked ? 0.05f : 1.0f;
+            std::snprintf(CenterLabel, sizeof(CenterLabel), "%s", Configuration.ChargePortLocked ? "LOCK" : "OPEN");
+            std::snprintf(SubLabel, sizeof(SubLabel), "%.0f%%", Energy01 * 100.0f);
+            break;
+        case 4u: // ReserveWarning
+            FillFrac = LowEnergy ? 1.0f : Energy01;
+            std::snprintf(CenterLabel, sizeof(CenterLabel), "%s", LowEnergy ? "LOW" : "OK");
+            std::snprintf(SubLabel, sizeof(SubLabel), "%.0f%%", Energy01 * 100.0f);
+            break;
+        case 5u: // StationRadar
+            FillFrac = 0.72f;
+            std::snprintf(CenterLabel, sizeof(CenterLabel), "2.4");
+            std::snprintf(SubLabel, sizeof(SubLabel), "KM STN");
+            break;
+        case 6u: // StationRoute
+            FillFrac = 0.64f;
+            std::snprintf(CenterLabel, sizeof(CenterLabel), "HDG");
+            std::snprintf(SubLabel, sizeof(SubLabel), "%.0f^", std::fmod(std::max(0.0f, Reading.HeadingDegrees), 360.0f));
+            break;
+        default: // Level
+            std::snprintf(CenterLabel, sizeof(CenterLabel), "%.0f", Energy01 * 100.0f);
+            std::snprintf(SubLabel, sizeof(SubLabel), EvActive ? "EV %%" : "FUEL %%");
+            break;
+    }
+
+    RadialArcParameters TrackArc {};
+    TrackArc.CenterX          = CenterX;
+    TrackArc.CenterY          = CenterY;
+    TrackArc.InnerRadiusPx    = 40.0f;
+    TrackArc.OuterRadiusPx    = 50.0f;
+    TrackArc.StartAngleRad    = StartAngleRad;
+    TrackArc.SweepAngleRad    = SweepAngleRad;
+    TrackArc.RoundCapsEnabled = true;
+    TrackArc.StartColor       = PodTrack;
+    TrackArc.EndColor         = PodTrack;
+    ModularGaugeComponents::AppendRadialArc(OutBuffer, TrackArc);
+
+    RadialArcParameters FillArc {};
+    FillArc.CenterX          = CenterX;
+    FillArc.CenterY          = CenterY;
+    FillArc.InnerRadiusPx    = 40.0f;
+    FillArc.OuterRadiusPx    = 50.0f;
+    FillArc.StartAngleRad    = StartAngleRad;
+    FillArc.SweepAngleRad    = std::max(0.06f, SweepAngleRad * FillFrac);
+    FillArc.RoundCapsEnabled = true;
+    FillArc.StartColor       = (PodOrdinal == 4u && LowEnergy) ? PodRed : PodOrange;
+    FillArc.EndColor         = (LowEnergy && PodOrdinal == 0u) ? PodRed : PodOrange;
+    ModularGaugeComponents::AppendRadialArc(OutBuffer, FillArc);
+
+    RadialArcParameters OuterRing {};
+    OuterRing.CenterX       = CenterX;
+    OuterRing.CenterY       = CenterY;
+    OuterRing.InnerRadiusPx = 54.0f;
+    OuterRing.OuterRadiusPx = 57.0f;
+    OuterRing.StartAngleRad = 0.0f;
+    OuterRing.SweepAngleRad = 6.26f;
+    OuterRing.StartColor    = PodGrey;
+    OuterRing.EndColor      = PodGrey;
+    ModularGaugeComponents::AppendRadialArc(OutBuffer, OuterRing);
+
+    ModularGaugeComponents::AppendCharacterRun(
+        OutBuffer, Typeface, CenterLabel, CenterX, CenterY - 6.0f, 22.0f,
+        TextWhite, TextHorizontalAlign::Center, 1.0f, 0.01f, 0.0f, {}, 0.90f);
+    ModularGaugeComponents::AppendCharacterRun(
+        OutBuffer, Typeface, SubLabel, CenterX, CenterY + 18.0f, 11.0f,
+        (PodOrdinal == 3u && !Configuration.ChargePortLocked) ? PodOrange : TextDim,
+        TextHorizontalAlign::Center, 1.0f, 0.01f, 0.0f, {}, 0.90f);
+}
+
 } // namespace
 
 void InstrumentClusterEncoder::Initialize() noexcept
@@ -193,6 +330,40 @@ void InstrumentClusterEncoder::EncodeSurface(
         default:
             EncodeSportChronoGForce(OutBuffer, Typeface, EffectiveReading, EffectiveConfiguration, DisplayRpm, DisplaySpeedKph, DisplayLatG, DisplayLonG, DisplayPeakG);
             break;
+    }
+
+    if (EffectiveConfiguration.EnergyPodsVisible &&
+        OutBuffer.QueryWidthPx() >= 1100u &&
+        OutBuffer.QueryHeightPx() >= 420u)
+    {
+        AppendCornerEnergyPod(
+            OutBuffer,
+            Typeface,
+            EffectiveReading,
+            EffectiveConfiguration,
+            84.0f,
+            static_cast<float>(OutBuffer.QueryHeightPx()) - 84.0f,
+            EffectiveConfiguration.ActiveEnergyPodModes[0u]);
+        AppendCornerEnergyPod(
+            OutBuffer,
+            Typeface,
+            EffectiveReading,
+            EffectiveConfiguration,
+            static_cast<float>(OutBuffer.QueryWidthPx()) - 84.0f,
+            static_cast<float>(OutBuffer.QueryHeightPx()) - 84.0f,
+            EffectiveConfiguration.ActiveEnergyPodModes[1u]);
+    }
+
+    const float Brightness01 = std::clamp(EffectiveConfiguration.ClusterBrightness01, 0.2f, 1.0f);
+    if (Brightness01 < 0.995f)
+    {
+        PanelBoxParameters DimmerVeil {};
+        DimmerVeil.CenterX      = 0.5f * static_cast<float>(OutBuffer.QueryWidthPx());
+        DimmerVeil.CenterY      = 0.5f * static_cast<float>(OutBuffer.QueryHeightPx());
+        DimmerVeil.WidthPx      = static_cast<float>(OutBuffer.QueryWidthPx());
+        DimmerVeil.HeightPx     = static_cast<float>(OutBuffer.QueryHeightPx());
+        DimmerVeil.PrimaryColor = { 0.0f, 0.0f, 0.0f, 1.0f - Brightness01 };
+        ModularGaugeComponents::AppendRoundedPanel(OutBuffer, DimmerVeil);
     }
 
     if (BootSequenceActive_ && BootReading.BootSequenceActive)
