@@ -138,6 +138,16 @@ StudioFinishes = {
     'EngineAlloy':     {'Matcap': 'CncAluminium',     'BaseColour': (0.438, 0.450, 0.472), 'Metallic': 1.00, 'Roughness': 0.44},
     'CockpitGreen':    {'Matcap': 'SatinPlastic',     'BaseColour': (0.258, 0.330, 0.198), 'Metallic': 0.00, 'Roughness': 0.72},
     'GunBlue':         {'Matcap': 'GunmetalAnodized', 'BaseColour': (0.088, 0.094, 0.104), 'Metallic': 1.00, 'Roughness': 0.30},
+    #-- the Titan walker: a field-grey olive over dark structure, hazard yellow on every edge a crew might
+    #   walk into, stencil white for the hull number and a green sensor glow behind every lens ------------
+    'TitanOlive':      {'Matcap': 'Gunmetal',         'BaseColour': (0.252, 0.262, 0.214), 'Metallic': 0.22, 'Roughness': 0.56},
+    'TitanOliveDeep':  {'Matcap': 'Gunmetal',         'BaseColour': (0.142, 0.150, 0.124), 'Metallic': 0.30, 'Roughness': 0.60},
+    'TitanHazard':     {'Matcap': 'SatinPlastic',     'BaseColour': (0.880, 0.690, 0.080), 'Metallic': 0.08, 'Roughness': 0.48},
+    'TitanStencil':    {'Matcap': 'Ceramic',          'BaseColour': (0.840, 0.850, 0.830), 'Metallic': 0.00, 'Roughness': 0.52},
+    'TitanLens':       {'Matcap': 'Ceramic',          'BaseColour': (0.300, 1.000, 0.480), 'Metallic': 0.00, 'Roughness': 0.12,
+                        'Emissive': (0.320, 1.000, 0.460)},
+    'TitanGunSteel':   {'Matcap': 'Gunmetal',         'BaseColour': (0.205, 0.212, 0.200), 'Metallic': 0.85, 'Roughness': 0.40},
+    'TitanCartridge':  {'Matcap': 'TurnedBrass',      'BaseColour': (0.780, 0.580, 0.260), 'Metallic': 1.00, 'Roughness': 0.34},
 }
 
 
