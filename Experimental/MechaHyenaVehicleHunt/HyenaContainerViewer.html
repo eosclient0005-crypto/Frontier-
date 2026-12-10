@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mecha-Hyena (.meshy) Extractor, Multi-Format Converter &amp; Live 3D Viewer</title>
+<style>
+  :root {
+    --bg-deep: #0b0d11;
+    --panel-bg: rgba(15, 18, 24, 0.88);
+    --panel-border: rgba(214, 174, 108, 0.24);
+    --gold: #dfb063;
+    --gold-bright: #f5ca7b;
+    --crimson: #e04848;
+    --emerald: #49c68b;
+    --text-main: #ece8df;
+    --text-dim: #9aa2b1;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    user-select: none;
+  }
+  #viewport { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* Top Header & 1-Click Format Export Bar */
+  .top-bar {
+    position: fixed; top: 14px; left: 14px; right: 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 16px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    backdrop-filter: blur(14px);
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+  .brand-block { display: flex; align-items: center; gap: 12px; }
+  .status-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--emerald);
+    box-shadow: 0 0 10px var(--emerald);
+  }
+  .brand-title { font-size: 14px; font-weight: 700; letter-spacing: 0.04em; color: var(--gold-bright); }
+  .brand-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+
+  .export-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .export-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-dim); margin-right: 4px; }
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(223, 176, 99, 0.34);
+    background: rgba(28, 33, 44, 0.9);
+    color: var(--text-main);
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex; align-items: center; gap: 5px;
+    transition: all 0.15s ease;
+  }
+  .btn:hover {
+    background: rgba(223, 176, 99, 0.22);
+    border-color: var(--gold-bright);
+    color: #fff;
+  }
+  .btn.active {
+    background: linear-gradient(135deg, rgba(223, 176, 99, 0.34), rgba(188, 118, 42, 0.32));
+    border-color: var(--gold-bright);
+    color: var(--gold-bright);
+    box-shadow: 0 0 12px rgba(223, 176, 99, 0.22);
+  }
+  .btn-download {
+    background: rgba(34, 62, 52, 0.72);
+    border-color: rgba(73, 198, 139, 0.45);
+    color: #c8f7df;
+  }
+  .btn-download:hover {
+    background: rgba(73, 198, 139, 0.28);
+    border-color: var(--emerald);
+  }
+  .btn-accent {
+    background: rgba(110, 34, 38, 0.75);
+    border-color: rgba(224, 72, 72, 0.55);
+    color: #ffd6d6;
+  }
+  .btn-accent:hover {
+    background: rgba(224, 72, 72, 0.34);
+    border-color: #ff7575;
+  }
+
+  /* Left Control Panel */
+  .side-panel {
+    position: fixed; top: 82px; left: 14px; bottom: 14px;
+    width: 318px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    backdrop-filter: blur(14px);
+    padding: 14px;
+    overflow-y: auto;
+    z-index: 18;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .section-box {
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 11px;
+  }
+  .section-box:first-child { border-top: none; padding-top: 0; }
+  .section-title {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.09em; color: var(--gold); margin-bottom: 8px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .grid-2 .btn, .grid-3 .btn { justify-content: center; padding: 7px 6px; font-size: 11.5px; }
+
+  .stat-list { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 11.5px; }
+  .stat-k { color: var(--text-dim); }
+  .stat-v { color: var(--text-main); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-align: right; }
+
+  .slider-row { display: flex; flex-direction: column; gap: 4px; margin-top: 7px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-dim); }
+  input[type="range"] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+
+  /* Dropzone for any .meshy file */
+  .drop-zone {
+    border: 1.5px dashed rgba(223, 176, 99, 0.42);
+    border-radius: 9px;
+    padding: 10px;
+    text-align: center;
+    background: rgba(223, 176, 99, 0.05);
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--gold-bright);
+    background: rgba(223, 176, 99, 0.14);
+  }
+  .drop-zone-title { font-size: 12px; font-weight: 600; color: var(--gold-bright); }
+  .drop-zone-sub { font-size: 10.8px; color: var(--text-dim); margin-top: 3px; line-height: 1.35; }
+
+  /* Loading Banner */
+  #loadingOverlay {
+    position: fixed; inset: 0;
+    background: rgba(9, 11, 15, 0.86);
+    backdrop-filter: blur(8px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 50;
+    transition: opacity 0.3s ease;
+  }
+  #loadingOverlay.hidden { opacity: 0; pointer-events: none; }
+  .loader-box {
+    width: 380px; max-width: 90vw;
+    background: rgba(18, 22, 30, 0.96);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 22px 24px;
+    text-align: center;
+  }
+  .loader-title { font-size: 15px; font-weight: 700; color: var(--gold-bright); margin-bottom: 6px; }
+  .loader-sub { font-size: 12px; color: var(--text-dim); margin-bottom: 14px; }
+  .progress-track {
+    width: 100%; height: 7px; background: rgba(255,255,255,0.09);
+    border-radius: 99px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; width: 8%;
+    background: linear-gradient(90deg, var(--gold), var(--emerald));
+    transition: width 0.12s linear;
+  }
+
+  /* Bottom Hunt Telemetry Pill */
+  .hud-pill {
+    position: fixed; right: 16px; bottom: 16px;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 12px;
+    color: var(--text-dim);
+    backdrop-filter: blur(10px);
+    z-index: 18;
+    display: flex; gap: 14px; align-items: center;
+  }
+  .hud-pill strong { color: var(--gold-bright); font-family: ui-monospace, monospace; }
+
+  @media (max-width: 820px) {
+    .side-panel { width: 260px; top: 112px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="viewport"></canvas>
+
+<div id="loadingOverlay">
+  <div class="loader-box">
+    <div class="loader-title" id="loaderTitle">Loading Extracted Google Drive Hyena</div>
+    <div class="loader-sub" id="loaderSub">Streaming MechaHyena.glb (249,994 triangles)…</div>
+    <div class="progress-track"><div class="progress-fill" id="loaderBar"></div></div>
+  </div>
+</div>
+
+<header class="top-bar">
+  <div class="brand-block">
+    <div class="status-dot" id="statusDot"></div>
+    <div>
+      <div class="brand-title">GOOGLE DRIVE <code>model.meshy</code> — EXTRACTED MECHA-HYENA 3D VIEWER</div>
+      <div class="brand-sub" id="headerSubtitle">Decrypted MESHY.AI v1 (AES-256-CTR + Meshopt) · 250,535 Vertices · 249,994 Triangles · Ready</div>
+    </div>
+  </div>
+
+  <div class="export-row">
+    <span class="export-label">Download Converted:</span>
+    <a class="btn btn-download" href="./GeometryExports/MechaHyena.glb?download=1" download="MechaHyena.glb">⬇ .GLB (8.6 MB)</a>
+    <a class="btn btn-download" href="./GeometryExports/MechaHyena.fbx?download=1" download="MechaHyena.fbx">⬇ .FBX (6.5 MB)</a>
+    <a class="btn btn-download" href="./GeometryExports/MechaHyena.obj?download=1" download="MechaHyena.obj">⬇ .OBJ (23 MB)</a>
+    <a class="btn btn-download" href="./GeometryExports/MechaHyena.mtl?download=1" download="MechaHyena.mtl">⬇ .MTL</a>
+    <a class="btn btn-download" href="./GeometryExports/MechaHyena.gltf?download=1" download="MechaHyena.gltf">⬇ .GLTF</a>
+    <a class="btn" href="./MechaHyenaVehicleHunt.html" title="Open Procedural Rig Simulation">Procedural Sim ↗</a>
+  </div>
+</header>
+
+<aside class="side-panel">
+  <div class="section-box">
+    <div class="section-title">Motion &amp; Behavior</div>
+    <div class="grid-2" id="modeButtons">
+      <button class="btn" data-mode="static">Static Sculpt</button>
+      <button class="btn active" data-mode="turntable">Turntable 360°</button>
+      <button class="btn" data-mode="idle">Snarl &amp; Breathe</button>
+      <button class="btn" data-mode="bite">Jaw Bite Crunch</button>
+      <button class="btn" data-mode="walk">Walk Gait</button>
+      <button class="btn" data-mode="trot">Trot Gait</button>
+      <button class="btn" data-mode="gallop">Gallop Run</button>
+      <button class="btn btn-accent" data-mode="hunt">Hunt &amp; Eat Cars</button>
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Animation Speed</span><span id="speedLabel">1.00×</span></div>
+      <input type="range" id="speedSlider" min="0" max="2.0" step="0.05" value="1.0" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Jaw Open Override</span><span id="jawLabel">Auto</span></div>
+      <input type="range" id="jawSlider" min="-0.05" max="0.34" step="0.01" value="-0.05" />
+    </div>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Surface Finish &amp; Inspection</div>
+    <div class="grid-2" id="finishButtons">
+      <button class="btn active" data-finish="cyber">Cyber-Spotted</button>
+      <button class="btn" data-finish="clay">Sculpt Clay</button>
+      <button class="btn" data-finish="chrome">Dark Titanium</button>
+      <button class="btn" data-finish="normals">Normal RGB</button>
+    </div>
+    <div class="grid-2" style="margin-top:6px;">
+      <button class="btn" id="wireToggle">Wireframe: Off</button>
+      <button class="btn" id="bonesToggle">Skeleton: Off</button>
+    </div>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Camera Presets</div>
+    <div class="grid-3" id="camButtons">
+      <button class="btn active" data-cam="hero">3/4 Hero</button>
+      <button class="btn" data-cam="front">Front</button>
+      <button class="btn" data-cam="side">Profile</button>
+      <button class="btn" data-cam="top">Top</button>
+      <button class="btn" data-cam="head">Fangs</button>
+      <button class="btn" data-cam="chase">Chase</button>
+    </div>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Live .meshy Extractor Tool</div>
+    <div class="drop-zone" id="dropZone">
+      <div class="drop-zone-title">Drop any <code>.meshy</code> or <code>.glb</code> file here</div>
+      <div class="drop-zone-sub">Decrypts AES-256-CTR + Meshopt directly in browser &amp; exports .GLB / .OBJ</div>
+      <input type="file" id="fileInput" accept=".meshy,.glb,.gltf" style="display:none" />
+    </div>
+    <div class="grid-2" style="margin-top:7px;">
+      <button class="btn" id="btnExportBrowserGlb" title="Export currently loaded geometry as GLB">Export Current .GLB</button>
+      <button class="btn" id="btnExportBrowserObj" title="Export currently loaded geometry as OBJ">Export Current .OBJ</button>
+    </div>
+    <div style="margin-top:6px;">
+      <button class="btn" style="width:100%; justify-content:center;" id="btnLoadRawMeshy">
+        Decrypt Raw <code>google_drive/model.meshy</code> (Both Stacked Figures)
+      </button>
+    </div>
+  </div>
+
+  <div class="section-box">
+    <div class="section-title">Extracted Geometry Telemetry</div>
+    <div class="stat-list">
+      <span class="stat-k">Source File</span><span class="stat-v" id="statSource">model.meshy (25.8 MiB)</span>
+      <span class="stat-k">Container</span><span class="stat-v" id="statFormat">MESHY.AI v1 → GLB2</span>
+      <span class="stat-k">Vertices</span><span class="stat-v" id="statVerts">250,535</span>
+      <span class="stat-k">Triangles</span><span class="stat-v" id="statTris">249,994</span>
+      <span class="stat-k">Dimensions</span><span class="stat-v" id="statBounds">0.84 × 0.98 × 2.10 m</span>
+      <span class="stat-k">Active Rig</span><span class="stat-v" id="statRig">17-Bone GPU Skin</span>
+      <span class="stat-k">Cars Devoured</span><span class="stat-v" id="statCars">0</span>
+    </div>
+  </div>
+</aside>
+
+<div class="hud-pill">
+  <span>LMB: Orbit · RMB: Pan · Wheel: Zoom</span>
+  <span>FPS: <strong id="fpsCounter">60</strong></span>
+  <span>State: <strong id="huntStatus">Turntable Showcase</strong></span>
+</div>
+
+<script type="module">
+import * as THREE from "/vendor/three.module.min.js";
+import { OrbitControls } from "./vendor/OrbitCameraRig.mjs";
+import { GLTFLoader } from "./vendor/GltfReader.mjs";
+import { MeshoptDecoder } from "./vendor/OptDecoder.mjs";
+
+const canvas = document.getElementById("viewport");
+const loaderOverlay = document.getElementById("loadingOverlay");
+const loaderTitle = document.getElementById("loaderTitle");
+const loaderSub = document.getElementById("loaderSub");
+const loaderBar = document.getElementById("loaderBar");
+
+function setLoading(visible, title = "", sub = "", pct = 100) {
+  if (title) loaderTitle.textContent = title;
+  if (sub) loaderSub.textContent = sub;
+  loaderBar.style.width = `${Math.max(5, Math.min(100, pct))}%`;
+  loaderOverlay.classList.toggle("hidden", !visible);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 1. Renderer, Scene, Procedural Studio + Highway Environment                */
+/* -------------------------------------------------------------------------- */
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0d1016);
+scene.fog = new THREE.FogExp2(0x0d1016, 0.028);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 160);
+camera.position.set(2.15, 1.18, 2.35);
+
+const orbit = new OrbitControls(camera, canvas);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.065;
+orbit.target.set(0, 0.46, -0.08);
+orbit.minDistance = 0.45;
+orbit.maxDistance = 28;
+orbit.maxPolarAngle = Math.PI * 0.495;
+
+// Procedural studio reflection environment via PMREM
+{
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(0x141923);
+  const skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(20, 24, 16),
+    new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true })
+  );
+  const gPos = skyDome.geometry.attributes.position;
+  const cols = new Float32Array(gPos.count * 3);
+  for (let i = 0; i < gPos.count; i++) {
+    const y = gPos.getY(i) / 20;
+    const t = Math.max(0, Math.min(1, y * 0.5 + 0.5));
+    cols[i * 3 + 0] = 0.08 + 0.52 * Math.pow(t, 1.5);
+    cols[i * 3 + 1] = 0.09 + 0.46 * Math.pow(t, 1.7);
+    cols[i * 3 + 2] = 0.12 + 0.42 * Math.pow(t, 2.0);
+  }
+  skyDome.geometry.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+  envScene.add(skyDome);
+
+  const strip1 = new THREE.Mesh(new THREE.PlaneGeometry(14, 4), new THREE.MeshBasicMaterial({ color: 0xfff0d4, side: THREE.DoubleSide }));
+  strip1.position.set(7, 9, 6); strip1.lookAt(0, 0, 0); envScene.add(strip1);
+  const strip2 = new THREE.Mesh(new THREE.PlaneGeometry(12, 3), new THREE.MeshBasicMaterial({ color: 0x7aa8ff, side: THREE.DoubleSide }));
+  strip2.position.set(-8, 5, -6); strip2.lookAt(0, 0, 0); envScene.add(strip2);
+
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  pmrem.dispose();
+}
+
+const hemiLight = new THREE.HemisphereLight(0xf6e7cc, 0x262c3a, 0.85);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xfff1d6, 2.35);
+keyLight.position.set(4.5, 6.8, 4.2);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 0.5;
+keyLight.shadow.camera.far = 26;
+keyLight.shadow.camera.left = -5.5;
+keyLight.shadow.camera.right = 5.5;
+keyLight.shadow.camera.top = 5.5;
+keyLight.shadow.camera.bottom = -5.5;
+keyLight.shadow.bias = -0.0004;
+scene.add(keyLight);
+
+const rimLight = new THREE.DirectionalLight(0x6da4ff, 1.15);
+rimLight.position.set(-4.2, 3.6, -4.8);
+scene.add(rimLight);
+
+const underFill = new THREE.DirectionalLight(0xd89b52, 0.45);
+underFill.position.set(0.5, -2.5, 2.5);
+scene.add(underFill);
+
+// Ground Highway / Turntable Pedestal
+function buildAsphaltTexture() {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#171a21";
+  ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 9000; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512;
+    const v = 18 + Math.floor(Math.random() * 24);
+    ctx.fillStyle = `rgb(${v},${v+2},${v+6})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  // Subtle lane dashes along Z
+  ctx.fillStyle = "rgba(226, 179, 92, 0.72)";
+  ctx.fillRect(250, 30, 12, 180);
+  ctx.fillRect(250, 290, 12, 180);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.18)";
+  ctx.fillRect(28, 0, 6, 512);
+  ctx.fillRect(478, 0, 6, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(7, 14);
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const roadTex = buildAsphaltTexture();
+const groundMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(42, 84),
+  new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.86, metalness: 0.08 })
+);
+groundMesh.rotation.x = -Math.PI / 2;
+groundMesh.receiveShadow = true;
+scene.add(groundMesh);
+
+const pedestalGrid = new THREE.GridHelper(18, 36, 0x5c4a2e, 0x232834);
+pedestalGrid.position.y = 0.002;
+scene.add(pedestalGrid);
+
+/* -------------------------------------------------------------------------- */
+/* 2. Cyber-Spotted Armor Vertex Baker & Material Suite                       */
+/* -------------------------------------------------------------------------- */
+function hash3(x, y, z) {
+  let h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return h - Math.floor(h);
+}
+
+// 3D cellular rosette pattern for organic hyena spots locked to rest-pose skin
+function hyenaSpotMask(x, y, z) {
+  const scale = 6.4;
+  const sx = x * scale, sy = y * scale, sz = z * scale;
+  const ix = Math.floor(sx), iy = Math.floor(sy), iz = Math.floor(sz);
+  let minDist = 9.0;
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const cx = ix + dx, cy = iy + dy, cz = iz + dz;
+        const jx = cx + 0.18 + 0.64 * hash3(cx, cy, cz);
+        const jy = cy + 0.18 + 0.64 * hash3(cx + 19.3, cy + 7.1, cz);
+        const jz = cz + 0.18 + 0.64 * hash3(cx, cy + 41.2, cz + 13.7);
+        const keep = hash3(cx * 3.1, cy * 5.7, cz * 2.3);
+        if (keep < 0.38) continue;
+        const d2 = (sx - jx) ** 2 + (sy - jy) ** 2 + (sz - jz) ** 2;
+        if (d2 < minDist) minDist = d2;
+      }
+    }
+  }
+  const d = Math.sqrt(minDist);
+  return d < 0.38 ? Math.min(1, (0.38 - d) / 0.11) : 0;
+}
+
+function computeBakedCyberAttributes(geometry) {
+  const posAttr = geometry.attributes.position;
+  const nrmAttr = geometry.attributes.normal;
+  const idxAttr = geometry.index;
+  const vCount = posAttr.count;
+
+  // 1-ring Laplacian concavity for crisp crevice AO + raised bevel highlights
+  const sumNbr = new Float32Array(vCount * 3);
+  const cntNbr = new Uint16Array(vCount);
+  if (idxAttr) {
+    const idx = idxAttr.array;
+    for (let t = 0; t < idx.length; t += 3) {
+      const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+      const ax = posAttr.getX(a), ay = posAttr.getY(a), az = posAttr.getZ(a);
+      const bx = posAttr.getX(b), by = posAttr.getY(b), bz = posAttr.getZ(b);
+      const cx = posAttr.getX(c), cy = posAttr.getY(c), cz = posAttr.getZ(c);
+
+      sumNbr[a * 3] += bx + cx; sumNbr[a * 3 + 1] += by + cy; sumNbr[a * 3 + 2] += bz + cz; cntNbr[a] += 2;
+      sumNbr[b * 3] += ax + cx; sumNbr[b * 3 + 1] += ay + cy; sumNbr[b * 3 + 2] += az + cz; cntNbr[b] += 2;
+      sumNbr[c * 3] += ax + bx; sumNbr[c * 3 + 1] += ay + by; sumNbr[c * 3 + 2] += az + bz; cntNbr[c] += 2;
+    }
+  }
+
+  const colors = new Float32Array(vCount * 3);
+  for (let i = 0; i < vCount; i++) {
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i);
+    const z = posAttr.getZ(i);
+    const nx = nrmAttr ? nrmAttr.getX(i) : 0;
+    const ny = nrmAttr ? nrmAttr.getY(i) : 1;
+    const nz = nrmAttr ? nrmAttr.getZ(i) : 0;
+
+    let concavity = 0;
+    if (cntNbr[i] > 0) {
+      const inv = 1 / cntNbr[i];
+      const dx = sumNbr[i * 3] * inv - x;
+      const dy = sumNbr[i * 3 + 1] * inv - y;
+      const dz = sumNbr[i * 3 + 2] * inv - z;
+      concavity = dx * nx + dy * ny + dz * nz;
+    }
+    const cavityShade = Math.max(0.32, Math.min(1.16, 1.0 - concavity * 220.0));
+    const bevelBoost = Math.max(0, Math.min(0.20, -concavity * 130.0));
+
+    // Base golden-ochre cyber armor
+    let r = 0.80, g = 0.64, b = 0.40;
+
+    // Smooth dorsal fin blade blend (Y = 0.62 -> 0.92): warm bronze-carbon spine crest with zero hard seam
+    if (y > 0.62) {
+      const u = Math.min(1, (y - 0.62) / 0.24);
+      const blend = u * u * (3 - 2 * u);
+      const finR = 0.34 + 0.42 * blend;
+      const finG = 0.29 + 0.33 * blend;
+      const finB = 0.22 + 0.18 * blend;
+      r = r * (1 - blend * 0.72) + finR * (blend * 0.72);
+      g = g * (1 - blend * 0.72) + finG * (blend * 0.72);
+      b = b * (1 - blend * 0.72) + finB * (blend * 0.72);
+    }
+
+    // Circular shoulder & hip rotary servo drums -> dark brushed gunmetal + bronze ring
+    const dHipL = Math.hypot(z + 0.43, y - 0.44);
+    const dHipR = Math.hypot(z + 0.40, y - 0.44);
+    const dShL  = Math.hypot(z - 0.17, y - 0.44);
+    const dShR  = Math.hypot(z - 0.15, y - 0.44);
+    const drumDist = Math.min(
+      x > 0.11 ? Math.min(dHipL, dShL) : 9,
+      x < -0.11 ? Math.min(dHipR, dShR) : 9
+    );
+    const inRibMachinery = z > -0.30 && z < 0.09 && y > 0.28 && y < 0.54 && Math.abs(x) > 0.10 && concavity > 0.00018;
+
+    if (drumDist < 0.135) {
+      const ring = Math.abs(drumDist - 0.088) < 0.016 ? 1 : 0;
+      r = ring ? 0.62 : 0.20;
+      g = ring ? 0.44 : 0.22;
+      b = ring ? 0.25 : 0.26;
+    } else if (inRibMachinery || concavity > 0.00055) {
+      // Recessed hydraulic pistons, cables & ribcage internals
+      r = 0.16; g = 0.18; b = 0.21;
+    } else if (y > 0.16 && y < 0.64 && z > -0.68 && z < 0.44) {
+      // Hyena rosette spots across flanks, neck, and upper limbs
+      const spot = hyenaSpotMask(x, y, z);
+      if (spot > 0.01) {
+        r = r * (1 - 0.76 * spot) + 0.11 * spot;
+        g = g * (1 - 0.76 * spot) + 0.09 * spot;
+        b = b * (1 - 0.76 * spot) + 0.08 * spot;
+      }
+    }
+
+    // Darken lower muzzle & eye mask like spotted hyena
+    if (z > 0.50 && y > 0.28 && y < 0.46) {
+      r *= 0.52; g *= 0.50; b *= 0.48;
+    }
+
+    // Ivory fangs & paw claws
+    const isFang = z > 0.53 && y > 0.27 && y < 0.39 && concavity < -0.00035;
+    const isClaw = y < 0.048 && concavity < -0.00028;
+    if (isFang || isClaw) {
+      r = 0.88; g = 0.84; b = 0.74;
+    }
+
+    // Glowing crimson cyber-optics at sculpted eye sockets
+    const eyeCheckZ = z > 0.51 && z < 0.61;
+    const eyeCheckY = y > 0.41 && y < 0.465;
+    const eyeDistX = Math.abs(Math.abs(x - 0.065) - 0.068);
+    if (eyeCheckZ && eyeCheckY && eyeDistX < 0.020 && nx * (x - 0.065) >= -0.02 && nz > 0.15) {
+      r = 1.65; g = 0.18; b = 0.14;
+    } else {
+      r = Math.min(1, r * cavityShade + bevelBoost);
+      g = Math.min(1, g * cavityShade + bevelBoost * 0.92);
+      b = Math.min(1, b * cavityShade + bevelBoost * 0.78);
+    }
+
+    colors[i * 3 + 0] = r;
+    colors[i * 3 + 1] = g;
+    colors[i * 3 + 2] = b;
+  }
+
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+}
+
+const materials = {
+  cyber: new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.44,
+    metalness: 0.36
+  }),
+  clay: new THREE.MeshStandardMaterial({
+    color: 0xd9cbb5,
+    roughness: 0.68,
+    metalness: 0.06
+  }),
+  chrome: new THREE.MeshStandardMaterial({
+    color: 0x8f98a6,
+    roughness: 0.22,
+    metalness: 0.88
+  }),
+  normals: new THREE.MeshNormalMaterial()
+};
+
+/* -------------------------------------------------------------------------- */
+/* 3. 17-Bone Quadruped GPU Auto-Skinning for Extracted Meshy Sculpt          */
+/* -------------------------------------------------------------------------- */
+function distToSegmentSq(px, py, pz, ax, ay, az, bx, by, bz) {
+  const abx = bx - ax, aby = by - ay, abz = bz - az;
+  const apx = px - ax, apy = py - ay, apz = pz - az;
+  const lenSq = abx * abx + aby * aby + abz * abz;
+  const t = lenSq > 1e-8 ? Math.max(0, Math.min(1, (apx * abx + apy * aby + apz * abz) / lenSq)) : 0;
+  const cx = ax + abx * t - px;
+  const cy = ay + aby * t - py;
+  const cz = az + abz * t - pz;
+  return cx * cx + cy * cy + cz * cz;
+}
+
+function buildRiggedHyenaFromGeometry(rawGeometry, applyAutoRig = true) {
+  const geometry = rawGeometry.clone();
+  if (!geometry.attributes.normal) {
+    geometry.computeVertexNormals();
+  }
+  computeBakedCyberAttributes(geometry);
+
+  if (!applyAutoRig) {
+    const staticObj = new THREE.Mesh(geometry, materials[currentFinish]);
+    staticObj.castShadow = true;
+    staticObj.receiveShadow = true;
+    return { rootGroup: staticObj, skinned: null, bones: null, skeletonHelper: null };
+  }
+
+  // Define 17 anatomical bones in canonical model space (measured from MechaHyena.glb centroids)
+  const boneDefs = [
+    /*  0 */ { name: "RootThorax", parent: -1, pos: [ 0.000, 0.450, -0.100], seg: [[ 0.000, 0.450, -0.220], [ 0.000, 0.470,  0.040]], rad: 0.18 },
+    /*  1 */ { name: "Pelvis",     parent:  0, pos: [ 0.000, 0.440, -0.390], seg: [[ 0.000, 0.450, -0.220], [ 0.000, 0.440, -0.540]], rad: 0.17 },
+    /*  2 */ { name: "Chest",      parent:  0, pos: [ 0.000, 0.470,  0.140], seg: [[ 0.000, 0.460,  0.040], [ 0.010, 0.470,  0.300]], rad: 0.19 },
+    /*  3 */ { name: "Neck",       parent:  2, pos: [ 0.019, 0.466,  0.335], seg: [[ 0.019, 0.466,  0.320], [ 0.055, 0.470,  0.455]], rad: 0.13 },
+    /*  4 */ { name: "Head",       parent:  3, pos: [ 0.060, 0.465,  0.465], seg: [[ 0.060, 0.465,  0.465], [ 0.080, 0.450,  0.690]], rad: 0.12 },
+    /*  5 */ { name: "LowerJaw",   parent:  4, pos: [ 0.078, 0.342,  0.472], seg: [[ 0.078, 0.325,  0.475], [ 0.098, 0.295,  0.675]], rad: 0.075 },
+    /*  6 */ { name: "TailBase",   parent:  1, pos: [-0.005, 0.480, -0.585], seg: [[-0.005, 0.480, -0.585], [-0.006, 0.483, -0.880]], rad: 0.08 },
+    /*  7 */ { name: "TailMid",    parent:  6, pos: [-0.006, 0.483, -0.880], seg: [[-0.006, 0.483, -0.880], [-0.002, 0.495, -1.140]], rad: 0.07 },
+    /*  8 */ { name: "TailTip",    parent:  7, pos: [-0.002, 0.495, -1.140], seg: [[-0.002, 0.495, -1.140], [-0.002, 0.560, -1.380]], rad: 0.07 },
+    /*  9 */ { name: "FL_Upper",   parent:  2, pos: [ 0.125, 0.415,  0.185], seg: [[ 0.125, 0.415,  0.185], [ 0.216, 0.230,  0.165]], rad: 0.085 },
+    /* 10 */ { name: "FL_Lower",   parent:  9, pos: [ 0.216, 0.230,  0.165], seg: [[ 0.216, 0.230,  0.165], [ 0.265, 0.025,  0.340]], rad: 0.075 },
+    /* 11 */ { name: "FR_Upper",   parent:  2, pos: [-0.163, 0.415,  0.135], seg: [[-0.163, 0.415,  0.135], [-0.308, 0.229,  0.195]], rad: 0.085 },
+    /* 12 */ { name: "FR_Lower",   parent: 11, pos: [-0.308, 0.229,  0.195], seg: [[-0.308, 0.229,  0.195], [-0.365, 0.025,  0.380]], rad: 0.075 },
+    /* 13 */ { name: "HL_Upper",   parent:  1, pos: [ 0.110, 0.420, -0.448], seg: [[ 0.110, 0.420, -0.448], [ 0.217, 0.228, -0.657]], rad: 0.085 },
+    /* 14 */ { name: "HL_Lower",   parent: 13, pos: [ 0.217, 0.228, -0.657], seg: [[ 0.217, 0.228, -0.657], [ 0.290, 0.020, -0.702]], rad: 0.075 },
+    /* 15 */ { name: "HR_Upper",   parent:  1, pos: [-0.110, 0.420, -0.396], seg: [[-0.110, 0.420, -0.396], [-0.265, 0.218, -0.503]], rad: 0.085 },
+    /* 16 */ { name: "HR_Lower",   parent: 15, pos: [-0.265, 0.218, -0.503], seg: [[-0.265, 0.218, -0.503], [-0.352, 0.028, -0.382]], rad: 0.075 }
+  ];
+
+  const bones = boneDefs.map((d) => {
+    const b = new THREE.Bone();
+    b.name = d.name;
+    return b;
+  });
+  boneDefs.forEach((d, idx) => {
+    if (d.parent === -1) {
+      bones[idx].position.set(...d.pos);
+    } else {
+      const pPos = boneDefs[d.parent].pos;
+      bones[idx].position.set(d.pos[0] - pPos[0], d.pos[1] - pPos[1], d.pos[2] - pPos[2]);
+      bones[d.parent].add(bones[idx]);
+    }
+  });
+
+  // Compute smooth 4-bone capsule weights per vertex
+  const posAttr = geometry.attributes.position;
+  const vCount = posAttr.count;
+  const skinIndices = new Uint16Array(vCount * 4);
+  const skinWeights = new Float32Array(vCount * 4);
+
+  const candIdx = [0, 0, 0, 0];
+  const candW = [0, 0, 0, 0];
+
+  for (let i = 0; i < vCount; i++) {
+    const x = posAttr.getX(i);
+    const y = posAttr.getY(i);
+    const z = posAttr.getZ(i);
+
+    candIdx[0] = 0; candIdx[1] = 0; candIdx[2] = 0; candIdx[3] = 0;
+    candW[0] = 0;   candW[1] = 0;   candW[2] = 0;   candW[3] = 0;
+
+    for (let b = 0; b < boneDefs.length; b++) {
+      // Side & anatomical gating so Left legs never pull Right legs and LowerJaw never pulls Cranium
+      if ((b === 9 || b === 10 || b === 13 || b === 14) && x < -0.02) continue;
+      if ((b === 11 || b === 12 || b === 15 || b === 16) && x > 0.02) continue;
+      if (b >= 9 && y > 0.50) continue; // Dorsal fins & upper torso stay strictly on spine bones
+      if (b === 5 && (z < 0.44 || y > 0.365)) continue; // LowerJaw gated below mouth plane
+      if (b === 4 && z > 0.46 && y < 0.335) continue;   // Cranium gated above lower jaw
+      if (b >= 6 && b <= 8 && z > -0.52) continue;      // Tail gated behind pelvis
+
+      const [[ax, ay, az], [bx, by, bz]] = boneDefs[b].seg;
+      const r2 = boneDefs[b].rad * boneDefs[b].rad;
+      const d2 = distToSegmentSq(x, y, z, ax, ay, az, bx, by, bz);
+      const w = 1.0 / ((d2 + r2 * 0.32) ** 2.2);
+
+      // Insert into top-4
+      if (w > candW[3]) {
+        candW[3] = w; candIdx[3] = b;
+        for (let k = 3; k > 0 && candW[k] > candW[k - 1]; k--) {
+          const tw = candW[k - 1]; candW[k - 1] = candW[k]; candW[k] = tw;
+          const ti = candIdx[k - 1]; candIdx[k - 1] = candIdx[k]; candIdx[k] = ti;
+        }
+      }
+    }
+
+    const sum = candW[0] + candW[1] + candW[2] + candW[3] || 1;
+    for (let k = 0; k < 4; k++) {
+      skinIndices[i * 4 + k] = candIdx[k];
+      skinWeights[i * 4 + k] = candW[k] / sum;
+    }
+  }
+
+  geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4));
+  geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4));
+
+  const wrapper = new THREE.Group();
+  const skinned = new THREE.SkinnedMesh(geometry, materials[currentFinish]);
+  skinned.castShadow = true;
+  skinned.receiveShadow = true;
+  skinned.add(bones[0]);
+  const skeleton = new THREE.Skeleton(bones);
+  skinned.bind(skeleton);
+  wrapper.add(skinned);
+
+  const skelHelper = new THREE.SkeletonHelper(skinned);
+  skelHelper.visible = showSkeleton;
+  scene.add(skelHelper);
+
+  const boneMap = {};
+  bones.forEach((b) => { boneMap[b.name] = b; });
+  return { rootGroup: wrapper, skinned, bones: boneMap, skeletonList: bones, restDefs: boneDefs, skeletonHelper: skelHelper };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 4. Car-Chasing & Crunch Arena Entities (for "Hunt & Eat Cars" Mode)        */
+/* -------------------------------------------------------------------------- */
+const huntGroup = new THREE.Group();
+huntGroup.visible = false;
+scene.add(huntGroup);
+
+const sparkPool = [];
+{
+  const sparkGeo = new THREE.BoxGeometry(0.035, 0.035, 0.12);
+  const sparkMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
+  for (let i = 0; i < 48; i++) {
+    const m = new THREE.Mesh(sparkGeo, sparkMat);
+    m.visible = false;
+    huntGroup.add(m);
+    sparkPool.push({ mesh: m, vel: new THREE.Vector3(), life: 0 });
+  }
+}
+
+function emitSparks(origin, count = 14) {
+  let spawned = 0;
+  for (const s of sparkPool) {
+    if (s.life <= 0 && spawned < count) {
+      s.life = 0.35 + Math.random() * 0.35;
+      s.mesh.visible = true;
+      s.mesh.position.copy(origin);
+      s.vel.set((Math.random() - 0.5) * 6.5, 1.8 + Math.random() * 4.2, (Math.random() - 0.5) * 6.5);
+      spawned++;
+    }
+  }
+}
+
+function constructTargetCar(paintHex = 0x295998) {
+  const car = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: paintHex, metalness: 0.65, roughness: 0.28 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x16202c, metalness: 0.9, roughness: 0.12 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b1d22, metalness: 0.4, roughness: 0.7 });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.26, 1.92), bodyMat);
+  chassis.position.y = 0.25;
+  chassis.castShadow = true;
+  car.add(chassis);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.23, 0.98), glassMat);
+  cabin.position.set(0, 0.48, -0.06);
+  cabin.castShadow = true;
+  car.add(cabin);
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.04, 0.88), bodyMat);
+  roof.position.set(0, 0.60, -0.06);
+  car.add(roof);
+
+  const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.055, 0.03), tailMat);
+  tailLamp.position.set(0, 0.30, -0.965);
+  car.add(tailLamp);
+
+  const wheelGeo = new THREE.CylinderGeometry(0.155, 0.155, 0.11, 18);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheels = [];
+  for (const [wx, wz] of [[-0.43, 0.58], [0.43, 0.58], [-0.43, -0.58], [0.43, -0.58]]) {
+    const w = new THREE.Mesh(wheelGeo, darkMat);
+    w.position.set(wx, 0.155, wz);
+    w.castShadow = true;
+    car.add(w);
+    wheels.push(w);
+  }
+  car.userData = { wheels, chassis, cabin, damage: 0, phase: "flee", zPos: 6.5, xPos: 0 };
+  return car;
+}
+
+const carColors = [0x2f68b5, 0xb83737, 0xd49b2a, 0x3b8c66, 0x7b4ca8];
+let activeCar = constructTargetCar(carColors[0]);
+huntGroup.add(activeCar);
+let carsDevoured = 0;
+
+function resetCar() {
+  huntGroup.remove(activeCar);
+  activeCar = constructTargetCar(carColors[carsDevoured % carColors.length]);
+  activeCar.position.set((Math.random() - 0.5) * 0.7, 0, 5.4);
+  activeCar.rotation.set(0, 0, 0);
+  activeCar.scale.set(1, 1, 1);
+  huntGroup.add(activeCar);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 5. Client-Side .meshy Decryptor + GLB / OBJ Exporters                      */
+/* -------------------------------------------------------------------------- */
+const MESHY_KEY_ASCII = 'JSON{"accessors":[{"bufferView":';
+
+async function decryptAndDecodeMeshyInBrowser(arrayBuffer, keepBothStacked = false) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const dv = new DataView(arrayBuffer);
+  let glbBytes = bytes;
+
+  const magic = new TextDecoder().decode(bytes.subarray(0, 8));
+  if (magic === "MESHY.AI") {
+    const ver = dv.getUint16(8, true);
+    if (ver !== 1) throw new Error(`Unsupported .meshy version ${ver}`);
+    const counter = new Uint8Array(16);
+    counter.set(bytes.subarray(10, 22), 0);
+    counter[15] = 2;
+    const cryptoKey = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(MESHY_KEY_ASCII),
+      "AES-CTR",
+      false,
+      ["decrypt"]
+    );
+    const decPrefix = await crypto.subtle.decrypt(
+      { name: "AES-CTR", counter, length: 32 },
+      cryptoKey,
+      bytes.subarray(32, 8224)
+    );
+    glbBytes = new Uint8Array(bytes.byteLength - 48);
+    glbBytes.set(new Uint8Array(decPrefix), 0);
+    glbBytes.set(bytes.subarray(8240), 8192);
+    new DataView(glbBytes.buffer).setUint32(8, glbBytes.byteLength, true);
+  }
+
+  await MeshoptDecoder.ready;
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await new Promise((res, rej) =>
+    loader.parse(glbBytes.buffer.slice(glbBytes.byteOffset, glbBytes.byteOffset + glbBytes.byteLength), "", res, rej)
+  );
+
+  let foundMesh = null;
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse((obj) => {
+    if (obj.isMesh && !foundMesh) foundMesh = obj;
+  });
+  if (!foundMesh) throw new Error("No polygon surface found inside container");
+
+  const srcGeo = foundMesh.geometry.clone();
+  srcGeo.applyMatrix4(foundMesh.matrixWorld);
+
+  if (keepBothStacked) {
+    srcGeo.computeBoundingBox();
+    const bb = srcGeo.boundingBox;
+    const cx = 0.5 * (bb.min.x + bb.max.x);
+    const cz = 0.5 * (bb.min.z + bb.max.z);
+    srcGeo.translate(-cx, -bb.min.y, -cz);
+  }
+  return srcGeo;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+function exportGeometryToGlbBlob(geometry, name = "ExtractedHyena") {
+  const pos = geometry.attributes.position.array;
+  const nrm = geometry.attributes.normal.array;
+  const idx = geometry.index ? Uint32Array.from(geometry.index.array) : null;
+  const vCount = pos.length / 3;
+
+  const posF32 = new Float32Array(pos);
+  const nrmF32 = new Float32Array(nrm);
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < posF32.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      if (posF32[i + k] < min[k]) min[k] = posF32[i + k];
+      if (posF32[i + k] > max[k]) max[k] = posF32[i + k];
+    }
+  }
+
+  const pad4 = (n) => (n + 3) & ~3;
+  const pLen = posF32.byteLength;
+  const nOff = pad4(pLen);
+  const nLen = nrmF32.byteLength;
+  const iOff = pad4(nOff + nLen);
+  const iLen = idx ? idx.byteLength : 0;
+  const totalBin = pad4(iOff + iLen);
+
+  const bin = new Uint8Array(totalBin);
+  bin.set(new Uint8Array(posF32.buffer), 0);
+  bin.set(new Uint8Array(nrmF32.buffer), nOff);
+  if (idx) bin.set(new Uint8Array(idx.buffer), iOff);
+
+  const bufferViews = [
+    { buffer: 0, byteOffset: 0, byteLength: pLen, target: 34962 },
+    { buffer: 0, byteOffset: nOff, byteLength: nLen, target: 34962 }
+  ];
+  const accessors = [
+    { bufferView: 0, byteOffset: 0, componentType: 5126, count: vCount, type: "VEC3", min, max },
+    { bufferView: 1, byteOffset: 0, componentType: 5126, count: vCount, type: "VEC3" }
+  ];
+  const prim = { attributes: { POSITION: 0, NORMAL: 1 }, mode: 4 };
+  if (idx) {
+    bufferViews.push({ buffer: 0, byteOffset: iOff, byteLength: iLen, target: 34963 });
+    accessors.push({ bufferView: 2, byteOffset: 0, componentType: 5125, count: idx.length, type: "SCALAR" });
+    prim.indices = 2;
+  }
+  const gltfJson = {
+    asset: { version: "2.0", generator: "Frontier Browser Meshy Extractor" },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ name, mesh: 0 }],
+    meshes: [{ name, primitives: [prim] }],
+    bufferViews,
+    accessors,
+    buffers: [{ byteLength: totalBin }]
+  };
+
+  const jb = new TextEncoder().encode(JSON.stringify(gltfJson));
+  const jLen = pad4(jb.byteLength);
+  const glbLen = 12 + 8 + jLen + 8 + totalBin;
+  const out = new Uint8Array(glbLen);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x46546c67, true);
+  dv.setUint32(4, 2, true);
+  dv.setUint32(8, glbLen, true);
+  dv.setUint32(12, jLen, true);
+  dv.setUint32(16, 0x4e4f534a, true);
+  out.fill(0x20, 20, 20 + jLen);
+  out.set(jb, 20);
+  dv.setUint32(20 + jLen, totalBin, true);
+  dv.setUint32(24 + jLen, 0x004e4942, true);
+  out.set(bin, 28 + jLen);
+  return new Blob([out], { type: "model/gltf-binary" });
+}
+
+function exportGeometryToObjBlob(geometry, name = "ExtractedHyena") {
+  const pos = geometry.attributes.position;
+  const nrm = geometry.attributes.normal;
+  const idx = geometry.index;
+  const chunks = [`# Exported by Frontier Browser Meshy Extractor\no ${name}\n`];
+  let buf = [];
+  for (let i = 0; i < pos.count; i++) {
+    buf.push(`v ${pos.getX(i).toFixed(5)} ${pos.getY(i).toFixed(5)} ${pos.getZ(i).toFixed(5)}\n`);
+    if (buf.length >= 10000) { chunks.push(buf.join("")); buf = []; }
+  }
+  if (nrm) {
+    for (let i = 0; i < nrm.count; i++) {
+      buf.push(`vn ${nrm.getX(i).toFixed(4)} ${nrm.getY(i).toFixed(4)} ${nrm.getZ(i).toFixed(4)}\n`);
+      if (buf.length >= 10000) { chunks.push(buf.join("")); buf = []; }
+    }
+  }
+  if (idx) {
+    const arr = idx.array;
+    for (let t = 0; t < arr.length; t += 3) {
+      const a = arr[t] + 1, b = arr[t + 1] + 1, c = arr[t + 2] + 1;
+      buf.push(`f ${a}//${a} ${b}//${b} ${c}//${c}\n`);
+      if (buf.length >= 10000) { chunks.push(buf.join("")); buf = []; }
+    }
+  }
+  if (buf.length) chunks.push(buf.join(""));
+  return new Blob(chunks, { type: "text/plain" });
+}
+
+/* -------------------------------------------------------------------------- */
+/* 6. Load Default Extracted Google Drive MechaHyena.glb                      */
+/* -------------------------------------------------------------------------- */
+let activeHyena = null;
+let loadedBaseGeometry = null;
+let currentMode = "turntable";
+let currentFinish = "cyber";
+let showWireframe = false;
+let showSkeleton = false;
+let animSpeed = 1.0;
+let jawOverride = -0.05;
+
+function installHyenaGeometry(geometry, sourceLabel, enableSkinning = true) {
+  if (activeHyena) {
+    scene.remove(activeHyena.rootGroup);
+    if (activeHyena.skeletonHelper) scene.remove(activeHyena.skeletonHelper);
+  }
+  loadedBaseGeometry = geometry;
+  activeHyena = buildRiggedHyenaFromGeometry(geometry, enableSkinning);
+  scene.add(activeHyena.rootGroup);
+  applyFinishAndFlags();
+
+  geometry.computeBoundingBox();
+  const bb = geometry.boundingBox;
+  const w = (bb.max.x - bb.min.x).toFixed(2);
+  const h = (bb.max.y - bb.min.y).toFixed(2);
+  const d = (bb.max.z - bb.min.z).toFixed(2);
+  const vCount = geometry.attributes.position.count;
+  const tCount = geometry.index ? geometry.index.count / 3 : Math.floor(vCount / 3);
+
+  document.getElementById("statSource").textContent = sourceLabel;
+  document.getElementById("statVerts").textContent = vCount.toLocaleString();
+  document.getElementById("statTris").textContent = tCount.toLocaleString();
+  document.getElementById("statBounds").textContent = `${w} × ${h} × ${d} m`;
+  document.getElementById("statRig").textContent = enableSkinning ? "17-Bone GPU Skin" : "Raw Unsplit Static";
+}
+
+function applyFinishAndFlags() {
+  for (const m of Object.values(materials)) {
+    m.wireframe = showWireframe;
+  }
+  if (activeHyena) {
+    const targetMesh = activeHyena.skinned || activeHyena.rootGroup;
+    targetMesh.material = materials[currentFinish];
+    if (activeHyena.skeletonHelper) activeHyena.skeletonHelper.visible = showSkeleton;
+  }
+}
+
+async function loadInitialConvertedGlb() {
+  setLoading(true, "Loading Extracted Google Drive Hyena", "Streaming GeometryExports/MechaHyena.glb…", 12);
+  const gltfLoader = new GLTFLoader();
+  const gltf = await new Promise((resolve, reject) => {
+    gltfLoader.load(
+      "./GeometryExports/MechaHyena.glb",
+      resolve,
+      (ev) => {
+        if (ev.total) {
+          const pct = Math.round((ev.loaded / ev.total) * 85) + 10;
+          setLoading(true, "Loading Extracted Google Drive Hyena", `Loaded ${(ev.loaded / 1048576).toFixed(1)} / ${(ev.total / 1048576).toFixed(1)} MiB…`, pct);
+        }
+      },
+      reject
+    );
+  });
+
+  let geo = null;
+  gltf.scene.traverse((o) => { if (o.isMesh && !geo) geo = o.geometry; });
+  setLoading(true, "Binding 17-Bone GPU Skeleton & Cyber-Spotted Shader", "Preparing 249,994 triangles…", 97);
+  await new Promise((r) => setTimeout(r, 20));
+  installHyenaGeometry(geo, "model.meshy → GLB", true);
+  setLoading(false);
+}
+
+loadInitialConvertedGlb().catch((err) => {
+  console.error(err);
+  setLoading(true, "Failed to load MechaHyena.glb", String(err.message || err), 100);
+});
+
+/* -------------------------------------------------------------------------- */
+/* 7. UI Controls & Drag-and-Drop Wiring                                      */
+/* -------------------------------------------------------------------------- */
+const modeLabels = {
+  static: "Static Sculpt Pose",
+  turntable: "Turntable 360° Showcase",
+  idle: "Hydraulic Breathing & Snarl",
+  bite: "Fanged Jaw Crunch",
+  walk: "4-Beat Walk Gait",
+  trot: "Diagonal Trot Gait",
+  gallop: "Rotary Gallop Sprint",
+  hunt: "Chasing & Devouring Cars"
+};
+
+document.getElementById("modeButtons").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-mode]");
+  if (!btn) return;
+  currentMode = btn.dataset.mode;
+  document.querySelectorAll("#modeButtons .btn").forEach((b) => b.classList.toggle("active", b === btn));
+  document.getElementById("huntStatus").textContent = modeLabels[currentMode] || currentMode;
+  huntGroup.visible = currentMode === "hunt";
+  pedestalGrid.visible = currentMode === "static" || currentMode === "turntable" || currentMode === "idle" || currentMode === "bite";
+  if (currentMode === "hunt") {
+    resetCar();
+    setCameraPreset("chase");
+  }
+});
+
+document.getElementById("finishButtons").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-finish]");
+  if (!btn) return;
+  currentFinish = btn.dataset.finish;
+  document.querySelectorAll("#finishButtons .btn").forEach((b) => b.classList.toggle("active", b === btn));
+  applyFinishAndFlags();
+});
+
+document.getElementById("wireToggle").addEventListener("click", (e) => {
+  showWireframe = !showWireframe;
+  e.currentTarget.textContent = `Wireframe: ${showWireframe ? "On" : "Off"}`;
+  e.currentTarget.classList.toggle("active", showWireframe);
+  applyFinishAndFlags();
+});
+
+document.getElementById("bonesToggle").addEventListener("click", (e) => {
+  showSkeleton = !showSkeleton;
+  e.currentTarget.textContent = `Skeleton: ${showSkeleton ? "On" : "Off"}`;
+  e.currentTarget.classList.toggle("active", showSkeleton);
+  applyFinishAndFlags();
+});
+
+document.getElementById("speedSlider").addEventListener("input", (e) => {
+  animSpeed = parseFloat(e.target.value);
+  document.getElementById("speedLabel").textContent = `${animSpeed.toFixed(2)}×`;
+});
+
+document.getElementById("jawSlider").addEventListener("input", (e) => {
+  jawOverride = parseFloat(e.target.value);
+  document.getElementById("jawLabel").textContent = jawOverride < 0 ? "Auto" : `${Math.round((jawOverride / 0.34) * 100)}%`;
+});
+
+function setCameraPreset(preset) {
+  document.querySelectorAll("#camButtons .btn").forEach((b) => b.classList.toggle("active", b.dataset.cam === preset));
+  if (preset === "hero")  { camera.position.set(2.15, 1.18, 2.35); orbit.target.set(0, 0.46, -0.08); }
+  if (preset === "front") { camera.position.set(0.00, 0.68, 2.55); orbit.target.set(0, 0.44, 0.05); }
+  if (preset === "side")  { camera.position.set(2.85, 0.66, -0.18); orbit.target.set(0, 0.46, -0.18); }
+  if (preset === "top")   { camera.position.set(0.01, 3.45, -0.15); orbit.target.set(0, 0.35, -0.15); }
+  if (preset === "head")  { camera.position.set(0.88, 0.62, 1.38); orbit.target.set(0.06, 0.40, 0.54); }
+  if (preset === "chase") { camera.position.set(3.25, 1.55, -2.15); orbit.target.set(0, 0.52, 1.25); }
+  orbit.update();
+}
+
+document.getElementById("camButtons").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-cam]");
+  if (btn) setCameraPreset(btn.dataset.cam);
+});
+
+// Live Drag-and-Drop .meshy / .glb handler
+const dropZone = document.getElementById("dropZone");
+const fileInput = document.getElementById("fileInput");
+dropZone.addEventListener("click", () => fileInput.click());
+dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("dragover"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+dropZone.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  dropZone.classList.remove("dragover");
+  const file = e.dataTransfer?.files?.[0];
+  if (file) await handleUserContainerFile(file);
+});
+fileInput.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (file) await handleUserContainerFile(file);
+});
+
+async function handleUserContainerFile(file) {
+  try {
+    setLoading(true, `Decrypting ${file.name}`, "Running AES-256-CTR + Meshopt WASM in browser…", 35);
+    const ab = await file.arrayBuffer();
+    const geo = await decryptAndDecodeMeshyInBrowser(ab, true);
+    setLoading(true, `Shading ${file.name}`, "Computing surface normals & lighting…", 88);
+    await new Promise((r) => setTimeout(r, 20));
+    const triCount = geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3;
+    // Enable skinning automatically if <= 500k triangles, static raw mesh if multi-million
+    installHyenaGeometry(geo, file.name, triCount <= 500000);
+    setLoading(false);
+  } catch (err) {
+    console.error(err);
+    alert(`Failed to decode ${file.name}: ${err.message}`);
+    setLoading(false);
+  }
+}
+
+document.getElementById("btnLoadRawMeshy").addEventListener("click", async () => {
+  try {
+    setLoading(true, "Fetching Raw google_drive/model.meshy", "Streaming 25.8 MiB encrypted container…", 15);
+    const resp = await fetch("/google_drive/model.meshy");
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const ab = await resp.arrayBuffer();
+    setLoading(true, "Decrypting Raw MESHY.AI v1 Container", "Decoding all 4,690,622 triangles (both stacked figures)…", 65);
+    await new Promise((r) => setTimeout(r, 30));
+    const rawGeo = await decryptAndDecodeMeshyInBrowser(ab, true);
+    installHyenaGeometry(rawGeo, "Raw model.meshy (Full)", false);
+    currentMode = "turntable";
+    camera.position.set(2.8, 1.6, 3.1);
+    orbit.target.set(0, 0.9, 0);
+    setLoading(false);
+  } catch (err) {
+    console.error(err);
+    alert(`Raw load error: ${err.message}`);
+    setLoading(false);
+  }
+});
+
+document.getElementById("btnExportBrowserGlb").addEventListener("click", () => {
+  if (!loadedBaseGeometry) return;
+  const blob = exportGeometryToGlbBlob(loadedBaseGeometry, "MechaHyena_BrowserExport");
+  downloadBlob(blob, "MechaHyena_BrowserExport.glb");
+});
+
+document.getElementById("btnExportBrowserObj").addEventListener("click", () => {
+  if (!loadedBaseGeometry) return;
+  const blob = exportGeometryToObjBlob(loadedBaseGeometry, "MechaHyena_BrowserExport");
+  downloadBlob(blob, "MechaHyena_BrowserExport.obj");
+});
+
+/* -------------------------------------------------------------------------- */
+/* 8. Biomechanical 17-Bone Animation & Car-Hunt Loop                         */
+/* -------------------------------------------------------------------------- */
+function resetBonesToRest(hyena) {
+  if (!hyena?.skeletonList) return;
+  hyena.skeletonList.forEach((b, i) => {
+    const d = hyena.restDefs[i];
+    if (d.parent === -1) b.position.set(...d.pos);
+    else {
+      const p = hyena.restDefs[d.parent].pos;
+      b.position.set(d.pos[0] - p[0], d.pos[1] - p[1], d.pos[2] - p[2]);
+    }
+    b.rotation.set(0, 0, 0);
+  });
+  hyena.rootGroup.position.set(0, 0, 0);
+  hyena.rootGroup.rotation.set(0, 0, 0);
+}
+
+function evalLimbSwing(phase, ampUpper, ampLower) {
+  // Smooth stance sweep (0..0.58) + Cubic Hermite protraction lift (0.58..1.0)
+  const p = ((phase % 1) + 1) % 1;
+  const duty = 0.58;
+  if (p < duty) {
+    const s = p / duty; // 0 -> 1 backward sweep
+    const sweep = (0.5 - s) * 2.0; // +1 front -> -1 back
+    const loadYield = Math.sin(s * Math.PI) * 0.12;
+    return {
+      upperX: -sweep * ampUpper + loadYield,
+      lowerX: loadYield * 1.4
+    };
+  } else {
+    const w = (p - duty) / (1 - duty);
+    const hermite = w * w * (3 - 2 * w);
+    const bell = Math.sin(w * Math.PI);
+    const sweep = -1.0 + 2.0 * hermite; // -1 back -> +1 front
+    return {
+      upperX: -sweep * ampUpper - bell * ampUpper * 0.55,
+      lowerX: bell * ampLower
+    };
+  }
+}
+
+let simTime = 0;
+let roadScroll = 0;
+let lastNow = performance.now();
+let fpsAccum = 0, fpsFrames = 0;
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  const rawDt = Math.min(0.05, (now - lastNow) / 1000);
+  lastNow = now;
+  const dt = rawDt * animSpeed;
+  simTime += dt;
+
+  fpsAccum += rawDt; fpsFrames++;
+  if (fpsAccum >= 0.5) {
+    document.getElementById("fpsCounter").textContent = String(Math.round(fpsFrames / fpsAccum));
+    fpsAccum = 0; fpsFrames = 0;
+  }
+
+  if (activeHyena) {
+    if (!activeHyena.bones) {
+      // Raw unsplit mesh mode
+      if (currentMode === "turntable") activeHyena.rootGroup.rotation.y = simTime * 0.48;
+      else activeHyena.rootGroup.rotation.y = 0;
+    } else {
+      resetBonesToRest(activeHyena);
+      const B = activeHyena.bones;
+      const baseRootY = activeHyena.restDefs[0].pos[1];
+
+      if (currentMode === "turntable") {
+        activeHyena.rootGroup.rotation.y = simTime * 0.52;
+        B.Chest.rotation.x = Math.sin(simTime * 2.2) * 0.018;
+        B.LowerJaw.rotation.x = 0.04 + Math.max(0, Math.sin(simTime * 1.6)) * 0.08;
+        B.TailBase.rotation.y = Math.sin(simTime * 2.1) * 0.09;
+        B.TailMid.rotation.y = Math.sin(simTime * 2.1 - 0.6) * 0.12;
+      } else if (currentMode === "idle") {
+        B.RootThorax.position.y = baseRootY + Math.sin(simTime * 2.6) * 0.012;
+        B.Chest.rotation.x = Math.sin(simTime * 2.6) * 0.032;
+        B.Neck.rotation.y = Math.sin(simTime * 1.1) * 0.14;
+        B.Head.rotation.y = Math.sin(simTime * 1.1 - 0.3) * 0.12;
+        B.Head.rotation.z = Math.sin(simTime * 0.85) * 0.06;
+        const snarlPulse = Math.pow(Math.max(0, Math.sin(simTime * 2.4)), 2);
+        B.LowerJaw.rotation.x = 0.05 + snarlPulse * 0.24;
+        B.TailBase.rotation.y = Math.sin(simTime * 3.0) * 0.16;
+        B.TailMid.rotation.y = Math.sin(simTime * 3.0 - 0.5) * 0.22;
+        B.TailTip.rotation.y = Math.sin(simTime * 3.0 - 1.0) * 0.24;
+      } else if (currentMode === "bite") {
+        const cyc = (simTime * 1.35) % 1;
+        const lunge = cyc < 0.35 ? Math.sin((cyc / 0.35) * Math.PI * 0.5) : Math.cos(((cyc - 0.35) / 0.65) * Math.PI * 0.5);
+        B.RootThorax.position.z = -0.10 + lunge * 0.12;
+        B.RootThorax.position.y = baseRootY - lunge * 0.035;
+        B.Chest.rotation.x = -0.08 * lunge;
+        B.Neck.rotation.x = -0.12 * lunge;
+        const snap = cyc < 0.28 ? (cyc / 0.28) : (cyc < 0.38 ? 1.0 - (cyc - 0.28) / 0.10 : 0.08 * Math.sin(cyc * 18));
+        B.LowerJaw.rotation.x = Math.max(0, snap) * 0.31;
+        B.Head.rotation.z = cyc > 0.36 && cyc < 0.72 ? Math.sin((cyc - 0.36) * 34) * 0.14 : 0;
+        B.TailBase.rotation.x = 0.15 * lunge;
+        B.TailMid.rotation.y = Math.sin(simTime * 7.5) * 0.22;
+      } else if (currentMode === "walk" || currentMode === "trot" || currentMode === "gallop" || currentMode === "hunt") {
+        const isHunt = currentMode === "hunt";
+        const gaitKind = isHunt ? "gallop" : currentMode;
+        const freq = gaitKind === "walk" ? 1.05 : gaitKind === "trot" ? 1.85 : 2.65;
+        const groundSpeed = gaitKind === "walk" ? 1.25 : gaitKind === "trot" ? 2.60 : 4.80;
+        const ampF = gaitKind === "walk" ? 0.24 : gaitKind === "trot" ? 0.32 : 0.40;
+        const ampH = gaitKind === "walk" ? 0.26 : gaitKind === "trot" ? 0.34 : 0.44;
+        const phase = simTime * freq;
+
+        // Lateral sequence walk vs diagonal trot vs rotary gallop
+        const offsets = gaitKind === "walk"
+          ? { hl: 0.00, fl: 0.25, hr: 0.50, fr: 0.75 }
+          : gaitKind === "trot"
+            ? { fl: 0.00, hr: 0.00, fr: 0.50, hl: 0.50 }
+            : { hl: 0.00, hr: 0.14, fr: 0.52, fl: 0.66 };
+
+        const fl = evalLimbSwing(phase + offsets.fl, ampF, 0.42);
+        const fr = evalLimbSwing(phase + offsets.fr, ampF, 0.42);
+        const hl = evalLimbSwing(phase + offsets.hl, ampH, 0.46);
+        const hr = evalLimbSwing(phase + offsets.hr, ampH, 0.46);
+
+        B.FL_Upper.rotation.x = fl.upperX; B.FL_Lower.rotation.x = fl.lowerX;
+        B.FR_Upper.rotation.x = fr.upperX; B.FR_Lower.rotation.x = fr.lowerX;
+        B.HL_Upper.rotation.x = hl.upperX; B.HL_Lower.rotation.x = -hl.lowerX * 0.85;
+        B.HR_Upper.rotation.x = hr.upperX; B.HR_Lower.rotation.x = -hr.lowerX * 0.85;
+
+        const bobFreq = gaitKind === "gallop" ? 1 : 2;
+        const bobAmp = gaitKind === "walk" ? 0.016 : gaitKind === "trot" ? 0.028 : 0.052;
+        const spineCoil = gaitKind === "gallop" ? Math.sin(phase * Math.PI * 2) * 0.10 : Math.sin(phase * Math.PI * 4) * 0.025;
+
+        B.RootThorax.position.y = baseRootY + Math.sin(phase * Math.PI * 2 * bobFreq) * bobAmp;
+        B.RootThorax.rotation.x = spineCoil * 0.65;
+        B.Chest.rotation.x = -spineCoil * 0.85;
+        B.Pelvis.rotation.x = spineCoil * 0.90;
+        B.Neck.rotation.x = spineCoil * 0.55;
+        B.Head.rotation.x = -spineCoil * 0.40;
+        B.LowerJaw.rotation.x = gaitKind === "gallop" ? 0.08 + Math.max(0, Math.sin(phase * Math.PI * 2)) * 0.12 : 0.04;
+
+        B.TailBase.rotation.x = 0.14 + spineCoil * 0.8;
+        B.TailMid.rotation.y = Math.sin(phase * Math.PI * 2) * 0.20;
+        B.TailTip.rotation.y = Math.sin(phase * Math.PI * 2 - 0.7) * 0.25;
+
+        roadScroll += groundSpeed * dt;
+        roadTex.offset.y = -(roadScroll * 0.24) % 1;
+
+        // Car-Hunting interception, pounce, jaw thrash & devour state machine
+        if (isHunt && activeCar) {
+          const ud = activeCar.userData;
+          for (const w of ud.wheels) w.rotation.x += dt * 18;
+
+          if (ud.phase === "flee") {
+            activeCar.position.z -= dt * 1.65;
+            activeCar.position.x = Math.sin(simTime * 1.4) * 0.35;
+            activeHyena.rootGroup.position.x += (activeCar.position.x - activeHyena.rootGroup.position.x) * Math.min(1, dt * 5);
+            document.getElementById("huntStatus").textContent = `Intercepting Target (${activeCar.position.z.toFixed(1)} m)`;
+            if (activeCar.position.z <= 1.55) {
+              ud.phase = "thrash";
+              ud.timer = 0;
+            }
+          } else if (ud.phase === "thrash") {
+            ud.timer += dt;
+            activeCar.position.z = 1.42;
+            const shake = Math.sin(ud.timer * 32) * 0.11;
+            activeCar.rotation.z = shake;
+            activeCar.rotation.y = Math.sin(ud.timer * 19) * 0.16;
+            ud.chassis.scale.y = Math.max(0.45, 1.0 - ud.timer * 0.22);
+            ud.cabin.scale.y = Math.max(0.25, 1.0 - ud.timer * 0.35);
+
+            B.Head.rotation.z = shake * 1.25;
+            B.Neck.rotation.y = Math.sin(ud.timer * 19) * 0.18;
+            B.LowerJaw.rotation.x = 0.12 + Math.abs(Math.sin(ud.timer * 14)) * 0.22;
+            document.getElementById("huntStatus").textContent = "Crushing Chassis in Jaws!";
+
+            if (Math.random() < 0.45) {
+              emitSparks(new THREE.Vector3(activeCar.position.x, 0.42, 0.92), 4);
+            }
+            if (ud.timer > 2.2) {
+              ud.phase = "devour";
+              ud.timer = 0;
+              emitSparks(new THREE.Vector3(activeCar.position.x, 0.55, 0.85), 24);
+            }
+          } else if (ud.phase === "devour") {
+            ud.timer += dt;
+            const shrink = Math.max(0.01, 1.0 - ud.timer * 1.5);
+            activeCar.scale.setScalar(shrink);
+            activeCar.position.y = Math.sin(Math.min(1, ud.timer * 1.5) * Math.PI) * 0.55;
+            activeCar.position.z = 1.42 - ud.timer * 1.1;
+            B.Head.rotation.x = -0.18 * Math.sin(ud.timer * 10);
+            B.LowerJaw.rotation.x = 0.28 * Math.abs(Math.cos(ud.timer * 12));
+            document.getElementById("huntStatus").textContent = "Devouring Scrap!";
+            if (ud.timer >= 0.68) {
+              carsDevoured++;
+              document.getElementById("statCars").textContent = String(carsDevoured);
+              resetCar();
+            }
+          }
+        }
+      }
+
+      if (jawOverride >= 0) {
+        B.LowerJaw.rotation.x = jawOverride;
+      }
+      if (activeHyena.skeletonHelper?.visible) {
+        activeHyena.skeletonHelper.updateMatrixWorld(true);
+      }
+    }
+  }
+
+  // Update sparks
+  for (const s of sparkPool) {
+    if (s.life > 0) {
+      s.life -= dt;
+      s.vel.y -= 12.5 * dt;
+      s.mesh.position.addScaledVector(s.vel, dt);
+      if (s.mesh.position.y < 0.02) { s.mesh.position.y = 0.02; s.vel.y *= -0.4; }
+      if (s.life <= 0) s.mesh.visible = false;
+    }
+  }
+
+  orbit.update();
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(tick);
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

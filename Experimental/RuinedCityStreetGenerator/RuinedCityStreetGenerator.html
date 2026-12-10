@@ -1,0 +1,3365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D Ruined City Street Generator — 15 Unique Facades, Radial Glass Shatter, Rebar &amp; Voronoi Physics</title>
+<style>
+  :root {
+    --bg-dark: #0e1116;
+    --panel: rgba(15, 19, 26, 0.90);
+    --border: rgba(168, 184, 208, 0.22);
+    --accent: #67b7e8;
+    --accent-warm: #e69d56;
+    --danger: #e2645a;
+    --ok: #58c98b;
+    --text: #eef2f7;
+    --muted: #98a3b3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg-dark);
+    color: var(--text);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    user-select: none;
+  }
+  #viewport { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .top-bar {
+    position: fixed; top: 10px; left: 12px; right: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 15px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    backdrop-filter: blur(14px);
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+  .title-wrap { display: flex; align-items: center; gap: 11px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .main-title { font-size: 13.2px; font-weight: 700; letter-spacing: 0.04em; color: #fff; }
+  .sub-title { font-size: 11.2px; color: var(--muted); margin-top: 2px; }
+
+  .toolbar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .btn, select.select-input {
+    appearance: none;
+    border: 1px solid rgba(168, 184, 208, 0.28);
+    background: rgba(28, 34, 46, 0.94);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+  select.select-input {
+    width: 100%;
+    padding-right: 24px;
+    background-image: linear-gradient(45deg, transparent 50%, #98a3b3 50%), linear-gradient(135deg, #98a3b3 50%, transparent 50%);
+    background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  .btn:hover, select.select-input:hover { background-color: rgba(103, 183, 232, 0.20); border-color: var(--accent); color: #fff; }
+  .btn.active {
+    background: rgba(103, 183, 232, 0.26);
+    border-color: var(--accent);
+    color: #bfe6ff;
+    box-shadow: 0 0 12px rgba(103, 183, 232, 0.20);
+  }
+  .btn-warm {
+    background: rgba(112, 68, 30, 0.72);
+    border-color: rgba(230, 157, 86, 0.50);
+    color: #ffe2c4;
+  }
+  .btn-warm:hover { background: rgba(230, 157, 86, 0.30); border-color: var(--accent-warm); }
+  .btn-danger {
+    background: rgba(108, 36, 36, 0.75);
+    border-color: rgba(226, 100, 90, 0.55);
+    color: #ffd8d5;
+  }
+  .btn-danger.active, .btn-danger:hover {
+    background: rgba(226, 100, 90, 0.35);
+    border-color: #ff8b82;
+  }
+
+  .side-panel {
+    position: fixed; top: 72px; left: 12px; bottom: 12px;
+    width: 342px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    backdrop-filter: blur(14px);
+    padding: 12px;
+    overflow-y: auto;
+    z-index: 18;
+    display: flex; flex-direction: column; gap: 11px;
+  }
+  .sec { border-top: 1px solid rgba(255,255,255,0.08); padding-top: 9px; }
+  .sec:first-child { border-top: none; padding-top: 0; }
+  .sec-title {
+    font-size: 10.6px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stack { display: flex; flex-direction: column; gap: 5px; }
+  .grid-2 .btn, .stack .btn { justify-content: center; text-align: center; }
+
+  .slider-row { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+  .slider-head { display: flex; justify-content: space-between; font-size: 11.1px; color: var(--muted); }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+  .stats { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 11.2px; }
+  .stats .k { color: var(--muted); }
+  .stats .v { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); }
+
+  .roster-box {
+    font-size: 10.7px; line-height: 1.44; color: var(--muted);
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 8px; padding: 7px 9px;
+    margin-top: 6px;
+    max-height: 116px;
+    overflow-y: auto;
+  }
+  .roster-box strong { color: #dce7f5; }
+
+  .hud-bar {
+    position: fixed; right: 14px; bottom: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 11.6px; color: var(--muted);
+    display: flex; gap: 14px; align-items: center;
+    z-index: 18;
+  }
+  .hud-bar strong { color: #fff; font-family: ui-monospace, monospace; }
+
+  #busyBanner {
+    position: fixed; top: 76px; right: 14px;
+    background: rgba(24, 34, 48, 0.95);
+    border: 1px solid var(--accent);
+    border-radius: 9px;
+    padding: 8px 13px;
+    font-size: 12px; font-weight: 600; color: #bfe6ff;
+    z-index: 30;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="viewport"></canvas>
+<div id="busyBanner">Computing 3D Boolean + Radial Glass Shatter + Rebar + Voronoi…</div>
+
+<header class="top-bar">
+  <div class="title-wrap">
+    <div class="dot"></div>
+    <div>
+      <div class="main-title">3D RUINED CITY STREET GENERATOR — 15 UNIQUE ARCHITECTURAL FACADES (UNTEXTURED)</div>
+      <div class="sub-title">Radial Spiderweb Glass Fracture · Blast-Radius Window Shatter · Protruding Bent Rebar · Noisy-Sphere Boolean · Voronoi Rubble Physics</div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <button class="btn btn-warm" id="btnNewSeed">↻ New Ruin Seed</button>
+    <button class="btn" id="btnReplayDrop">▶ Replay Physics Collapse</button>
+    <button class="btn" id="btnSettleInstant">⏭ Fast-Forward Settle</button>
+    <button class="btn" id="btnExportObj">⬇ Export Ruined Street (.OBJ)</button>
+  </div>
+</header>
+
+<aside class="side-panel">
+  <div class="sec">
+    <div class="sec-title">24 Unique Building Facades Selector</div>
+    <select class="select-input" id="facadePresetSelect">
+      <option value="new_a" selected>New Facades Set A (#6–#10: Diagrid, Brutalist, Louver, Arch, Pods)</option>
+      <option value="new_b">New Facades Set B (#11–#15: Sawtooth, Fins, Oriel Bay, SkyGarden, Deco)</option>
+      <option value="new_c">New Facades Set C (#16–#20: Wavecast, Bow-Tie, Origami, Coral, Timber)</option>
+      <option value="new_d">New Facades Set D (#21–#24: Painted, Teal Brick, Verdant, Copper)</option>
+      <option value="random_new10">Random 5 from the 10 Brand-New Facades (#6–#15)</option>
+      <option value="random_new19">Random 5 from the 19 Brand-New Facades (#6–#24)</option>
+      <option value="random_all15">Random 5 from All 15 Unique Facades (#1–#15)</option>
+      <option value="random_all24">Random 5 from All 24 Unique Facades (#1–#24)</option>
+      <option value="orig_5">Original 5 Facades (#1–#5)</option>
+      <option value="all_15">Showcase All 15 Unique Buildings Along Extended Street</option>
+      <option value="all_24">Showcase All 24 Unique Buildings Along Grand Street</option>
+    </select>
+    <div class="roster-box" id="activeRosterBox"></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">Destruction Phase View</div>
+    <div class="stack" id="viewModeButtons">
+      <button class="btn" data-view="intact">1. Intact Buildings (Pre-Boolean)</button>
+      <button class="btn" data-view="boolean_preview">2. Boolean Cut + Noisy Spheres + Fractured Pieces</button>
+      <button class="btn active" data-view="ruined">3. Ruined Street (Hollowed + Rebar + Rubble)</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">Boolean, Radial Glass Blast &amp; Rebar</div>
+    <button class="btn btn-danger" style="width:100%;" id="btnCarveTool">Click-on-Building Carve Mode: Off</button>
+    <div class="slider-row">
+      <div class="slider-head"><span>Noisy Sphere Scale (vs Building)</span><span id="sphereScaleVal">0.50× (1/2)</span></div>
+      <input type="range" id="sphereScaleSlider" min="0.25" max="1.00" step="0.05" value="0.50" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Sphere 3D Noise Amplitude</span><span id="noiseAmpVal">0.30</span></div>
+      <input type="range" id="noiseAmpSlider" min="0.10" max="0.48" step="0.02" value="0.30" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Nearby Glass Blast Radius</span><span id="blastRadVal">1.45× Sphere</span></div>
+      <input type="range" id="blastRadSlider" min="0.00" max="2.50" step="0.05" value="1.45" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Protruding Steel Rebar Density</span><span id="rebarVal">100%</span></div>
+      <input type="range" id="rebarSlider" min="0.0" max="1.6" step="0.1" value="1.0" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Voronoi Concrete Fracture</span><span id="voronoiVal">Medium (4×)</span></div>
+      <input type="range" id="voronoiSlider" min="2" max="7" step="1" value="4" />
+    </div>
+    <div class="grid-2" style="margin-top:7px;">
+      <button class="btn" id="btnShowCutters">Cutters Wire: Off</button>
+      <button class="btn" id="btnWireframe">Wireframe: Off</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">Camera Presets</div>
+    <div class="grid-2" id="camButtons">
+      <button class="btn active" data-cam="street">Street Corridor</button>
+      <button class="btn" data-cam="aerial">Aerial Overview</button>
+      <button class="btn" data-cam="glass_rebar">Rebar &amp; Glass Shatter</button>
+      <button class="btn" data-cam="cavity">Boolean Cavity</button>
+      <button class="btn" data-cam="lobby1">Bldg 1 Ground Lobby</button>
+      <button class="btn" data-cam="rubble">Floor Rubble Pile</button>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-title">Destruction Telemetry</div>
+    <div class="stats">
+      <span class="k">Active Buildings</span><span class="v" id="stBldgs">5 (No Roads)</span>
+      <span class="k">Noisy Boolean Spheres</span><span class="v" id="stSpheres">0</span>
+      <span class="k">Blast-Damaged Windows</span><span class="v" id="stWindows">0 panes</span>
+      <span class="k">Protruding Rebar Bars</span><span class="v" id="stRebar">0 bars</span>
+      <span class="k">Voronoi Concrete Chunks</span><span class="v" id="stRubble">0</span>
+      <span class="k">Radial Glass Splinters</span><span class="v" id="stGlass">0</span>
+      <span class="k">Physics Settled</span><span class="v" id="stSettled">0%</span>
+    </div>
+  </div>
+</aside>
+
+<div class="hud-bar">
+  <span>LMB: Orbit · RMB: Pan · Wheel: Zoom · WASD/QE: Fly</span>
+  <span>FPS: <strong id="fpsScore">60</strong></span>
+  <span>Physics: <strong id="physStatus">Simulating</strong></span>
+</div>
+
+<script type="module">
+import * as THREE from "/vendor/three.module.min.js";
+import { OrbitControls } from "./vendor/OrbitCameraRig.mjs";
+import * as CANNON from "./vendor/RigidBodyPhysics.mjs";
+
+/* ========================================================================== */
+/* 1. Deterministic PRNG & 3D Multi-Octave Gradient Noise                     */
+/* ========================================================================== */
+function createRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hash3i(ix, iy, iz, seed) {
+  let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(iz, 2147483647) ^ Math.imul(seed, 1597334677);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+
+function valueNoise3D(x, y, z, seed) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+  const fx = x - ix, fy = y - iy, fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const uz = fz * fz * (3 - 2 * fz);
+  const n000 = hash3i(ix, iy, iz, seed),         n100 = hash3i(ix + 1, iy, iz, seed);
+  const n010 = hash3i(ix, iy + 1, iz, seed),     n110 = hash3i(ix + 1, iy + 1, iz, seed);
+  const n001 = hash3i(ix, iy, iz + 1, seed),     n101 = hash3i(ix + 1, iy, iz + 1, seed);
+  const n011 = hash3i(ix, iy + 1, iz + 1, seed), n111 = hash3i(ix + 1, iy + 1, iz + 1, seed);
+  const nx00 = n000 + (n100 - n000) * ux, nx10 = n010 + (n110 - n010) * ux;
+  const nx01 = n001 + (n101 - n001) * ux, nx11 = n011 + (n111 - n011) * ux;
+  const nxy0 = nx00 + (nx10 - nx00) * uy, nxy1 = nx01 + (nx11 - nx01) * uy;
+  return (nxy0 + (nxy1 - nxy0) * uz) * 2.0 - 1.0;
+}
+
+function fbm3D(x, y, z, seed) {
+  return (
+    0.56 * valueNoise3D(x * 1.8, y * 1.8, z * 1.8, seed) +
+    0.29 * valueNoise3D(x * 3.7, y * 3.7, z * 3.7, seed + 101) +
+    0.15 * valueNoise3D(x * 7.5, y * 7.5, z * 7.5, seed + 307)
+  );
+}
+
+/* ========================================================================== */
+/* 2. 3D Noisy Sphere Cutter (Closed Wire Geometry + Signed Implicit Field)   */
+/* ========================================================================== */
+class NoisySphereCutter {
+  constructor({ center, radius, noiseAmp = 0.30, stretchY = 1.0, seed = 42 }) {
+    this.center = center.clone();
+    this.radius = radius;
+    this.noiseAmp = noiseAmp;
+    this.stretchY = stretchY;
+    this.seed = seed;
+    this.maxReach = radius * (1.0 + noiseAmp + 0.08) * Math.max(1, stretchY);
+    this.wireVisual = this.constructClosedWire();
+  }
+
+  displacedRadius(ux, uy, uz) {
+    const n = fbm3D(ux, uy, uz, this.seed);
+    return this.radius * (1.0 + this.noiseAmp * n);
+  }
+
+  evalField(x, y, z) {
+    const dx = x - this.center.x;
+    const dy = (y - this.center.y) / this.stretchY;
+    const dz = z - this.center.z;
+    const r = Math.hypot(dx, dy, dz);
+    if (r < 1e-6) return -this.radius;
+    const ux = dx / r, uy = dy / r, uz = dz / r;
+    return r - this.displacedRadius(ux, uy, uz);
+  }
+
+  surfaceCutPlaneNear(px, py, pz) {
+    const dx = px - this.center.x;
+    const dy = (py - this.center.y) / this.stretchY;
+    const dz = pz - this.center.z;
+    const len = Math.hypot(dx, dy, dz) || 1;
+    const ux = dx / len, uy = dy / len, uz = dz / len;
+    const rad = this.displacedRadius(ux, uy, uz);
+    const surfPoint = [
+      this.center.x + ux * rad,
+      this.center.y + uy * rad * this.stretchY,
+      this.center.z + uz * rad
+    ];
+    const eps = 0.08;
+    const gx = this.evalField(surfPoint[0] + eps, surfPoint[1], surfPoint[2]) - this.evalField(surfPoint[0] - eps, surfPoint[1], surfPoint[2]);
+    const gy = this.evalField(surfPoint[0], surfPoint[1] + eps, surfPoint[2]) - this.evalField(surfPoint[0], surfPoint[1] - eps, surfPoint[2]);
+    const gz = this.evalField(surfPoint[0], surfPoint[1], surfPoint[2] + eps) - this.evalField(surfPoint[0], surfPoint[1], surfPoint[2] - eps);
+    const gl = Math.hypot(gx, gy, gz) || 1;
+    return { point: surfPoint, normal: [gx / gl, gy / gl, gz / gl] };
+  }
+
+  constructClosedWire() {
+    const geo = new THREE.IcosahedronGeometry(1, 3);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const ux = pos.getX(i), uy = pos.getY(i), uz = pos.getZ(i);
+      const l = Math.hypot(ux, uy, uz) || 1;
+      const nx = ux / l, ny = uy / l, nz = uz / l;
+      const r = this.displacedRadius(nx, ny, nz);
+      pos.setXYZ(i, this.center.x + nx * r, this.center.y + ny * r * this.stretchY, this.center.z + nz * r);
+    }
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xff6e59,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.42
+    });
+    return new THREE.Mesh(geo, mat);
+  }
+}
+
+/* ========================================================================== */
+/* 3. Convex Polyhedron Builders (Axis-Aligned, Yaw-Rotated & 3D Swept Strut) */
+/* ========================================================================== */
+function constructBoxPolyhedron(cx, cy, cz, sx, sy, sz, matKind, bldgId, structuralRole = "solid") {
+  const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+  const x0 = cx - hx, x1 = cx + hx;
+  const y0 = cy - hy, y1 = cy + hy;
+  const z0 = cz - hz, z1 = cz + hz;
+  const v = [
+    [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+    [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]
+  ];
+  const faces = [
+    { verts: [v[4], v[5], v[6], v[7]], cut: false },
+    { verts: [v[1], v[0], v[3], v[2]], cut: false },
+    { verts: [v[5], v[1], v[2], v[6]], cut: false },
+    { verts: [v[0], v[4], v[7], v[3]], cut: false },
+    { verts: [v[3], v[7], v[6], v[2]], cut: false },
+    { verts: [v[0], v[1], v[5], v[4]], cut: false }
+  ];
+  return { faces, matKind, bldgId, structuralRole };
+}
+
+// Builds a convex 3D box rotated around Y by yawRad (for sawtooth pleated curtains, bay windows, etc.)
+function constructYawBoxPolyhedron(cx, cy, cz, sx, sy, sz, yawRad, matKind, bldgId, structuralRole = "solid") {
+  const hx = sx * 0.5, hy = sy * 0.5, hz = sz * 0.5;
+  const c = Math.cos(yawRad), s = Math.sin(yawRad);
+  const local = [
+    [-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz],
+    [-hx, -hy,  hz], [hx, -hy,  hz], [hx, hy,  hz], [-hx, hy,  hz]
+  ];
+  const v = local.map(([lx, ly, lz]) => [
+    cx + lx * c + lz * s,
+    cy + ly,
+    cz - lx * s + lz * c
+  ]);
+  const faces = [
+    { verts: [v[4], v[5], v[6], v[7]], cut: false },
+    { verts: [v[1], v[0], v[3], v[2]], cut: false },
+    { verts: [v[5], v[1], v[2], v[6]], cut: false },
+    { verts: [v[0], v[4], v[7], v[3]], cut: false },
+    { verts: [v[3], v[7], v[6], v[2]], cut: false },
+    { verts: [v[0], v[1], v[5], v[4]], cut: false }
+  ];
+  return { faces, matKind, bldgId, structuralRole };
+}
+
+// Builds a 3D structural strut between two arbitrary 3D endpoints pA -> pB (for Diagrid X-braces, V-columns & Arches!)
+function constructStrutPolyhedron(pA, pB, widthU, depthV, refNormal, matKind, bldgId, structuralRole = "column") {
+  let tx = pB[0] - pA[0], ty = pB[1] - pA[1], tz = pB[2] - pA[2];
+  const len = Math.hypot(tx, ty, tz);
+  if (len < 1e-4) return null;
+  tx /= len; ty /= len; tz /= len;
+
+  // Orthonormal cross-section axes U = normalize(T x refNormal), V = T x U
+  let ux = ty * refNormal[2] - tz * refNormal[1];
+  let uy = tz * refNormal[0] - tx * refNormal[2];
+  let uz = tx * refNormal[1] - ty * refNormal[0];
+  let ul = Math.hypot(ux, uy, uz);
+  if (ul < 1e-4) {
+    ux = 1; uy = 0; uz = 0;
+  } else {
+    ux /= ul; uy /= ul; uz /= ul;
+  }
+  const vx = ty * uz - tz * uy;
+  const vy = tz * ux - tx * uz;
+  const vz = tx * uy - ty * ux;
+
+  const hu = widthU * 0.5, hv = depthV * 0.5;
+  const ring = (p) => [
+    [p[0] - ux * hu - vx * hv, p[1] - uy * hu - vy * hv, p[2] - uz * hu - vz * hv],
+    [p[0] + ux * hu - vx * hv, p[1] + uy * hu - vy * hv, p[2] + uz * hu - vz * hv],
+    [p[0] + ux * hu + vx * hv, p[1] + uy * hu + vy * hv, p[2] + uz * hu + vz * hv],
+    [p[0] - ux * hu + vx * hv, p[1] - uy * hu + vy * hv, p[2] - uz * hu + vz * hv]
+  ];
+  const a = ring(pA), b = ring(pB);
+  // Ensure right-handed outward normals: U x V = +T -> cap at B is [b0, b1, b2, b3], cap at A is [a3, a2, a1, a0]
+  const faces = [
+    { verts: [b[0], b[1], b[2], b[3]], cut: false },
+    { verts: [a[3], a[2], a[1], a[0]], cut: false },
+    { verts: [a[0], a[1], b[1], b[0]], cut: false },
+    { verts: [a[1], a[2], b[2], b[1]], cut: false },
+    { verts: [a[2], a[3], b[3], b[2]], cut: false },
+    { verts: [a[3], a[0], b[0], b[3]], cut: false }
+  ];
+  return { faces, matKind, bldgId, structuralRole };
+}
+
+function polyBoundsAndCenter(poly) {
+  let minX = Infinity, minY = Infinity, minZ = Infinity;
+  let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+  let sx = 0, sy = 0, sz = 0, n = 0;
+  for (const f of poly.faces) {
+    for (const p of f.verts) {
+      if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+      if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1];
+      if (p[2] < minZ) minZ = p[2]; if (p[2] > maxZ) maxZ = p[2];
+      sx += p[0]; sy += p[1]; sz += p[2]; n++;
+    }
+  }
+  if (!n) return null;
+  return {
+    minX, minY, minZ, maxX, maxY, maxZ,
+    cx: sx / n, cy: sy / n, cz: sz / n,
+    sx: maxX - minX, sy: maxY - minY, sz: maxZ - minZ
+  };
+}
+
+/* ========================================================================== */
+/* 4. Exact Half-Space Boolean Clipper, Concrete Voronoi & RADIAL GLASS SHATTER*/
+/* ========================================================================== */
+function clipPolyhedronHalfSpace(poly, nx, ny, nz, d, markCutCap = true) {
+  const EPS = 1e-5;
+  const outFaces = [];
+  const capPts = [];
+
+  const addCapPt = (pt) => {
+    for (const q of capPts) {
+      if ((q[0] - pt[0]) ** 2 + (q[1] - pt[1]) ** 2 + (q[2] - pt[2]) ** 2 < 1e-7) return;
+    }
+    capPts.push(pt);
+  };
+
+  for (const face of poly.faces) {
+    const verts = face.verts;
+    const len = verts.length;
+    if (len < 3) continue;
+    const clipped = [];
+    for (let i = 0; i < len; i++) {
+      const A = verts[i];
+      const B = verts[(i + 1) % len];
+      const sA = nx * A[0] + ny * A[1] + nz * A[2] + d;
+      const sB = nx * B[0] + ny * B[1] + nz * B[2] + d;
+      const inA = sA <= EPS;
+      const inB = sB <= EPS;
+
+      if (inA && inB) {
+        clipped.push(B);
+        if (Math.abs(sB) <= EPS) addCapPt(B);
+      } else if (inA && !inB) {
+        const t = sA / (sA - sB);
+        const I = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+        clipped.push(I);
+        addCapPt(I);
+      } else if (!inA && inB) {
+        const t = sA / (sA - sB);
+        const I = [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t];
+        clipped.push(I);
+        clipped.push(B);
+        addCapPt(I);
+        if (Math.abs(sB) <= EPS) addCapPt(B);
+      }
+    }
+    const clean = [];
+    for (const p of clipped) {
+      const prev = clean[clean.length - 1];
+      if (!prev || (prev[0] - p[0]) ** 2 + (prev[1] - p[1]) ** 2 + (prev[2] - p[2]) ** 2 > 1e-8) clean.push(p);
+    }
+    if (clean.length >= 3) {
+      const f0 = clean[0], fl = clean[clean.length - 1];
+      if ((f0[0] - fl[0]) ** 2 + (f0[1] - fl[1]) ** 2 + (f0[2] - fl[2]) ** 2 < 1e-8) clean.pop();
+    }
+    if (clean.length >= 3) outFaces.push({ verts: clean, cut: face.cut });
+  }
+
+  if (outFaces.length === 0) return null;
+
+  if (capPts.length >= 3) {
+    let cx = 0, cy = 0, cz = 0;
+    for (const p of capPts) { cx += p[0]; cy += p[1]; cz += p[2]; }
+    cx /= capPts.length; cy /= capPts.length; cz /= capPts.length;
+
+    const ux = Math.abs(nx) < 0.8 ? 1 : 0;
+    const uy = Math.abs(nx) < 0.8 ? 0 : 1;
+    const uz = 0;
+    let t1x = ny * uz - nz * uy;
+    let t1y = nz * ux - nx * uz;
+    let t1z = nx * uy - ny * ux;
+    const t1l = Math.hypot(t1x, t1y, t1z) || 1;
+    t1x /= t1l; t1y /= t1l; t1z /= t1l;
+    const t2x = ny * t1z - nz * t1y;
+    const t2y = nz * t1x - nx * t1z;
+    const t2z = nx * t1y - ny * t1x;
+
+    capPts.sort((a, b) => {
+      const a1 = (a[0] - cx) * t1x + (a[1] - cy) * t1y + (a[2] - cz) * t1z;
+      const a2 = (a[0] - cx) * t2x + (a[1] - cy) * t2y + (a[2] - cz) * t2z;
+      const b1 = (b[0] - cx) * t1x + (b[1] - cy) * t1y + (b[2] - cz) * t1z;
+      const b2 = (b[0] - cx) * t2x + (b[1] - cy) * t2y + (b[2] - cz) * t2z;
+      return Math.atan2(a2, a1) - Math.atan2(b2, b1);
+    });
+    outFaces.push({ verts: capPts, cut: markCutCap });
+  }
+
+  if (outFaces.length < 4) return null;
+  return {
+    faces: outFaces,
+    matKind: poly.matKind,
+    bldgId: poly.bldgId,
+    structuralRole: poly.structuralRole,
+    glassTilt: poly.glassTilt || 0
+  };
+}
+
+function splitPolyhedronByPlane(poly, point, outwardNormal) {
+  const [nx, ny, nz] = outwardNormal;
+  const d = -(nx * point[0] + ny * point[1] + nz * point[2]);
+  const inside  = clipPolyhedronHalfSpace(poly,  nx,  ny,  nz,  d, true);
+  const outside = clipPolyhedronHalfSpace(poly, -nx, -ny, -nz, -d, true);
+  return { inside, outside };
+}
+
+// 3D Voronoi fracture for concrete, stone, spandrels, mullions & structural columns
+function voronoiFracturePolyhedron(poly, targetSeeds, rng) {
+  const b = polyBoundsAndCenter(poly);
+  if (!b) return [];
+  const vol = b.sx * b.sy * b.sz;
+  if (vol < 0.025 || targetSeeds <= 1) return [poly];
+
+  const seeds = [];
+  for (let i = 0; i < targetSeeds; i++) {
+    seeds.push([
+      b.minX + (0.12 + 0.76 * rng()) * b.sx,
+      b.minY + (0.12 + 0.76 * rng()) * b.sy,
+      b.minZ + (0.12 + 0.76 * rng()) * b.sz
+    ]);
+  }
+
+  const fragments = [];
+  for (let i = 0; i < seeds.length; i++) {
+    let cell = poly;
+    const si = seeds[i];
+    for (let j = 0; j < seeds.length && cell; j++) {
+      if (i === j) continue;
+      const sj = seeds[j];
+      let dx = sj[0] - si[0], dy = sj[1] - si[1], dz = sj[2] - si[2];
+      const len = Math.hypot(dx, dy, dz);
+      if (len < 1e-4) continue;
+      dx /= len; dy /= len; dz /= len;
+      const mx = 0.5 * (si[0] + sj[0]), my = 0.5 * (si[1] + sj[1]), mz = 0.5 * (si[2] + sj[2]);
+      const d = -(dx * mx + dy * my + dz * mz);
+      cell = clipPolyhedronHalfSpace(cell, dx, dy, dz, d, true);
+    }
+    if (cell) {
+      const cb = polyBoundsAndCenter(cell);
+      if (cb && cb.sx > 0.05 && cb.sy > 0.05 && cb.sz > 0.05) fragments.push(cell);
+    }
+  }
+  return fragments.length ? fragments : [poly];
+}
+
+// Finds the dominant sheet normal & orthonormal in-plane tangent basis (U, V) of any 3D glass pane!
+function computeGlassSheetBasis(poly) {
+  let bestArea2 = -1;
+  let nx = 0, ny = 0, nz = 1;
+  for (const f of poly.faces) {
+    const vs = f.verts;
+    if (vs.length < 3) continue;
+    const a = vs[0];
+    let sx = 0, sy = 0, sz = 0;
+    for (let k = 1; k < vs.length - 1; k++) {
+      const b = vs[k], c = vs[k + 1];
+      sx += (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+      sy += (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+      sz += (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    }
+    const a2 = sx * sx + sy * sy + sz * sz;
+    if (a2 > bestArea2) {
+      bestArea2 = a2;
+      const l = Math.sqrt(a2) || 1;
+      nx = sx / l; ny = sy / l; nz = sz / l;
+    }
+  }
+  // Tangent U horizontal-ish, V = N x U
+  let ux = -nz, uy = 0, uz = nx;
+  let ul = Math.hypot(ux, uy, uz);
+  if (ul < 1e-4) { ux = 1; uy = 0; uz = 0; }
+  else { ux /= ul; uy /= ul; uz /= ul; }
+  const vx = ny * uz - nz * uy;
+  const vy = nz * ux - nx * uz;
+  const vz = nx * uy - ny * ux;
+  return { N: [nx, ny, nz], U: [ux, uy, uz], V: [vx, vy, vz] };
+}
+
+/*
+ * DEDICATED ARCHITECTURAL PLATE-GLASS FRACTURE ENGINE:
+ * Cleaves thin window glass into sharp RADIAL SPIDERWEB DAGGERS & CONCENTRIC RING SHARDS
+ * around an impact epicenter!
+ * - When `keepFrameTeeth = true` (blast-shattered nearby windows): sharp outer perimeter "collar teeth"
+ *   remain jaggedly wedged around the window mullions (`standingTeeth`), while inner radial splinters
+ *   blow out and rain onto the street (`detachedSplinters`)!
+ * - When `keepFrameTeeth = false` (boolean-carved glass): 100% of radial dagger splinters fall!
+ */
+function fractureGlassPaneRadial(poly, blastOrigin, severity, keepFrameTeeth, rng) {
+  const b = polyBoundsAndCenter(poly);
+  if (!b) return { standingTeeth: [], detachedSplinters: [] };
+
+  const { N: N_sheet, U, V } = computeGlassSheetBasis(poly);
+
+  // Project vertices into 2D pane space (u, v) relative to centroid
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (const f of poly.faces) {
+    for (const p of f.verts) {
+      const du = (p[0] - b.cx) * U[0] + (p[1] - b.cy) * U[1] + (p[2] - b.cz) * U[2];
+      const dv = (p[0] - b.cx) * V[0] + (p[1] - b.cy) * V[1] + (p[2] - b.cz) * V[2];
+      if (du < minU) minU = du; if (du > maxU) maxU = du;
+      if (dv < minV) minV = dv; if (dv > maxV) maxV = dv;
+    }
+  }
+  const spanU = maxU - minU, spanV = maxV - minV;
+  const paneRad = 0.5 * Math.hypot(spanU, spanV);
+  if (paneRad < 0.14) {
+    return keepFrameTeeth
+      ? { standingTeeth: [], detachedSplinters: [poly] }
+      : { standingTeeth: [], detachedSplinters: [poly] };
+  }
+
+  // Impact epicenter biased slightly toward nearest blast sphere + realistic off-center jitter
+  let impU = (rng() - 0.5) * spanU * 0.42;
+  let impV = (rng() - 0.5) * spanV * 0.42;
+  if (blastOrigin) {
+    const bu = (blastOrigin.x - b.cx) * U[0] + (blastOrigin.y - b.cy) * U[1] + (blastOrigin.z - b.cz) * U[2];
+    const bv = (blastOrigin.x - b.cx) * V[0] + (blastOrigin.y - b.cy) * V[1] + (blastOrigin.z - b.cz) * V[2];
+    const bl = Math.hypot(bu, bv) || 1;
+    impU = impU * 0.65 + (bu / bl) * Math.min(spanU * 0.24, bl * 0.12);
+    impV = impV * 0.65 + (bv / bl) * Math.min(spanV * 0.24, bl * 0.12);
+  }
+  impU = Math.max(minU + spanU * 0.18, Math.min(maxU - spanU * 0.18, impU));
+  impV = Math.max(minV + spanV * 0.18, Math.min(maxV - spanV * 0.18, impV));
+
+  const P0 = [
+    b.cx + impU * U[0] + impV * V[0],
+    b.cy + impU * U[1] + impV * V[1],
+    b.cz + impU * U[2] + impV * V[2]
+  ];
+
+  // Generate 9..13 irregular acute radial crack rays (sharp glass needles & wedges!)
+  const numRays = severity > 0.65 ? (10 + Math.floor(rng() * 4)) : (8 + Math.floor(rng() * 3));
+  const angles = [];
+  let acc = rng() * 0.5;
+  const weights = [];
+  let wSum = 0;
+  for (let i = 0; i < numRays; i++) {
+    // Alternating narrow acute needle wedges (0.35) & wider shards (1.35) — quintessential plate glass!
+    const w = (i % 3 === 0 ? 0.36 : 0.85) + rng() * 0.65;
+    weights.push(w);
+    wSum += w;
+  }
+  for (let i = 0; i < numRays; i++) {
+    angles.push(acc);
+    acc += (weights[i] / wSum) * Math.PI * 2;
+  }
+
+  const standingTeeth = [];
+  const detachedSplinters = [];
+
+  for (let i = 0; i < numRays; i++) {
+    const a0 = angles[i];
+    const a1 = i + 1 < numRays ? angles[i + 1] : angles[0] + Math.PI * 2;
+    if (a1 - a0 >= Math.PI - 0.02) continue;
+
+    // Half-space 1: keep side Left of ray a0 -> normal = sin(a0)*U - cos(a0)*V <= 0
+    const n0x =  Math.sin(a0) * U[0] - Math.cos(a0) * V[0];
+    const n0y =  Math.sin(a0) * U[1] - Math.cos(a0) * V[1];
+    const n0z =  Math.sin(a0) * U[2] - Math.cos(a0) * V[2];
+    const d0  = -(n0x * P0[0] + n0y * P0[1] + n0z * P0[2]);
+
+    // Half-space 2: keep side Right of ray a1 -> normal = -sin(a1)*U + cos(a1)*V <= 0
+    const n1x = -Math.sin(a1) * U[0] + Math.cos(a1) * V[0];
+    const n1y = -Math.sin(a1) * U[1] + Math.cos(a1) * V[1];
+    const n1z = -Math.sin(a1) * U[2] + Math.cos(a1) * V[2];
+    const d1  = -(n1x * P0[0] + n1y * P0[1] + n1z * P0[2]);
+
+    let sector = clipPolyhedronHalfSpace(poly, n0x, n0y, n0z, d0, true);
+    if (!sector) continue;
+    sector = clipPolyhedronHalfSpace(sector, n1x, n1y, n1z, d1, true);
+    if (!sector) continue;
+
+    // Chordal / concentric spiderweb crack ring across this radial wedge!
+    const midA = 0.5 * (a0 + a1) + (rng() - 0.5) * 0.16;
+    const rdx = Math.cos(midA) * U[0] + Math.sin(midA) * V[0];
+    const rdy = Math.cos(midA) * U[1] + Math.sin(midA) * V[1];
+    const rdz = Math.cos(midA) * U[2] + Math.sin(midA) * V[2];
+
+    // Inner spiderweb ring r1 & outer collar-tooth ring r2
+    const r1 = paneRad * (0.28 + 0.16 * rng());
+    const r2 = paneRad * (0.60 + 0.22 * rng());
+    const pt1 = [P0[0] + rdx * r1, P0[1] + rdy * r1, P0[2] + rdz * r1];
+    const pt2 = [P0[0] + rdx * r2, P0[1] + rdy * r2, P0[2] + rdz * r2];
+
+    const split1 = splitPolyhedronByPlane(sector, pt1, [rdx, rdy, rdz]);
+    const innerNeedle = split1.inside;   // 0 .. r1 (sharp bullseye needle!)
+    const remOuter    = split1.outside;  // r1 .. frame
+
+    let midShard = null, frameTooth = null;
+    if (remOuter) {
+      const split2 = splitPolyhedronByPlane(remOuter, pt2, [rdx, rdy, rdz]);
+      midShard   = split2.inside;   // r1 .. r2
+      frameTooth = split2.outside;  // r2 .. mullion frame edge (collar snaggle-tooth!)
+    }
+
+    if (!keepFrameTeeth) {
+      if (innerNeedle) detachedSplinters.push(innerNeedle);
+      if (midShard)    detachedSplinters.push(midShard);
+      if (frameTooth)  detachedSplinters.push(frameTooth);
+    } else {
+      // Slightly cant hanging broken glass teeth out-of-plane near impact point so shards catch distinct sky glints!
+      const cantHangingShard = (sh, maxCant) => {
+        const cant = (rng() - 0.5) * maxCant;
+        for (const f of sh.faces) {
+          for (const v of f.verts) {
+            const distFromImpact = Math.hypot(v[0] - P0[0], v[1] - P0[1], v[2] - P0[2]);
+            const w = Math.max(0, 1.0 - distFromImpact / (paneRad * 1.15));
+            v[0] += N_sheet[0] * cant * w;
+            v[1] += N_sheet[1] * cant * w;
+            v[2] += N_sheet[2] * cant * w;
+          }
+        }
+        sh.glassTilt = (rng() - 0.5) * 0.16;
+        return sh;
+      };
+
+      if (innerNeedle) {
+        if (severity > 0.20 || rng() < 0.82) detachedSplinters.push(innerNeedle);
+        else standingTeeth.push(cantHangingShard(innerNeedle, 0.08));
+      }
+      if (midShard) {
+        if (rng() < Math.min(0.92, severity * 1.08 + 0.12)) {
+          detachedSplinters.push(midShard);
+        } else {
+          standingTeeth.push(cantHangingShard(midShard, 0.13));
+        }
+      }
+      if (frameTooth) {
+        // Sharp jagged glass collar teeth wedged in the window frame around the blown-out star hole!
+        const stayProb = severity > 0.72 ? 0.52 : severity > 0.42 ? 0.66 : 0.84;
+        if (rng() < stayProb) {
+          standingTeeth.push(cantHangingShard(frameTooth, 0.11));
+        } else {
+          detachedSplinters.push(frameTooth);
+        }
+      }
+    }
+  }
+
+  return { standingTeeth, detachedSplinters };
+}
+
+/* ========================================================================== */
+/* 5. Palette & 15 Unique Architectural Building Facade Systems (Untextured!) */
+/* ========================================================================== */
+const MATERIAL_SHADES = {
+  slabConcrete:    { ext: [0.73, 0.75, 0.78], cut: [0.51, 0.53, 0.56] },
+  columnDark:      { ext: [0.29, 0.33, 0.38], cut: [0.21, 0.24, 0.28] },
+  columnStone:     { ext: [0.76, 0.73, 0.68], cut: [0.57, 0.54, 0.50] },
+  facadeCream:     { ext: [0.83, 0.79, 0.72], cut: [0.58, 0.55, 0.50] },
+  facadeLimestone: { ext: [0.79, 0.76, 0.70], cut: [0.57, 0.54, 0.50] },
+  facadeSlate:     { ext: [0.42, 0.46, 0.52], cut: [0.30, 0.33, 0.38] },
+  facadeWarmStone: { ext: [0.77, 0.69, 0.59], cut: [0.55, 0.49, 0.43] },
+  facadeBrutalist: { ext: [0.65, 0.64, 0.61], cut: [0.47, 0.46, 0.44] },
+  facadeBronze:    { ext: [0.48, 0.40, 0.31], cut: [0.34, 0.28, 0.22] },
+  facadeWhiteMod:  { ext: [0.87, 0.88, 0.90], cut: [0.62, 0.64, 0.66] },
+  facadeVerdigris: { ext: [0.34, 0.46, 0.44], cut: [0.25, 0.33, 0.32] },
+  facadeTerracotta:{ ext: [0.73, 0.48, 0.38], cut: [0.54, 0.35, 0.28] },
+  facadeHeritage:  { ext: [0.72, 0.61, 0.52], cut: [0.52, 0.44, 0.38] },
+  facadeSilverTech:{ ext: [0.60, 0.65, 0.71], cut: [0.44, 0.48, 0.53] },
+  facadeWavecast:  { ext: [0.74, 0.71, 0.66], cut: [0.54, 0.52, 0.48] },
+  facadeCoral:     { ext: [0.79, 0.44, 0.36], cut: [0.57, 0.33, 0.27] },
+  timberWarm:      { ext: [0.63, 0.46, 0.30], cut: [0.45, 0.34, 0.23] },
+  facadePaintBlue:     { ext: [0.56, 0.64, 0.79], cut: [0.40, 0.46, 0.57] },
+  facadePaintBlueDeep: { ext: [0.29, 0.41, 0.64], cut: [0.21, 0.30, 0.46] },
+  facadePaintPale:     { ext: [0.82, 0.85, 0.89], cut: [0.58, 0.61, 0.64] },
+  facadeCharcoal:      { ext: [0.26, 0.27, 0.30], cut: [0.19, 0.20, 0.22] },
+  facadeCharcoalLight: { ext: [0.37, 0.38, 0.41], cut: [0.27, 0.28, 0.30] },
+  tealAccent:      { ext: [0.16, 0.62, 0.60], cut: [0.12, 0.44, 0.43] },
+  facadeVerdant:   { ext: [0.20, 0.42, 0.31], cut: [0.15, 0.31, 0.23] },
+  copperPanel:     { ext: [0.72, 0.44, 0.30], cut: [0.52, 0.32, 0.22] },
+  coreConcrete:    { ext: [0.62, 0.64, 0.67], cut: [0.45, 0.47, 0.50] },
+  mullionMetal:    { ext: [0.18, 0.21, 0.25], cut: [0.14, 0.16, 0.19] },
+  glass:           { ext: [0.54, 0.78, 0.91], cut: [0.88, 0.96, 1.00] } // Crisp bright frosted glass fracture edge!
+};
+
+const FACADE_REGISTRY = [
+  // --- ORIGINAL 5 FACADES (#1 - #5) ---
+  { code: "curtain",         num: 1,  title: "Curtain-Wall Office Tower",      W: 16.0, D: 14.0, lobbyH: 6.2, floors: 9,  floorH: 3.4, facadeMat: "facadeSlate",      colMat: "columnDark",     setbackAt: 99, isNew: false },
+  { code: "pilaster",        num: 2,  title: "Monumental Civic & Bank",        W: 18.0, D: 15.0, lobbyH: 6.6, floors: 6,  floorH: 3.6, facadeMat: "facadeLimestone",  colMat: "columnStone",    setbackAt: 99, isNew: false },
+  { code: "balcony",         num: 3,  title: "Residential Balcony Block",      W: 15.0, D: 14.0, lobbyH: 5.6, floors: 8,  floorH: 3.3, facadeMat: "facadeCream",      colMat: "slabConcrete",   setbackAt: 99, isNew: false },
+  { code: "ribbon",          num: 4,  title: "Stepped Ribbon Commercial",      W: 18.0, D: 15.0, lobbyH: 6.2, floors: 7,  floorH: 3.4, facadeMat: "facadeWarmStone",  colMat: "columnDark",     setbackAt: 4,  isNew: false },
+  { code: "tiered_grid",     num: 5,  title: "Tiered Charcoal High-Rise",      W: 16.0, D: 16.0, lobbyH: 6.8, floors: 11, floorH: 3.4, facadeMat: "facadeSlate",      colMat: "columnDark",     setbackAt: 8,  isNew: false },
+
+  // --- 10 BRAND-NEW UNIQUE FACADES (#6 - #15) ---
+  { code: "diagrid_exo",     num: 6,  title: "Diagrid Exoskeleton Tower",      W: 16.5, D: 14.5, lobbyH: 6.6, floors: 10, floorH: 3.5, facadeMat: "facadeSilverTech", colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "brutalist_coffer",num: 7,  title: "Brutalist Deep-Coffer Waffle",   W: 17.5, D: 15.0, lobbyH: 6.4, floors: 7,  floorH: 3.6, facadeMat: "facadeBrutalist",  colMat: "facadeBrutalist",setbackAt: 99, isNew: true },
+  { code: "brise_soleil",    num: 8,  title: "Brise-Soleil Sun-Louver Tower",  W: 16.0, D: 14.5, lobbyH: 6.0, floors: 8,  floorH: 3.4, facadeMat: "facadeBronze",     colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "arched_palazzo",  num: 9,  title: "Neo-Classical Arched Palazzo",   W: 18.0, D: 15.0, lobbyH: 6.8, floors: 6,  floorH: 3.7, facadeMat: "facadeWarmStone",  colMat: "columnStone",    setbackAt: 99, isNew: true },
+  { code: "cantilever_pods", num: 10, title: "Cantilevered Shifted-Pod Tower", W: 16.0, D: 14.5, lobbyH: 6.2, floors: 9,  floorH: 3.4, facadeMat: "facadeWhiteMod",   colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "sawtooth_pleated",num: 11, title: "Sawtooth Pleated Crystal Tower", W: 16.5, D: 14.5, lobbyH: 6.2, floors: 9,  floorH: 3.4, facadeMat: "facadeVerdigris",  colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "vertical_fins",   num: 12, title: "Terracotta Vertical Blade-Fin",  W: 16.0, D: 14.5, lobbyH: 6.4, floors: 10, floorH: 3.4, facadeMat: "facadeTerracotta", colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "oriel_bay",       num: 13, title: "Oriel Bay-Window Residence",     W: 17.0, D: 14.5, lobbyH: 5.8, floors: 8,  floorH: 3.4, facadeMat: "facadeHeritage",   colMat: "columnStone",    setbackAt: 99, isNew: true },
+  { code: "double_skygarden",num: 14, title: "Double-Skin Sky-Garden Atrium",  W: 17.5, D: 15.5, lobbyH: 6.6, floors: 9,  floorH: 3.5, facadeMat: "facadeSilverTech", colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "art_deco_stepped",num: 15, title: "Art-Deco Fluted Ziggurat Tower", W: 17.0, D: 15.5, lobbyH: 6.8, floors: 11, floorH: 3.4, facadeMat: "facadeLimestone",  colMat: "facadeBronze",   setbackAt: 7,  isNew: true },
+
+  // --- 9 MORE BRAND-NEW IMAGE-INSPIRED FACADES (#16 - #24) ---
+  { code: "wavecast_ribbon",      num: 16, title: "Wavecast Cast-Stone Ribbon Tower",    W: 17.0, D: 14.5, lobbyH: 6.4, floors: 9,  floorH: 3.5,  facadeMat: "facadeWavecast",  colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "pinched_bowtie",       num: 17, title: "Pinched Bow-Tie Precast Tower",       W: 16.5, D: 14.0, lobbyH: 6.2, floors: 8,  floorH: 3.4,  facadeMat: "facadeWhiteMod",  colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "origami_diamond",      num: 18, title: "Origami Diamond Relief Residence",    W: 16.0, D: 14.0, lobbyH: 5.8, floors: 8,  floorH: 3.35, facadeMat: "facadeWhiteMod",  colMat: "slabConcrete",   setbackAt: 99, isNew: true },
+  { code: "coral_accent_curtain", num: 19, title: "Coral Accent Panel Curtain Tower",    W: 17.5, D: 15.0, lobbyH: 6.4, floors: 10, floorH: 3.4,  facadeMat: "facadeCoral",     colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "timber_slat_screen",   num: 20, title: "Timber Slat Screen Campus Block",     W: 18.0, D: 15.0, lobbyH: 5.6, floors: 6,  floorH: 3.5,  facadeMat: "timberWarm",      colMat: "facadeCharcoal", setbackAt: 99, isNew: true },
+  { code: "painted_panel_shutter",num: 21, title: "Painted Panel & Shutter Housing",     W: 16.0, D: 14.0, lobbyH: 5.6, floors: 8,  floorH: 3.3,  facadeMat: "facadePaintBlue", colMat: "slabConcrete",   setbackAt: 99, isNew: true },
+  { code: "charcoal_brick_teal",  num: 22, title: "Charcoal Brick & Teal Reveal Block",  W: 16.5, D: 14.5, lobbyH: 5.8, floors: 8,  floorH: 3.35, facadeMat: "facadeCharcoal",  colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "verdant_canted_bay",   num: 23, title: "Verdant Canted-Bay Metal Tower",      W: 16.5, D: 14.5, lobbyH: 6.2, floors: 9,  floorH: 3.4,  facadeMat: "facadeVerdant",   colMat: "columnDark",     setbackAt: 99, isNew: true },
+  { code: "copper_fold_shroud",   num: 24, title: "Copper Fold-Shroud Curtain Tower",    W: 17.0, D: 14.5, lobbyH: 6.4, floors: 10, floorH: 3.4,  facadeMat: "copperPanel",     colMat: "columnDark",     setbackAt: 99, isNew: true }
+];
+
+function pushTiledSlab(list, cx, cy, cz, sx, sy, sz, matKind, bldgId, role = "slab", maxTile = 2.2, holeRect = null) {
+  const nx = Math.max(1, Math.ceil(sx / maxTile));
+  const nz = Math.max(1, Math.ceil(sz / maxTile));
+  const dx = sx / nx, dz = sz / nz;
+  const xStart = cx - sx * 0.5 + dx * 0.5;
+  const zStart = cz - sz * 0.5 + dz * 0.5;
+
+  for (let ix = 0; ix < nx; ix++) {
+    for (let iz = 0; iz < nz; iz++) {
+      const tx = xStart + ix * dx;
+      const tz = zStart + iz * dz;
+      if (holeRect && tx > holeRect.x0 && tx < holeRect.x1 && tz > holeRect.z0 && tz < holeRect.z1) continue;
+      list.push(constructBoxPolyhedron(tx, cy, tz, dx, sy, dz, matKind, bldgId, role));
+    }
+  }
+}
+
+function addElevatorShaft(list, cx, cz, yBot, yTop, shaftW, shaftD, frontDirZ, bldgId) {
+  const wallT = 0.30, stepH = 3.4;
+  for (let y = yBot; y < yTop - 0.1; y += stepH) {
+    const h = Math.min(stepH, yTop - y);
+    const yc = y + h * 0.5;
+    list.push(constructBoxPolyhedron(cx, yc, cz - frontDirZ * (shaftD * 0.5 - wallT * 0.5), shaftW, h, wallT, "coreConcrete", bldgId, "shaft"));
+    list.push(constructBoxPolyhedron(cx - shaftW * 0.5 + wallT * 0.5, yc, cz, wallT, h, shaftD - wallT * 2, "coreConcrete", bldgId, "shaft"));
+    list.push(constructBoxPolyhedron(cx + shaftW * 0.5 - wallT * 0.5, yc, cz, wallT, h, shaftD - wallT * 2, "coreConcrete", bldgId, "shaft"));
+    const fz = cz + frontDirZ * (shaftD * 0.5 - wallT * 0.5);
+    list.push(constructBoxPolyhedron(cx - shaftW * 0.36, yc, fz, shaftW * 0.28, h, wallT, "coreConcrete", bldgId, "shaft"));
+    list.push(constructBoxPolyhedron(cx, yc, fz, shaftW * 0.14, h, wallT, "coreConcrete", bldgId, "shaft"));
+    list.push(constructBoxPolyhedron(cx + shaftW * 0.36, yc, fz, shaftW * 0.28, h, wallT, "coreConcrete", bldgId, "shaft"));
+    list.push(constructBoxPolyhedron(cx, y + h - 0.35, fz, shaftW, 0.70, wallT, "coreConcrete", bldgId, "shaft"));
+  }
+}
+
+function addColumnGrid(list, cx, cz, W, D, nx, nz, y0, y1, colSize, matKind, bldgId, skipCenterShaft = true) {
+  for (let ix = 0; ix < nx; ix++) {
+    const x = cx - W * 0.5 + colSize * 0.7 + (ix / (nx - 1)) * (W - colSize * 1.4);
+    for (let iz = 0; iz < nz; iz++) {
+      const z = cz - D * 0.5 + colSize * 0.7 + (iz / (nz - 1)) * (D - colSize * 1.4);
+      if (skipCenterShaft && Math.abs(x - cx) < 2.2 && Math.abs(z - cz) < 2.0) continue;
+      const segs = y1 - y0 > 4.6 ? 2 : 1;
+      const sh = (y1 - y0) / segs;
+      for (let s = 0; s < segs; s++) {
+        list.push(constructBoxPolyhedron(x, y0 + (s + 0.5) * sh, z, colSize, sh, colSize, matKind, bldgId, "column"));
+      }
+    }
+  }
+}
+
+/* ========================================================================== */
+/* Fully-procedural SINGLE-MESH U-shaped arch openings (NO combined voussoir   */
+/* blocks!): each arch wall bay, its U-shaped glass pane and its surrounding   */
+/* stone ring are ONE continuous watertight prism built from convex quads.     */
+/* ========================================================================== */
+function buildUArchArcPoints(cxU, springY, halfSpan, rise, nSeg) {
+  const pts = [];
+  for (let i = 0; i <= nSeg; i++) {
+    const t = Math.PI * (i / nSeg);
+    pts.push([cxU - Math.cos(t) * halfSpan, springY + Math.sin(t) * rise]);
+  }
+  return pts; // left spring -> apex -> right spring
+}
+
+// Assembles ONE polyhedron out of a list of CCW convex quads lying in the facade
+// plane (u = along run, y = up). Front caps, back caps and boundary side walls
+// share vertices via edge-count tracking -> a watertight single mesh per region.
+// Each quad also yields a convex prism in `convexParts` so the noisy-sphere
+// boolean cutter, Voronoi fracture & physics stay exact when destruction hits it.
+function constructQuadRegionPrism(quads, isXRun, fixedCoord, outSgn, wCenter, depthT, matKind, bldgId, role, glassTint = null) {
+  const shoelace = (q) => {
+    let s = 0;
+    for (let k = 0; k < 4; k++) {
+      const a = q[k], b = q[(k + 1) % 4];
+      s += a[0] * b[1] - b[0] * a[1];
+    }
+    return s * 0.5;
+  };
+
+  const vmap = new Map();
+  const vlist = [];
+  const vid = (p) => {
+    const k = `${Math.round(p[0] * 1e4)},${Math.round(p[1] * 1e4)}`;
+    let id = vmap.get(k);
+    if (id === undefined) { id = vlist.length; vmap.set(k, id); vlist.push(p); }
+    return id;
+  };
+
+  const idxQuads = [];
+  for (const raw of quads) {
+    if (Math.abs(shoelace(raw)) < 1e-6) continue;
+    const q = shoelace(raw) < 0 ? raw.slice().reverse() : raw;
+    idxQuads.push(q.map(vid));
+  }
+  if (!idxQuads.length) return null;
+
+  const to3D = (p, w) => isXRun ? [p[0], p[1], fixedCoord + outSgn * w] : [fixedCoord + outSgn * w, p[1], p[0]];
+  const h = isXRun ? outSgn : -outSgn; // handedness of (U, Y, N) basis
+  const wF = depthT * 0.5, wB = -depthT * 0.5;
+  const flipFront = h < 0;
+
+  const mkFace = (ids, w, flip) => {
+    const vs = ids.map(i => to3D(vlist[i], w));
+    if (flip) vs.reverse();
+    return { verts: vs, cut: false };
+  };
+  // Outward-facing boundary side wall for a directed CCW edge a->b
+  const mkSide = (a, b) => ({ verts: h > 0
+    ? [to3D(vlist[a], wF), to3D(vlist[a], wB), to3D(vlist[b], wB), to3D(vlist[b], wF)]
+    : [to3D(vlist[a], wF), to3D(vlist[b], wF), to3D(vlist[b], wB), to3D(vlist[a], wB)], cut: false });
+
+  const faces = [];
+  for (const ids of idxQuads) {
+    faces.push(mkFace(ids, wF, flipFront));
+    faces.push(mkFace(ids, wB, !flipFront));
+  }
+  const edgeCount = new Map();
+  const edgeDir = new Map();
+  for (const ids of idxQuads) {
+    for (let k = 0; k < 4; k++) {
+      const a = ids[k], b = ids[(k + 1) % 4];
+      if (a === b) continue; // skip degenerate zero-length edges
+      const kk = a < b ? `${a}_${b}` : `${b}_${a}`;
+      edgeCount.set(kk, (edgeCount.get(kk) || 0) + 1);
+      if (!edgeDir.has(kk)) edgeDir.set(kk, [a, b]);
+    }
+  }
+  for (const [kk, cnt] of edgeCount) {
+    if (cnt !== 1) continue;
+    const [a, b] = edgeDir.get(kk);
+    faces.push(mkSide(a, b));
+  }
+
+  const convexParts = [];
+  for (const ids of idxQuads) {
+    const pf = [mkFace(ids, wF, flipFront), mkFace(ids, wB, !flipFront)];
+    for (let k = 0; k < 4; k++) pf.push(mkSide(ids[k], ids[(k + 1) % 4]));
+    const part = { faces: pf, matKind, bldgId, structuralRole: role };
+    if (glassTint) part.glassTint = glassTint;
+    convexParts.push(part);
+  }
+
+  const poly = { faces, matKind, bldgId, structuralRole: role, concaveSolid: true, convexParts };
+  if (glassTint) poly.glassTint = glassTint;
+  return poly;
+}
+
+// Pushes a complete U-arch window bay: ONE wall prism with a true U-shaped (legged +
+// round-top) opening, ONE U-shaped glass pane, ONE protruding arch surround ring and
+// an optional spring-line transom bar. Everything is gap-free by construction.
+function pushUArchWindowSet(list, cfg) {
+  const { u0, y0, spanW, spanH, sillH, sideInset, archRise, arcSegs = 10,
+          isXRun, fixedCoord, outSgn, wallOffset, wallD, glassOffset,
+          ringOut = 0, ringD = 0, ringOffset = 0, ringMat = null,
+          transom = false, matKind, bldgId, glassTint = null } = cfg;
+
+  const headT = 0.30;
+  const rise = Math.max(0.30, Math.min(archRise, spanH - sillH - headT - 0.50));
+  const y1 = y0 + spanH;
+  const springY = y1 - rise - headT;
+  const sillY = y0 + sillH;
+  if (springY - sillY < 0.45) return;
+
+  const ox0 = u0 + sideInset, ox1 = ox0 + cfg.openW;
+  const cxU = (ox0 + ox1) * 0.5;
+  const arc = buildUArchArcPoints(cxU, springY, cfg.openW * 0.5, rise, arcSegs);
+
+  // Wall cross-section: piers (split at sill & spring lines so every edge aligns exactly),
+  // sill strip + fan of quads hugging the arch curve -> watertight manifold mesh!
+  const u1 = u0 + spanW;
+  const wallQuads = [
+    [[u0, y0], [ox0, y0], [ox0, sillY], [u0, sillY]],
+    [[u0, sillY], [ox0, sillY], [ox0, springY], [u0, springY]],
+    [[u0, springY], [ox0, springY], [ox0, y1], [u0, y1]],
+    [[ox1, y0], [u1, y0], [u1, sillY], [ox1, sillY]],
+    [[ox1, sillY], [u1, sillY], [u1, springY], [ox1, springY]],
+    [[ox1, springY], [u1, springY], [u1, y1], [ox1, y1]],
+    [[ox0, y0], [ox1, y0], [ox1, sillY], [ox0, sillY]]
+  ];
+  const glassQuads = [];
+  for (let i2 = 0; i2 < arcSegs; i2++) {
+    const a = arc[i2], b = arc[i2 + 1];
+    if (b[0] - a[0] < 1e-4) continue;
+    glassQuads.push([[a[0], sillY], [b[0], sillY], [b[0], springY], [a[0], springY]]);
+  }
+  for (let i2 = 0; i2 < arcSegs; i2++) {
+    const a = arc[i2], b = arc[i2 + 1];
+    if (b[0] - a[0] < 1e-4) continue;
+    wallQuads.push([[a[0], a[1]], [b[0], b[1]], [b[0], y1], [a[0], y1]]);
+    glassQuads.push([[a[0], springY], [b[0], springY], [b[0], b[1]], [a[0], a[1]]]);
+  }
+
+  const wallPoly = constructQuadRegionPrism(wallQuads, isXRun, fixedCoord, outSgn, wallOffset, wallD, matKind, bldgId, "spandrel");
+  if (wallPoly) list.push(wallPoly);
+  const glassPoly = constructQuadRegionPrism(glassQuads, isXRun, fixedCoord, outSgn, glassOffset, 0.08, "glass", bldgId, "glass", glassTint);
+  if (glassPoly) list.push(glassPoly);
+
+  if (ringD > 0) {
+    const oArc = buildUArchArcPoints(cxU, springY, cfg.openW * 0.5 + ringOut, rise + ringOut, arcSegs);
+    const yb = sillY - 0.10;
+    const ringQuads = [
+      [[ox0 - ringOut, yb], [ox0, yb], [ox0, springY], [ox0 - ringOut, springY]],
+      [[ox1, yb], [ox1 + ringOut, yb], [ox1 + ringOut, springY], [ox1, springY]]
+    ];
+    for (let i2 = 0; i2 < arcSegs; i2++) {
+      const oa = oArc[i2], ob = oArc[i2 + 1];
+      if (ob[0] - oa[0] < 1e-4) continue;
+      ringQuads.push([[oa[0], oa[1]], [ob[0], ob[1]], [arc[i2 + 1][0], arc[i2 + 1][1]], [arc[i2][0], arc[i2][1]]]);
+    }
+    const ringPoly = constructQuadRegionPrism(ringQuads, isXRun, fixedCoord, outSgn, ringOffset, ringD, ringMat || matKind, bldgId, "spandrel");
+    if (ringPoly) list.push(ringPoly);
+  }
+
+  if (transom) {
+    const tw = cfg.openW + sideInset * 2;
+    const tOff = glassOffset + 0.10;
+    if (isXRun) list.push(constructBoxPolyhedron(cxU, springY, fixedCoord + outSgn * tOff, tw, 0.10, 0.16, "mullionMetal", bldgId, "mullion"));
+    else        list.push(constructBoxPolyhedron(fixedCoord + outSgn * tOff, springY, cxU, 0.16, 0.10, tw, "mullionMetal", bldgId, "mullion"));
+  }
+}
+
+/* ========================================================================== */
+/* Distinct Ground-Floor ENTRANCE DOOR SYSTEMS (sliding, revolving, swing,    */
+/* monumental pivot & airlock vestibule) + interior lobby stairs!             */
+/* ========================================================================== */
+const LOBBY_ENTRANCE_KIND = {
+  curtain: "revolving",       pilaster: "pivot",         ribbon: "sliding",
+  balcony: "swing",           tiered_grid: "revolving",  diagrid_exo: "sliding",
+  brutalist_coffer: "swing",  brise_soleil: "sliding",   arched_palazzo: "pivot",
+  cantilever_pods: "swing",   sawtooth_pleated: "sliding", vertical_fins: "swing",
+  oriel_bay: "swing",         double_skygarden: "vestibule", art_deco_stepped: "pivot",
+  wavecast_ribbon: "sliding", pinched_bowtie: "sliding", origami_diamond: "swing",
+  coral_accent_curtain: "sliding", timber_slat_screen: "pivot",
+  painted_panel_shutter: "swing", charcoal_brick_teal: "swing",
+  verdant_canted_bay: "sliding", copper_fold_shroud: "revolving"
+};
+
+const LOBBY_FLOOR_MAT = {
+  curtain: "facadeSlate", pilaster: "facadeLimestone", balcony: "facadeCream",
+  ribbon: "facadeWarmStone", tiered_grid: "facadeSlate", diagrid_exo: "facadeSilverTech",
+  brutalist_coffer: "facadeBrutalist", brise_soleil: "facadeBronze",
+  arched_palazzo: "facadeLimestone", cantilever_pods: "facadeWhiteMod",
+  sawtooth_pleated: "facadeVerdigris", vertical_fins: "facadeTerracotta",
+  oriel_bay: "facadeHeritage", double_skygarden: "facadeSilverTech",
+  art_deco_stepped: "facadeLimestone", wavecast_ribbon: "facadeWavecast",
+  pinched_bowtie: "facadeWhiteMod", origami_diamond: "timberWarm",
+  coral_accent_curtain: "facadeCharcoal", timber_slat_screen: "timberWarm",
+  painted_panel_shutter: "facadePaintPale", charcoal_brick_teal: "facadeCharcoal",
+  verdant_canted_bay: "facadeVerdant", copper_fold_shroud: "copperPanel"
+};
+
+// Automatic twin-leaf sliding glass doors: offset track pair, overhead header,
+// fixed display sidelites & brushed floor channel!
+function buildSlidingDoorEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId) {
+  const dz = streetDirZ;
+  const leafW = fStep * 0.27;
+  const doorZ = frontZ - dz * 0.16;
+  // Overhead header rail housing the sliding track
+  list.push(constructBoxPolyhedron(bx, doorH + 0.24, frontZ - dz * 0.10, fStep * 0.96, 0.36, 0.22, "mullionMetal", bldgId, "mullion"));
+  list.push(constructBoxPolyhedron(bx, doorH + 0.05, frontZ - dz * 0.10, fStep * 0.96, 0.06, 0.14, "mullionMetal", bldgId, "mullion"));
+  // Twin sliding leaves on offset front/back tracks (parted in the middle!)
+  list.push(constructBoxPolyhedron(bx - leafW * 0.62, doorH * 0.5, doorZ + dz * 0.055, leafW, doorH, 0.055, "glass", bldgId, "glass"));
+  list.push(constructBoxPolyhedron(bx + leafW * 0.62, doorH * 0.5, doorZ - dz * 0.055, leafW, doorH, 0.055, "glass", bldgId, "glass"));
+  for (const [sx, zOff] of [[-1, 0.055], [1, -0.055]]) {
+    list.push(constructBoxPolyhedron(bx + sx * (leafW * 0.62 + leafW * 0.5), doorH * 0.5, doorZ + dz * zOff, 0.09, doorH, 0.10, "mullionMetal", bldgId, "mullion"));
+    list.push(constructBoxPolyhedron(bx + sx * (leafW * 0.62 + leafW * 0.30), 1.05, doorZ + dz * zOff, 0.42, 0.09, 0.09, "mullionMetal", bldgId, "mullion"));
+  }
+  // Fixed display sidelites flanking the slider
+  for (const s of [-1, 1]) {
+    list.push(constructBoxPolyhedron(bx + s * (leafW * 1.30 + fStep * 0.10), doorH * 0.5 + 0.04, doorZ, fStep * 0.24, doorH - 0.08, 0.06, "glass", bldgId, "glass"));
+    list.push(constructBoxPolyhedron(bx + s * (leafW * 1.18), doorH * 0.5, doorZ, 0.10, doorH, 0.14, "mullionMetal", bldgId, "mullion"));
+  }
+  // Floor guide channel
+  list.push(constructBoxPolyhedron(bx, 0.24, doorZ, fStep * 0.62, 0.07, 0.16, "mullionMetal", bldgId, "mullion"));
+}
+
+// 4-wing revolving glass door: 8-segment glass drum with open street quadrants,
+// rotating cross wings, pivot column, cap ring & flanking exit sidelites!
+function buildRevolvingDoorEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId) {
+  const dz = streetDirZ;
+  const R = Math.min(fStep * 0.44, 1.02);
+  const doorZ = frontZ - dz * 0.20;
+  const nDrum = 8, chord = 2 * R * Math.tan(Math.PI / nDrum) * 1.10;
+  for (let k = 0; k < nDrum; k++) {
+    const a = (k / nDrum) * Math.PI * 2 + Math.PI / nDrum;
+    const px = bx + Math.cos(a) * R, pz = doorZ + Math.sin(a) * R;
+    const yaw = -a - Math.PI / 2;
+    if (Math.abs(Math.cos(a)) > 0.42) {
+      list.push(constructYawBoxPolyhedron(px, doorH * 0.5, pz, chord, doorH - 0.16, 0.05, yaw, "glass", bldgId, "glass"));
+    }
+    // Top & bottom metal ring bands (continuous, seal the drum!)
+    list.push(constructYawBoxPolyhedron(px, doorH - 0.04, pz, chord, 0.10, 0.11, yaw, "mullionMetal", bldgId, "mullion"));
+    list.push(constructYawBoxPolyhedron(px, 0.14, pz, chord, 0.12, 0.11, yaw, "mullionMetal", bldgId, "mullion"));
+  }
+  // Rotating cross wings + center pivot column
+  list.push(constructBoxPolyhedron(bx, doorH * 0.5 - 0.03, doorZ, R * 1.94, doorH - 0.24, 0.045, "glass", bldgId, "glass"));
+  list.push(constructYawBoxPolyhedron(bx, doorH * 0.5 - 0.03, doorZ, R * 1.94, doorH - 0.24, 0.045, Math.PI / 2, "glass", bldgId, "glass"));
+  list.push(constructBoxPolyhedron(bx, doorH * 0.5, doorZ, 0.15, doorH, 0.15, "mullionMetal", bldgId, "mullion"));
+  // Drum cap + interior ceiling cone hint
+  list.push(constructBoxPolyhedron(bx, doorH + 0.12, doorZ, R * 2 + 0.28, 0.20, R * 2 + 0.28, "mullionMetal", bldgId, "mullion"));
+  // Flanking fixed sidelites
+  for (const s of [-1, 1]) {
+    list.push(constructBoxPolyhedron(bx + s * (R + fStep * 0.18), doorH * 0.5 + 0.04, frontZ - dz * 0.16, fStep * 0.26, doorH - 0.08, 0.06, "glass", bldgId, "glass"));
+  }
+}
+
+// Paired glazed swing doors pushed slightly ajar inward, with push rails,
+// transom glass & fixed sidelites!
+function buildSwingDoorEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId) {
+  const dz = streetDirZ;
+  const leafW = Math.min(fStep * 0.24, 0.62);
+  const doorZ = frontZ - dz * 0.16;
+  const theta = 0.24;
+  for (const s of [-1, 1]) {
+    const hx = bx + s * leafW; // hinge stile
+    const cx2 = hx - s * (leafW * 0.5) * Math.cos(theta);
+    const cz2 = doorZ - dz * (leafW * 0.5) * Math.sin(theta);
+    list.push(constructYawBoxPolyhedron(cx2, doorH * 0.5, cz2, leafW - 0.03, doorH - 0.10, 0.055, -s * dz * theta, "glass", bldgId, "glass"));
+    // Push rails at barrier height on both faces
+    list.push(constructYawBoxPolyhedron(cx2, 1.06, cz2 - dz * 0.045, leafW - 0.10, 0.09, 0.05, -s * dz * theta, "mullionMetal", bldgId, "mullion"));
+    list.push(constructYawBoxPolyhedron(cx2, 1.06, cz2 + dz * 0.045, leafW - 0.10, 0.09, 0.05, -s * dz * theta, "mullionMetal", bldgId, "mullion"));
+    // Hinge stiles + top rail
+    list.push(constructBoxPolyhedron(hx, doorH * 0.5, doorZ, 0.10, doorH, 0.13, "mullionMetal", bldgId, "mullion"));
+    list.push(constructBoxPolyhedron(bx, doorH - 0.02, doorZ, leafW * 2, 0.10, 0.10, "mullionMetal", bldgId, "mullion"));
+    // Fixed sidelites
+    list.push(constructBoxPolyhedron(bx + s * (leafW + fStep * 0.20), doorH * 0.5 + 0.04, doorZ, fStep * 0.26, doorH - 0.08, 0.06, "glass", bldgId, "glass"));
+  }
+  // Transom band above the swing pair
+  list.push(constructBoxPolyhedron(bx, doorH + (lobbyTransomH(doorH) * 0.5), frontZ - dz * 0.16, fStep * 0.80, lobbyTransomH(doorH), 0.06, "glass", bldgId, "glass"));
+  list.push(constructBoxPolyhedron(bx, doorH + lobbyTransomH(doorH), frontZ - dz * 0.14, fStep * 0.86, 0.14, 0.16, "mullionMetal", bldgId, "mullion"));
+}
+function lobbyTransomH(doorH) { return Math.max(0.35, doorH * 0.30); }
+
+// Monumental full-height pivot portals (1 closed slab + 1 opened inward slab)
+// with heavy bronze stiles & grand lintel!
+function buildPivotDoorEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId) {
+  const dz = streetDirZ;
+  const panelW = fStep * 0.42;
+  const doorZ = frontZ - dz * 0.18;
+  const theta = 0.30;
+  // Closed monumental panel (bronze frame + glass infill)
+  list.push(constructBoxPolyhedron(bx + panelW * 0.5, doorH * 0.5, doorZ, panelW - 0.04, doorH - 0.06, 0.09, "glass", bldgId, "glass"));
+  for (const s of [-1, 1]) {
+    list.push(constructBoxPolyhedron(bx + panelW * 0.5 + s * (panelW * 0.5 - 0.05), doorH * 0.5, doorZ, 0.10, doorH, 0.16, "facadeBronze", bldgId, "mullion"));
+  }
+  list.push(constructBoxPolyhedron(bx + panelW * 0.5, doorH - 0.02, doorZ, panelW, 0.12, 0.14, "facadeBronze", bldgId, "mullion"));
+  list.push(constructBoxPolyhedron(bx + panelW * 0.5, 1.10, doorZ, panelW - 0.18, 0.10, 0.14, "facadeBronze", bldgId, "mullion"));
+  // Opened panel swung inward around its outer pivot stile
+  const hx = bx - panelW;
+  const cx2 = hx + (panelW * 0.5) * Math.cos(theta);
+  const cz2 = doorZ - dz * (panelW * 0.5) * Math.sin(theta);
+  list.push(constructYawBoxPolyhedron(cx2, doorH * 0.5, cz2, panelW - 0.04, doorH - 0.06, 0.09, dz * theta, "glass", bldgId, "glass"));
+  list.push(constructYawBoxPolyhedron(cx2, 1.10, cz2 - dz * 0.06, panelW - 0.18, 0.10, 0.13, dz * theta, "facadeBronze", bldgId, "mullion"));
+  list.push(constructBoxPolyhedron(hx, doorH * 0.5, doorZ, 0.16, doorH, 0.18, "facadeBronze", bldgId, "mullion"));
+  // Grand lintel + flanking bronze-framed display glazing
+  list.push(constructBoxPolyhedron(bx, doorH + 0.20, frontZ - dz * 0.12, fStep * 0.96, 0.34, 0.26, facadeMat, bldgId, "spandrel"));
+  list.push(constructBoxPolyhedron(bx, doorH + lobbyTransomH(doorH) * 0.5 + 0.34, frontZ - dz * 0.14, fStep * 0.84, lobbyTransomH(doorH), 0.06, "glass", bldgId, "glass"));
+  for (const s of [-1, 1]) {
+    list.push(constructBoxPolyhedron(bx + s * (panelW + fStep * 0.17), doorH * 0.5 + 0.04, frontZ - dz * 0.16, fStep * 0.24, doorH - 0.08, 0.06, "glass", bldgId, "glass"));
+  }
+}
+
+// Double-entry airlock vestibule: outer & inner glazed door lines with side
+// glass walls, roof slab & inner swing leaves!
+function buildVestibuleEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId) {
+  const dz = streetDirZ;
+  const doorZOut = frontZ - dz * 0.12;
+  const doorZIn = frontZ - dz * 1.55;
+  const leafW = fStep * 0.22;
+  for (const [zLine, openAng] of [[doorZOut, 0.10], [doorZIn, 0.22]]) {
+    list.push(constructBoxPolyhedron(bx, doorH * 0.5, zLine, leafW * 2 + 0.10, doorH - 0.06, 0.06, "glass", bldgId, "glass"));
+    for (const s of [-1, 1]) {
+      const hx = bx + s * leafW;
+      const cx2 = hx - s * (leafW * 0.5) * Math.cos(openAng);
+      const cz2 = zLine - dz * (leafW * 0.5) * Math.sin(openAng);
+      list.push(constructYawBoxPolyhedron(cx2, doorH * 0.5, cz2, leafW - 0.04, doorH - 0.12, 0.05, -s * dz * openAng, "glass", bldgId, "glass"));
+      list.push(constructBoxPolyhedron(hx, doorH * 0.5, zLine, 0.09, doorH, 0.12, "mullionMetal", bldgId, "mullion"));
+      list.push(constructBoxPolyhedron(bx + s * (leafW + fStep * 0.14), doorH * 0.5, zLine, fStep * 0.22, doorH, 0.06, "glass", bldgId, "glass"));
+    }
+    list.push(constructBoxPolyhedron(bx, doorH - 0.02, zLine, leafW * 2 + 0.1, 0.10, 0.10, "mullionMetal", bldgId, "mullion"));
+  }
+  // Vestibule side glass walls + roof
+  const vDepth = Math.abs(doorZOut - doorZIn);
+  for (const s of [-1, 1]) {
+    list.push(constructBoxPolyhedron(bx + s * (leafW + fStep * 0.14), doorH * 0.5, (doorZOut + doorZIn) * 0.5, 0.06, doorH, vDepth, "glass", bldgId, "glass"));
+  }
+  list.push(constructBoxPolyhedron(bx, doorH + 0.10, (doorZOut + doorZIn) * 0.5, (leafW + fStep * 0.14) * 2 + 0.10, 0.16, vDepth + 0.30, facadeMat, bldgId, "slab"));
+}
+
+// Proper interior lobby staircase climbing to the mezzanine gallery slab:
+// tread slabs on twin sloped stringers with dual handrails & baluster posts!
+function addLobbyStair(list, cx, cz, W, D, lobbyH, streetDirZ, bldgId) {
+  const inset = 2.0;
+  const lw = W - inset * 2, ld = D - inset * 2;
+  const mezzY = lobbyH * 0.54 + 0.13;
+  const stairX = cx - lw * 0.5 + 1.05;
+  const treadW = 1.34;
+  const zStart = cz + streetDirZ * (ld * 0.5 - 1.15);
+  const zTopEdge = cz - streetDirZ * (ld * 0.07);
+  const run = streetDirZ * (zStart - zTopEdge);
+  if (run < 3.2) return;
+  const rise = mezzY - 0.30;
+  const n = Math.max(12, Math.round(rise / 0.185));
+  const going = run / n;
+
+  // Twin sloped stringers carrying the flight
+  for (const s of [-1, 1]) {
+    const st = constructStrutPolyhedron(
+      [stairX + s * (treadW * 0.5), 0.34, zStart + streetDirZ * 0.12],
+      [stairX + s * (treadW * 0.5), mezzY + 0.34, zTopEdge - streetDirZ * 0.06],
+      0.30, 0.24, [0, 0, 1], "slabConcrete", bldgId, "spandrel");
+    if (st) list.push(st);
+  }
+  // Treads (overlapping slabs = gap-free flight!)
+  for (let i = 0; i < n; i++) {
+    const treadTop = 0.30 + (i + 1) * rise / n;
+    const zc = zStart - streetDirZ * (i + 0.5) * going;
+    list.push(constructBoxPolyhedron(stairX, treadTop - 0.07, zc, treadW, 0.14, going * 1.34, "slabConcrete", bldgId, "slab"));
+  }
+  // Dual sloped handrails + vertical baluster posts
+  for (const s of [-1, 1]) {
+    const rx = stairX + s * (treadW * 0.5 + 0.07);
+    const rail = constructStrutPolyhedron(
+      [rx, 1.32, zStart + streetDirZ * 0.12],
+      [rx, mezzY + 1.32, zTopEdge - streetDirZ * 0.06],
+      0.07, 0.07, [0, 0, 1], "mullionMetal", bldgId, "mullion");
+    if (rail) list.push(rail);
+    for (const frac of [0.22, 0.52, 0.82]) {
+      const py = 0.30 + rise * frac;
+      const pz = zStart - streetDirZ * run * frac;
+      list.push(constructBoxPolyhedron(rx, py + 0.51, pz, 0.05, 1.02, 0.05, "mullionMetal", bldgId, "mullion"));
+    }
+  }
+}
+
+// Proper Ground-Floor Architectural Lobby + Archetype-Specific Portals (V-Pilotis, Arched Arcade, Art-Deco Ziggurat Portal, etc.)
+function addGroundLobbyEnclosure(list, cx, cz, W, D, lobbyH, inset, streetDirZ, styleCode, facadeMat, colMat, bldgId) {
+  const lw = W - inset * 2;
+  const ld = D - inset * 2;
+  const glassT = 0.08;
+  const mullionW = 0.11;
+  const bayW = 2.05;
+
+  const frontZ = cz + streetDirZ * (ld * 0.5);
+  const backZ  = cz - streetDirZ * (ld * 0.5);
+  const outerFrontZ = cz + streetDirZ * (D * 0.5);
+
+  const nFrontBays = Math.max(3, Math.round(lw / bayW));
+  const fStep = lw / nFrontBays;
+  const entranceKind = LOBBY_ENTRANCE_KIND[styleCode] || "sliding";
+  const doorH = Math.min(2.75, lobbyH - 0.55);
+  for (let i = 0; i < nFrontBays; i++) {
+    const bx = cx - lw * 0.5 + (i + 0.5) * fStep;
+    const portalZone = Math.abs(bx - cx) < fStep * 0.95;
+    if (portalZone) {
+      list.push(constructBoxPolyhedron(bx, 3.55, frontZ, fStep, 0.18, 0.35, "mullionMetal", bldgId, "mullion"));
+      // Distinct ground-floor entrance door assembly (sliding / revolving / swing / pivot / vestibule)!
+      if (entranceKind === "revolving")      buildRevolvingDoorEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId);
+      else if (entranceKind === "swing")     buildSwingDoorEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId);
+      else if (entranceKind === "pivot")     buildPivotDoorEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId);
+      else if (entranceKind === "vestibule") buildVestibuleEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId);
+      else                                   buildSlidingDoorEntrance(list, bx, frontZ, streetDirZ, fStep, doorH, facadeMat, bldgId);
+    } else {
+      const midY = lobbyH * 0.56;
+      list.push(constructBoxPolyhedron(bx, midY * 0.5, frontZ, fStep - 0.12, midY - 0.08, glassT, "glass", bldgId, "glass"));
+      list.push(constructBoxPolyhedron(bx, midY, frontZ, fStep, 0.10, 0.16, "mullionMetal", bldgId, "mullion"));
+      list.push(constructBoxPolyhedron(bx, midY + (lobbyH - midY) * 0.5, frontZ, fStep - 0.12, lobbyH - midY - 0.10, glassT, "glass", bldgId, "glass"));
+    }
+    list.push(constructBoxPolyhedron(cx - lw * 0.5 + i * fStep, lobbyH * 0.5, frontZ, mullionW, lobbyH, 0.18, "mullionMetal", bldgId, "mullion"));
+  }
+  list.push(constructBoxPolyhedron(cx + lw * 0.5, lobbyH * 0.5, frontZ, mullionW, lobbyH, 0.18, "mullionMetal", bldgId, "mullion"));
+
+  // Back & Side Lobby Glass Walls
+  for (let i = 0; i < nFrontBays; i++) {
+    const bx = cx - lw * 0.5 + (i + 0.5) * fStep;
+    list.push(constructBoxPolyhedron(bx, lobbyH * 0.5, backZ, fStep - 0.14, lobbyH - 0.12, glassT, "glass", bldgId, "glass"));
+    list.push(constructBoxPolyhedron(cx - lw * 0.5 + i * fStep, lobbyH * 0.5, backZ, mullionW, lobbyH, 0.18, "mullionMetal", bldgId, "mullion"));
+  }
+  const nSideBays = Math.max(3, Math.round(ld / bayW));
+  const sStep = ld / nSideBays;
+  for (const sideSgn of [-1, 1]) {
+    const sx = cx + sideSgn * (lw * 0.5);
+    for (let i = 0; i < nSideBays; i++) {
+      const bz = cz - ld * 0.5 + (i + 0.5) * sStep;
+      list.push(constructBoxPolyhedron(sx, lobbyH * 0.5, bz, glassT, lobbyH - 0.12, sStep - 0.14, "glass", bldgId, "glass"));
+      list.push(constructBoxPolyhedron(sx, lobbyH * 0.5, cz - ld * 0.5 + i * sStep, 0.18, lobbyH, mullionW, "mullionMetal", bldgId, "mullion"));
+    }
+  }
+
+  // Interior Lobby Reception Desk & Mezzanine Gallery Slab
+  list.push(constructBoxPolyhedron(cx, 0.62, cz + streetDirZ * 1.8, 3.4, 1.15, 0.95, facadeMat, bldgId, "spandrel"));
+  pushTiledSlab(list, cx, lobbyH * 0.54, cz - streetDirZ * (ld * 0.26), lw - 0.4, 0.26, ld * 0.38, "slabConcrete", bldgId, "slab", 2.2,
+    { x0: cx - 2.3, x1: cx + 2.3, z0: cz - 2.2, z1: cz + 2.2 });
+
+  // Distinct per-archetype polished lobby floor finish (steps up 0.12m from plinth!)
+  pushTiledSlab(list, cx, 0.30, cz - streetDirZ * 0.20, lw - 0.1, 0.12, ld - 0.5, LOBBY_FLOOR_MAT[styleCode] || "slabConcrete", bldgId, "slab", 2.2,
+    { x0: cx - 2.3, x1: cx + 2.3, z0: cz - 2.2, z1: cz + 2.2 });
+
+  // Proper interior staircase climbing to the mezzanine gallery (treads, stringers, handrails)!
+  addLobbyStair(list, cx, cz, W, D, lobbyH, streetDirZ, bldgId);
+
+  // Watertight ground-floor reveal closures: seal the side & back slots and the front
+  // recess soffit so NO see-through gaps remain around the recessed lobby glazing!
+  list.push(constructBoxPolyhedron(cx - (W * 0.5 - 0.25), lobbyH * 0.5, cz, 0.60, lobbyH, D + 0.10, facadeMat, bldgId, "spandrel"));
+  list.push(constructBoxPolyhedron(cx + (W * 0.5 - 0.25), lobbyH * 0.5, cz, 0.60, lobbyH, D + 0.10, facadeMat, bldgId, "spandrel"));
+  list.push(constructBoxPolyhedron(cx, lobbyH * 0.5, cz - streetDirZ * (D * 0.5 - 0.25), W - 0.30, lobbyH, 0.60, facadeMat, bldgId, "spandrel"));
+  list.push(constructBoxPolyhedron(cx, lobbyH - 0.09, cz + streetDirZ * (D * 0.5 - inset * 0.5), W - 0.30, 0.18, inset + 0.50, facadeMat, bldgId, "slab"));
+
+  // Archetype-Specific Monumental Street Lobby Architecture!
+  if (styleCode === "diagrid_exo") {
+    // Sculptural V-Column Pilotis Exoskeleton along street lobby front!
+    for (const k of [-1, 1]) {
+      const baseX = cx + k * (W * 0.26);
+      const vLeft  = constructStrutPolyhedron([baseX, 0.24, outerFrontZ], [baseX - W * 0.20, lobbyH, outerFrontZ], 0.46, 0.46, [0, 0, 1], facadeMat, bldgId, "column");
+      const vRight = constructStrutPolyhedron([baseX, 0.24, outerFrontZ], [baseX + W * 0.20, lobbyH, outerFrontZ], 0.46, 0.46, [0, 0, 1], facadeMat, bldgId, "column");
+      if (vLeft) list.push(vLeft);
+      if (vRight) list.push(vRight);
+    }
+    list.push(constructBoxPolyhedron(cx, 3.9, frontZ + streetDirZ * 1.8, 5.4, 0.20, 2.4, facadeMat, bldgId, "slab"));
+  } else if (styleCode === "arched_palazzo") {
+    // Grand Roman arcade rebuilt as SINGLE-MESH U-shaped arches: each bay = one continuous
+    // watertight wall prism with a tall U-shaped opening + protruding stone surround ring!
+    const nArches = 4;
+    const aStep = W / nArches;
+    for (let i2 = 0; i2 < nArches; i2++) {
+      pushUArchWindowSet(list, {
+        u0: cx - W * 0.5 + i2 * aStep, y0: 0.10, spanW: aStep, spanH: lobbyH - 1.10,
+        sillH: 0.50, sideInset: 0.42, openW: aStep - 0.84, archRise: 1.05, arcSegs: 12,
+        isXRun: true, fixedCoord: outerFrontZ, outSgn: 1,
+        wallOffset: -0.20, wallD: 0.62, glassOffset: -0.62,
+        ringOut: 0.20, ringD: 0.20, ringOffset: 0.24, ringMat: "facadeLimestone",
+        matKind: facadeMat, bldgId
+      });
+    }
+    // Massive entablature + limestone cornice + rusticated base course sealing the arcade band
+    list.push(constructBoxPolyhedron(cx, lobbyH - 0.55, outerFrontZ + streetDirZ * 0.10, W + 0.30, 0.90, 0.90, facadeMat, bldgId, "spandrel"));
+    list.push(constructBoxPolyhedron(cx, lobbyH - 0.06, outerFrontZ + streetDirZ * 0.16, W + 0.55, 0.26, 1.05, "facadeLimestone", bldgId, "spandrel"));
+    list.push(constructBoxPolyhedron(cx, 0.30, outerFrontZ + streetDirZ * 0.08, W + 0.20, 0.60, 0.72, "facadeLimestone", bldgId, "spandrel"));
+  } else if (styleCode === "art_deco_stepped") {
+    // Telescopic 3-Tier Stepped Art-Deco Grand Entrance Portal!
+    for (let tier = 0; tier < 3; tier++) {
+      const pw = 5.8 - tier * 0.85;
+      const ph = lobbyH - 0.5 - tier * 0.55;
+      const pz = outerFrontZ + streetDirZ * (0.15 + tier * 0.22);
+      list.push(constructBoxPolyhedron(cx - pw * 0.5, ph * 0.5 + 0.12, pz, 0.44, ph, 0.42, facadeMat, bldgId, "column"));
+      list.push(constructBoxPolyhedron(cx + pw * 0.5, ph * 0.5 + 0.12, pz, 0.44, ph, 0.42, facadeMat, bldgId, "column"));
+      list.push(constructBoxPolyhedron(cx, ph + 0.12, pz, pw + 0.44, 0.42, 0.46, tier === 1 ? "facadeBronze" : facadeMat, bldgId, "spandrel"));
+    }
+  } else if (styleCode === "brutalist_coffer") {
+    // Deep Monolithic Brutalist Shear-Fin Portal + Heavy Cantilevered Slab Canopy
+    for (let k = -2; k <= 2; k++) {
+      if (k === 0) continue;
+      list.push(constructBoxPolyhedron(cx + k * 3.4, lobbyH * 0.5, outerFrontZ - streetDirZ * 0.2, 0.62, lobbyH, 1.35, facadeMat, bldgId, "column"));
+    }
+    list.push(constructBoxPolyhedron(cx, 4.1, outerFrontZ + streetDirZ * 1.0, 6.6, 0.58, 2.6, facadeMat, bldgId, "slab"));
+  } else {
+    // Classic Cantilevered Architectural Entrance Marquee
+    list.push(constructBoxPolyhedron(cx, 3.85, frontZ + streetDirZ * (inset * 0.65 + 0.75), 4.8, 0.22, inset + 1.5, facadeMat, bldgId, "slab"));
+  }
+}
+
+/* ========================================================================== */
+/* 6. All 24 Unique Upper-Story Architectural Facade Generators!              */
+/* ========================================================================== */
+function addSingleStoryFacade(list, cx, cz, W, D, yBot, clearH, floorIdx, totalFloors, styleCode, facadeMat, bldgId) {
+  const glassT = 0.07;
+
+  const targetBayMap = {
+    curtain: 1.85, pilaster: 2.25, ribbon: 2.10, balcony: 2.10, tiered_grid: 2.05,
+    diagrid_exo: 2.05, brutalist_coffer: 2.65, brise_soleil: 2.10, arched_palazzo: 2.95,
+    cantilever_pods: 2.75, sawtooth_pleated: 2.25, vertical_fins: 1.35, oriel_bay: 3.30,
+    double_skygarden: 2.25, art_deco_stepped: 2.60,
+    wavecast_ribbon: 2.35, pinched_bowtie: 2.70, origami_diamond: 2.60, coral_accent_curtain: 2.20,
+    timber_slat_screen: 2.40, painted_panel_shutter: 2.30, charcoal_brick_teal: 2.45,
+    verdant_canted_bay: 2.75, copper_fold_shroud: 2.30
+  };
+  const bayTarget = targetBayMap[styleCode] || 2.10;
+
+  const buildSide = (isXRun, fixedCoord, spanLen, startCoord, outSgn) => {
+    const nBays = Math.max(3, Math.round(spanLen / bayTarget));
+    const step = spanLen / nBays;
+
+    const addPanel = (uCoord, yCenter, outOffset, wSpan, hSpan, dThick, mat, role) => {
+      const fc = fixedCoord + outSgn * outOffset;
+      if (isXRun) list.push(constructBoxPolyhedron(uCoord, yCenter, fc, wSpan, hSpan, dThick, mat, bldgId, role));
+      else        list.push(constructBoxPolyhedron(fc, yCenter, uCoord, dThick, hSpan, wSpan, mat, bldgId, role));
+    };
+
+    // Tinted architectural glass pane (deep sapphire, smoked, warm-tinted curtain glazing!)
+    const addGlassTinted = (uCoord, yCenter, outOffset, wSpan, hSpan, tint) => {
+      const fc = fixedCoord + outSgn * outOffset;
+      const pane = isXRun
+        ? constructBoxPolyhedron(uCoord, yCenter, fc, wSpan, hSpan, glassT, "glass", bldgId, "glass")
+        : constructBoxPolyhedron(fc, yCenter, uCoord, glassT, hSpan, wSpan, "glass", bldgId, "glass");
+      pane.glassTint = tint;
+      list.push(pane);
+    };
+    // Yawed (angled) architectural panel helper matching the bay-coordinate convention
+    const addYawPanel = (uCoord, yCenter, outOffset, wSpan, hSpan, dThick, yaw, mat, role) => {
+      const px = isXRun ? uCoord : fixedCoord + outSgn * outOffset;
+      const pz = isXRun ? fixedCoord + outSgn * outOffset : uCoord;
+      list.push(constructYawBoxPolyhedron(px, yCenter, pz, wSpan, hSpan, dThick, isXRun ? yaw : (yaw + Math.PI * 0.5), mat, bldgId, role));
+    };
+    const yawPair = (ang) => isXRun ? [outSgn * ang, -outSgn * ang] : [-outSgn * ang, outSgn * ang];
+
+    for (let i = 0; i < nBays; i++) {
+      const u = startCoord + (i + 0.5) * step;
+      const postU = startCoord + i * step;
+
+      switch (styleCode) {
+        case "curtain": {
+          const paneH = clearH - 0.34;
+          addPanel(u, yBot + 0.17, 0, step, 0.34, 0.20, "mullionMetal", "spandrel");
+          addPanel(u, yBot + 0.34 + paneH * 0.5, 0, step - 0.10, paneH, glassT, "glass", "glass");
+          addPanel(postU, yBot + clearH * 0.5, 0.02, 0.10, clearH, 0.18, "mullionMetal", "mullion");
+          break;
+        }
+
+        case "pilaster":
+        case "tiered_grid": {
+          const sillH = styleCode === "tiered_grid" ? 0.62 : 0.78;
+          const lintelH = 0.48;
+          const winH = clearH - sillH - lintelH;
+          const pierW = styleCode === "tiered_grid" ? 0.46 : 0.56;
+          addPanel(postU, yBot + clearH * 0.5, 0.04, pierW, clearH, 0.50, facadeMat, "spandrel");
+          addPanel(u, yBot + sillH * 0.5, 0, step - pierW * 0.9, sillH, 0.34, facadeMat, "spandrel");
+          addPanel(u, yBot + clearH - lintelH * 0.5, 0.02, step - pierW * 0.9, lintelH, 0.38, facadeMat, "spandrel");
+          addPanel(u, yBot + sillH + winH * 0.5, -0.20, step - pierW * 0.9, winH, glassT, "glass", "glass");
+          break;
+        }
+
+        case "ribbon": {
+          const spH = 0.92, winH = clearH - spH;
+          addPanel(u, yBot + spH * 0.5, 0.02, step, spH, 0.32, facadeMat, "spandrel");
+          addPanel(u, yBot + spH + winH * 0.5, -0.08, step - 0.08, winH, glassT, "glass", "glass");
+          addPanel(postU, yBot + spH + winH * 0.5, -0.06, 0.09, winH, 0.14, "mullionMetal", "mullion");
+          break;
+        }
+
+        case "balcony": {
+          if (i % 3 === 0) addPanel(u, yBot + clearH * 0.5, 0, step * 0.72, clearH, 0.30, facadeMat, "spandrel");
+          addPanel(u, yBot + clearH * 0.5, -0.15, step - 0.12, clearH - 0.12, glassT, "glass", "glass");
+          addPanel(postU, yBot + clearH * 0.5, -0.12, 0.12, clearH, 0.18, "mullionMetal", "mullion");
+          break;
+        }
+
+        /* === NEW FACADE #6: DIAGRID EXOSKELETON TOWER === */
+        case "diagrid_exo": {
+          // Recessed inner crystal glass curtain wall
+          addPanel(u, yBot + 0.15, -0.32, step, 0.30, 0.16, "mullionMetal", "spandrel");
+          addPanel(u, yBot + 0.30 + (clearH - 0.30) * 0.5, -0.32, step - 0.10, clearH - 0.30, glassT, "glass", "glass");
+          addPanel(postU, yBot + clearH * 0.5, -0.30, 0.08, clearH, 0.12, "mullionMetal", "mullion");
+
+          // Outboard 45° Structural Diagrid Exoskeleton Beams (spanning every 2-bay diamond!)
+          const exoOff = 0.28;
+          const fc = fixedCoord + outSgn * exoOff;
+          const refN = isXRun ? [0, 0, 1] : [1, 0, 0];
+          const parity = (i + floorIdx) % 2;
+          const uLeft = startCoord + i * step;
+          const uRight = startCoord + (i + 1) * step;
+          const pBot = isXRun
+            ? [parity === 0 ? uLeft : uRight, yBot - 0.16, fc]
+            : [fc, yBot - 0.16, parity === 0 ? uLeft : uRight];
+          const pTop = isXRun
+            ? [parity === 0 ? uRight : uLeft, yBot + clearH + 0.18, fc]
+            : [fc, yBot + clearH + 0.18, parity === 0 ? uRight : uLeft];
+          const diagStrut = constructStrutPolyhedron(pBot, pTop, 0.34, 0.38, refN, facadeMat, bldgId, "column");
+          if (diagStrut) list.push(diagStrut);
+          // Ring tie node every 2 stories
+          if (floorIdx % 2 === 0) {
+            addPanel(u, yBot + 0.12, exoOff, step, 0.24, 0.34, facadeMat, "spandrel");
+          }
+          break;
+        }
+
+        /* === NEW FACADE #7: BRUTALIST DEEP-COFFER WAFFLE === */
+        case "brutalist_coffer": {
+          // Deep 0.85m projecting precast concrete shadow-box window coffers!
+          const cofferD = 0.84;
+          const jambT = 0.34, hoodT = 0.42, sillT = 0.52;
+          // Left & Right deep projecting concrete coffer cheeks
+          addPanel(startCoord + i * step + jambT * 0.5, yBot + clearH * 0.5, cofferD * 0.35, jambT, clearH, cofferD, facadeMat, "spandrel");
+          if (i === nBays - 1) {
+            addPanel(startCoord + spanLen - jambT * 0.5, yBot + clearH * 0.5, cofferD * 0.35, jambT, clearH, cofferD, facadeMat, "spandrel");
+          }
+          // Projecting top concrete sun-hood & sloped/stepped bottom concrete apron
+          addPanel(u, yBot + clearH - hoodT * 0.5, cofferD * 0.38, step - jambT * 0.4, hoodT, cofferD * 1.05, facadeMat, "spandrel");
+          addPanel(u, yBot + sillT * 0.5, cofferD * 0.26, step - jambT * 0.4, sillT, cofferD * 0.85, facadeMat, "spandrel");
+          // Deeply recessed glass pane spans the full coffer box (jamb/hood/apron overlap seal it - zero gaps!)
+          const winH = clearH - hoodT - sillT;
+          addPanel(u, yBot + sillT + winH * 0.5, -0.18, step - 0.12, winH, glassT, "glass", "glass");
+          break;
+        }
+
+        /* === NEW FACADE #8: HORIZONTAL BRISE-SOLEIL SUN-LOUVER === */
+        case "brise_soleil": {
+          // Floor-to-ceiling recessed glass wall
+          addPanel(u, yBot + clearH * 0.5, -0.16, step - 0.10, clearH - 0.08, glassT, "glass", "glass");
+          addPanel(postU, yBot + clearH * 0.5, 0.18, 0.09, clearH, 0.58, facadeMat, "mullion");
+          // 3 tiered projecting horizontal architectural sun-shading louver blades per story!
+          for (const frac of [0.32, 0.62, 0.90]) {
+            addPanel(u, yBot + clearH * frac, 0.34, step - 0.04, 0.11, 0.58, facadeMat, "spandrel");
+          }
+          break;
+        }
+
+        /* === FACADE #9: NEO-CLASSICAL ARCHED PALAZZO (single-mesh U-shaped arches!) === */
+        case "arched_palazzo": {
+          // ONE watertight wall prism per bay with a true U-shaped (legged + round-top) opening,
+          // ONE U-shaped glass pane & ONE protruding limestone arch surround - fully procedural!
+          pushUArchWindowSet(list, {
+            u0: startCoord + i * step, y0: yBot, spanW: step, spanH: clearH,
+            sillH: 0.68, sideInset: 0.42, openW: step - 0.84, archRise: 0.62, arcSegs: 10,
+            isXRun, fixedCoord, outSgn,
+            wallOffset: 0.05, wallD: 0.46, glassOffset: -0.16,
+            ringOut: 0.17, ringD: 0.18, ringOffset: 0.31, ringMat: "facadeLimestone",
+            transom: true, matKind: facadeMat, bldgId
+          });
+          // Odd floors: classical limestone string course lapping over the bay joints
+          if (floorIdx % 2 === 1) {
+            addPanel(u, yBot + clearH - 0.10, 0.24, step + 0.04, 0.20, 0.30, "facadeLimestone", "spandrel");
+          }
+          break;
+        }
+
+        /* === NEW FACADE #10: CANTILEVERED SHIFTED-BOX MODULAR PODS === */
+        case "cantilever_pods": {
+          // Checkerboard projecting 0.92m white precast box-pods on alternating bays & floors!
+          const podOut = ((i + Math.floor(floorIdx / 1)) % 2 === 0);
+          if (podOut) {
+            const proj = 0.88;
+            const frameT = 0.24;
+            // Top, Bottom, Left & Right cantilevered pod box shell!
+            addPanel(u, yBot + clearH - frameT * 0.5, proj * 0.5, step - 0.08, frameT, proj + 0.22, facadeMat, "slab");
+            addPanel(u, yBot + frameT * 0.5, proj * 0.5, step - 0.08, frameT, proj + 0.22, facadeMat, "slab");
+            addPanel(u - step * 0.5 + frameT * 0.5 + 0.04, yBot + clearH * 0.5, proj * 0.5, frameT, clearH, proj + 0.22, facadeMat, "spandrel");
+            addPanel(u + step * 0.5 - frameT * 0.5 - 0.04, yBot + clearH * 0.5, proj * 0.5, frameT, clearH, proj + 0.22, facadeMat, "spandrel");
+            // Front panoramic pod window glass!
+            addPanel(u, yBot + clearH * 0.5, proj, step - frameT * 2 - 0.10, clearH - frameT * 2, glassT, "glass", "glass");
+          } else {
+            // Recessed dark-framed bay with glass pocket-balcony guardrail sitting on lower pod roof!
+            addPanel(u, yBot + 0.20, -0.12, step, 0.40, 0.24, "columnDark", "spandrel");
+            addPanel(u, yBot + 0.40 + (clearH - 0.40) * 0.5, -0.16, step - 0.14, clearH - 0.40, glassT, "glass", "glass");
+            if (floorIdx > 0) {
+              addPanel(u, yBot + 0.48, 0.78, step - 0.24, 0.92, 0.06, "glass", "glass");
+            }
+          }
+          break;
+        }
+
+        /* === NEW FACADE #11: SAWTOOTH PLEATED FACETED CURTAIN WALL === */
+        case "sawtooth_pleated": {
+          // Each bay folds into a 3D V-pleat: one angled wide glass wing (+22°) + one angled verdigris metal/glass wing (-22°)!
+          const halfS = step * 0.5;
+          const pleatD = 0.54;
+          const ang = Math.atan2(pleatD, halfS);
+          const wingLen = Math.hypot(halfS, pleatD);
+          const uA = startCoord + i * step + halfS * 0.5;
+          const uB = startCoord + i * step + halfS * 1.5;
+          const midOff = pleatD * 0.5;
+
+          const fc = fixedCoord + outSgn * midOff;
+          const yawA = isXRun ? (outSgn * ang) : (-outSgn * ang + Math.PI * 0.5);
+          const yawB = isXRun ? (-outSgn * ang) : (outSgn * ang + Math.PI * 0.5);
+
+          const pAx = isXRun ? uA : fc, pAz = isXRun ? fc : uA;
+          const pBx = isXRun ? uB : fc, pBz = isXRun ? fc : uB;
+
+          // Wing A: Full-height angled pleated crystal glass!
+          list.push(constructYawBoxPolyhedron(pAx, yBot + clearH * 0.5, pAz, wingLen - 0.06, clearH - 0.22, glassT, yawA, "glass", bldgId, "glass"));
+          list.push(constructYawBoxPolyhedron(pAx, yBot + 0.11, pAz, wingLen, 0.22, 0.18, yawA, facadeMat, bldgId, "spandrel"));
+          // Wing B: Angled pleated verdigris architectural metal cheek + upper clerestory glass!
+          list.push(constructYawBoxPolyhedron(pBx, yBot + clearH * 0.28, pBz, wingLen, clearH * 0.56, 0.16, yawB, facadeMat, bldgId, "spandrel"));
+          list.push(constructYawBoxPolyhedron(pBx, yBot + clearH * 0.78, pBz, wingLen - 0.06, clearH * 0.44, glassT, yawB, "glass", bldgId, "glass"));
+          // Outer sawtooth ridge mullion post
+          addPanel(startCoord + i * step + halfS, yBot + clearH * 0.5, pleatD, 0.12, clearH, 0.14, "mullionMetal", "mullion");
+          break;
+        }
+
+        /* === NEW FACADE #12: TERRACOTTA VERTICAL BLADE-FIN SKYSCRAPER === */
+        case "vertical_fins": {
+          // Floor-to-ceiling recessed glass + dense projecting 0.78m terracotta vertical blade fins!
+          addPanel(u, yBot + 0.16, -0.14, step, 0.32, 0.20, "mullionMetal", "spandrel");
+          addPanel(u, yBot + 0.32 + (clearH - 0.32) * 0.5, -0.14, step - 0.08, clearH - 0.32, glassT, "glass", "glass");
+          const majorFin = (i % 2 === 0);
+          const finDepth = majorFin ? 0.80 : 0.52;
+          const finThick = majorFin ? 0.18 : 0.12;
+          addPanel(postU, yBot + clearH * 0.5, finDepth * 0.42, finThick, clearH + 0.32, finDepth, facadeMat, "spandrel");
+          break;
+        }
+
+        /* === NEW FACADE #13: ORIEL BAY-WINDOW URBAN RESIDENCE === */
+        case "oriel_bay": {
+          // Alternating 3-sided projecting trapezoidal Oriel Bay Windows & heritage masonry piers!
+          const pierW = 0.52;
+          addPanel(postU, yBot + clearH * 0.5, 0.02, pierW, clearH, 0.44, facadeMat, "spandrel");
+          if (i % 2 === 0) {
+            // Projecting 3-sided Oriel Bay Window (0.78m projection: flat center glass + 45° left/right flank windows!)
+            const bayProj = 0.78;
+            const centerW = (step - pierW) * 0.52;
+            const flankRun = ((step - pierW) - centerW) * 0.5;
+            const flankLen = Math.hypot(flankRun, bayProj);
+            const ang = Math.atan2(bayProj, flankRun);
+            const sillH = 0.68, winH = clearH - sillH - 0.24;
+
+            // Projecting bay floor soffit/apron & top hood span the FULL oriel footprint (no sky gaps under the angled flanks!)
+            addPanel(u, yBot + sillH * 0.5, bayProj * 0.45, centerW + flankRun * 2.1, sillH, bayProj, "facadeLimestone", "spandrel");
+            addPanel(u, yBot + clearH - 0.12, bayProj * 0.45, centerW + flankRun * 2.1, 0.24, bayProj, "facadeLimestone", "spandrel");
+            // Front center bay glass
+            addPanel(u, yBot + sillH + winH * 0.5, bayProj, centerW - 0.02, winH, glassT, "glass", "glass");
+
+            // Left & Right 45° angled flank Oriel windows!
+            for (const sgn of [-1, 1]) {
+              const fu = u + sgn * (centerW * 0.5 + flankRun * 0.5);
+              const fc = fixedCoord + outSgn * (bayProj * 0.5);
+              const yaw = isXRun ? (-sgn * outSgn * ang) : (sgn * outSgn * ang + Math.PI * 0.5);
+              const px = isXRun ? fu : fc, pz = isXRun ? fc : fu;
+              list.push(constructYawBoxPolyhedron(px, yBot + sillH + winH * 0.5, pz, flankLen - 0.06, winH, glassT, yaw, "glass", bldgId, "glass"));
+              // Fold-corner mullion post seals the 45° mitre joint between center glass & angled flank
+              addPanel(u + sgn * centerW * 0.5, yBot + sillH + winH * 0.5, bayProj * 0.52, 0.10, winH + 0.08, 0.10, "mullionMetal", "mullion");
+            }
+          } else {
+            // Recessed punched heritage window bay
+            const sillH = 0.82, lintelH = 0.44, winH = clearH - sillH - lintelH;
+            addPanel(u, yBot + sillH * 0.5, 0, step - pierW, sillH, 0.36, facadeMat, "spandrel");
+            addPanel(u, yBot + clearH - lintelH * 0.5, 0.03, step - pierW, lintelH, 0.40, "facadeLimestone", "spandrel");
+            addPanel(u, yBot + sillH + winH * 0.5, -0.16, step - pierW - 0.08, winH, glassT, "glass", "glass");
+          }
+          break;
+        }
+
+        /* === NEW FACADE #14: DOUBLE-SKIN SKY-GARDEN MEGA-FRAME === */
+        case "double_skygarden": {
+          // Carved 2-story open corner Sky-Garden Loggia on middle floors, else dual-layer ventilated glass facade!
+          const skyGardenOpen = (floorIdx >= 2 && floorIdx <= 3 && (i === 0 || i === nBays - 1)) ||
+                                (floorIdx >= 6 && floorIdx <= 7 && i === Math.floor(nBays * 0.5));
+          if (skyGardenOpen) {
+            // Fully-glazed double-height wintergarden sky-terrace: full-height outer glass + inner balustrade + recessed inner wall (watertight!)
+            addPanel(u, yBot + clearH * 0.5, 0.05, step - 0.06, clearH, glassT, "glass", "glass");
+            addPanel(u, yBot + 0.52, 0.02, step - 0.12, 1.02, 0.07, "glass", "glass");
+            addPanel(u, yBot + 1.05, 0.05, step - 0.08, 0.08, 0.14, facadeMat, "mullion");
+            addPanel(u, yBot + clearH * 0.5, -1.35, step - 0.10, clearH - 0.10, glassT, "glass", "glass");
+          } else {
+            // Inner thermal glass skin (-0.28m) + steel maintenance catwalk + outer suspended glass rain-screen (+0.52m)!
+            addPanel(u, yBot + clearH * 0.5, -0.26, step - 0.12, clearH - 0.14, glassT, "glass", "glass");
+            addPanel(u, yBot + 0.08, 0.14, step - 0.08, 0.12, 0.72, facadeMat, "spandrel");
+            addPanel(u, yBot + clearH * 0.5, 0.52, step - 0.14, clearH - 0.28, 0.06, "glass", "glass");
+            if (i % 2 === 0) {
+              addPanel(postU, yBot + clearH * 0.5, 0.18, 0.26, clearH + 0.34, 0.78, facadeMat, "column");
+            }
+          }
+          break;
+        }
+
+        /* === NEW FACADE #15: ART-DECO FLUTED PILASTER & ZIGGURAT === */
+        case "art_deco_stepped": {
+          // Unbroken soaring vertical stepped limestone piers + bronze fluted spandrels + tripartite Chicago windows!
+          const pierW = 0.62;
+          addPanel(postU, yBot + clearH * 0.5, 0.14, pierW, clearH + 0.36, 0.56, facadeMat, "column");
+          addPanel(postU, yBot + clearH * 0.5, 0.28, pierW * 0.52, clearH + 0.36, 0.32, facadeMat, "column");
+
+          const spH = 0.86, winH = clearH - spH;
+          // Recessed dark-bronze spandrel with vertical fluted relief ribs
+          addPanel(u, yBot + spH * 0.5, -0.08, step - pierW * 0.9, spH, 0.28, "facadeBronze", "spandrel");
+          for (const fOff of [-0.24, 0, 0.24]) {
+            addPanel(u + fOff * (step - pierW), yBot + spH * 0.5, 0.04, 0.10, spH - 0.12, 0.12, facadeMat, "mullion");
+          }
+          // Tripartite Chicago window (wide center glass + twin narrow sidelights separated by bronze mullions)
+          const innerW = step - pierW;
+          addPanel(u, yBot + spH + winH * 0.5, -0.14, innerW - 0.06, winH, glassT, "glass", "glass");
+          addPanel(u - innerW * 0.26, yBot + spH + winH * 0.5, -0.10, 0.09, winH, 0.14, "facadeBronze", "mullion");
+          addPanel(u + innerW * 0.26, yBot + spH + winH * 0.5, -0.10, 0.09, winH, 0.14, "facadeBronze", "mullion");
+          break;
+        }
+
+        /* === NEW FACADE #16: WAVECAST CAST-STONE RIBBON (undulating S-curve wave cheeks!) === */
+        case "wavecast_ribbon": {
+          // Continuous recessed crystal glass ribbon + full-width cast-stone head & sill wave bands (lap over joints - zero gaps!)
+          addPanel(u, yBot + clearH * 0.5, -0.24, step, clearH - 0.06, glassT, "glass", "glass");
+          addPanel(u, yBot + clearH - 0.11, 0.02, step + 0.06, 0.22, 0.42, facadeMat, "spandrel");
+          addPanel(u, yBot + 0.11, 0.02, step + 0.06, 0.22, 0.42, facadeMat, "spandrel");
+          // Vertical S-curve cast-stone wave cheek at each bay joint (3 stacked yawed segments bend in-out-in)
+          const [wYawA, wYawB] = yawPair(0.16);
+          const swayYaws = [wYawA, wYawB, wYawA];
+          for (let seg = 0; seg < 3; seg++) {
+            const segH = clearH / 3;
+            addYawPanel(postU, yBot + segH * (seg + 0.5), 0, 0.40, segH + 0.05, 0.52, swayYaws[seg], facadeMat, "spandrel");
+          }
+          break;
+        }
+
+        /* === NEW FACADE #17: PINCHED BOW-TIE PRECAST (white concave bow-tie cheeks + deep sapphire glass!) === */
+        case "pinched_bowtie": {
+          // Deep sapphire glass wall recessed behind the continuous white precast skin
+          addGlassTinted(u, yBot + clearH * 0.5, -0.26, step, clearH - 0.04, [0.16, 0.30, 0.52]);
+          addPanel(u, yBot + clearH - 0.09, 0.06, step + 0.05, 0.18, 0.34, facadeMat, "spandrel");
+          addPanel(u, yBot + 0.09, 0.06, step + 0.05, 0.18, 0.34, facadeMat, "spandrel");
+          // Pinched bow-tie: top & bottom trapezoid cheeks angled toward the waisted center spine
+          const [pinA, pinB] = yawPair(0.20);
+          addYawPanel(u, yBot + clearH * 0.70, 0.10, step * 0.58, clearH * 0.40, 0.30, pinA, facadeMat, "spandrel");
+          addYawPanel(u, yBot + clearH * 0.30, 0.10, step * 0.58, clearH * 0.40, 0.30, pinB, facadeMat, "spandrel");
+          addPanel(u, yBot + clearH * 0.5, 0.16, 0.18, clearH + 0.05, 0.36, facadeMat, "spandrel");
+          addPanel(postU, yBot + clearH * 0.5, 0.10, 0.16, clearH + 0.05, 0.30, facadeMat, "spandrel");
+          break;
+        }
+
+        /* === NEW FACADE #18: ORIGAMI DIAMOND RELIEF RESIDENCE (faceted white star panels + dark punched windows + timber louvers!) === */
+        case "origami_diamond": {
+          // Continuous backing wall guarantees a hole-free skin behind every punched opening
+          addPanel(u, yBot + clearH * 0.5, -0.34, step, clearH, 0.14, facadeMat, "spandrel");
+          // Center punched smoked window in a deep dark reveal
+          const winW = step * 0.46, winH = clearH * 0.58, sillH2 = clearH * 0.16;
+          addGlassTinted(u, yBot + sillH2 + winH * 0.5, -0.18, winW, winH, [0.13, 0.15, 0.19]);
+          const frT = 0.09;
+          addPanel(u, yBot + sillH2 - frT * 0.5, -0.12, winW + frT * 2, frT, 0.30, "mullionMetal", "spandrel");
+          addPanel(u, yBot + sillH2 + winH + frT * 0.5, -0.12, winW + frT * 2, frT, 0.30, "mullionMetal", "spandrel");
+          addPanel(u - winW * 0.5 - frT * 0.5, yBot + sillH2 + winH * 0.5, -0.12, frT, winH + frT * 2, 0.30, "mullionMetal", "spandrel");
+          addPanel(u + winW * 0.5 + frT * 0.5, yBot + sillH2 + winH * 0.5, -0.12, frT, winH + frT * 2, 0.30, "mullionMetal", "spandrel");
+          // Origami diamond facets: 4 crossed angled white panels folding above & below the window
+          const [diaA, diaB] = yawPair(0.62);
+          addYawPanel(u, yBot + sillH2 + winH + 0.32, 0.16, winW * 0.62, 0.50, 0.26, diaA, facadeMat, "spandrel");
+          addYawPanel(u, yBot + sillH2 + winH + 0.32, 0.16, winW * 0.62, 0.50, 0.26, diaB, facadeMat, "spandrel");
+          addYawPanel(u, yBot + sillH2 - 0.32, 0.16, winW * 0.62, 0.50, 0.26, diaB, facadeMat, "spandrel");
+          addYawPanel(u, yBot + sillH2 - 0.32, 0.16, winW * 0.62, 0.50, 0.26, diaA, facadeMat, "spandrel");
+          // Warm timber slat insert strip beside the window on alternating bays
+          if (i % 2 === 1) {
+            addPanel(u + winW * 0.5 + 0.40, yBot + clearH * 0.5, -0.10, step * 0.15, clearH - 0.36, 0.08, "mullionMetal", "spandrel");
+            for (let s = 0; s < 5; s++) {
+              addPanel(u + winW * 0.5 + 0.40, yBot + 0.32 + (s + 0.5) * (clearH - 0.64) / 5, 0.16, step * 0.17, 0.13, 0.34, "timberWarm", "spandrel");
+            }
+          }
+          break;
+        }
+
+        /* === NEW FACADE #19: CORAL ACCENT PANEL CURTAIN (dark grid + tilted coral terracotta fins!) === */
+        case "coral_accent_curtain": {
+          // Continuous dark curtain grid: full spandrel base + cool glazing + full-height mullion posts (watertight!)
+          addPanel(u, yBot + 0.10, -0.10, step, 0.20, 0.30, "columnDark", "spandrel");
+          addGlassTinted(u, yBot + 0.18 + (clearH - 0.18) * 0.5, -0.10, step - 0.02, clearH - 0.18, [0.30, 0.38, 0.47]);
+          addPanel(postU, yBot + clearH * 0.5, 0.04, 0.14, clearH + 0.22, 0.34, "columnDark", "mullion");
+          // Alternating angled coral accent fins & flat coral relief bands float over the sealed glass line
+          const acc = (i + floorIdx) % 2 === 0;
+          const [corA] = yawPair(0.24);
+          if (acc) {
+            addYawPanel(u, yBot + clearH * 0.56, 0.14, step * 0.66, clearH * 0.62, 0.12, corA, "facadeCoral", "spandrel");
+            addPanel(u, yBot + clearH * 0.14, 0.10, step * 0.5, clearH * 0.14, 0.20, "facadeCoral", "spandrel");
+          } else {
+            addPanel(u, yBot + clearH * 0.50, 0.08, step * 0.44, clearH * 0.34, 0.16, "facadeCoral", "spandrel");
+            addPanel(u, yBot + clearH * 0.80, 0.08, step * 0.30, clearH * 0.10, 0.16, "facadeCoral", "spandrel");
+          }
+          break;
+        }
+
+        /* === NEW FACADE #20: TIMBER SLAT SCREEN CAMPUS BLOCK (projecting horizontal timber louvers over warm glazing!) === */
+        case "timber_slat_screen": {
+          // Recessed warm glass wall + charcoal frame + continuous head/sill bands
+          addGlassTinted(u, yBot + clearH * 0.5, -0.20, step - 0.04, clearH - 0.10, [0.52, 0.46, 0.36]);
+          addPanel(u, yBot + 0.14, -0.06, step, 0.28, 0.30, "facadeCharcoal", "spandrel");
+          addPanel(postU, yBot + clearH * 0.5, 0.06, 0.12, clearH + 0.10, 0.44, "facadeCharcoal", "mullion");
+          // 6 projecting horizontal timber slats per story (lapping the recessed glass line - gaps show glass, never sky!)
+          const nS = 6, slatH = 0.15, slatD = 0.52;
+          for (let s = 0; s < nS; s++) {
+            addPanel(u, yBot + 0.42 + (s + 0.5) * (clearH - 0.56) / nS, slatD * 0.5 - 0.10, step - 0.02, slatH, slatD, "timberWarm", "spandrel");
+          }
+          // Steel edge channels top & bottom of each screen band
+          addPanel(u, yBot + 0.40, slatD * 0.5 - 0.10, step, 0.08, 0.40, "mullionMetal", "spandrel");
+          addPanel(u, yBot + clearH - 0.14, slatD * 0.5 - 0.10, step, 0.08, 0.40, "mullionMetal", "spandrel");
+          break;
+        }
+
+        /* === NEW FACADE #21: PAINTED PANEL & SHUTTER HOUSING (checkerboard painted blues + roller shutters!) === */
+        case "painted_panel_shutter": {
+          // Flat painted panels tile the bay completely (checkerboard of three blues - zero gaps!)
+          const toneA = "facadePaintBlue", toneB = "facadePaintBlueDeep", toneC = "facadePaintPale";
+          const parity = (i + floorIdx) % 2;
+          const colW = step * 0.28, cenW = step * 0.44, halfH = clearH * 0.5;
+          addPanel(u - step * 0.5 + colW * 0.5, yBot + halfH * 0.5 - 0.015, 0.05, colW, halfH + 0.03, 0.20, parity ? toneB : toneA, "spandrel");
+          addPanel(u - step * 0.5 + colW * 0.5, yBot + halfH + halfH * 0.5 + 0.015, 0.05, colW, halfH + 0.03, 0.20, parity ? toneC : toneA, "spandrel");
+          addPanel(u + step * 0.5 - colW * 0.5, yBot + halfH * 0.5 - 0.015, 0.05, colW, halfH + 0.03, 0.20, parity ? toneA : toneC, "spandrel");
+          addPanel(u + step * 0.5 - colW * 0.5, yBot + halfH + halfH * 0.5 + 0.015, 0.05, colW, halfH + 0.03, 0.20, parity ? toneC : toneB, "spandrel");
+          // Center column: roller-shutter upper window + glazed lower zone with painted sill
+          addGlassTinted(u, yBot + halfH + (clearH - halfH) * 0.5, -0.14, cenW + 0.06, clearH - halfH - 0.04, [0.14, 0.16, 0.20]);
+          for (let s = 0; s < 5; s++) {
+            addPanel(u, yBot + halfH + 0.12 + (s + 0.5) * (clearH - halfH - 0.24) / 5, 0.10, cenW - 0.14, 0.11, 0.16, "mullionMetal", "spandrel");
+          }
+          addGlassTinted(u, yBot + 0.34 + (halfH - 0.38) * 0.5, -0.14, cenW + 0.06, halfH - 0.38, [0.36, 0.44, 0.56]);
+          addPanel(u, yBot + 0.16, 0.05, cenW, 0.32, 0.20, toneC, "spandrel");
+          // Slim dark frame posts between panel columns & window column (exact tiling - no slits!)
+          addPanel(u - cenW * 0.5 - 0.05, yBot + clearH * 0.5, 0.05, 0.10, clearH + 0.04, 0.24, "mullionMetal", "spandrel");
+          addPanel(u + cenW * 0.5 + 0.05, yBot + clearH * 0.5, 0.05, 0.10, clearH + 0.04, 0.24, "mullionMetal", "spandrel");
+          break;
+        }
+
+        /* === NEW FACADE #22: CHARCOAL BRICK & TEAL REVEAL BLOCK (dark brick courses + bright teal surrounds!) === */
+        case "charcoal_brick_teal": {
+          // Continuous charcoal brick backing wall with horizontal course reliefs (hole-free punched composition)
+          addPanel(u, yBot + clearH * 0.5, -0.26, step, clearH, 0.16, "facadeCharcoal", "spandrel");
+          for (const frac of [0.18, 0.52, 0.86]) {
+            addPanel(u, yBot + clearH * frac, -0.10, step, 0.10, 0.10, "facadeCharcoalLight", "spandrel");
+          }
+          // Punched smoked window wrapped in a bright teal projecting surround
+          const wW = step * 0.52, wH = clearH * 0.60, sH2 = clearH * 0.14, tT = 0.13;
+          addGlassTinted(u, yBot + sH2 + wH * 0.5, -0.10, wW, wH, [0.11, 0.15, 0.19]);
+          addPanel(u, yBot + sH2 - tT * 0.5, 0.10, wW + tT * 2, tT, 0.42, "tealAccent", "spandrel");
+          addPanel(u, yBot + sH2 + wH + tT * 0.5, 0.10, wW + tT * 2, tT, 0.42, "tealAccent", "spandrel");
+          addPanel(u - wW * 0.5 - tT * 0.5, yBot + sH2 + wH * 0.5, 0.10, tT, wH + tT * 2, 0.42, "tealAccent", "spandrel");
+          addPanel(u + wW * 0.5 + tT * 0.5, yBot + sH2 + wH * 0.5, 0.10, tT, wH + tT * 2, 0.42, "tealAccent", "spandrel");
+          break;
+        }
+
+        /* === NEW FACADE #23: VERDANT CANTED-BAY METAL TOWER (green metal skin + canted trapezoid window surrounds!) === */
+        case "verdant_canted_bay": {
+          // Continuous verdant metal skin + dark recessed floor joint band
+          addPanel(u, yBot + clearH * 0.5, -0.30, step, clearH, 0.14, facadeMat, "spandrel");
+          addPanel(u, yBot + clearH * 0.94, 0.02, step + 0.04, clearH * 0.12, 0.30, "columnDark", "spandrel");
+          // Deeply canted (trapezoid) green surrounds converge toward the smoked window
+          const wW2 = step * 0.58, wH2 = clearH * 0.56, sH3 = clearH * 0.20;
+          addGlassTinted(u, yBot + sH3 + wH2 * 0.5, -0.16, wW2, wH2, [0.15, 0.19, 0.23]);
+          const [canA, canB] = yawPair(0.30);
+          addYawPanel(u, yBot + sH3 + wH2 + 0.28, 0.12, wW2 + 0.30, 0.56, 0.26, canA, facadeMat, "spandrel");
+          addYawPanel(u, yBot + sH3 - 0.28, 0.12, wW2 + 0.30, 0.56, 0.26, canB, facadeMat, "spandrel");
+          // Vertical green jamb fins + recessed downlight cube at the head
+          addPanel(u - wW2 * 0.5 - 0.09, yBot + clearH * 0.5, 0.08, 0.18, clearH, 0.36, facadeMat, "spandrel");
+          addPanel(u + wW2 * 0.5 + 0.09, yBot + clearH * 0.5, 0.08, 0.18, clearH, 0.36, facadeMat, "spandrel");
+          addPanel(u, yBot + sH3 + wH2 + 0.62, 0.10, 0.30, 0.16, 0.30, "mullionMetal", "spandrel");
+          break;
+        }
+
+        /* === NEW FACADE #24: COPPER FOLD-SHROUD CURTAIN (folded copper wings + fluted rib bands over cool glazing!) === */
+        case "copper_fold_shroud": {
+          // Continuous cool glass wall behind alternating folded copper shrouds + copper floor bands (watertight!)
+          addGlassTinted(u, yBot + clearH * 0.5, -0.18, step - 0.02, clearH - 0.08, [0.44, 0.48, 0.54]);
+          addPanel(u, yBot + 0.09, 0.02, step + 0.04, 0.18, 0.40, "copperPanel", "spandrel");
+          addPanel(u, yBot + clearH - 0.09, 0.02, step + 0.04, 0.18, 0.40, "copperPanel", "spandrel");
+          const fold = (i + floorIdx) % 2 === 0;
+          const [fA, fB] = yawPair(0.34);
+          if (fold) {
+            // Two copper wings folded into a projecting ridge over the upper window zone
+            addYawPanel(u, yBot + clearH * 0.64, 0.20, step * 0.52, clearH * 0.52, 0.14, fA, "copperPanel", "spandrel");
+            addYawPanel(u, yBot + clearH * 0.64, 0.20, step * 0.52, clearH * 0.52, 0.14, fB, "copperPanel", "spandrel");
+            for (const rOff of [-0.16, 0, 0.16]) {
+              addPanel(u + rOff, yBot + clearH * 0.26, 0.10, 0.09, clearH * 0.30, 0.16, "copperPanel", "mullion");
+            }
+          } else {
+            addPanel(u, yBot + clearH * 0.62, 0.12, step * 0.62, clearH * 0.30, 0.14, "copperPanel", "spandrel");
+            for (const rOff of [-0.20, 0, 0.20]) {
+              addPanel(u + rOff, yBot + clearH * 0.30, 0.08, 0.10, clearH * 0.40, 0.18, "copperPanel", "mullion");
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    // Closing corner pier
+    const endU = startCoord + spanLen;
+    const cornerHeavy = (styleCode === "pilaster" || styleCode === "arched_palazzo" || styleCode === "art_deco_stepped" || styleCode === "oriel_bay");
+    const cW = cornerHeavy ? 0.58 : 0.20;
+    addPanel(endU, yBot + clearH * 0.5, cornerHeavy ? 0.08 : 0, cW, clearH, cW, cornerHeavy ? facadeMat : "mullionMetal", "mullion");
+  };
+
+  buildSide(true,  cz + D * 0.5, W, cx - W * 0.5, +1);
+  buildSide(true,  cz - D * 0.5, W, cx - W * 0.5, -1);
+  buildSide(false, cx + W * 0.5, D, cz - D * 0.5, +1);
+  buildSide(false, cx - W * 0.5, D, cz - D * 0.5, -1);
+
+  // Watertight corner seal columns: close the recessed-glass corner slots so NO sky
+  // leaks through the four building corners of any facade archetype!
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      list.push(constructBoxPolyhedron(cx + sx * (W * 0.5 - 0.16), yBot + clearH * 0.5, cz + sz * (D * 0.5 - 0.16), 0.34, clearH, 0.34, "glass", bldgId, "glass"));
+    }
+  }
+}
+
+function addParapetAndCrown(list, cx, cz, W, D, roofY, styleCode, parapetMat, bldgId) {
+  const pH = styleCode === "art_deco_stepped" ? 1.35 : 0.95;
+  const pT = 0.30;
+  pushTiledSlab(list, cx, roofY + pH * 0.5, cz + D * 0.5 - pT * 0.5, W, pH, pT, parapetMat, bldgId, "spandrel", 2.4);
+  pushTiledSlab(list, cx, roofY + pH * 0.5, cz - D * 0.5 + pT * 0.5, W, pH, pT, parapetMat, bldgId, "spandrel", 2.4);
+  pushTiledSlab(list, cx + W * 0.5 - pT * 0.5, roofY + pH * 0.5, cz, pT, pH, D - pT * 2, parapetMat, bldgId, "spandrel", 2.4);
+  pushTiledSlab(list, cx - W * 0.5 + pT * 0.5, roofY + pH * 0.5, cz, pT, pH, D - pT * 2, parapetMat, bldgId, "spandrel", 2.4);
+
+  if (styleCode === "art_deco_stepped") {
+    // 2-Tier Art-Deco Ziggurat Crown + Spire Fin!
+    const w1 = W * 0.54, d1 = D * 0.52, h1 = 3.2;
+    pushTiledSlab(list, cx, roofY + h1, cz, w1, 0.30, d1, parapetMat, bldgId, "slab", 2.2);
+    addSingleStoryFacade(list, cx, cz, w1, d1, roofY, h1 - 0.15, 0, 1, "art_deco_stepped", parapetMat, bldgId);
+    list.push(constructBoxPolyhedron(cx, roofY + h1 + 2.4, cz, 1.8, 4.5, 1.8, parapetMat, bldgId, "column"));
+  } else {
+    const pw = W * 0.38, pd = D * 0.36, ph = 2.8;
+    pushTiledSlab(list, cx, roofY + ph + 0.14, cz, pw + 0.3, 0.28, pd + 0.3, "slabConcrete", bldgId, "slab", 2.2);
+    addSingleStoryFacade(list, cx, cz, pw, pd, roofY, ph, 0, 1, "ribbon", "facadeSlate", bldgId);
+  }
+}
+
+function selectActiveFacadeSpecs(presetMode, seed) {
+  const rng = createRng(seed + 313);
+  const shuffle = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  let chosenDefs = [];
+  if (presetMode === "new_a") {
+    chosenDefs = FACADE_REGISTRY.slice(5, 10); // #6..#10
+  } else if (presetMode === "new_b") {
+    chosenDefs = FACADE_REGISTRY.slice(10, 15); // #11..#15
+  } else if (presetMode === "new_c") {
+    chosenDefs = FACADE_REGISTRY.slice(15, 20); // #16..#20
+  } else if (presetMode === "new_d") {
+    chosenDefs = FACADE_REGISTRY.slice(20, 24); // #21..#24
+  } else if (presetMode === "orig_5") {
+    chosenDefs = FACADE_REGISTRY.slice(0, 5); // #1..#5
+  } else if (presetMode === "random_new10") {
+    chosenDefs = shuffle(FACADE_REGISTRY.slice(5, 15)).slice(0, 5);
+  } else if (presetMode === "random_new19") {
+    chosenDefs = shuffle(FACADE_REGISTRY.slice(5, 24)).slice(0, 5);
+  } else if (presetMode === "random_all15") {
+    chosenDefs = shuffle(FACADE_REGISTRY.slice(0, 15)).slice(0, 5);
+  } else if (presetMode === "random_all24") {
+    chosenDefs = shuffle(FACADE_REGISTRY).slice(0, 5);
+  } else if (presetMode === "all_15") {
+    chosenDefs = FACADE_REGISTRY.slice(0, 15); // Original 15-building showcase promenade
+  } else if (presetMode === "all_24") {
+    chosenDefs = FACADE_REGISTRY.slice(); // Grand showcase: all 24 unique buildings!
+  }
+
+  if (chosenDefs.length === 5) {
+    const slots = [
+      { cx: -25.0, cz: -14.0, streetDirZ: +1 },
+      { cx:   0.0, cz: -14.5, streetDirZ: +1 },
+      { cx:  25.0, cz: -14.0, streetDirZ: +1 },
+      { cx: -13.0, cz:  14.5, streetDirZ: -1 },
+      { cx:  14.5, cz:  14.5, streetDirZ: -1 }
+    ];
+    return chosenDefs.map((def, idx) => ({
+      ...def,
+      id: idx,
+      cx: slots[idx].cx,
+      cz: slots[idx].cz,
+      streetDirZ: slots[idx].streetDirZ
+    }));
+  }
+
+  // Multi-building showcase promenade (half north side, half south side, no roads!)
+  const perRow = Math.ceil(chosenDefs.length / 2);
+  const rowGap = 19.5;
+  return chosenDefs.map((def, idx) => {
+    const northRow = idx < perRow;
+    const rowIdx = northRow ? idx : idx - perRow;
+    const cx = (rowIdx - (perRow - 1) / 2) * rowGap;
+    const cz = northRow ? -15.0 : 15.0;
+    return { ...def, id: idx, cx, cz, streetDirZ: northRow ? +1 : -1 };
+  });
+}
+
+function constructStreetBuildings(presetMode, seed) {
+  const solids = [];
+  const specs = selectActiveFacadeSpecs(presetMode, seed);
+  const metaOut = [];
+
+  for (const b of specs) {
+    const slabT = 0.34;
+    const shaftHole = { x0: b.cx - 2.1, x1: b.cx + 2.1, z0: b.cz - 1.9, z1: b.cz + 1.9 };
+
+    // 1. Ground-Floor Lobby Plinth
+    pushTiledSlab(solids, b.cx, 0.12, b.cz, b.W + 0.6, 0.24, b.D + 0.6, "slabConcrete", b.id, "plinth", 2.6);
+
+    // 2. Ground-Floor Structural Columns + Recessed Glass Lobby + Archetype Portal
+    const colSize = (b.code === "pilaster" || b.code === "arched_palazzo") ? 0.66 : 0.50;
+    addColumnGrid(solids, b.cx, b.cz, b.W, b.D, 4, 4, 0.24, b.lobbyH, colSize, b.colMat, b.id, true);
+    addGroundLobbyEnclosure(solids, b.cx, b.cz, b.W, b.D, b.lobbyH, 2.0, b.streetDirZ, b.code, b.facadeMat, b.colMat, b.id);
+
+    if (b.code === "pilaster") {
+      const fz = b.cz + b.streetDirZ * (b.D * 0.5 + 0.15);
+      for (let k = -2; k <= 2; k++) {
+        if (k === 0) continue;
+        solids.push(constructBoxPolyhedron(b.cx + k * 3.2, b.lobbyH * 0.5, fz, 0.72, b.lobbyH, 0.72, "columnStone", b.id, "column"));
+      }
+      pushTiledSlab(solids, b.cx, b.lobbyH + 0.28, fz, b.W + 0.4, 0.56, 1.1, "facadeLimestone", b.id, "spandrel", 2.4);
+    }
+
+    // 3. Upper Stories
+    let curY = b.lobbyH;
+    for (let f = 0; f < b.floors; f++) {
+      const inSetback = f >= b.setbackAt;
+      const wCur = inSetback ? b.W * 0.70 : b.W;
+      const dCur = inSetback ? b.D * 0.68 : b.D;
+      const czCur = inSetback ? b.cz - b.streetDirZ * (b.D - dCur) * 0.35 : b.cz;
+
+      const slabW = (f === b.setbackAt) ? b.W : wCur;
+      const slabD = (f === b.setbackAt) ? b.D : dCur;
+      const slabCz = (f === b.setbackAt) ? b.cz : czCur;
+      pushTiledSlab(solids, b.cx, curY + slabT * 0.5, slabCz, slabW, slabT, slabD, "slabConcrete", b.id, "slab", 2.15, shaftHole);
+
+      if (f === b.setbackAt) {
+        const tz = b.cz + b.streetDirZ * (b.D * 0.5 - 0.12);
+        pushTiledSlab(solids, b.cx, curY + slabT + 0.55, tz, b.W - 0.4, 1.05, 0.08, "glass", b.id, "glass", 2.2);
+        solids.push(constructBoxPolyhedron(b.cx, curY + slabT + 1.10, tz, b.W - 0.3, 0.08, 0.14, "mullionMetal", b.id, "mullion"));
+      }
+
+      if (b.code === "balcony" && f > 0) {
+        const balDepth = 1.35;
+        const bz = czCur + b.streetDirZ * (dCur * 0.5 + balDepth * 0.5);
+        for (const sideX of [-3.8, 3.8]) {
+          pushTiledSlab(solids, b.cx + sideX, curY + slabT * 0.5, bz, 4.6, 0.24, balDepth, "slabConcrete", b.id, "slab", 2.3);
+          const railZ = bz + b.streetDirZ * (balDepth * 0.5 - 0.05);
+          solids.push(constructBoxPolyhedron(b.cx + sideX, curY + slabT + 0.52, railZ, 4.5, 0.98, 0.07, "glass", b.id, "glass"));
+          solids.push(constructBoxPolyhedron(b.cx + sideX, curY + slabT + 1.03, railZ, 4.56, 0.07, 0.12, "mullionMetal", b.id, "mullion"));
+        }
+      }
+
+      const yClearBot = curY + slabT;
+      const clearH = b.floorH - slabT;
+      addColumnGrid(solids, b.cx, czCur, wCur - 0.5, dCur - 0.5, 3, 3, yClearBot, yClearBot + clearH, 0.42, b.colMat, b.id, true);
+      addSingleStoryFacade(solids, b.cx, czCur, wCur, dCur, yClearBot, clearH, f, b.floors, b.code, b.facadeMat, b.id);
+
+      curY += b.floorH;
+    }
+
+    // 4. Roof Slab + Elevator/Stair Shaft + Crown
+    const finalSetback = b.floors > b.setbackAt;
+    const rw = finalSetback ? b.W * 0.70 : b.W;
+    const rd = finalSetback ? b.D * 0.68 : b.D;
+    const rcz = finalSetback ? b.cz - b.streetDirZ * (b.D - rd) * 0.35 : b.cz;
+    pushTiledSlab(solids, b.cx, curY + slabT * 0.5, rcz, rw, slabT, rd, "slabConcrete", b.id, "slab", 2.15);
+    addElevatorShaft(solids, b.cx, b.cz, 0.24, curY + 2.6, 4.2, 3.8, b.streetDirZ, b.id);
+    addParapetAndCrown(solids, b.cx, rcz, rw, rd, curY + slabT, b.code, b.facadeMat, b.id);
+
+    metaOut.push({ ...b, totalH: curY + slabT });
+  }
+
+  return { solids, buildingMeta: metaOut };
+}
+
+/* ========================================================================== */
+/* 7. Boolean Split + Shockwave Blast Glass Shattering + 3D Protruding Rebar! */
+/* ========================================================================== */
+function applyDestructionAndGlassBlast(solids, cutters, voronoiDensity, blastRadiusMult, rng) {
+  let standing = solids.slice();
+  const carvedInside = [];
+
+  for (const cutter of cutters) {
+    const nextStanding = [];
+    const cx = cutter.center.x, cy = cutter.center.y, cz = cutter.center.z;
+    const reach = cutter.maxReach;
+
+    for (const entry of standing) {
+      // Work queue: single-mesh U-arch walls / glass panes expose convex quad prisms via
+      // `convexParts` so the exact half-space boolean stays exact - but only expand them
+      // when the noisy sphere actually reaches the mesh (intact mesh stays ONE piece)!
+      const queue = [entry];
+      while (queue.length) {
+        const poly = queue.pop();
+        const b = polyBoundsAndCenter(poly);
+        if (!b) continue;
+
+        const dx = Math.max(b.minX - cx, 0, cx - b.maxX);
+        const dy = Math.max(b.minY - cy, 0, cy - b.maxY);
+        const dz = Math.max(b.minZ - cz, 0, cz - b.maxZ);
+        if (dx * dx + dy * dy + dz * dz > reach * reach) {
+          nextStanding.push(poly);
+          continue;
+        }
+
+        let minS = Infinity, maxS = -Infinity;
+        for (const f of poly.faces) {
+          for (const v of f.verts) {
+            const s = cutter.evalField(v[0], v[1], v[2]);
+            if (s < minS) minS = s;
+            if (s > maxS) maxS = s;
+          }
+        }
+        const centerS = cutter.evalField(b.cx, b.cy, b.cz);
+        minS = Math.min(minS, centerS);
+        maxS = Math.max(maxS, centerS);
+
+        if (minS >= 0.02) {
+          nextStanding.push(poly);
+        } else if (maxS <= -0.02) {
+          if (poly.convexParts) {
+            for (const part of poly.convexParts) {
+              part.nearestCutterCenter = cutter.center;
+              carvedInside.push(part);
+            }
+          } else {
+            poly.nearestCutterCenter = cutter.center;
+            carvedInside.push(poly);
+          }
+        } else if (poly.convexParts) {
+          for (const part of poly.convexParts) queue.push(part);
+        } else {
+          const cutPlane = cutter.surfaceCutPlaneNear(b.cx, b.cy, b.cz);
+          const { inside, outside } = splitPolyhedronByPlane(poly, cutPlane.point, cutPlane.normal);
+          if (outside) {
+            outside.cutByBoolean = true;
+            outside.nearestCutterCenter = cutter.center;
+            nextStanding.push(outside);
+          }
+          if (inside) {
+            inside.nearestCutterCenter = cutter.center;
+            carvedInside.push(inside);
+          }
+        }
+      }
+    }
+    standing = nextStanding;
+  }
+
+  // Structural ground-connectivity flood-fill so unsupported upper islands detach & collapse!
+  const nS = standing.length;
+  const boundsList = standing.map(polyBoundsAndCenter);
+  const cellSize = 3.0;
+  const grid = new Map();
+  const cellKey = (ix, iy, iz) => `${ix},${iy},${iz}`;
+  for (let i = 0; i < nS; i++) {
+    const b = boundsList[i];
+    if (!b) continue;
+    const x0 = Math.floor((b.minX - 0.18) / cellSize), x1 = Math.floor((b.maxX + 0.18) / cellSize);
+    const y0 = Math.floor((b.minY - 0.18) / cellSize), y1 = Math.floor((b.maxY + 0.18) / cellSize);
+    const z0 = Math.floor((b.minZ - 0.18) / cellSize), z1 = Math.floor((b.maxZ + 0.18) / cellSize);
+    for (let ix = x0; ix <= x1; ix++) {
+      for (let iy = y0; iy <= y1; iy++) {
+        for (let iz = z0; iz <= z1; iz++) {
+          const k = cellKey(ix, iy, iz);
+          let arr = grid.get(k);
+          if (!arr) { arr = []; grid.set(k, arr); }
+          arr.push(i);
+        }
+      }
+    }
+  }
+
+  const grounded = new Uint8Array(nS);
+  const queue = [];
+  for (let i = 0; i < nS; i++) {
+    if (boundsList[i] && boundsList[i].minY <= 0.38) {
+      grounded[i] = 1;
+      queue.push(i);
+    }
+  }
+  const TOUCH = 0.24;
+  let head = 0;
+  while (head < queue.length) {
+    const u = queue[head++];
+    const bu = boundsList[u];
+    const x0 = Math.floor((bu.minX - TOUCH) / cellSize), x1 = Math.floor((bu.maxX + TOUCH) / cellSize);
+    const y0 = Math.floor((bu.minY - TOUCH) / cellSize), y1 = Math.floor((bu.maxY + TOUCH) / cellSize);
+    const z0 = Math.floor((bu.minZ - TOUCH) / cellSize), z1 = Math.floor((bu.maxZ + TOUCH) / cellSize);
+    for (let ix = x0; ix <= x1; ix++) {
+      for (let iy = y0; iy <= y1; iy++) {
+        for (let iz = z0; iz <= z1; iz++) {
+          const nbrs = grid.get(cellKey(ix, iy, iz));
+          if (!nbrs) continue;
+          for (const v of nbrs) {
+            if (grounded[v]) continue;
+            const bv = boundsList[v];
+            if (!bv) continue;
+            if (bu.maxX + TOUCH >= bv.minX && bu.minX - TOUCH <= bv.maxX &&
+                bu.maxY + TOUCH >= bv.minY && bu.minY - TOUCH <= bv.maxY &&
+                bu.maxZ + TOUCH >= bv.minZ && bu.minZ - TOUCH <= bv.maxZ) {
+              grounded[v] = 1;
+              queue.push(v);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const supportedStanding = [];
+  for (let i = 0; i < nS; i++) {
+    if (grounded[i]) supportedStanding.push(standing[i]);
+    else if (standing[i].convexParts) carvedInside.push(...standing[i].convexParts);
+    else carvedInside.push(standing[i]);
+  }
+
+  // === REALISTIC SHOCKWAVE BLAST INFLUENCE ON NEARBY WINDOWS (NOT ALL — PROBABILISTIC FALLOFF!) ===
+  const finalStanding = [];
+  const glassShards = [];
+  let blastDamagedWindows = 0;
+
+  const shatterGlassPane = (pane) => {
+    const b = polyBoundsAndCenter(pane);
+    if (!b) return;
+
+    // 1. If this glass pane was directly sliced on the boolean crater rim, always fracture its surviving edge into jagged teeth!
+    if (pane.cutByBoolean) {
+      const { standingTeeth, detachedSplinters } = fractureGlassPaneRadial(pane, pane.nearestCutterCenter, 0.85, true, rng);
+      for (const st of standingTeeth) finalStanding.push(st);
+      for (const ds of detachedSplinters) glassShards.push(ds);
+      blastDamagedWindows++;
+      return;
+    }
+
+    // 2. Otherwise check signed distance outside nearest noisy sphere against shockwave influence radius!
+    if (blastRadiusMult <= 0.02 || cutters.length === 0) {
+      finalStanding.push(pane);
+      return;
+    }
+
+    let bestNormInfluence = 0;
+    let bestCutter = null;
+    const { N: paneN } = computeGlassSheetBasis(pane);
+
+    for (const c of cutters) {
+      const maxZone = c.radius * blastRadiusMult;
+      if (maxZone < 0.2) continue;
+      // Fast distance check
+      const distCenter = Math.hypot(b.cx - c.center.x, b.cy - c.center.y, b.cz - c.center.z);
+      if (distCenter > c.maxReach + maxZone) continue;
+
+      const surfDist = Math.max(0.01, c.evalField(b.cx, b.cy, b.cz));
+      if (surfDist < maxZone) {
+        let t = 1.0 - surfDist / maxZone;
+        // Directional exposure check: panes facing or tangent to the shockwave take fuller pressure than shielded back walls!
+        const dirX = (c.center.x - b.cx) / (distCenter || 1);
+        const dirY = (c.center.y - b.cy) / (distCenter || 1);
+        const dirZ = (c.center.z - b.cz) / (distCenter || 1);
+        const align = Math.abs(paneN[0] * dirX + paneN[1] * dirY + paneN[2] * dirZ);
+        t *= (0.58 + 0.42 * align);
+        if (t > bestNormInfluence) {
+          bestNormInfluence = t;
+          bestCutter = c;
+        }
+      }
+    }
+
+    if (bestNormInfluence > 0.04 && bestCutter) {
+      // 3D acoustic pressure-pocket modulation so nearby shattered windows form organic clusters rather than uniform noise
+      const wavePocket = 0.5 + 0.5 * fbm3D(b.cx * 0.16, b.cy * 0.16, b.cz * 0.16, bestCutter.seed + 701);
+      const shatterProb = Math.min(0.92, Math.pow(bestNormInfluence, 1.48) * (0.42 + 0.80 * wavePocket));
+
+      if (rng() < shatterProb) {
+        const severity = Math.max(0.22, Math.min(0.94, bestNormInfluence * (0.55 + 0.52 * rng())));
+        const { standingTeeth, detachedSplinters } = fractureGlassPaneRadial(pane, bestCutter.center, severity, true, rng);
+        for (const st of standingTeeth) finalStanding.push(st);
+        for (const ds of detachedSplinters) glassShards.push(ds);
+        blastDamagedWindows++;
+        return;
+      }
+    }
+
+    // Intact untouched window outside blast pockets!
+    finalStanding.push(pane);
+  };
+
+  for (const poly of supportedStanding) {
+    if (poly.matKind !== "glass") {
+      finalStanding.push(poly);
+      continue;
+    }
+    // U-arch glass panes are ONE concave mesh: shatter each convex strip independently!
+    if (poly.convexParts) {
+      for (const part of poly.convexParts) shatterGlassPane(part);
+    } else {
+      shatterGlassPane(poly);
+    }
+  }
+
+  // === FRACTURE BOOLEAN-CARVED VOLUME: RADIAL DAGGERS FOR GLASS + 3D VORONOI FOR CONCRETE ===
+  const concreteFragments = [];
+
+  for (const piece of carvedInside) {
+    const pb = polyBoundsAndCenter(piece);
+    if (!pb) continue;
+    const vol = pb.sx * pb.sy * pb.sz;
+    if (piece.matKind === "glass") {
+      // Radial razor-splinter glass fracture (NOT blocky Voronoi!)
+      const { detachedSplinters } = fractureGlassPaneRadial(piece, piece.nearestCutterCenter, 1.0, false, rng);
+      for (const sh of detachedSplinters) glassShards.push(sh);
+    } else {
+      const seeds = vol > 1.1 ? voronoiDensity : vol > 0.35 ? Math.max(2, voronoiDensity - 1) : 2;
+      const frags = voronoiFracturePolyhedron(piece, seeds, rng);
+      for (const fr of frags) concreteFragments.push(fr);
+    }
+  }
+
+  return { standing: finalStanding, concreteFragments, glassShards, blastDamagedWindows };
+}
+
+/* ========================================================================== */
+/* 8. Swept 3D Steel Rebar Generator (Bent Slab Mats, Column Cages & Rubble!) */
+/* ========================================================================== */
+// Sweeps a crisp 5-sided steel prism tube along an arbitrary bent 3D polyline [P0, P1, P2, ...]
+function appendSweptSteelBar(pts, radius, col, posArr, nrmArr, colArr) {
+  if (pts.length < 2) return;
+  const SIDES = 5;
+  const rings = [];
+
+  for (let k = 0; k < pts.length; k++) {
+    const pPrev = pts[Math.max(0, k - 1)];
+    const pNext = pts[Math.min(pts.length - 1, k + 1)];
+    let tx = pNext[0] - pPrev[0], ty = pNext[1] - pPrev[1], tz = pNext[2] - pPrev[2];
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl; ty /= tl; tz /= tl;
+
+    const refX = Math.abs(tx) < 0.82 ? 1 : 0;
+    const refY = Math.abs(tx) < 0.82 ? 0 : 1;
+    let ux = ty * 0 - tz * refY;
+    let uy = tz * refX - tx * 0;
+    let uz = tx * refY - ty * refX;
+    const ul = Math.hypot(ux, uy, uz) || 1;
+    ux /= ul; uy /= ul; uz /= ul;
+    const vx = ty * uz - tz * uy;
+    const vy = nzCross(tz, ux, tx, uz);
+    const vz = tx * uy - ty * ux;
+
+    const ring = [];
+    for (let s = 0; s < SIDES; s++) {
+      const a = (s / SIDES) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const nx = ux * ca + vx * sa;
+      const ny = uy * ca + vy * sa;
+      const nz = uz * ca + vz * sa;
+      ring.push({
+        p: [pts[k][0] + nx * radius, pts[k][1] + ny * radius, pts[k][2] + nz * radius],
+        n: [nx, ny, nz]
+      });
+    }
+    rings.push(ring);
+  }
+
+  for (let k = 0; k < rings.length - 1; k++) {
+    const rA = rings[k], rB = rings[k + 1];
+    for (let s = 0; s < SIDES; s++) {
+      const sNext = (s + 1) % SIDES;
+      const a0 = rA[s], a1 = rA[sNext], b1 = rB[sNext], b0 = rB[s];
+      posArr.push(...a0.p, ...a1.p, ...b1.p, ...a0.p, ...b1.p, ...b0.p);
+      nrmArr.push(...a0.n, ...a1.n, ...b1.n, ...a0.n, ...b1.n, ...b0.n);
+      for (let q = 0; q < 6; q++) colArr.push(col[0], col[1], col[2]);
+    }
+  }
+}
+
+function nzCross(tz, ux, tx, uz) { return tz * ux - tx * uz; }
+
+// Generates realistic bent/drooping reinforcing steel bar polyline emerging from a cut face
+function makeBentRebarPolyline(origin, normal, length, sagAmount, rng) {
+  const [ox, oy, oz] = origin;
+  const [nx, ny, nz] = normal;
+  // Slight angular splay from blast/shear
+  let dx = nx + (rng() - 0.5) * 0.34;
+  let dy = ny + (rng() - 0.5) * 0.24;
+  let dz = nz + (rng() - 0.5) * 0.34;
+  const dl = Math.hypot(dx, dy, dz) || 1;
+  dx /= dl; dy /= dl; dz /= dl;
+
+  const p0 = [ox - nx * 0.14, oy - ny * 0.14, oz - nz * 0.14]; // anchored inside concrete!
+  const p1 = [ox + dx * (length * 0.42), oy + dy * (length * 0.42) - sagAmount * 0.18, oz + dz * (length * 0.42)];
+  const p2 = [
+    p1[0] + dx * (length * 0.38) + (rng() - 0.5) * 0.12,
+    p1[1] + dy * (length * 0.32) - sagAmount * 0.58,
+    p1[2] + dz * (length * 0.38) + (rng() - 0.5) * 0.12
+  ];
+  // Optional 90-degree snapped hook or gravity droop tip
+  const p3 = [
+    p2[0] + dx * (length * 0.18),
+    p2[1] + dy * (length * 0.12) - sagAmount * 0.52,
+    p2[2] + dz * (length * 0.18)
+  ];
+  return [p0, p1, p2, p3];
+}
+
+function buildMergedBufferGeometry(polyList, rebarDensity = 0, rng = Math.random) {
+  const opaquePos = [], opaqueNrm = [], opaqueCol = [];
+  const glassPos  = [], glassNrm  = [], glassCol  = [];
+  let rebarCount = 0;
+
+  for (const poly of polyList) {
+    const glassItem = poly.matKind === "glass";
+    const pal = MATERIAL_SHADES[poly.matKind] || MATERIAL_SHADES.slabConcrete;
+    const pArr = glassItem ? glassPos : opaquePos;
+    const nArr = glassItem ? glassNrm : opaqueNrm;
+    const cArr = glassItem ? glassCol : opaqueCol;
+    const tilt = poly.glassTilt || 0;
+
+    for (const f of poly.faces) {
+      const vs = f.verts;
+      if (vs.length < 3) continue;
+      const a = vs[0], b = vs[1], c = vs[2];
+      let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+      let ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+      let nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      const nl = Math.hypot(nx, ny, nz);
+      if (nl < 1e-8) continue;
+      nx /= nl; ny /= nl; nz /= nl;
+
+      if (tilt !== 0) {
+        nx += tilt; ny += tilt * 0.6;
+        const tl = Math.hypot(nx, ny, nz) || 1;
+        nx /= tl; ny /= tl; nz /= tl;
+      }
+
+      // Frosted white-cyan cleaved glass fracture edges render crisp & opaque so radial spiderweb cracks & jagged teeth pop!
+      const frostedGlassRim = glassItem && f.cut;
+      const targetPos = frostedGlassRim ? opaquePos : pArr;
+      const targetNrm = frostedGlassRim ? opaqueNrm : nArr;
+      const targetCol = frostedGlassRim ? opaqueCol : cArr;
+      const col = frostedGlassRim ? [0.90, 0.97, 1.00] : (f.cut ? pal.cut : (poly.glassTint || pal.ext));
+
+      for (let k = 1; k < vs.length - 1; k++) {
+        const p1 = vs[0], p2 = vs[k], p3 = vs[k + 1];
+        targetPos.push(p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]);
+        targetNrm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+        targetCol.push(col[0], col[1], col[2], col[0], col[1], col[2], col[0], col[1], col[2]);
+      }
+
+      // === PROTRUDING STEEL REBAR RODS, SLAB MATS & COLUMN STIRRUP CAGES ON CUT FACES! ===
+      if (rebarDensity > 0.01 && f.cut && !glassItem && poly.structuralRole !== "mullion") {
+        let fcx = 0, fcy = 0, fcz = 0;
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (const p of vs) {
+          fcx += p[0]; fcy += p[1]; fcz += p[2];
+          if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0];
+          if (p[2] < minZ) minZ = p[2]; if (p[2] > maxZ) maxZ = p[2];
+        }
+        fcx /= vs.length; fcy /= vs.length; fcz /= vs.length;
+        const horizSpan = Math.hypot(maxX - minX, maxZ - minZ);
+
+        if (poly.structuralRole === "slab" || poly.structuralRole === "plinth") {
+          // Concrete floor slab reinforcing mat: 1 to 2 spaced protruding bent steel rebars per cut slab face!
+          const barCount = Math.min(2, Math.max(1, Math.round(horizSpan * 0.72 * rebarDensity)));
+          if (rng() < 0.72 * rebarDensity) {
+            const pFirst = vs[0], pMid = vs[Math.floor(vs.length * 0.5)];
+            const tipAnchors = [];
+            for (let bIdx = 0; bIdx < barCount; bIdx++) {
+              const t = barCount === 1 ? 0.5 : 0.24 + 0.52 * (bIdx / (barCount - 1));
+              const bx = pFirst[0] + (pMid[0] - pFirst[0]) * t + (fcx - 0.5 * (pFirst[0] + pMid[0])) * 0.5;
+              const bz = pFirst[2] + (pMid[2] - pFirst[2]) * t + (fcz - 0.5 * (pFirst[2] + pMid[2])) * 0.5;
+              const len = (0.38 + rng() * 0.48) * Math.min(1.25, 0.75 + rebarDensity * 0.30);
+              const sag = (0.24 + rng() * 0.44) * len;
+              const rust = [0.32 + rng() * 0.08, 0.22 + rng() * 0.05, 0.17 + rng() * 0.04];
+              const polyPts = makeBentRebarPolyline([bx, fcy, bz], [nx, ny, nz], len, sag, rng);
+              appendSweptSteelBar(polyPts, 0.028, rust, opaquePos, opaqueNrm, opaqueCol);
+              tipAnchors.push(polyPts[1]);
+              rebarCount++;
+            }
+            if (tipAnchors.length >= 2 && rng() < 0.42) {
+              appendSweptSteelBar([tipAnchors[0], tipAnchors[tipAnchors.length - 1]], 0.020, [0.27, 0.20, 0.17], opaquePos, opaqueNrm, opaqueCol);
+              rebarCount++;
+            }
+          }
+        } else if (poly.structuralRole === "column" || poly.structuralRole === "shaft") {
+          // Severed structural column / core wall: 4-corner longitudinal steel rebar cage + square tie-stirrup hoop!
+          const endCapBias = Math.abs(ny) > 0.35 ? 0.78 : 0.32;
+          if (rng() < endCapBias * rebarDensity) {
+            const ux = Math.abs(nx) < 0.8 ? 1 : 0, uy = Math.abs(nx) < 0.8 ? 0 : 1;
+            let t1x = ny * 0 - nz * uy, t1y = nz * ux - nx * 0, t1z = nx * uy - ny * ux;
+            const tl = Math.hypot(t1x, t1y, t1z) || 1;
+            t1x /= tl; t1y /= tl; t1z /= tl;
+            const t2x = ny * t1z - nz * t1y, t2y = nz * t1x - nx * t1z, t2z = nx * t1y - ny * t1x;
+
+            const cageOff = 0.13;
+            const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+            const hoopPts = [];
+            for (const [s1, s2] of corners) {
+              const ox = fcx + (t1x * s1 + t2x * s2) * cageOff;
+              const oy = fcy + (t1y * s1 + t2y * s2) * cageOff;
+              const oz = fcz + (t1z * s1 + t2z * s2) * cageOff;
+              const len = 0.44 + rng() * 0.48;
+              const sag = (Math.abs(ny) < 0.5 ? 0.32 : 0.14) * len;
+              const rust = [0.34 + rng() * 0.08, 0.23 + rng() * 0.05, 0.18 + rng() * 0.04];
+              const polyPts = makeBentRebarPolyline([ox, oy, oz], [nx, ny, nz], len, sag, rng);
+              appendSweptSteelBar(polyPts, 0.032, rust, opaquePos, opaqueNrm, opaqueCol);
+              hoopPts.push(polyPts[1]);
+              rebarCount++;
+            }
+            if (hoopPts.length === 4) {
+              hoopPts.push(hoopPts[0]);
+              appendSweptSteelBar(hoopPts, 0.020, [0.25, 0.19, 0.16], opaquePos, opaqueNrm, opaqueCol);
+              rebarCount++;
+            }
+          }
+        } else if (poly.structuralRole === "spandrel" && rng() < 0.36 * rebarDensity) {
+          const len = 0.34 + rng() * 0.44;
+          const polyPts = makeBentRebarPolyline([fcx, fcy, fcz], [nx, ny, nz], len, 0.24 * len, rng);
+          appendSweptSteelBar(polyPts, 0.025, [0.32, 0.23, 0.19], opaquePos, opaqueNrm, opaqueCol);
+          rebarCount++;
+        }
+      }
+    }
+  }
+
+  const buildGeo = (p, n, c) => {
+    if (!p.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+    return g;
+  };
+
+  return {
+    opaqueGeo: buildGeo(opaquePos, opaqueNrm, opaqueCol),
+    glassGeo: buildGeo(glassPos, glassNrm, glassCol),
+    rebarCount
+  };
+}
+
+// Converts a single fractured Voronoi chunk (or radial glass splinter) to centered BufferGeometry
+// AND embeds snapped protruding steel rebar tails directly onto fallen concrete boulders!
+function polyhedronToCenteredGeometry(poly, rebarDensity = 0, rng = Math.random) {
+  const b = polyBoundsAndCenter(poly);
+  if (!b) return null;
+  const pos = [], nrm = [], col = [];
+  const glassItem = poly.matKind === "glass";
+  const pal = MATERIAL_SHADES[poly.matKind] || MATERIAL_SHADES.slabConcrete;
+  const vol = b.sx * b.sy * b.sz;
+  let chunkRebars = 0;
+
+  for (const f of poly.faces) {
+    const vs = f.verts;
+    if (vs.length < 3) continue;
+    const a = vs[0], pB = vs[1], pC = vs[2];
+    let nx = (pB[1] - a[1]) * (pC[2] - a[2]) - (pB[2] - a[2]) * (pC[1] - a[1]);
+    let ny = (pB[2] - a[2]) * (pC[0] - a[0]) - (pB[0] - a[0]) * (pC[2] - a[2]);
+    let nz = (pB[0] - a[0]) * (pC[1] - a[1]) - (pB[1] - a[1]) * (pC[0] - a[0]);
+    const nl = Math.hypot(nx, ny, nz);
+    if (nl < 1e-8) continue;
+    nx /= nl; ny /= nl; nz /= nl;
+    const c = f.cut ? pal.cut : (poly.glassTint || pal.ext);
+
+    for (let k = 1; k < vs.length - 1; k++) {
+      const v0 = vs[0], v1 = vs[k], v2 = vs[k + 1];
+      pos.push(v0[0] - b.cx, v0[1] - b.cy, v0[2] - b.cz);
+      pos.push(v1[0] - b.cx, v1[1] - b.cy, v1[2] - b.cz);
+      pos.push(v2[0] - b.cx, v2[1] - b.cy, v2[2] - b.cz);
+      nrm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+      col.push(c[0], c[1], c[2], c[0], c[1], c[2], c[0], c[1], c[2]);
+    }
+
+    // Protruding snapped rebar tails on fractured Voronoi concrete chunks!
+    if (!glassItem && rebarDensity > 0.05 && f.cut && vol > 0.22 && chunkRebars < 2 && rng() < 0.34 * rebarDensity) {
+      let fcx = 0, fcy = 0, fcz = 0;
+      for (const p of vs) { fcx += p[0] - b.cx; fcy += p[1] - b.cy; fcz += p[2] - b.cz; }
+      fcx /= vs.length; fcy /= vs.length; fcz /= vs.length;
+      const len = 0.42 + rng() * 0.65;
+      const polyPts = makeBentRebarPolyline([fcx, fcy, fcz], [nx, ny, nz], len, 0.22 * len, rng);
+      appendSweptSteelBar(polyPts, 0.032, [0.33, 0.23, 0.19], pos, nrm, col);
+      chunkRebars++;
+    }
+  }
+
+  if (!pos.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  return { geo, bounds: b, glassItem, chunkRebars };
+}
+
+/* ========================================================================== */
+/* 9. Three.js Viewport, Lighting & Cannon-ES Y-Sweep Rigid-Body Physics      */
+/* ========================================================================== */
+const canvas = document.getElementById("viewport");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd7e1ec);
+scene.fog = new THREE.FogExp2(0xd7e1ec, 0.0046);
+
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.25, 420);
+camera.position.set(-45, 16.5, 2.0);
+
+const orbit = new OrbitControls(camera, canvas);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.07;
+orbit.target.set(4, 10.5, 0);
+orbit.maxPolarAngle = Math.PI * 0.494;
+orbit.minDistance = 1.8;
+orbit.maxDistance = 240;
+
+scene.add(new THREE.HemisphereLight(0xf3f7fc, 0x6f7885, 0.92));
+
+const sun = new THREE.DirectionalLight(0xfff4e2, 2.15);
+sun.position.set(56, 84, 44);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.near = 10;
+sun.shadow.camera.far = 260;
+sun.shadow.camera.left = -95;
+sun.shadow.camera.right = 95;
+sun.shadow.camera.top = 70;
+sun.shadow.camera.bottom = -70;
+sun.shadow.bias = -0.00045;
+scene.add(sun);
+
+const fillDir = new THREE.DirectionalLight(0x9dc0e6, 0.55);
+fillDir.position.set(-45, 32, -38);
+scene.add(fillDir);
+
+// Clean Untextured Ground Floor (ZERO roads, ZERO asphalt markings!)
+const groundPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(340, 220),
+  new THREE.MeshStandardMaterial({ color: 0xaab1ba, roughness: 0.92, metalness: 0.02 })
+);
+groundPlane.rotation.x = -Math.PI / 2;
+groundPlane.receiveShadow = true;
+scene.add(groundPlane);
+
+const opaqueMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.10 });
+const glassMat = new THREE.MeshPhysicalMaterial({
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.48,
+  roughness: 0.08,
+  metalness: 0.14,
+  reflectivity: 0.88,
+  side: THREE.DoubleSide,
+  depthWrite: false
+});
+const previewCutMat = new THREE.MeshStandardMaterial({ color: 0xf08a4b, roughness: 0.65, metalness: 0.10 });
+
+const sceneLayers = {
+  intact: new THREE.Group(),
+  standingRuin: new THREE.Group(),
+  booleanPreview: new THREE.Group(),
+  cutters: new THREE.Group(),
+  dynamicRubble: new THREE.Group()
+};
+scene.add(sceneLayers.intact, sceneLayers.standingRuin, sceneLayers.booleanPreview, sceneLayers.cutters, sceneLayers.dynamicRubble);
+
+let physWorld = null;
+let dynamicBodies = [];
+let ballisticSplinters = [];
+let builtStreet = null;
+let activeCutters = [];
+let currentSeed = 20261206;
+let currentView = "ruined";
+let cuttersVisible = false;
+let wireframeEnabled = false;
+let clickCarveEnabled = false;
+
+const MAX_RIGID_BOULDERS = 360;
+const MAX_GLASS_AND_CHIPS = 420;
+
+function clearThreeGroup(grp) {
+  while (grp.children.length) {
+    const ch = grp.children.pop();
+    if (ch.geometry) ch.geometry.dispose();
+  }
+}
+
+function generateDefaultCutters(buildingMeta, seed, scaleSlider, noiseAmp) {
+  const rng = createRng(seed);
+  const cutters = [];
+  for (const b of buildingMeta) {
+    const sizeFrac = scaleSlider * (0.84 + 0.34 * rng());
+    const radius = Math.max(3.8, b.W * sizeFrac * 0.62);
+    const cornerSgnX = rng() < 0.5 ? -1 : 1;
+    const heightFrac = 0.28 + 0.54 * rng();
+    const center = new THREE.Vector3(
+      b.cx + cornerSgnX * b.W * (0.28 + 0.22 * rng()),
+      b.totalH * heightFrac,
+      b.cz + b.streetDirZ * b.D * (0.22 + 0.26 * rng())
+    );
+    cutters.push(new NoisySphereCutter({
+      center,
+      radius,
+      noiseAmp,
+      stretchY: 0.88 + 0.30 * rng(),
+      seed: Math.floor(rng() * 100000)
+    }));
+
+    if (b.totalH > 32 && buildingMeta.length <= 6 && rng() < 0.72) {
+      const r2 = b.W * (0.24 + 0.13 * rng());
+      const c2 = new THREE.Vector3(
+        b.cx - cornerSgnX * b.W * (0.24 + 0.20 * rng()),
+        b.totalH * (heightFrac > 0.55 ? 0.26 + 0.18 * rng() : 0.72 + 0.18 * rng()),
+        b.cz + b.streetDirZ * b.D * (0.18 + 0.25 * rng())
+      );
+      cutters.push(new NoisySphereCutter({
+        center: c2,
+        radius: r2,
+        noiseAmp: noiseAmp * 1.08,
+        stretchY: 0.95,
+        seed: Math.floor(rng() * 100000)
+      }));
+    }
+  }
+  return cutters;
+}
+
+function updateActiveRosterBox(meta) {
+  const box = document.getElementById("activeRosterBox");
+  box.innerHTML = meta.map((b, i) => {
+    const tag = b.isNew ? "NEW" : "ORIG";
+    return `<div><strong>B${i + 1} [#${b.num} ${tag}]:</strong> ${b.title} (${b.floors}F + ${b.lobbyH.toFixed(1)}m Lobby)</div>`;
+  }).join("");
+  document.getElementById("stBldgs").textContent = `${meta.length} (No Roads)`;
+}
+
+function rebuildRuinedStreet({ resetBuildingsAndCutters = true, warmupSteps = 75 } = {}) {
+  const rng = createRng(currentSeed + 77);
+  const presetMode   = document.getElementById("facadePresetSelect").value;
+  const sphereScale  = parseFloat(document.getElementById("sphereScaleSlider").value);
+  const noiseAmp     = parseFloat(document.getElementById("noiseAmpSlider").value);
+  const blastRadMult = parseFloat(document.getElementById("blastRadSlider").value);
+  const rebarDensity = parseFloat(document.getElementById("rebarSlider").value);
+  const voronoiDens  = parseInt(document.getElementById("voronoiSlider").value, 10);
+
+  if (!builtStreet || resetBuildingsAndCutters) {
+    builtStreet = constructStreetBuildings(presetMode, currentSeed);
+    updateActiveRosterBox(builtStreet.buildingMeta);
+    clearThreeGroup(sceneLayers.intact);
+    const intactBuilt = buildMergedBufferGeometry(builtStreet.solids, 0, rng);
+    if (intactBuilt.opaqueGeo) {
+      const m = new THREE.Mesh(intactBuilt.opaqueGeo, opaqueMat);
+      m.castShadow = true; m.receiveShadow = true;
+      sceneLayers.intact.add(m);
+    }
+    if (intactBuilt.glassGeo) {
+      sceneLayers.intact.add(new THREE.Mesh(intactBuilt.glassGeo, glassMat));
+    }
+    activeCutters = generateDefaultCutters(builtStreet.buildingMeta, currentSeed, sphereScale, noiseAmp);
+  }
+
+  clearThreeGroup(sceneLayers.standingRuin);
+  clearThreeGroup(sceneLayers.booleanPreview);
+  clearThreeGroup(sceneLayers.cutters);
+  clearThreeGroup(sceneLayers.dynamicRubble);
+  dynamicBodies = [];
+  ballisticSplinters = [];
+
+  for (const c of activeCutters) sceneLayers.cutters.add(c.wireVisual);
+
+  const { standing, concreteFragments, glassShards, blastDamagedWindows } = applyDestructionAndGlassBlast(
+    builtStreet.solids,
+    activeCutters,
+    voronoiDens,
+    blastRadMult,
+    rng
+  );
+
+  // 1. Standing Hollowed Ruins + Bent Protruding Rebar + Jagged Collar Window Glass Teeth!
+  const standingBuilt = buildMergedBufferGeometry(standing, rebarDensity, rng);
+  let totalRebars = standingBuilt.rebarCount;
+  if (standingBuilt.opaqueGeo) {
+    const m = new THREE.Mesh(standingBuilt.opaqueGeo, opaqueMat);
+    m.castShadow = true; m.receiveShadow = true;
+    sceneLayers.standingRuin.add(m);
+  }
+  if (standingBuilt.glassGeo) {
+    sceneLayers.standingRuin.add(new THREE.Mesh(standingBuilt.glassGeo, glassMat));
+  }
+
+  // 2. Phase-2 Boolean + Radial Glass + Voronoi Fracture Split Preview
+  const previewBuilt = buildMergedBufferGeometry([...concreteFragments, ...glassShards], 0, rng);
+  if (previewBuilt.opaqueGeo) {
+    const pm = new THREE.Mesh(previewBuilt.opaqueGeo, previewCutMat);
+    pm.castShadow = true;
+    sceneLayers.booleanPreview.add(pm);
+  }
+  if (previewBuilt.glassGeo) {
+    sceneLayers.booleanPreview.add(new THREE.Mesh(previewBuilt.glassGeo, glassMat));
+  }
+
+  // 3. Cannon-ES Y-Axis Sweep-and-Prune Physics + 2D-Merged Floor-Slab Colliders
+  physWorld = new CANNON.World();
+  physWorld.gravity.set(0, -9.82, 0);
+  const sap = new CANNON.SAPBroadphase(physWorld);
+  sap.axisIndex = 1;
+  physWorld.broadphase = sap;
+  physWorld.allowSleep = true;
+  physWorld.solver.iterations = 7;
+
+  const rockMat = new CANNON.Material("concrete");
+  physWorld.defaultContactMaterial.friction = 0.70;
+  physWorld.defaultContactMaterial.restitution = 0.06;
+  physWorld.addContactMaterial(new CANNON.ContactMaterial(rockMat, rockMat, { friction: 0.74, restitution: 0.05 }));
+
+  const groundBody = new CANNON.Body({ mass: 0, material: rockMat });
+  groundBody.addShape(new CANNON.Plane());
+  groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+  physWorld.addBody(groundBody);
+
+  const rawSlabs = [];
+  for (const poly of standing) {
+    if (poly.structuralRole !== "slab" && poly.structuralRole !== "plinth") continue;
+    const b = polyBoundsAndCenter(poly);
+    if (!b || b.sx < 0.22 || b.sy < 0.12 || b.sz < 0.22) continue;
+    let nearCutter = false;
+    for (const c of activeCutters) {
+      const reachXZ = c.maxReach + 6.5;
+      if (Math.abs(b.cx - c.center.x) <= reachXZ + b.sx * 0.5 &&
+          Math.abs(b.cz - c.center.z) <= reachXZ + b.sz * 0.5 &&
+          b.minY <= c.center.y + c.maxReach + 2.0) {
+        nearCutter = true;
+        break;
+      }
+    }
+    if (nearCutter) rawSlabs.push({ ...b, bId: poly.bldgId });
+  }
+
+  rawSlabs.sort((a, b) => (a.bId - b.bId) || (Math.round(a.cy * 20) - Math.round(b.cy * 20)) || (Math.round(a.cz * 20) - Math.round(b.cz * 20)) || (a.minX - b.minX));
+  const xMerged = [];
+  for (const cur of rawSlabs) {
+    const prev = xMerged[xMerged.length - 1];
+    if (prev && prev.bId === cur.bId && Math.abs(prev.cy - cur.cy) < 0.04 && Math.abs(prev.sy - cur.sy) < 0.04 &&
+        Math.abs(prev.minZ - cur.minZ) < 0.06 && Math.abs(prev.maxZ - cur.maxZ) < 0.06 && Math.abs(cur.minX - prev.maxX) < 0.08) {
+      prev.maxX = cur.maxX; prev.sx = prev.maxX - prev.minX; prev.cx = 0.5 * (prev.minX + prev.maxX);
+    } else xMerged.push({ ...cur });
+  }
+  xMerged.sort((a, b) => (a.bId - b.bId) || (Math.round(a.cy * 20) - Math.round(b.cy * 20)) || (Math.round(a.minX * 20) - Math.round(b.minX * 20)) || (Math.round(a.maxX * 20) - Math.round(b.maxX * 20)) || (a.minZ - b.minZ));
+  const supportSlabs = [];
+  for (const cur of xMerged) {
+    const prev = supportSlabs[supportSlabs.length - 1];
+    if (prev && prev.bId === cur.bId && Math.abs(prev.cy - cur.cy) < 0.04 && Math.abs(prev.sy - cur.sy) < 0.04 &&
+        Math.abs(prev.minX - cur.minX) < 0.06 && Math.abs(prev.maxX - cur.maxX) < 0.06 && Math.abs(cur.minZ - prev.maxZ) < 0.08) {
+      prev.maxZ = cur.maxZ; prev.sz = prev.maxZ - prev.minZ; prev.cz = 0.5 * (prev.minZ + prev.maxZ);
+    } else supportSlabs.push({ ...cur });
+  }
+
+  for (const b of supportSlabs) {
+    const sb = new CANNON.Body({ mass: 0, material: rockMat });
+    sb.addShape(new CANNON.Box(new CANNON.Vec3(b.sx * 0.5, b.sy * 0.5, b.sz * 0.5)));
+    sb.position.set(b.cx, b.cy, b.cz);
+    physWorld.addBody(sb);
+  }
+
+  // Convert fractured concrete boulders (with embedded snapped rebar tails!)
+  const convertedConcrete = [];
+  for (const cf of concreteFragments) {
+    const built = polyhedronToCenteredGeometry(cf, rebarDensity, rng);
+    if (built) {
+      totalRebars += built.chunkRebars;
+      convertedConcrete.push(built);
+    }
+  }
+  convertedConcrete.sort((a, b) => (b.bounds.sx * b.bounds.sy * b.bounds.sz) - (a.bounds.sx * a.bounds.sy * a.bounds.sz));
+
+  const rigidList = convertedConcrete.slice(0, MAX_RIGID_BOULDERS);
+  const extraConcreteChips = convertedConcrete.slice(MAX_RIGID_BOULDERS, MAX_RIGID_BOULDERS + 110);
+
+  // Convert radial razor glass splinters (prioritizing crisp visible dagger splinters!)
+  const convertedGlass = [];
+  for (const gs of glassShards) {
+    const built = polyhedronToCenteredGeometry(gs, 0, rng);
+    if (built) convertedGlass.push(built);
+  }
+  convertedGlass.sort((a, b) => (b.bounds.sx * b.bounds.sy + b.bounds.sy * b.bounds.sz) - (a.bounds.sx * a.bounds.sy + a.bounds.sy * a.bounds.sz));
+  const splinterList = [...convertedGlass.slice(0, MAX_GLASS_AND_CHIPS - extraConcreteChips.length), ...extraConcreteChips];
+
+  for (const entry of rigidList) {
+    const { geo, bounds: b } = entry;
+    const meshObj = new THREE.Mesh(geo, opaqueMat);
+    meshObj.castShadow = true;
+    meshObj.receiveShadow = true;
+    meshObj.position.set(b.cx, b.cy, b.cz);
+    sceneLayers.dynamicRubble.add(meshObj);
+
+    const hx = Math.max(0.10, b.sx * 0.42);
+    const hy = Math.max(0.08, b.sy * 0.42);
+    const hz = Math.max(0.10, b.sz * 0.42);
+    const mass = Math.max(0.6, hx * hy * hz * 18.0);
+
+    const body = new CANNON.Body({
+      mass,
+      material: rockMat,
+      linearDamping: 0.12,
+      angularDamping: 0.22,
+      sleepSpeedLimit: 0.22,
+      sleepTimeLimit: 0.45
+    });
+    body.addShape(new CANNON.Box(new CANNON.Vec3(hx, hy, hz)));
+    body.position.set(b.cx, b.cy, b.cz);
+
+    let pushX = (rng() - 0.5) * 2.0, pushZ = (rng() - 0.5) * 2.0;
+    for (const c of activeCutters) {
+      const dx = b.cx - c.center.x, dz = b.cz - c.center.z;
+      const d = Math.hypot(dx, dz);
+      if (d < c.maxReach * 1.15 && d > 0.01) {
+        pushX += (dx / d) * (2.0 + rng() * 2.8);
+        pushZ += (dz / d) * (2.0 + rng() * 2.8);
+      }
+    }
+    body.velocity.set(pushX, -0.8 - rng() * 1.6, pushZ);
+    body.angularVelocity.set((rng() - 0.5) * 3.0, (rng() - 0.5) * 3.0, (rng() - 0.5) * 3.0);
+    physWorld.addBody(body);
+
+    dynamicBodies.push({
+      body,
+      meshObj,
+      initPos: new THREE.Vector3(b.cx, b.cy, b.cz),
+      velInit: new THREE.Vector3(pushX, -1.2, pushZ),
+      angInit: new THREE.Vector3(body.angularVelocity.x, body.angularVelocity.y, body.angularVelocity.z)
+    });
+  }
+
+  // Fast physics + slab/ground landing solver for radial glass splinters & fine chips
+  for (const entry of splinterList) {
+    const { geo, bounds: b, glassItem } = entry;
+    const meshObj = new THREE.Mesh(geo, glassItem ? glassMat : opaqueMat);
+    meshObj.position.set(b.cx, b.cy, b.cz);
+    sceneLayers.dynamicRubble.add(meshObj);
+
+    // Glass splinters pop outward from facade pressure wave!
+    let vx = (rng() - 0.5) * 3.8, vz = (rng() - 0.5) * 3.8;
+    for (const c of activeCutters) {
+      const dx = b.cx - c.center.x, dz = b.cz - c.center.z;
+      const d = Math.hypot(dx, dz);
+      if (d < c.maxReach * 2.4 && d > 0.05) {
+        vx += (dx / d) * (2.2 + rng() * 2.6);
+        vz += (dz / d) * (2.2 + rng() * 2.6);
+        break;
+      }
+    }
+    const vy = -0.6 - rng() * 2.2;
+    ballisticSplinters.push({
+      meshObj,
+      glassItem,
+      initPos: new THREE.Vector3(b.cx, b.cy, b.cz),
+      vel: new THREE.Vector3(vx, vy, vz),
+      velInit: new THREE.Vector3(vx, vy, vz),
+      rotVel: new THREE.Vector3((rng() - 0.5) * 7.5, (rng() - 0.5) * 7.5, (rng() - 0.5) * 7.5),
+      flatPitch: b.sx < b.sz ? Math.PI * 0.5 : 0,
+      flatRoll:  b.sx < b.sz ? 0 : Math.PI * 0.5,
+      flatYaw:   rng() * Math.PI * 2,
+      halfH: glassItem ? 0.045 : Math.max(0.04, b.sy * 0.35),
+      settled: false,
+      supportSlabs
+    });
+  }
+
+  if (warmupSteps > 0) stepPhysicsWorld(warmupSteps, 1 / 60);
+
+  document.getElementById("stSpheres").textContent = String(activeCutters.length);
+  document.getElementById("stWindows").textContent = `${blastDamagedWindows.toLocaleString()} panes`;
+  document.getElementById("stRebar").textContent   = `${totalRebars.toLocaleString()} bars`;
+  document.getElementById("stRubble").textContent  = concreteFragments.length.toLocaleString();
+  document.getElementById("stGlass").textContent   = glassShards.length.toLocaleString();
+  syncLayerVisibility();
+}
+
+function stepPhysicsWorld(steps, dt) {
+  if (!physWorld) return;
+  for (let s = 0; s < steps; s++) {
+    physWorld.step(dt);
+
+    for (const sh of ballisticSplinters) {
+      if (sh.settled) continue;
+      sh.vel.y -= 9.82 * dt;
+      const nx = sh.meshObj.position.x + sh.vel.x * dt;
+      const ny = sh.meshObj.position.y + sh.vel.y * dt;
+      const nz = sh.meshObj.position.z + sh.vel.z * dt;
+
+      let floorY = 0;
+      for (let i = 0; i < sh.supportSlabs.length; i++) {
+        const sb = sh.supportSlabs[i];
+        if (nx >= sb.minX && nx <= sb.maxX && nz >= sb.minZ && nz <= sb.maxZ) {
+          if (sh.meshObj.position.y >= sb.maxY - 0.16 && sb.maxY > floorY) floorY = sb.maxY;
+        }
+      }
+
+      if (ny <= floorY + sh.halfH) {
+        sh.meshObj.position.set(nx, floorY + sh.halfH, nz);
+        if (Math.abs(sh.vel.y) > 2.4) {
+          sh.vel.y = -sh.vel.y * 0.14;
+          sh.vel.x *= 0.42;
+          sh.vel.z *= 0.42;
+        } else {
+          // Lay vertical glass panes flat on floor slabs / street ground when settled!
+          sh.meshObj.rotation.set(sh.flatRoll, sh.flatYaw, sh.flatPitch);
+          sh.settled = true;
+        }
+      } else {
+        sh.meshObj.position.set(nx, ny, nz);
+        sh.meshObj.rotation.x += sh.rotVel.x * dt;
+        sh.meshObj.rotation.y += sh.rotVel.y * dt;
+        sh.meshObj.rotation.z += sh.rotVel.z * dt;
+      }
+    }
+  }
+
+  let sleeping = 0;
+  for (const e of dynamicBodies) {
+    e.meshObj.position.copy(e.body.position);
+    e.meshObj.quaternion.copy(e.body.quaternion);
+    if (e.body.sleepState === CANNON.Body.SLEEPING || e.body.velocity.lengthSquared() < 0.04) sleeping++;
+  }
+  const pct = dynamicBodies.length ? Math.round((sleeping / dynamicBodies.length) * 100) : 100;
+  document.getElementById("stSettled").textContent = `${pct}%`;
+  document.getElementById("physStatus").textContent = pct >= 95 ? "Rubble Settled" : "Collapsing & Settling";
+}
+
+function replayPhysicsCollapse() {
+  for (const e of dynamicBodies) {
+    e.body.wakeUp();
+    e.body.position.set(e.initPos.x, e.initPos.y, e.initPos.z);
+    e.body.quaternion.set(0, 0, 0, 1);
+    e.body.velocity.set(e.velInit.x, e.velInit.y, e.velInit.z);
+    e.body.angularVelocity.set(e.angInit.x, e.angInit.y, e.angInit.z);
+    e.meshObj.position.copy(e.initPos);
+    e.meshObj.quaternion.set(0, 0, 0, 1);
+  }
+  for (const sh of ballisticSplinters) {
+    sh.settled = false;
+    sh.meshObj.position.copy(sh.initPos);
+    sh.meshObj.rotation.set(0, 0, 0);
+    sh.vel.copy(sh.velInit);
+  }
+}
+
+function syncLayerVisibility() {
+  sceneLayers.intact.visible = currentView === "intact";
+  sceneLayers.standingRuin.visible = currentView === "boolean_preview" || currentView === "ruined";
+  sceneLayers.booleanPreview.visible = currentView === "boolean_preview";
+  sceneLayers.dynamicRubble.visible = currentView === "ruined";
+  sceneLayers.cutters.visible = cuttersVisible || currentView === "boolean_preview";
+
+  opaqueMat.wireframe = wireframeEnabled;
+  glassMat.wireframe = wireframeEnabled;
+  previewCutMat.wireframe = wireframeEnabled;
+}
+
+/* ========================================================================== */
+/* 10. UI Controls, Facade Switcher, Click-to-Carve & Wavefront .OBJ Exporter */
+/* ========================================================================== */
+function runWithBusyBanner(task) {
+  const banner = document.getElementById("busyBanner");
+  banner.style.display = "block";
+  setTimeout(() => {
+    try { task(); } finally { banner.style.display = "none"; }
+  }, 20);
+}
+
+document.getElementById("facadePresetSelect").addEventListener("change", () => {
+  const mode = document.getElementById("facadePresetSelect").value;
+  if (mode === "all_15") {
+    camera.position.set(-96, 32, 4.0);
+    orbit.target.set(-5, 12, 0);
+  } else if (mode === "all_24") {
+    camera.position.set(-132, 48, 34.0);
+    orbit.target.set(-4, 12, 0);
+  } else {
+    camera.position.set(-45, 16.5, 2.0);
+    orbit.target.set(4, 10.5, 0);
+  }
+  orbit.update();
+  runWithBusyBanner(() => rebuildRuinedStreet({ resetBuildingsAndCutters: true, warmupSteps: 50 }));
+});
+
+document.getElementById("viewModeButtons").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-view]");
+  if (!btn) return;
+  currentView = btn.dataset.view;
+  document.querySelectorAll("#viewModeButtons .btn").forEach((b) => b.classList.toggle("active", b === btn));
+  syncLayerVisibility();
+});
+
+document.getElementById("sphereScaleSlider").addEventListener("input", (e) => {
+  const v = parseFloat(e.target.value);
+  const frac = v <= 0.30 ? "1/4" : v <= 0.60 ? "1/2" : v <= 0.80 ? "3/4" : "Full";
+  document.getElementById("sphereScaleVal").textContent = `${v.toFixed(2)}× (${frac})`;
+});
+document.getElementById("noiseAmpSlider").addEventListener("input", (e) => {
+  document.getElementById("noiseAmpVal").textContent = parseFloat(e.target.value).toFixed(2);
+});
+document.getElementById("blastRadSlider").addEventListener("input", (e) => {
+  const v = parseFloat(e.target.value);
+  document.getElementById("blastRadVal").textContent = v <= 0.02 ? "Off" : `${v.toFixed(2)}× Sphere`;
+});
+document.getElementById("rebarSlider").addEventListener("input", (e) => {
+  document.getElementById("rebarVal").textContent = `${Math.round(parseFloat(e.target.value) * 100)}%`;
+});
+document.getElementById("voronoiSlider").addEventListener("input", (e) => {
+  const v = parseInt(e.target.value, 10);
+  const lbl = v <= 2 ? "Coarse" : v <= 4 ? "Medium" : "Fine";
+  document.getElementById("voronoiVal").textContent = `${lbl} (${v}×)`;
+});
+
+// Live re-apply when Blast Radius or Rebar Density slider is released!
+for (const sliderId of ["blastRadSlider", "rebarSlider", "voronoiSlider"]) {
+  document.getElementById(sliderId).addEventListener("change", () => {
+    runWithBusyBanner(() => rebuildRuinedStreet({ resetBuildingsAndCutters: false, warmupSteps: 45 }));
+  });
+}
+for (const sliderId of ["sphereScaleSlider", "noiseAmpSlider"]) {
+  document.getElementById(sliderId).addEventListener("change", () => {
+    runWithBusyBanner(() => rebuildRuinedStreet({ resetBuildingsAndCutters: true, warmupSteps: 45 }));
+  });
+}
+
+document.getElementById("btnNewSeed").addEventListener("click", () => {
+  currentSeed = (currentSeed * 1664525 + 1013904223) >>> 0;
+  runWithBusyBanner(() => rebuildRuinedStreet({ resetBuildingsAndCutters: true, warmupSteps: 14 }));
+});
+
+document.getElementById("btnReplayDrop").addEventListener("click", () => {
+  currentView = "ruined";
+  document.querySelectorAll("#viewModeButtons .btn").forEach((b) => b.classList.toggle("active", b.dataset.view === "ruined"));
+  syncLayerVisibility();
+  replayPhysicsCollapse();
+});
+
+document.getElementById("btnSettleInstant").addEventListener("click", () => {
+  stepPhysicsWorld(240, 1 / 60);
+});
+
+document.getElementById("btnShowCutters").addEventListener("click", (e) => {
+  cuttersVisible = !cuttersVisible;
+  e.currentTarget.textContent = `Cutters Wire: ${cuttersVisible ? "On" : "Off"}`;
+  e.currentTarget.classList.toggle("active", cuttersVisible);
+  syncLayerVisibility();
+});
+
+document.getElementById("btnWireframe").addEventListener("click", (e) => {
+  wireframeEnabled = !wireframeEnabled;
+  e.currentTarget.textContent = `Wireframe: ${wireframeEnabled ? "On" : "Off"}`;
+  e.currentTarget.classList.toggle("active", wireframeEnabled);
+  syncLayerVisibility();
+});
+
+document.getElementById("btnCarveTool").addEventListener("click", (e) => {
+  clickCarveEnabled = !clickCarveEnabled;
+  e.currentTarget.textContent = `Click-on-Building Carve Mode: ${clickCarveEnabled ? "ON (Click Facade)" : "Off"}`;
+  e.currentTarget.classList.toggle("active", clickCarveEnabled);
+  canvas.style.cursor = clickCarveEnabled ? "crosshair" : "default";
+});
+
+const raycaster = new THREE.Raycaster();
+const pointerNDC = new THREE.Vector2();
+let downPt = { x: 0, y: 0 };
+canvas.addEventListener("pointerdown", (e) => { downPt = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener("pointerup", (e) => {
+  if (!clickCarveEnabled || e.button !== 0) return;
+  if (Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) > 5) return;
+
+  pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+
+  const grp = currentView === "intact" ? sceneLayers.intact : sceneLayers.standingRuin;
+  const hits = raycaster.intersectObjects(grp.children, true);
+  if (!hits.length) return;
+
+  const sphereScale = parseFloat(document.getElementById("sphereScaleSlider").value);
+  const noiseAmp = parseFloat(document.getElementById("noiseAmpSlider").value);
+  activeCutters.push(new NoisySphereCutter({
+    center: hits[0].point.clone(),
+    radius: 16.0 * sphereScale * 0.62,
+    noiseAmp,
+    stretchY: 0.95,
+    seed: Math.floor(Math.random() * 999999)
+  }));
+
+  currentView = "ruined";
+  document.querySelectorAll("#viewModeButtons .btn").forEach((b) => b.classList.toggle("active", b.dataset.view === "ruined"));
+  runWithBusyBanner(() => rebuildRuinedStreet({ resetBuildingsAndCutters: false, warmupSteps: 6 }));
+});
+
+document.getElementById("camButtons").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-cam]");
+  if (!btn) return;
+  document.querySelectorAll("#camButtons .btn").forEach((b) => b.classList.toggle("active", b === btn));
+  const p = btn.dataset.cam;
+  const c0 = activeCutters[0]?.center || new THREE.Vector3(-20, 18, -10);
+  if (p === "street")      { camera.position.set(-45, 16.5, 2.0); orbit.target.set(4, 10.5, 0); }
+  if (p === "aerial")      { camera.position.set(-40, 52, 50);    orbit.target.set(0, 10, 0); }
+  if (p === "lobby1")      { camera.position.set(-25, 3.4, -0.5); orbit.target.set(-25, 3.6, -14.0); }
+  if (p === "cavity")      { camera.position.set(c0.x + 13, c0.y + 3, c0.z + 15); orbit.target.copy(c0); }
+  if (p === "glass_rebar") {
+    const sgn = c0.z < 0 ? 1 : -1;
+    camera.position.set(c0.x + 6.5, Math.max(4.5, c0.y - 1.5), c0.z + sgn * 11.5);
+    orbit.target.set(c0.x - 1.5, c0.y - 0.5, c0.z);
+  }
+  if (p === "rubble")      { camera.position.set(-14, 4.2, 0.5);  orbit.target.set(-22, 1.2, -9.5); }
+  orbit.update();
+});
+
+document.getElementById("btnExportObj").addEventListener("click", () => {
+  const chunks = ["# Exported 3D Ruined City Street (24-Facade System + Radial Glass + Rebar + Voronoi Rubble)\n"];
+  let vOffset = 1;
+  const vTmp = new THREE.Vector3();
+  const appendGrp = (grp, label) => {
+    chunks.push(`o ${label}\n`);
+    grp.updateMatrixWorld(true);
+    grp.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
+      const pos = obj.geometry.attributes.position;
+      const mat4 = obj.matrixWorld;
+      let buf = [];
+      for (let i = 0; i < pos.count; i++) {
+        vTmp.fromBufferAttribute(pos, i).applyMatrix4(mat4);
+        buf.push(`v ${vTmp.x.toFixed(4)} ${vTmp.y.toFixed(4)} ${vTmp.z.toFixed(4)}\n`);
+        if (buf.length >= 8000) { chunks.push(buf.join("")); buf = []; }
+      }
+      for (let i = 0; i < pos.count; i += 3) {
+        buf.push(`f ${vOffset + i} ${vOffset + i + 1} ${vOffset + i + 2}\n`);
+        if (buf.length >= 8000) { chunks.push(buf.join("")); buf = []; }
+      }
+      if (buf.length) chunks.push(buf.join(""));
+      vOffset += pos.count;
+    });
+  };
+  appendGrp(sceneLayers.standingRuin, "HollowedBuildingsAndRebar");
+  appendGrp(sceneLayers.dynamicRubble, "SettledVoronoiAndGlassRubble");
+  const blob = new Blob(chunks, { type: "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "RuinedCityStreet_15Facades.obj";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+});
+
+const heldKeys = new Set();
+window.addEventListener("keydown", (e) => heldKeys.add(e.code));
+window.addEventListener("keyup", (e) => heldKeys.delete(e.code));
+
+rebuildRuinedStreet({ resetBuildingsAndCutters: true, warmupSteps: 75 });
+
+let prevTime = performance.now(), fpsAcc = 0, fpsFrames = 0;
+const flyFwd = new THREE.Vector3(), flyRight = new THREE.Vector3();
+
+function renderLoop(now) {
+  requestAnimationFrame(renderLoop);
+  const dt = Math.min(0.04, (now - prevTime) / 1000);
+  prevTime = now;
+
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc >= 0.5) {
+    document.getElementById("fpsScore").textContent = String(Math.round(fpsFrames / fpsAcc));
+    fpsAcc = 0; fpsFrames = 0;
+  }
+
+  if (heldKeys.size > 0) {
+    const spd = (heldKeys.has("ShiftLeft") ? 36 : 16) * dt;
+    camera.getWorldDirection(flyFwd);
+    flyFwd.y = 0; flyFwd.normalize();
+    flyRight.crossVectors(flyFwd, camera.up).normalize();
+    const move = new THREE.Vector3();
+    if (heldKeys.has("KeyW")) move.addScaledVector(flyFwd, spd);
+    if (heldKeys.has("KeyS")) move.addScaledVector(flyFwd, -spd);
+    if (heldKeys.has("KeyD")) move.addScaledVector(flyRight, spd);
+    if (heldKeys.has("KeyA")) move.addScaledVector(flyRight, -spd);
+    if (heldKeys.has("KeyE")) move.y += spd;
+    if (heldKeys.has("KeyQ")) move.y -= spd;
+    camera.position.add(move);
+    orbit.target.add(move);
+  }
+
+  if (currentView === "ruined") stepPhysicsWorld(1, 1 / 60);
+  orbit.update();
+  renderer.render(scene, camera);
+}
+
+requestAnimationFrame(renderLoop);
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
