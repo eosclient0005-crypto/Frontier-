@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frontier — Procedural Suspension Span (WebGPU)</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14222f;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: #eef3f8;
+      user-select: none;
+    }
+    #viewport {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    .glass {
+      position: fixed;
+      z-index: 10;
+      background: rgba(14, 21, 29, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    #telemetry {
+      top: 14px;
+      left: 14px;
+      padding: 10px 14px;
+      min-width: 240px;
+    }
+    .titleRow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .titleText {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #f3b562;
+    }
+    .backendTag {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(48, 198, 128, 0.18);
+      border: 1px solid rgba(48, 198, 128, 0.45);
+      color: #7df2b8;
+    }
+    .statRow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin: 4px 0;
+      color: #a9b8c7;
+    }
+    .statRow strong {
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+    .deckTag {
+      color: #ffd37a !important;
+      letter-spacing: 0.06em;
+    }
+    #actions {
+      top: 14px;
+      right: 14px;
+      padding: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-width: 390px;
+    }
+    button.ctrlBtn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(34, 48, 63, 0.72);
+      color: #edf3f8;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    button.ctrlBtn:hover {
+      background: rgba(65, 92, 118, 0.85);
+      border-color: rgba(243, 181, 98, 0.65);
+    }
+    button.ctrlBtn.primary {
+      background: rgba(224, 116, 38, 0.85);
+      border-color: rgba(255, 190, 120, 0.7);
+      color: #fff;
+    }
+    #hints {
+      left: 14px;
+      bottom: 14px;
+      padding: 7px 12px;
+      font-size: 11px;
+      color: #c7d4e0;
+      letter-spacing: 0.03em;
+    }
+    #hints b {
+      color: #ffdc96;
+      background: rgba(255, 255, 255, 0.09);
+      border-radius: 4px;
+      padding: 1px 5px;
+      margin: 0 2px;
+    }
+    .hiddenHud {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+
+  <div id="telemetry" class="glass">
+    <div class="titleRow">
+      <span class="titleText">SUSPENSION SPAN</span>
+      <span class="backendTag" id="backendTag">INIT...</span>
+    </div>
+    <div class="statRow"><span>Deck</span><strong class="deckTag" id="deckLabel">UPPER DECK (46m)</strong></div>
+    <div class="statRow"><span>Speed</span><strong id="speedLabel">0 km/h</strong></div>
+    <div class="statRow"><span>Span / Seed</span><strong id="seedLabel">1040m · #1047</strong></div>
+    <div class="statRow"><span>Work Zones</span><strong id="workLabel">0 active</strong></div>
+    <div class="statRow"><span>Position Z</span><strong id="posLabel">+965 m</strong></div>
+  </div>
+
+  <div id="actions" class="glass">
+    <button class="ctrlBtn primary" id="btnDeck">Switch Deck (T)</button>
+    <button class="ctrlBtn" id="btnSeed">New Seed (N)</button>
+    <button class="ctrlBtn" id="btnCam">Camera (C)</button>
+    <button class="ctrlBtn" id="btnFly">Free Fly (V)</button>
+    <button class="ctrlBtn" id="btnReset">Reset (R)</button>
+    <button class="ctrlBtn" id="btnHud">Hide UI (H)</button>
+  </div>
+
+  <div id="hints" class="glass">
+    <b>WASD / Arrows</b> Drive · <b>Shift</b> Boost · <b>Space</b> Drift ·
+    <b>T</b> Toggle Upper/Lower Deck (or take outer ramps!) · <b>N</b> New Procedural Seed ·
+    <b>C</b> Camera · <b>V</b> Free-Fly · <b>H</b> Hide HUD
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
