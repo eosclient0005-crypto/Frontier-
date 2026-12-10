@@ -5,19 +5,19 @@
 import * as THREE from 'three';
 
 export const STORM_WAVES = [
-  // Dominant towering broadside storm swell (drives strong left/right roll & lateral surge)
-  { dx: 0.94, dz: 0.34, amp: 7.40, len: 185.0, steep: 0.64, speed: 1.15 },
-  // Secondary coherent beam-quartering swell (amplifies wave-group roll & lateral sway)
-  { dx: 0.80, dz: -0.60, amp: 5.20, len: 235.0, steep: 0.58, speed: 1.22 },
-  // Deep Atlantic long storm swell (460m length puts bow in crest while stern sits in trough!)
-  { dx: 0.14, dz: 0.99, amp: 9.20, len: 460.0, steep: 0.56, speed: 1.12 },
-  // Secondary offset pitching swell (310m train creates dramatic bow-down pitch dips)
-  { dx: -0.22, dz: 0.97, amp: 6.40, len: 310.0, steep: 0.54, speed: 1.24 },
+  // Primary coherent broadside storm roller (low dz avoids bow/stern cancellation, rolls whole hull left/right!)
+  { dx: 0.99, dz: 0.14, amp: 9.20, len: 215.0, steep: 0.62, speed: 1.15 },
+  // Secondary offset beam swell (wave-group beating swings ship strongly between port and starboard)
+  { dx: 0.96, dz: -0.28, amp: 5.80, len: 165.0, steep: 0.58, speed: 1.24 },
+  // Deep Atlantic long pitching swell (520m length lifts bow while stern drops into trough)
+  { dx: 0.08, dz: 0.997, amp: 11.80, len: 520.0, steep: 0.54, speed: 1.10 },
+  // Secondary Atlantic pitch train (350m interference produces periodic steep bow-down dips)
+  { dx: -0.16, dz: 0.987, amp: 7.20, len: 350.0, steep: 0.52, speed: 1.22 },
   // Cross-sea heavy diagonal storm wave
-  { dx: -0.78, dz: 0.63, amp: 2.85, len: 122.0, steep: 0.62, speed: 1.34 },
-  // Steep mid-frequency & short wind chop
-  { dx: 0.64, dz: -0.77, amp: 1.85, len: 58.0, steep: 0.64, speed: 1.52 },
-  { dx: -0.92, dz: -0.39, amp: 1.15, len: 32.0, steep: 0.58, speed: 1.85 },
+  { dx: -0.82, dz: 0.57, amp: 2.80, len: 118.0, steep: 0.60, speed: 1.36 },
+  // Steep mid-frequency & short surface chop
+  { dx: 0.64, dz: -0.77, amp: 1.95, len: 56.0, steep: 0.62, speed: 1.54 },
+  { dx: -0.92, dz: -0.39, amp: 1.20, len: 32.0, steep: 0.56, speed: 1.85 },
 ];
 
 const WAVE_Q = STORM_WAVES.map((w) => {
@@ -42,7 +42,7 @@ export function evaluateOceanSurface(wx, wz, time, rogue = null) {
   let rx = wx;
   let rz = wz;
 
-  for (let iter = 0; iter < 2; iter++) {
+  for (let iter = 0; iter < 4; iter++) {
     let dispX = 0;
     let dispZ = 0;
     for (let i = 0; i < WAVE_Q.length; i++) {
@@ -145,37 +145,57 @@ function evaluateHullGunwaleY(lz) {
   return 15.85;
 }
 
-export function evaluateVesselBuoyancy(time, rogue = null) {
-  let sumHeave = 0;
-  let sumRollTorque = 0;
-  let sumPitchTorque = 0;
-  let sumYawTorque = 0;
-  let sumOrbitalX = 0;
-  let sumOrbitalZ = 0;
+export function evaluateVesselBuoyancy(time, rogue = null, offsetX = 0, offsetZ = 0) {
+  let sumH = 0;
   let totalW = 0;
+  const samples = [];
 
   for (let i = 0; i < HULL_PANELS.length; i++) {
     const p = HULL_PANELS[i];
-    const sea = evaluateOceanSurface(p.lx, p.lz, time, rogue);
+    const sea = evaluateOceanSurface(offsetX + p.lx, offsetZ + p.lz, time, rogue);
     const w = p.areaWeight;
-    sumHeave += sea.y * w;
-    // Right-handed Three.js: +roll raises +X (starboard), so excess sea at +lx gives +roll torque
-    sumRollTorque += (p.lx / 34.0) * sea.y * w;
-    // +pitch raises -Z (bow), so excess sea at -lz gives +pitch torque
-    sumPitchTorque += (-p.lz / 196.0) * sea.y * w;
-    sumYawTorque += ((p.lx * sea.vz - p.lz * sea.vx) / 600.0) * w;
-    sumOrbitalX += sea.vx * w;
-    sumOrbitalZ += sea.vz * w;
+    sumH += sea.y * w;
     totalW += w;
+    samples.push({ p, sea, w });
   }
 
+  const invW = 1 / Math.max(1, totalW);
+  const meanHeave = sumH * invW;
+
+  let covRoll = 0;
+  let varRoll = 0;
+  let covPitch = 0;
+  let varPitch = 0;
+  let sumYaw = 0;
+  let sumOrbX = 0;
+  let sumOrbZ = 0;
+
+  // Least-squares waterplane fit across all 55 hull panels:
+  // Sea plane: y(lx, lz) = heave + lx * tan(roll) - lz * tan(pitch)
+  for (let i = 0; i < samples.length; i++) {
+    const { p, sea, w } = samples[i];
+    const dy = sea.y - meanHeave;
+    covRoll += w * p.lx * dy;
+    varRoll += w * p.lx * p.lx;
+    covPitch += w * (-p.lz) * dy;
+    varPitch += w * p.lz * p.lz;
+    sumYaw += ((p.lx * sea.vz - p.lz * sea.vx) / 600.0) * w;
+    sumOrbX += sea.vx * w;
+    sumOrbZ += sea.vz * w;
+  }
+
+  const slopeRoll = covRoll / Math.max(1, varRoll);
+  const slopePitch = covPitch / Math.max(1, varPitch);
+
   return {
-    heave: THREE.MathUtils.clamp((sumHeave / totalW) * 0.92, -12.0, 12.0),
-    roll: THREE.MathUtils.clamp((sumRollTorque / totalW) * 0.088, -0.42, 0.42),
-    pitch: THREE.MathUtils.clamp((sumPitchTorque / totalW) * 0.062, -0.26, 0.26),
-    yaw: THREE.MathUtils.clamp((sumYawTorque / totalW) * 0.18, -0.28, 0.28),
-    swayX: THREE.MathUtils.clamp((sumOrbitalX / totalW) * 0.85, -10.0, 10.0),
-    swayZ: THREE.MathUtils.clamp((sumOrbitalZ / totalW) * 0.68, -7.0, 7.0),
+    heave: THREE.MathUtils.clamp(meanHeave, -14.0, 14.0),
+    roll: THREE.MathUtils.clamp(Math.atan(slopeRoll), -0.44, 0.44),
+    pitch: THREE.MathUtils.clamp(Math.atan(slopePitch), -0.26, 0.26),
+    yaw: THREE.MathUtils.clamp((sumYaw * invW) * 0.22, -0.28, 0.28),
+    swayX: THREE.MathUtils.clamp((sumOrbX * invW) * 0.72, -10.0, 10.0),
+    swayZ: THREE.MathUtils.clamp((sumOrbZ * invW) * 0.58, -7.0, 7.0),
+    meanOrbX: sumOrbX * invW,
+    meanOrbZ: sumOrbZ * invW,
     rollAccel: 0,
     pitchAccel: 0,
     swayAccelX: 0,
@@ -188,15 +208,16 @@ export function evaluateVesselBuoyancy(time, rogue = null) {
 
 export class VesselDynamics {
   constructor() {
-    this.heave = 0;
+    const initFit = evaluateVesselBuoyancy(0, null, 0, 0);
+    this.heave = initFit.heave;
     this.heaveVel = 0;
-    this.roll = 0;
+    this.roll = initFit.roll;
     this.rollVel = 0;
     this.rollAccel = 0;
-    this.pitch = 0;
+    this.pitch = initFit.pitch;
     this.pitchVel = 0;
     this.pitchAccel = 0;
-    this.yaw = 0;
+    this.yaw = initFit.yaw;
     this.yawVel = 0;
     this.swayX = 0;
     this.swayVelX = 0;
@@ -211,66 +232,41 @@ export class VesselDynamics {
   }
 
   step(dt, time, rogue = null) {
-    this._euler.set(this.pitch, this.yaw, this.roll, 'YXZ');
-    this._mat.makeRotationFromEuler(this._euler);
-    this._mat.setPosition(this.swayX, this.heave, this.swayZ);
+    // Evaluate true instantaneous waterplane fit across all 55 hull points at ship world position
+    const wavePlane = evaluateVesselBuoyancy(time, rogue, this.swayX, this.swayZ);
 
-    let netHeaveForce = 0;
-    let netRollTorque = 0;
-    let netPitchTorque = 0;
-    let netYawTorque = 0;
-    let netOrbitalX = 0;
-    let netOrbitalZ = 0;
-    let totalWeight = 0;
-
-    // Integrate true 3D Archimedes submersion forces over all 55 hull panels in world space
-    for (let i = 0; i < HULL_PANELS.length; i++) {
-      const p = HULL_PANELS[i];
-      this._pt.set(p.lx, p.lyKeel, p.lz).applyMatrix4(this._mat);
-      const sea = evaluateOceanSurface(this._pt.x, this._pt.z, time, rogue);
-
-      // Actual water column height above panel keel (with realistic container-ship waterplane pitch compliance)
-      const pitchFinenessOffset = p.lz * Math.sin(this.pitch) * 0.58;
-      const effectiveKeelY = this._pt.y + pitchFinenessOffset;
-      const submergedHeight = THREE.MathUtils.clamp(sea.y - effectiveKeelY, 0, p.fullDepth);
-      const excessBuoyancy = (submergedHeight - p.localDraft) * p.areaWeight;
-
-      netHeaveForce += excessBuoyancy;
-      netRollTorque += (p.lx / 28.0) * excessBuoyancy;
-      netPitchTorque += (-p.lz / 135.0) * excessBuoyancy;
-      netYawTorque += ((p.lx * sea.vz - p.lz * sea.vx) / 480.0) * p.areaWeight;
-      netOrbitalX += sea.vx * p.areaWeight;
-      netOrbitalZ += sea.vz * p.areaWeight;
-      totalWeight += p.areaWeight;
-    }
-
-    const invW = 1 / Math.max(1, totalWeight);
-
-    // Real rigid-body hydrostatic restoring acceleration driven by powerful storm swells
-    const heaveAcc = netHeaveForce * invW * 2.35 - this.heaveVel * 0.82;
+    // Critically damped hydrodynamic coupling: follows every wave crest, trough, & slope cleanly
+    // with realistic massive-hull inertia and zero artificial 1 Hz spring bobbing/overshoot!
+    const kHeave = 14.0;
+    const cHeave = 2 * 0.96 * Math.sqrt(kHeave);
+    const heaveAcc = (wavePlane.heave - this.heave) * kHeave - this.heaveVel * cHeave;
     this.heaveVel += heaveAcc * dt;
-    this.heave = THREE.MathUtils.clamp(this.heave + this.heaveVel * dt, -13.0, 13.0);
+    this.heave = THREE.MathUtils.clamp(this.heave + this.heaveVel * dt, -14.0, 14.0);
 
-    this.rollAccel = netRollTorque * invW * 2.55 - this.roll * 0.46 - this.rollVel * 0.36;
+    const kRoll = 10.5;
+    const cRoll = 2 * 0.94 * Math.sqrt(kRoll);
+    this.rollAccel = (wavePlane.roll - this.roll) * kRoll - this.rollVel * cRoll;
     this.rollVel += this.rollAccel * dt;
-    this.roll = THREE.MathUtils.clamp(this.roll + this.rollVel * dt, -0.42, 0.42);
+    this.roll = THREE.MathUtils.clamp(this.roll + this.rollVel * dt, -0.44, 0.44);
 
-    this.pitchAccel = netPitchTorque * invW * 2.75 - this.pitch * 0.28 - this.pitchVel * 0.36;
+    const kPitch = 11.5;
+    const cPitch = 2 * 0.94 * Math.sqrt(kPitch);
+    this.pitchAccel = (wavePlane.pitch - this.pitch) * kPitch - this.pitchVel * cPitch;
     this.pitchVel += this.pitchAccel * dt;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + this.pitchVel * dt, -0.24, 0.24);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + this.pitchVel * dt, -0.26, 0.26);
 
-    const yawAcc = netYawTorque * invW * 0.32 - this.yaw * 0.24 - this.yawVel * 0.78;
+    const kYaw = 5.5;
+    const cYaw = 2 * 0.95 * Math.sqrt(kYaw);
+    const yawAcc = (wavePlane.yaw - this.yaw) * kYaw - this.yawVel * cYaw;
     this.yawVel += yawAcc * dt;
     this.yaw = THREE.MathUtils.clamp(this.yaw + this.yawVel * dt, -0.28, 0.28);
 
-    // Strong wave-orbital lateral & surge sway accelerations
-    const meanOrbX = netOrbitalX * invW;
-    const meanOrbZ = netOrbitalZ * invW;
-    this.swayAccelX = (meanOrbX * 1.35 - this.swayVelX) * 0.68 - this.swayX * 0.22;
+    // Orbital wave surge sway with soft mooring centering spring
+    this.swayAccelX = (wavePlane.meanOrbX * 0.92 - this.swayVelX) * 0.65 - this.swayX * 0.25;
     this.swayVelX += this.swayAccelX * dt;
     this.swayX += this.swayVelX * dt;
 
-    this.swayAccelZ = (meanOrbZ * 1.15 - this.swayVelZ) * 0.52 - this.swayZ * 0.24;
+    this.swayAccelZ = (wavePlane.meanOrbZ * 0.78 - this.swayVelZ) * 0.55 - this.swayZ * 0.25;
     this.swayVelZ += this.swayAccelZ * dt;
     this.swayZ += this.swayVelZ * dt;
 
@@ -289,14 +285,13 @@ export class VesselDynamics {
       for (const side of [-1, 1]) {
         this._pt.set(side * (beamHalf + 1.4), gunwaleY, z).applyMatrix4(this._mat);
         const sea = evaluateOceanSurface(this._pt.x, this._pt.z, time, rogue);
-        const relH = sea.y - (this._pt.y - 6.8);
+        const relH = sea.y - (this._pt.y - 9.2);
         const inwardSpeed = -side * sea.vx;
 
-        // Ocean wave slamming outside hull side fires layered 3D ocean splashes
-        if (relH > 0.6 && inwardSpeed > 1.2) {
+        if (relH > 0.3 && inwardSpeed > 1.0) {
           splashImpacts.push({
             wx: this._pt.x,
-            wy: Math.max(sea.y, this._pt.y - 5.0),
+            wy: Math.max(sea.y, this._pt.y - 6.0),
             wz: this._pt.z,
             dirX: side * 0.65 + sea.vx * 0.04,
             dirZ: sea.vz * 0.04,
@@ -305,9 +300,9 @@ export class VesselDynamics {
           });
         }
 
-        // Only heavy over-rim splash events inject localized 2.5D water inside that deck edge
-        const sideOverflow = sea.y - (this._pt.y + 0.45);
-        if (sideOverflow > 0.25 && inwardSpeed > 2.2) {
+        // Only sharp local wave crests exceeding dipped rim inject localized 2.5D splash water
+        const sideOverflow = sea.y - (this._pt.y - 2.2);
+        if (sideOverflow > 0.2 && inwardSpeed > 2.4 && Math.abs(this.roll) > 0.16) {
           deckSplashEntries.push({
             lx: side * (beamHalf - 2.6),
             lz: z,
@@ -323,11 +318,11 @@ export class VesselDynamics {
     for (let lx = -14; lx <= 14; lx += 7) {
       this._pt.set(lx, 18.8, -196).applyMatrix4(this._mat);
       const sea = evaluateOceanSurface(this._pt.x, this._pt.z, time, rogue);
-      const bowSlam = sea.y - (this._pt.y - 7.5);
-      if (bowSlam > 0.8) {
+      const bowSlam = sea.y - (this._pt.y - 10.2);
+      if (bowSlam > 0.5) {
         splashImpacts.push({
           wx: this._pt.x,
-          wy: Math.max(sea.y, this._pt.y - 4.0),
+          wy: Math.max(sea.y, this._pt.y - 5.0),
           wz: this._pt.z,
           dirX: sea.vx * 0.06,
           dirZ: 0.4 + sea.vz * 0.05,
@@ -336,9 +331,9 @@ export class VesselDynamics {
         });
       }
 
-      // When bow pitches downward cleanly into a swell crest, allow localized 2.5D bow entry on forward deck
-      const bowEntryOverflow = sea.y - (this._pt.y - 1.4);
-      if (this.pitch < -0.06 && bowEntryOverflow > 0.1) {
+      // When bow pitches downward cleanly into a steep head wave, admit localized 2.5D bow entry
+      const bowEntryOverflow = sea.y - (this._pt.y - 4.2);
+      if (this.pitch < -0.055 && bowEntryOverflow > 0.15) {
         deckSplashEntries.push({
           lx: THREE.MathUtils.clamp(lx, -12, 12),
           lz: -154,

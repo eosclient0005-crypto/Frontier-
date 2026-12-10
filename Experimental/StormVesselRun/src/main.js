@@ -193,47 +193,8 @@ function readDriveInput() {
   };
 }
 
-// ── Traveling Oceanic Rogue Swell Packet ─────────────────────────────────────
-// Drives towering lateral ocean swells outside the watertight hull to rock & roll
-// the 420m ship powerfully left/right without letting ocean water onto the deck.
-const rogueWave = {
-  active: false,
-  dirX: 1,
-  worldX: -165,
-  worldZ: 0,
-  widthX: 62,
-  widthZ: 105,
-  amplitude: 0,
-  timer: 2.8,
-  elapsed: 0,
-};
-
-function stepRogueOceanSwell(dt) {
-  if (!rogueWave.active) {
-    rogueWave.timer -= dt;
-    if (rogueWave.timer <= 0) {
-      rogueWave.active = true;
-      rogueWave.elapsed = 0;
-      rogueWave.dirX = Math.random() < 0.5 ? 1 : -1;
-      rogueWave.worldZ = (Math.random() - 0.5) * 160;
-      rogueWave.worldX = -rogueWave.dirX * 165.0;
-      rogueWave.amplitude = 0;
-    }
-    return;
-  }
-
-  rogueWave.elapsed += dt;
-  const travelDuration = 7.2;
-  const u = Math.min(1, rogueWave.elapsed / travelDuration);
-  rogueWave.worldX = THREE.MathUtils.lerp(-rogueWave.dirX * 165.0, rogueWave.dirX * 165.0, u);
-  rogueWave.amplitude = Math.sin(u * Math.PI) * 18.0;
-
-  if (rogueWave.elapsed >= travelDuration) {
-    rogueWave.active = false;
-    rogueWave.amplitude = 0;
-    rogueWave.timer = 4.2 + Math.random() * 4.5;
-  }
-}
+// Pure physical Gerstner storm ocean (zero synthetic rogue-bump cheats)
+const rogueWave = null;
 
 // ── Camera Update (Chase Rig vs Free WASD Camera) ────────────────────────────
 const camPosSmooth = new THREE.Vector3(0, 23, 156);
@@ -335,8 +296,7 @@ function tickLoop() {
   splashCooldown = Math.max(0, splashCooldown - dt);
   waveSlamSoundCooldown = Math.max(0, waveSlamSoundCooldown - dt);
 
-  // 1) Ocean rogue swell travel + 55-panel 3D Archimedes hull buoyancy (real wave following)
-  stepRogueOceanSwell(dt);
+  // 1) Pure physical Gerstner ocean wave-plane integration (zero synthetic motion cheats)
   const buoyancy = vesselDynamics.step(dt, simTime, rogueWave);
 
   // 2) Detailed multi-layered ocean splashes where steep swells slam hull flanks & flared bow
