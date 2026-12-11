@@ -1373,6 +1373,7 @@ export class VehicleStudioShowcase
 
     static requiresStudioViewport(config)
     {
+        if (config.frontierOsActive) return true;
         const page = config.activePage;
         if (page === HmiPageId.AppLauncherHome && !config.launcherAllAppsOpen) return true;
         return (
@@ -1660,7 +1661,59 @@ export class VehicleStudioShowcase
         const userPitch = config.vehicleStudioPitchRad ?? 0.0;
 
         let wireframeGhost = false;
-        if (page === HmiPageId.AppLauncherHome)
+        const fos = config.frontierOsActive ? config.frontierOsConfig : null;
+        if (fos)
+        {
+            const scr = fos.activeScreen;
+            const camAngles = [0.64, 1.57, 0.0, 3.14159, 0.45];
+            const camPitches = [0.22, 0.14, 0.14, 0.14, 1.18];
+            if (scr === 4) // ConfiguratorApp (Tune)
+            {
+                const ci = (fos.tuneCameraIndex ?? 0) % 5;
+                floorMode      = fos.tuneXrayActive ? 6 : 2;
+                xrayCabin      = Boolean(fos.tuneXrayActive);
+                scanMode       = fos.tuneXrayActive ? 1.0 : 0.0;
+                goalYaw        = camAngles[ci] + (ci === 0 ? userYaw : 0.0);
+                goalPitch      = camPitches[ci];
+                goalDist       = ci === 4 ? 10.8 : 8.4;
+                goalTarget     = [0.05, 0.0, 0.72];
+                fovDeg         = 24.0;
+                viewportAspect = 744.0 / 362.0;
+            }
+            else if (scr === 5) // PaintApp
+            {
+                const ci = (fos.paintCameraIndex ?? 0) % 5;
+                floorMode      = fos.paintNightRoom ? 6 : 2;
+                goalYaw        = camAngles[ci] + userYaw;
+                goalPitch      = camPitches[ci];
+                goalDist       = ci === 4 ? 11.4 : 8.6;
+                goalTarget     = [0.04, 0.0, 0.72];
+                fovDeg         = 24.0;
+                viewportAspect = 516.0 / 554.0;
+            }
+            else if (scr === 6) // LightingApp
+            {
+                floorMode      = 6;
+                xrayCabin      = Boolean(fos.lightingInteriorRoom);
+                goalYaw        = (fos.lightingInteriorRoom ? 1.12 : 0.56) + userYaw;
+                goalPitch      = fos.lightingInteriorRoom ? 0.34 : 0.20;
+                goalDist       = fos.lightingInteriorRoom ? 6.8 : 8.6;
+                goalTarget     = [0.05, 0.0, 0.76];
+                fovDeg         = 24.0;
+                viewportAspect = 656.0 / 554.0;
+            }
+            else // Home / Lock / Drawer / Shade 3D hero wallpaper
+            {
+                floorMode      = 2;
+                goalYaw        = 0.62 + userYaw * 0.35;
+                goalPitch      = 0.22;
+                goalDist       = 8.45;
+                goalTarget     = [0.05, 0.0, 0.72];
+                fovDeg         = 24.0;
+                viewportAspect = 640.0 / 432.0;
+            }
+        }
+        else if (page === HmiPageId.AppLauncherHome)
         {
             floorMode      = 1; // Transparent alpha-composited Android Home centerpiece
             goalYaw        = 0.58 + userYaw;
@@ -2369,10 +2422,13 @@ export class VehicleStudioShowcase
             }
             const showStruts = (floorMode === 3 || page === HmiPageId.VehicleDynamics);
             const liveFrontSteer = (floorMode === 4) ? Math.max(-0.48, Math.min(0.48, -((steerDegLive / 35.0) * 0.45))) : 0.0;
+            const customPaintRgb = (config.frontierOsActive && Array.isArray(config.frontierOsPaintRgb))
+                ? [config.frontierOsPaintRgb[0], config.frontierOsPaintRgb[1], config.frontierOsPaintRgb[2]]
+                : null;
             this.drawVehicleInstance(
                 uModelLoc, uPaintLoc, uAlphaLoc,
                 [0.0, 0.0, 0.0], 0.0, 0.0, this.bodyRideZ, this.wheelSpinRad,
-                null, xrayCabin, bodyPitch, liveFrontSteer, showStruts, wireframeGhost);
+                customPaintRgb, xrayCabin, bodyPitch, liveFrontSteer, showStruts, wireframeGhost);
         }
 
         // Resolve 4x MSAA renderbuffer -> outputTex

@@ -1356,6 +1356,18 @@ bool ProceduralTypefaceSheet::LoadTrueTypeMemory(
         {
             OutlineIdx = LookupCmapOutlineIndex(FontBytes, CmapSec, '^');
         }
+        else if (OutlineIdx == 0u && UnicodeTarget == 0x00B7u)
+        {
+            OutlineIdx = LookupCmapOutlineIndex(FontBytes, CmapSec, '.');
+        }
+        else if (OutlineIdx == 0u && UnicodeTarget == 0x2013u)
+        {
+            OutlineIdx = LookupCmapOutlineIndex(FontBytes, CmapSec, '-');
+        }
+        else if (OutlineIdx == 0u && UnicodeTarget == 0x00D7u)
+        {
+            OutlineIdx = LookupCmapOutlineIndex(FontBytes, CmapSec, 'x');
+        }
 
         const float AdvanceUnits = (OutlineIdx != 0u || UnicodeTarget == 32u)
             ? QueryAdvanceUnits(OutlineIdx)
@@ -1448,6 +1460,11 @@ bool ProceduralTypefaceSheet::LoadTrueTypeMemory(
         RasterizeTrueTypeSlot(Code, TargetUnicode, Code - 32u, false);
     }
 
+    RasterizeTrueTypeSlot(28u, 0x00B7u, 123u, false); // '·' middle dot
+    RasterizeTrueTypeSlot(29u, 0x2013u, 124u, false); // '–' en-dash
+    RasterizeTrueTypeSlot(30u, 0x00B0u, 125u, false); // '°' degree
+    RasterizeTrueTypeSlot(31u, 0x00D7u, 126u, false); // '×' multiplication cross
+
     for (uint32_t Code = 16u; Code <= 27u; ++Code)
     {
         uint32_t MappedAscii = '0';
@@ -1458,6 +1475,212 @@ bool ProceduralTypefaceSheet::LoadTrueTypeMemory(
     }
 
     Initialized_ = true;
+    return true;
+}
+
+bool ProceduralTypefaceSheet::LoadThinDisplaySupplementFile(
+    const std::filesystem::path& FontFilePath)
+{
+    std::ifstream Stream(FontFilePath, std::ios::binary | std::ios::ate);
+    if (!Stream)
+    {
+        return false;
+    }
+    const std::streamsize ByteLen = Stream.tellg();
+    if (ByteLen <= 64)
+    {
+        return false;
+    }
+    Stream.seekg(0, std::ios::beg);
+    std::vector<uint8_t> Bytes(static_cast<std::size_t>(ByteLen));
+    if (!Stream.read(reinterpret_cast<char*>(Bytes.data()), ByteLen))
+    {
+        return false;
+    }
+    return LoadThinDisplaySupplementMemory(Bytes);
+}
+
+bool ProceduralTypefaceSheet::LoadThinDisplaySupplementMemory(
+    std::span<const uint8_t> FontBytes)
+{
+    if (!Initialized_ || !CustomTypefaceActive_ ||
+        ActiveSheetWidthPx_ != CustomSheetDimensionPx ||
+        Rgba8Texels_.size() < static_cast<std::size_t>(CustomSheetDimensionPx) * CustomSheetDimensionPx * 4u)
+    {
+        return false;
+    }
+
+    const SfntSectionSpan HeadSec = LocateSfntSection(FontBytes, "head");
+    const SfntSectionSpan HheaSec = LocateSfntSection(FontBytes, "hhea");
+    const SfntSectionSpan MaxpSec = LocateSfntSection(FontBytes, "maxp");
+    const SfntSectionSpan HmtxSec = LocateSfntSection(FontBytes, "hmtx");
+    const SfntSectionSpan LocaSec = LocateSfntSection(FontBytes, "loca");
+    const SfntSectionSpan GlyfSec = LocateSfntSection(FontBytes, "glyf");
+    const SfntSectionSpan CmapSec = LocateSfntSection(FontBytes, "cmap");
+    const SfntSectionSpan Os2Sec  = LocateSfntSection(FontBytes, "OS/2");
+
+    if (!HeadSec.Found || !HheaSec.Found || !MaxpSec.Found || !HmtxSec.Found ||
+        !LocaSec.Found || !GlyfSec.Found || !CmapSec.Found ||
+        HeadSec.Length < 54u || HheaSec.Length < 36u || MaxpSec.Length < 6u)
+    {
+        return false;
+    }
+
+    const uint16_t UnitsPerEm    = ReadBeU16(FontBytes, HeadSec.Offset + 18u);
+    const int16_t  LocFormat     = ReadBeS16(FontBytes, HeadSec.Offset + 50u);
+    const uint16_t NumHMetrics   = ReadBeU16(FontBytes, HheaSec.Offset + 34u);
+    const uint16_t TotalOutlines = ReadBeU16(FontBytes, MaxpSec.Offset + 4u);
+    if (UnitsPerEm < 16u || NumHMetrics == 0u || TotalOutlines == 0u)
+    {
+        return false;
+    }
+
+    float CapHeightUnits = 0.0f;
+    if (Os2Sec.Found && Os2Sec.Length >= 90u && ReadBeU16(FontBytes, Os2Sec.Offset) >= 2u)
+    {
+        const int16_t RawCap = ReadBeS16(FontBytes, Os2Sec.Offset + 88u);
+        if (RawCap > 0)
+        {
+            CapHeightUnits = static_cast<float>(RawCap);
+        }
+    }
+    if (CapHeightUnits <= 1.0f)
+    {
+        const uint32_t HIdx = LookupCmapOutlineIndex(FontBytes, CmapSec, 'H');
+        std::vector<StrokeSegment> HEdges {};
+        ExtractTrueTypeOutlineEdges(
+            FontBytes, LocaSec, GlyfSec, LocFormat, TotalOutlines, HIdx,
+            1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0, HEdges);
+        for (const StrokeSegment& Seg : HEdges)
+        {
+            CapHeightUnits = std::max(CapHeightUnits, std::max(Seg.Ay, Seg.By));
+        }
+    }
+    if (CapHeightUnits <= 1.0f)
+    {
+        CapHeightUnits = static_cast<float>(UnitsPerEm) * 0.72f;
+    }
+
+    auto QueryAdvanceUnits = [&](uint32_t OutlineIdx) noexcept -> float
+    {
+        const uint32_t ClampedMetricIdx = std::min<uint32_t>(OutlineIdx, NumHMetrics - 1u);
+        const std::size_t Off = HmtxSec.Offset + static_cast<std::size_t>(ClampedMetricIdx) * 4u;
+        if (Off + 2u > HmtxSec.Offset + HmtxSec.Length)
+        {
+            return CapHeightUnits * 0.56f;
+        }
+        return static_cast<float>(ReadBeU16(FontBytes, Off));
+    };
+
+    constexpr uint32_t OutDim   = CustomSheetDimensionPx;
+    constexpr uint32_t GridCols = 12u;
+    constexpr uint32_t CellPx   = 84u;
+    constexpr float    PadPx    = 6.0f;
+    constexpr float    InnerPx  = static_cast<float>(CellPx) - 2.0f * PadPx;
+    constexpr float    SpanYEm  = 1.44f;
+
+    std::vector<StrokeSegment> FontEdges {};
+    std::vector<StrokeSegment> CellTexelEdges {};
+
+    static constexpr std::array<std::pair<uint32_t, uint32_t>, 15u> ThinSlots {{
+        { 1u,  '0' }, { 2u,  '1' }, { 3u,  '2' }, { 4u,  '3' }, { 5u,  '4' },
+        { 6u,  '5' }, { 7u,  '6' }, { 8u,  '7' }, { 9u,  '8' }, { 10u, '9' },
+        { 11u, ':' }, { 12u, '.' }, { 13u, '%' }, { 14u, '-' }, { 15u, '/' },
+    }};
+
+    for (std::size_t I = 0u; I < ThinSlots.size(); ++I)
+    {
+        const uint32_t SlotCode      = ThinSlots[I].first;
+        const uint32_t UnicodeTarget = ThinSlots[I].second;
+        const uint32_t Ordinal       = 108u + static_cast<uint32_t>(I);
+        const uint32_t Col           = Ordinal % GridCols;
+        const uint32_t Row           = Ordinal / GridCols;
+        const uint32_t OriginX       = 8u + Col * CellPx;
+        const uint32_t OriginY       = 8u + Row * CellPx;
+
+        CharacterCellMetric& Metric = Metrics_[SlotCode];
+        Metric.UvMinX = (static_cast<float>(OriginX) + PadPx) / static_cast<float>(OutDim);
+        Metric.UvMinY = (static_cast<float>(OriginY) + PadPx) / static_cast<float>(OutDim);
+        Metric.UvMaxX = (static_cast<float>(OriginX + CellPx) - PadPx) / static_cast<float>(OutDim);
+        Metric.UvMaxY = (static_cast<float>(OriginY + CellPx) - PadPx) / static_cast<float>(OutDim);
+
+        const uint32_t OutlineIdx = LookupCmapOutlineIndex(FontBytes, CmapSec, UnicodeTarget);
+        const float AdvanceUnits  = (OutlineIdx != 0u) ? QueryAdvanceUnits(OutlineIdx) : (CapHeightUnits * 0.42f);
+        Metric.AdvanceRatio       = std::clamp(AdvanceUnits / CapHeightUnits, 0.16f, 2.20f);
+
+        FontEdges.clear();
+        if (OutlineIdx != 0u)
+        {
+            ExtractTrueTypeOutlineEdges(
+                FontBytes, LocaSec, GlyfSec, LocFormat, TotalOutlines, OutlineIdx,
+                1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0, FontEdges);
+        }
+        if (FontEdges.empty())
+        {
+            Metric.QuadWidthRatio  = SpanYEm;
+            Metric.QuadHeightRatio = SpanYEm;
+            Metric.Populated       = false;
+            continue;
+        }
+
+        const float CenterFontX = 0.5f * AdvanceUnits;
+        const float CenterFontY = 0.50f * CapHeightUnits;
+        float MaxHalfX = 0.45f * CapHeightUnits;
+        float MaxHalfY = 0.50f * CapHeightUnits;
+        for (const StrokeSegment& Seg : FontEdges)
+        {
+            MaxHalfX = std::max(MaxHalfX, std::fabs(Seg.Ax - CenterFontX));
+            MaxHalfX = std::max(MaxHalfX, std::fabs(Seg.Bx - CenterFontX));
+            MaxHalfY = std::max(MaxHalfY, std::fabs(Seg.Ay - CenterFontY));
+            MaxHalfY = std::max(MaxHalfY, std::fabs(Seg.By - CenterFontY));
+        }
+
+        const float AspectX          = std::max(1.0f, ((2.0f * MaxHalfX) / CapHeightUnits + 0.18f) / SpanYEm);
+        const float AspectY          = std::max(1.0f, ((2.0f * MaxHalfY) / CapHeightUnits + 0.24f) / SpanYEm);
+        const float SpanXEm          = SpanYEm * AspectX;
+        const float EffectiveSpanYEm = SpanYEm * AspectY;
+        Metric.QuadWidthRatio        = SpanXEm;
+        Metric.QuadHeightRatio       = EffectiveSpanYEm;
+        Metric.Populated             = true;
+
+        const float ScaleX = InnerPx / (SpanXEm * CapHeightUnits);
+        const float ScaleY = InnerPx / (EffectiveSpanYEm * CapHeightUnits);
+        CellTexelEdges.clear();
+        CellTexelEdges.reserve(FontEdges.size());
+        for (const StrokeSegment& Seg : FontEdges)
+        {
+            CellTexelEdges.push_back({
+                PadPx + 0.5f * InnerPx + (Seg.Ax - CenterFontX) * ScaleX,
+                PadPx + 0.5f * InnerPx - (Seg.Ay - CenterFontY) * ScaleY,
+                PadPx + 0.5f * InnerPx + (Seg.Bx - CenterFontX) * ScaleX,
+                PadPx + 0.5f * InnerPx - (Seg.By - CenterFontY) * ScaleY,
+            });
+        }
+
+        for (uint32_t Py = 0u; Py < CellPx; ++Py)
+        {
+            const float Qy = static_cast<float>(Py) + 0.5f;
+            for (uint32_t Px = 0u; Px < CellPx; ++Px)
+            {
+                const float Qx = static_cast<float>(Px) + 0.5f;
+                float MinDistTexels = 64.0f;
+                for (const StrokeSegment& Seg : CellTexelEdges)
+                {
+                    MinDistTexels = std::min(MinDistTexels, PointToSegmentDistance(Qx, Qy, Seg));
+                }
+                const bool  Inside       = VerifyPointInsideContours(Qx, Qy, CellTexelEdges);
+                const float SignedTexels = Inside ? MinDistTexels : -MinDistTexels;
+                const float Encoded      = std::clamp(0.5f + SignedTexels / DistanceRangePx, 0.0f, 1.0f);
+                const uint8_t Quantized  = static_cast<uint8_t>(std::lround(Encoded * 255.0f));
+                const std::size_t Ti     = (static_cast<std::size_t>(OriginY + Py) * OutDim + static_cast<std::size_t>(OriginX + Px)) * 4u;
+                Rgba8Texels_[Ti + 0u]    = Quantized;
+                Rgba8Texels_[Ti + 1u]    = Quantized;
+                Rgba8Texels_[Ti + 2u]    = Quantized;
+                Rgba8Texels_[Ti + 3u]    = 255u;
+            }
+        }
+    }
+
     return true;
 }
 

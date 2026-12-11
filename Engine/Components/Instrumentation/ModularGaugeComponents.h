@@ -164,7 +164,8 @@ public:
         std::string_view               Text,
         float                          CapHeightPx,
         float                          LetterSpacingPx = 1.0f,
-        float                          HorizontalScale = 1.0f) noexcept;
+        float                          HorizontalScale = 1.0f,
+        bool                           UseThinDisplay  = false) noexcept;
 
     static void AppendCharacterRun(
         InstrumentPrimitiveBuffer&     Buffer,
@@ -179,7 +180,8 @@ public:
         float                          WeightBias      = 0.0f,
         float                          HaloStrength    = 0.0f,
         const RgbaColor&               HaloColor       = { 0.0f, 0.8f, 1.0f, 1.0f },
-        float                          HorizontalScale = 1.0f);
+        float                          HorizontalScale = 1.0f,
+        bool                           UseThinDisplay  = false);
 
     static void AppendRollingSpeedReadout(
         InstrumentPrimitiveBuffer&     Buffer,
@@ -251,6 +253,23 @@ public:
         bool                       TransparentStage,
         float                      VignetteStrength = 0.0f,
         const RgbaColor&           TintColor        = { 1.0f, 1.0f, 1.0f, 1.0f });
+
+    static void AppendAuxiliarySubrectRegion(
+        InstrumentPrimitiveBuffer& Buffer,
+        float                      CenterX,
+        float                      CenterY,
+        float                      WidthPx,
+        float                      HeightPx,
+        float                      CornerRadiusPx,
+        float                      UvMinX,
+        float                      UvMinYTopDown,
+        float                      UvMaxX,
+        float                      UvMaxYTopDown,
+        bool                       TransparentOverlay,
+        bool                       StraightAlphaSource,
+        float                      VignetteStrength = 0.0f,
+        const RgbaColor&           TintColor        = { 1.0f, 1.0f, 1.0f, 1.0f },
+        float                      RotationRadians  = 0.0f);
 
     static void AppendChassisThermalZone(
         InstrumentPrimitiveBuffer& Buffer,

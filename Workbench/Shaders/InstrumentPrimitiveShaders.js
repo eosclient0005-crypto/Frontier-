@@ -981,14 +981,22 @@ void main()
         float sd = roundedBoxSdf(vLocalPx, vHalfExtentPx, vShapeParams0.z);
         float op = aaOpacity(sd);
         vec2 nuv = clamp((vLocalPx + vHalfExtentPx) / max(2.0 * vHalfExtentPx, vec2(1.0)), vec2(0.0), vec2(1.0));
-        float sampleU = (vShapeParams1.y > 0.5) ? nuv.x : (1.0 - nuv.x);
-        // Flip Y because WebGL FBO texture has v=0 at bottom
-        vec4 camTexel = texture(uAuxCameraFeed, vec2(sampleU, 1.0 - nuv.y));
+        bool subrectActive  = (vShapeParams1.z > 0.5);
+        bool straightSource = (vShapeParams1.w > 0.5);
+        float baseU   = (vShapeParams1.y > 0.5) ? nuv.x : (1.0 - nuv.x);
+        float queryU  = subrectActive ? mix(vSecondaryRgba.x, vSecondaryRgba.z, baseU) : baseU;
+        float queryV  = subrectActive ? (1.0 - mix(vSecondaryRgba.y, vSecondaryRgba.w, nuv.y)) : (1.0 - nuv.y);
+        // Flip Y because WebGL FBO texture and bottom-up visual sheets have v=0 at bottom
+        vec4 camTexel = texture(uAuxCameraFeed, vec2(queryU, queryV));
         if (vShapeParams1.x > 0.5)
         {
             vec2  edgeUv       = abs(nuv - vec2(0.5)) * 2.0;
-            float stageFeather = (1.0 - smoothstep(0.76, 0.99, edgeUv.x)) * (1.0 - smoothstep(0.74, 0.99, edgeUv.y));
-            vec3  straightRgb  = (camTexel.a > 1.0e-3) ? min(camTexel.rgb / camTexel.a, vec3(1.0)) : vec3(0.0);
+            float stageFeather = subrectActive
+                ? 1.0
+                : ((1.0 - smoothstep(0.76, 0.99, edgeUv.x)) * (1.0 - smoothstep(0.74, 0.99, edgeUv.y)));
+            vec3  straightRgb  = straightSource
+                ? camTexel.rgb
+                : ((camTexel.a > 1.0e-3) ? min(camTexel.rgb / camTexel.a, vec3(1.0)) : vec3(0.0));
             res = vec4(straightRgb * vPrimaryRgba.rgb, op * vPrimaryRgba.a * camTexel.a * stageFeather);
         }
         else

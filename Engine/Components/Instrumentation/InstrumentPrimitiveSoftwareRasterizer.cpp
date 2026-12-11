@@ -2816,34 +2816,52 @@ void RasterizePrimitiveStreamReference(
                 {
                     const float Sd               = RoundedBoxSdf(Lx, Ly, Hx, Hy, E.ShapeParameters0[2]);
                     const float VignetteStrength = E.ShapeParameters0[3];
-                    const bool  TransparentStage = (E.ShapeParameters1[0] >= 0.5f);
+                    const bool  TransparentMode  = (E.ShapeParameters1[0] >= 0.5f);
                     const bool  PreserveHorizUv  = (E.ShapeParameters1[1] >= 0.5f);
+                    const bool  SubrectActive    = (E.ShapeParameters1[2] >= 0.5f);
+                    const bool  StraightSource   = (E.ShapeParameters1[3] >= 0.5f);
                     const float Nu = std::clamp((Lx + Hx) / std::max(2.0f * Hx, 1.0f), 0.0f, 1.0f);
                     const float Nv = std::clamp((Ly + Hy) / std::max(2.0f * Hy, 1.0f), 0.0f, 1.0f);
                     const float Op = std::clamp(0.5f - Sd, 0.0f, 1.0f);
 
                     if (!StudioTexels.empty() && StudioWidth > 0u && StudioHeight > 0u)
                     {
-                        const float SampleU = PreserveHorizUv ? Nu : (1.0f - Nu);
-                        const float SampleV = PreserveHorizUv ? (1.0f - Nv) : Nv;
+                        const float OriU    = PreserveHorizUv ? Nu : (1.0f - Nu);
+                        const float SampleU = SubrectActive
+                            ? (E.SecondaryRgba[0] + (E.SecondaryRgba[2] - E.SecondaryRgba[0]) * OriU)
+                            : OriU;
+                        const float SampleV = SubrectActive
+                            ? (1.0f - (E.SecondaryRgba[1] + (E.SecondaryRgba[3] - E.SecondaryRgba[1]) * Nv))
+                            : (PreserveHorizUv ? (1.0f - Nv) : Nv);
                         float Tr = 0.0f, Tg = 0.0f, Tb = 0.0f, Ta = 1.0f;
                         SampleBilinearRgba01(StudioTexels, StudioWidth, StudioHeight, SampleU, SampleV, Tr, Tg, Tb, Ta);
                         const float Vig = 1.0f - VignetteStrength * ((Nu - 0.5f) * (Nu - 0.5f) + (Nv - 0.5f) * (Nv - 0.5f)) * 1.4f;
-                        if (TransparentStage)
+                        if (TransparentMode)
                         {
                             auto SmoothStep = [](float E0, float E1, float X) -> float
                             {
                                 const float T = std::clamp((X - E0) / (E1 - E0), 0.0f, 1.0f);
                                 return T * T * (3.0f - 2.0f * T);
                             };
-                            const float EdgeUx       = std::fabs(Nu - 0.5f) * 2.0f;
-                            const float EdgeUy       = std::fabs(Nv - 0.5f) * 2.0f;
-                            const float StageFeather = (1.0f - SmoothStep(0.76f, 0.99f, EdgeUx)) * (1.0f - SmoothStep(0.74f, 0.99f, EdgeUy));
-                            const float InvTa        = 1.0f / std::max(Ta, 1.0e-4f);
-                            OutR = std::min(1.0f, Tr * InvTa) * E.PrimaryRgba[0];
-                            OutG = std::min(1.0f, Tg * InvTa) * E.PrimaryRgba[1];
-                            OutB = std::min(1.0f, Tb * InvTa) * E.PrimaryRgba[2];
-                            OutA = Op * E.PrimaryRgba[3] * Ta * StageFeather;
+                            const float EdgeUx      = std::fabs(Nu - 0.5f) * 2.0f;
+                            const float EdgeUy      = std::fabs(Nv - 0.5f) * 2.0f;
+                            const float EdgeFeather = SubrectActive
+                                ? 1.0f
+                                : ((1.0f - SmoothStep(0.76f, 0.99f, EdgeUx)) * (1.0f - SmoothStep(0.74f, 0.99f, EdgeUy)));
+                            if (StraightSource)
+                            {
+                                OutR = Tr * E.PrimaryRgba[0];
+                                OutG = Tg * E.PrimaryRgba[1];
+                                OutB = Tb * E.PrimaryRgba[2];
+                            }
+                            else
+                            {
+                                const float InvTa = 1.0f / std::max(Ta, 1.0e-4f);
+                                OutR = std::min(1.0f, Tr * InvTa) * E.PrimaryRgba[0];
+                                OutG = std::min(1.0f, Tg * InvTa) * E.PrimaryRgba[1];
+                                OutB = std::min(1.0f, Tb * InvTa) * E.PrimaryRgba[2];
+                            }
+                            OutA = Op * E.PrimaryRgba[3] * Ta * EdgeFeather;
                         }
                         else
                         {

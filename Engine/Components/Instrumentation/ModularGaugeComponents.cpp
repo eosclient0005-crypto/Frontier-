@@ -214,12 +214,86 @@ void ModularGaugeComponents::AppendQuadraticBezier(
     Buffer.AppendEntry(Entry);
 }
 
+namespace
+{
+
+[[nodiscard]] char TranslateUtf8CharacterSlot(
+    std::string_view               Text,
+    std::size_t&                   InOutIdx,
+    const ProceduralTypefaceSheet& Typeface,
+    bool                           UseThinDisplay) noexcept
+{
+    const uint8_t B0 = static_cast<uint8_t>(Text[InOutIdx]);
+    char SlotCode = static_cast<char>(B0);
+
+    if (B0 == 0xC2u && InOutIdx + 1u < Text.size())
+    {
+        const uint8_t B1 = static_cast<uint8_t>(Text[InOutIdx + 1u]);
+        if (B1 == 0xB0u) { SlotCode = '^'; ++InOutIdx; }
+        else if (B1 == 0xB7u) { SlotCode = static_cast<char>(28u); ++InOutIdx; }
+    }
+    else if (B0 == 0xC3u && InOutIdx + 1u < Text.size())
+    {
+        const uint8_t B1 = static_cast<uint8_t>(Text[InOutIdx + 1u]);
+        if (B1 == 0x97u) { SlotCode = static_cast<char>(31u); ++InOutIdx; }
+    }
+    else if (B0 == 0xE2u && InOutIdx + 2u < Text.size())
+    {
+        const uint8_t B1 = static_cast<uint8_t>(Text[InOutIdx + 1u]);
+        const uint8_t B2 = static_cast<uint8_t>(Text[InOutIdx + 2u]);
+        if (B1 == 0x80u && (B2 == 0x93u || B2 == 0x94u))
+        {
+            SlotCode = static_cast<char>(29u);
+            InOutIdx += 2u;
+        }
+        else if (B1 == 0x80u && (B2 == 0x98u || B2 == 0x99u))
+        {
+            SlotCode = '\'';
+            InOutIdx += 2u;
+        }
+        else if (B1 == 0x80u && (B2 == 0x9Cu || B2 == 0x9Du))
+        {
+            SlotCode = '"';
+            InOutIdx += 2u;
+        }
+        else if (B1 == 0x88u && B2 == 0x92u)
+        {
+            SlotCode = '-';
+            InOutIdx += 2u;
+        }
+    }
+
+    if (UseThinDisplay)
+    {
+        char ThinSlot = 0;
+        if (SlotCode >= '0' && SlotCode <= '9')
+        {
+            ThinSlot = static_cast<char>(1u + static_cast<uint8_t>(SlotCode - '0'));
+        }
+        else if (SlotCode == ':') ThinSlot = static_cast<char>(11u);
+        else if (SlotCode == '.') ThinSlot = static_cast<char>(12u);
+        else if (SlotCode == '%') ThinSlot = static_cast<char>(13u);
+        else if (SlotCode == '-') ThinSlot = static_cast<char>(14u);
+        else if (SlotCode == '/') ThinSlot = static_cast<char>(15u);
+
+        if (ThinSlot != 0 && Typeface.QueryCharacterMetric(ThinSlot).Populated)
+        {
+            SlotCode = ThinSlot;
+        }
+    }
+
+    return SlotCode;
+}
+
+} // namespace
+
 float ModularGaugeComponents::MeasureCharacterRunWidth(
     const ProceduralTypefaceSheet& Typeface,
     std::string_view               Text,
     float                          CapHeightPx,
     float                          LetterSpacingPx,
-    float                          HorizontalScale) noexcept
+    float                          HorizontalScale,
+    bool                           UseThinDisplay) noexcept
 {
     if (Text.empty())
     {
@@ -228,12 +302,7 @@ float ModularGaugeComponents::MeasureCharacterRunWidth(
     float TotalWidth = 0.0f;
     for (std::size_t Idx = 0u; Idx < Text.size(); ++Idx)
     {
-        char CharacterCode = Text[Idx];
-        if (static_cast<uint8_t>(CharacterCode) == 0xC2u && Idx + 1u < Text.size() && static_cast<uint8_t>(Text[Idx + 1u]) == 0xB0u)
-        {
-            CharacterCode = '^';
-            ++Idx;
-        }
+        const char CharacterCode = TranslateUtf8CharacterSlot(Text, Idx, Typeface, UseThinDisplay);
         const CharacterCellMetric& Metric = Typeface.QueryCharacterMetric(CharacterCode);
         TotalWidth += Metric.AdvanceRatio * CapHeightPx * HorizontalScale;
         if (Idx + 1u < Text.size())
@@ -257,14 +326,15 @@ void ModularGaugeComponents::AppendCharacterRun(
     float                          WeightBias,
     float                          HaloStrength,
     const RgbaColor&               HaloColor,
-    float                          HorizontalScale)
+    float                          HorizontalScale,
+    bool                           UseThinDisplay)
 {
     if (Text.empty())
     {
         return;
     }
 
-    const float RunWidth = MeasureCharacterRunWidth(Typeface, Text, CapHeightPx, LetterSpacingPx, HorizontalScale);
+    const float RunWidth = MeasureCharacterRunWidth(Typeface, Text, CapHeightPx, LetterSpacingPx, HorizontalScale, UseThinDisplay);
     float CursorX = AnchorX;
     if (Alignment == TextHorizontalAlign::Center)
     {
@@ -280,12 +350,7 @@ void ModularGaugeComponents::AppendCharacterRun(
 
     for (std::size_t Idx = 0u; Idx < Text.size(); ++Idx)
     {
-        char CharacterCode = Text[Idx];
-        if (static_cast<uint8_t>(CharacterCode) == 0xC2u && Idx + 1u < Text.size() && static_cast<uint8_t>(Text[Idx + 1u]) == 0xB0u)
-        {
-            CharacterCode = '^';
-            ++Idx;
-        }
+        const char CharacterCode = TranslateUtf8CharacterSlot(Text, Idx, Typeface, UseThinDisplay);
         const CharacterCellMetric& Metric = Typeface.QueryCharacterMetric(CharacterCode);
         const float AdvancePx    = Metric.AdvanceRatio * CapHeightPx * HorizontalScale;
         const float QuadHeightPx = CapHeightPx * Metric.QuadHeightRatio;
@@ -523,6 +588,44 @@ void ModularGaugeComponents::AppendStudioMeshViewport(
     Entry.ShapeParameters0[3] = VignetteStrength;
     Entry.ShapeParameters1[0] = TransparentStage ? 1.0f : 0.0f;
     Entry.ShapeParameters1[1] = 1.0f;
+    Buffer.AppendEntry(Entry);
+}
+
+void ModularGaugeComponents::AppendAuxiliarySubrectRegion(
+    InstrumentPrimitiveBuffer& Buffer,
+    float                      CenterX,
+    float                      CenterY,
+    float                      WidthPx,
+    float                      HeightPx,
+    float                      CornerRadiusPx,
+    float                      UvMinX,
+    float                      UvMinYTopDown,
+    float                      UvMaxX,
+    float                      UvMaxYTopDown,
+    bool                       TransparentOverlay,
+    bool                       StraightAlphaSource,
+    float                      VignetteStrength,
+    const RgbaColor&           TintColor,
+    float                      RotationRadians)
+{
+    InstrumentPrimitiveEntry Entry {};
+    Entry.BoundsCenterHalf[0] = CenterX;
+    Entry.BoundsCenterHalf[1] = CenterY;
+    Entry.BoundsCenterHalf[2] = 0.5f * WidthPx;
+    Entry.BoundsCenterHalf[3] = 0.5f * HeightPx;
+    AssignRgba(Entry.PrimaryRgba, TintColor);
+    Entry.SecondaryRgba[0]    = UvMinX;
+    Entry.SecondaryRgba[1]    = UvMinYTopDown;
+    Entry.SecondaryRgba[2]    = UvMaxX;
+    Entry.SecondaryRgba[3]    = UvMaxYTopDown;
+    Entry.ShapeParameters0[0] = static_cast<float>(InstrumentPrimitiveCategory::AuxiliaryCameraRegion);
+    Entry.ShapeParameters0[1] = RotationRadians;
+    Entry.ShapeParameters0[2] = CornerRadiusPx;
+    Entry.ShapeParameters0[3] = VignetteStrength;
+    Entry.ShapeParameters1[0] = TransparentOverlay ? 1.0f : 0.0f;
+    Entry.ShapeParameters1[1] = 1.0f;
+    Entry.ShapeParameters1[2] = 1.0f;
+    Entry.ShapeParameters1[3] = StraightAlphaSource ? 1.0f : 0.0f;
     Buffer.AppendEntry(Entry);
 }
 

@@ -14,6 +14,8 @@
 //------------------------------------------------------------------------------------------------------------------------
 
 #include "Engine/Components/Instrumentation/CenterConsoleHmiEncoder.h"
+#include "Engine/Components/Instrumentation/FrontierOsHmiEncoder.h"
+#include "Engine/Components/Instrumentation/FrontierOsVisualSheet.h"
 #include "Engine/Components/Instrumentation/InstrumentClusterEncoder.h"
 #include "Engine/Components/Instrumentation/InstrumentPrimitiveBuffer.h"
 #include "Engine/Components/Instrumentation/InstrumentPrimitiveSoftwareRasterizer.h"
@@ -111,6 +113,12 @@ struct CockpitTelemetryReading
         Frontier::GeometricRaster::WorldRenderEngine::SurfelGi;
 };
 
+enum class HmiUiDesignProfile : uint8_t
+{
+    AndroidMaterialYou = 0u,
+    FrontierOsGraphite = 1u,
+};
+
 struct HmiRayHitResult
 {
     bool                                               HitScreen     = false;
@@ -119,6 +127,7 @@ struct HmiRayHitResult
     HmiButtonId                                        HoveredButton = HmiButtonId::None;
     Frontier::Components::Instrumentation::HmiTouchCommand TouchCommand =
         Frontier::Components::Instrumentation::HmiTouchCommand::None;
+    Frontier::Components::Instrumentation::FrontierOsTouchResult FrontierOsTouch {};
 };
 
 // Vehicle-side state sync deltas emitted when the driver clicks interactive controls on the 3D Tablet HMI
@@ -187,11 +196,26 @@ public:
 
     // Update live hover highlight on the Tablet HMI touchscreen
     void SetHoveredTouchCommand(Frontier::Components::Instrumentation::HmiTouchCommand Command) noexcept;
+    void SetHoveredRayHit(const HmiRayHitResult& Hit) noexcept;
 
     // Dispatch a resolved Tablet HMI touch command (returns vehicle sync deltas for AutoSpace physics/HUD)
     [[nodiscard]] HmiVehicleSyncDelta ApplyHmiTouchCommand(
         Frontier::Components::Instrumentation::HmiTouchCommand Command,
         float                                                  NormalizedV = 0.5f) noexcept;
+    [[nodiscard]] HmiVehicleSyncDelta ApplyHmiRayHitTouch(const HmiRayHitResult& Hit) noexcept;
+
+    // Switch between UI #1 (Android Material You) and UI #2 (Frontier OS 3.7.2 Graphite) on Slot 0
+    void SetUiDesignProfile(HmiUiDesignProfile Profile) noexcept;
+    void ToggleUiDesignProfile() noexcept;
+    [[nodiscard]] HmiUiDesignProfile QueryUiDesignProfile() const noexcept
+    {
+        return UiDesignProfile_;
+    }
+    void SetFrontierOsScreen(Frontier::Components::Instrumentation::FrontierOsScreenId ScreenId) noexcept;
+    [[nodiscard]] Frontier::Components::Instrumentation::FrontierOsScreenId QueryFrontierOsScreen() const noexcept
+    {
+        return FrontierOsConfiguration_.ActiveScreen;
+    }
 
     // Scroll scrollable Tablet HMI regions (e.g. Messenger chat history & thread list) via wheel or drag
     void ApplyHmiScroll(float NormalizedU, float NormalizedV, float DeltaYPx) noexcept;
@@ -238,10 +262,24 @@ public:
     }
     [[nodiscard]] bool QueryStudioViewportActive() const noexcept
     {
+        if (UiDesignProfile_ == HmiUiDesignProfile::FrontierOsGraphite)
+        {
+            return Frontier::Components::Instrumentation::FrontierOsHmiEncoder::QueryShowroomViewportNeeded(
+                FrontierOsConfiguration_);
+        }
         return HmiConfig_.ActivePage == Frontier::Components::Instrumentation::HmiPageCategory::AppLauncherHome ||
                HmiConfig_.ActivePage == Frontier::Components::Instrumentation::HmiPageCategory::VehicleDynamics ||
                HmiConfig_.ActivePage == Frontier::Components::Instrumentation::HmiPageCategory::VehicleCustomizerApp ||
                HmiConfig_.ActivePage == Frontier::Components::Instrumentation::HmiPageCategory::ArcadeRacerApp;
+    }
+    [[nodiscard]] bool QueryMessagesScrollDragActive() const noexcept
+    {
+        if (UiDesignProfile_ == HmiUiDesignProfile::FrontierOsGraphite)
+        {
+            return FrontierOsConfiguration_.ActiveScreen ==
+                   Frontier::Components::Instrumentation::FrontierOsScreenId::MessagesApp;
+        }
+        return HmiConfig_.ActivePage == Frontier::Components::Instrumentation::HmiPageCategory::MessagingChatApp;
     }
     [[nodiscard]] std::string_view QueryClusterTypefaceLabel() const noexcept
     {
@@ -268,6 +306,7 @@ public:
 
 private:
     void LoadClusterTypefaceByIndex(uint32_t FontIndex);
+    void LoadFrontierOsResources();
     void EnsureStudioAssetsLoaded();
     void SynchronizeWebSurfaceExchange(const CockpitTelemetryReading& Telemetry) noexcept;
     [[nodiscard]] Frontier::Components::Instrumentation::VehicleInstrumentReading BuildInstrumentReading(
@@ -289,17 +328,24 @@ private:
     uint32_t                    OverlayOffset_ = 0u;
     uint32_t                    TotalTexels_   = 0u;
     uint64_t                    AtlasGen_      = 1ull;
+    HmiUiDesignProfile          UiDesignProfile_ = HmiUiDesignProfile::AndroidMaterialYou;
 
-    // Native C++20 Instrumentation Encoders (exact parity with WebGL2 TabletHmi.html & ClusterEditor.html)
-    Frontier::Components::Instrumentation::CenterConsoleHmiEncoder     HmiEncoder_        {};
-    Frontier::Components::Instrumentation::InstrumentClusterEncoder    ClusterEncoder_    {};
-    Frontier::Components::Instrumentation::InstrumentPrimitiveBuffer   HmiPrimitives_     {};
-    Frontier::Components::Instrumentation::InstrumentPrimitiveBuffer   ClusterPrimitives_ {};
-    Frontier::Components::Instrumentation::ProceduralTypefaceSheet     HmiTypeface_       {};
-    Frontier::Components::Instrumentation::ProceduralTypefaceSheet     ClusterTypeface_   {};
-    Frontier::Components::Instrumentation::HmiInteractiveConfiguration HmiConfig_         {};
-    Frontier::Components::Instrumentation::VehicleStudioAssets         StudioAssets_      {};
-    Frontier::Components::Instrumentation::TabletWebSurfaceExchange    WebSurfaceExchange_ {};
+    // Native C++20 Instrumentation Encoders (UI #1 CenterConsoleHmiEncoder + UI #2 FrontierOsHmiEncoder)
+    Frontier::Components::Instrumentation::CenterConsoleHmiEncoder        HmiEncoder_             {};
+    Frontier::Components::Instrumentation::FrontierOsHmiEncoder           FrontierOsEncoder_      {};
+    Frontier::Components::Instrumentation::InstrumentClusterEncoder       ClusterEncoder_         {};
+    Frontier::Components::Instrumentation::InstrumentPrimitiveBuffer      HmiPrimitives_          {};
+    Frontier::Components::Instrumentation::InstrumentPrimitiveBuffer      ClusterPrimitives_      {};
+    Frontier::Components::Instrumentation::ProceduralTypefaceSheet        HmiTypeface_            {};
+    Frontier::Components::Instrumentation::ProceduralTypefaceSheet        FrontierOsTypeface_     {};
+    Frontier::Components::Instrumentation::ProceduralTypefaceSheet        ClusterTypeface_        {};
+    Frontier::Components::Instrumentation::FrontierOsVisualSheet          FrontierOsSheet_        {};
+    Frontier::Components::Instrumentation::HmiInteractiveConfiguration    HmiConfig_              {};
+    Frontier::Components::Instrumentation::FrontierOsSurfaceConfiguration FrontierOsConfiguration_{};
+    Frontier::Components::Instrumentation::VehicleStudioAssets            StudioAssets_           {};
+    Frontier::Components::Instrumentation::TabletWebSurfaceExchange       WebSurfaceExchange_     {};
+    std::vector<uint8_t>                                                  FrontierOsShowroomRgba8_{};
+    bool                                                                  FrontierOsSheetLoaded_  = false;
     bool                                                               StudioLoadTried_   = false;
     uint32_t                                                           ClusterFontIndex_  = 0u;
     double                                                             ElapsedSeconds_    = 0.0;

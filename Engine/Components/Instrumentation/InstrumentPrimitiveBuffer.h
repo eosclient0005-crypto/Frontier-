@@ -115,6 +115,12 @@ public:
         std::string_view         TypefaceLabel           = "CustomTrueType",
         bool                     RetainOctagonalNumerics = false);
 
+    bool LoadThinDisplaySupplementFile(
+        const std::filesystem::path& FontFilePath);
+
+    bool LoadThinDisplaySupplementMemory(
+        std::span<const uint8_t> FontBytes);
+
     [[nodiscard]] const CharacterCellMetric& QueryCharacterMetric(char CharacterCode) const noexcept;
     [[nodiscard]] std::span<const uint8_t>   InspectRgba8Texels() const noexcept;
     [[nodiscard]] uint32_t                   QueryActiveSheetWidthPx() const noexcept;

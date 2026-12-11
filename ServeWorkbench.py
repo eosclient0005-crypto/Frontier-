@@ -14,6 +14,7 @@ mimetypes.add_type("font/woff", ".woff")
 mimetypes.add_type("font/ttf", ".ttf")
 mimetypes.add_type("font/otf", ".otf")
 mimetypes.add_type("application/octet-stream", ".face")
+mimetypes.add_type("application/octet-stream", ".qoi")
 
 
 class WorkbenchRequestHandler(http.server.SimpleHTTPRequestHandler):

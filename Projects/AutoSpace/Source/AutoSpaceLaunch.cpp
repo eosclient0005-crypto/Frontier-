@@ -253,6 +253,7 @@ int main(int ArgumentCount, char** ArgumentVector)
     int32_t               AutoClickHmiBtnIdx  = -1;
     std::string           InitialClusterTheme {};
     std::string           InitialHmiPage      {};
+    std::string           InitialUiProfile    {};
     bool                  TriggerInitialClusterBoot = false;
     bool                  EnableWebExchange         = false;
     uint16_t              WebExchangePort           = Frontier::Components::Instrumentation::TabletWebSurfaceExchange::DefaultExchangePort;
@@ -421,6 +422,10 @@ int main(int ArgumentCount, char** ArgumentVector)
         else if (Arg.starts_with("--hmi-page="))
         {
             InitialHmiPage = std::string(Arg.substr(11u));
+        }
+        else if (Arg.starts_with("--ui="))
+        {
+            InitialUiProfile = std::string(Arg.substr(5u));
         }
         else if (Arg == "--cluster-boot")
         {
@@ -782,6 +787,10 @@ int main(int ArgumentCount, char** ArgumentVector)
             else if (InitialHmiPage == "recents")     CockpitUi.SetHmiPage(HmiPageCategory::RecentAppsOverview);
             else if (InitialHmiPage == "messenger")   CockpitUi.SetHmiPage(HmiPageCategory::MessagingChatApp);
         }
+        if (InitialUiProfile == "frontier")
+        {
+            CockpitUi.SetUiDesignProfile(AutoSpace::HmiUiDesignProfile::FrontierOsGraphite);
+        }
         if (InitialScreensaverOn)
         {
             CockpitUi.SetHmiScreensaver(true, InitialScreensaverScene);
@@ -1115,6 +1124,10 @@ int main(int ArgumentCount, char** ArgumentVector)
             if (InputReading.QueryKeyPressed(Frontier::Input::InputLogicalKey::J))
             {
                 CockpitUi.CycleHmiScreensaverScene();
+            }
+            if (InputReading.QueryKeyPressed(Frontier::Input::InputLogicalKey::U))
+            {
+                CockpitUi.ToggleUiDesignProfile();
             }
         }
         if (InputReading.QueryKeyPressed(Frontier::Input::InputLogicalKey::F5))
@@ -1520,7 +1533,7 @@ int main(int ArgumentCount, char** ArgumentVector)
             if (Hit.HitScreen)
             {
                 HmiPanel.HoveredButton = Hit.HoveredButton;
-                CockpitUi.SetHoveredTouchCommand(Hit.TouchCommand);
+                CockpitUi.SetHoveredRayHit(Hit);
 
                 // Mouse-wheel scrolling over scrollable Tablet HMI apps (e.g. Messenger chat & thread list)
                 if (std::abs(InputReading.ScrollDeltaY) > 0.001f)
@@ -1536,12 +1549,13 @@ int main(int ArgumentCount, char** ArgumentVector)
 
                 if (InputReading.QueryButtonPressed(0u))
                 {
-                    if (Hit.TouchCommand != HmiTouchCommand::None)
+                    if (Hit.TouchCommand != HmiTouchCommand::None ||
+                        Hit.FrontierOsTouch.Command != Frontier::Components::Instrumentation::FrontierOsTouchCommand::None)
                     {
-                        ApplyHmiSyncDelta(CockpitUi.ApplyHmiTouchCommand(Hit.TouchCommand, Hit.V));
+                        ApplyHmiSyncDelta(CockpitUi.ApplyHmiRayHitTouch(Hit));
                     }
                     if (CockpitUi.QueryStudioViewportActive() ||
-                        CockpitUi.QueryHmiPage() == HmiPageCategory::MessagingChatApp)
+                        CockpitUi.QueryMessagesScrollDragActive())
                     {
                         DraggingTabletStudio = true;
                         LastTabletHitU       = Hit.U;
@@ -1554,7 +1568,7 @@ int main(int ArgumentCount, char** ArgumentVector)
                     {
                         (void)CockpitUi.ApplyHmiTouchCommand(Hit.TouchCommand, Hit.V);
                     }
-                    else if (CockpitUi.QueryHmiPage() == HmiPageCategory::MessagingChatApp)
+                    else if (CockpitUi.QueryMessagesScrollDragActive())
                     {
                         const float DyPx = (LastTabletHitV - Hit.V) * static_cast<float>(AutoSpace::VehicleCockpitInstrumentation::HmiHeightPx);
                         if (std::fabs(DyPx) > 0.25f)
@@ -1577,6 +1591,8 @@ int main(int ArgumentCount, char** ArgumentVector)
             else
             {
                 CockpitUi.SetHoveredTouchCommand(Frontier::Components::Instrumentation::HmiTouchCommand::None);
+                AutoSpace::HmiRayHitResult EmptyHit {};
+                CockpitUi.SetHoveredRayHit(EmptyHit);
                 if (!InputReading.QueryButtonDown(0u))
                 {
                     DraggingTabletStudio = false;

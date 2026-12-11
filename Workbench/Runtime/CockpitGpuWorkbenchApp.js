@@ -10,6 +10,8 @@ import { WindshieldOpticalHudEncoder, HudTouchCommand } from "../Units/Windshiel
 import { InstrumentClusterEncoder } from "../Units/InstrumentClusterEncoder.js";
 import { CenterConsoleHmiEncoder, HmiCommand } from "../Units/CenterConsoleHmiEncoder.js";
 import { DashboardWidgetOverlayEncoder, WidgetLayoutMode, DashboardPopupKind } from "../Units/DashboardWidgetOverlayEncoder.js";
+import { FrontierOsGpuSheet } from "./FrontierOsSheetLoader.js";
+import { FrontierOsHmiEncoder, FrontierOsCommand, createDefaultFrontierOsConfig } from "../Units/FrontierOsHmiEncoder.js";
 import { AxleMounts, loadControlVehicleGeometry } from "./VehicleGeometryLoader.js";
 import { ControlVehicleSurfaces, DriverEyeLocal, buildWorldSurfaceDescriptors, intersectRayWithCockpitSurfaces, VehicleDynamicsSimulator } from "./VehicleDynamicsSimulator.js";
 import { VehicleStudioShowcase } from "./VehicleStudioShowcase.js";
@@ -130,30 +132,6 @@ function mat4Invert(m)
     det = 1.0 / det;
     for (let i = 0; i < 16; i++) inv[i] *= det;
     return inv;
-}
-
-function solveCssMatrix3d(srcW, srcH, p0, p1, p2, p3)
-{
-    const x0 = p0[0], y0 = p0[1];
-    const x1 = p1[0], y1 = p1[1];
-    const x2 = p2[0], y2 = p2[1];
-    const x3 = p3[0], y3 = p3[1];
-    const dx1 = x1 - x2, dx2 = x3 - x2, sx = x0 - x1 + x2 - x3;
-    const dy1 = y1 - y2, dy2 = y3 - y2, sy = y0 - y1 + y2 - y3;
-    const den = dx1 * dy2 - dx2 * dy1;
-    if (Math.abs(den) < 1e-6) return null;
-    const g = (sx * dy2 - sy * dx2) / den;
-    const h = (dx1 * sy - dy1 * sx) / den;
-    if (1 + g <= 0.05 || 1 + h <= 0.05 || 1 + g + h <= 0.05) return null;
-    const a = x1 - x0 + g * x1;
-    const b = x3 - x0 + h * x3;
-    const c = x0;
-    const d = y1 - y0 + g * y1;
-    const e = y3 - y0 + h * y3;
-    const f = y0;
-    const iw = 1.0 / srcW;
-    const ih = 1.0 / srcH;
-    return `matrix3d(${(a * iw).toFixed(7)}, ${(d * iw).toFixed(7)}, 0, ${(g * iw).toFixed(10)}, ${(b * ih).toFixed(7)}, ${(e * ih).toFixed(7)}, 0, ${(h * ih).toFixed(10)}, 0, 0, 1, 0, ${c.toFixed(3)}, ${f.toFixed(3)}, 0, 1)`;
 }
 
 function unprojectScreenRay(normX, normY, invViewProj)
@@ -297,13 +275,16 @@ class CockpitGpuWorkbench
         this.gl = this.canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
         if (!this.gl) throw new Error("WebGL2 required");
 
-        this.typeface      = new ProceduralTypefaceSheet();
-        this.hmiTypeface   = new ProceduralTypefaceSheet();
-        this.hudEncoder    = new WindshieldOpticalHudEncoder();
-        this.cluEncoder    = new InstrumentClusterEncoder();
-        this.hmiEncoder    = new CenterConsoleHmiEncoder();
-        this.widgetEncoder = new DashboardWidgetOverlayEncoder();
-        this.simulator     = new VehicleDynamicsSimulator();
+        this.typeface          = new ProceduralTypefaceSheet();
+        this.hmiTypeface       = new ProceduralTypefaceSheet();
+        this.frontierOsTypeface= new ProceduralTypefaceSheet();
+        this.hudEncoder        = new WindshieldOpticalHudEncoder();
+        this.cluEncoder        = new InstrumentClusterEncoder();
+        this.hmiEncoder        = new CenterConsoleHmiEncoder();
+        this.frontierOsEncoder = new FrontierOsHmiEncoder();
+        this.frontierOsSheet   = new FrontierOsGpuSheet(this.gl);
+        this.widgetEncoder     = new DashboardWidgetOverlayEncoder();
+        this.simulator         = new VehicleDynamicsSimulator();
 
         this.hudBuffer    = new InstrumentPrimitiveBuffer(1024);
         this.cluBuffer    = new InstrumentPrimitiveBuffer(1024);
@@ -374,178 +355,40 @@ class CockpitGpuWorkbench
 
         this.clusterBrightness = 1.0;
         const urlParams = new URLSearchParams(window.location.search);
-        this.frontierOsEnabled = (urlParams.get("os") === "frontier");
-        this._frontierOsSrcLoaded = false;
-        this._lastTelemetryPostMs = 0;
-        this._initFrontierSync();
-    }
-
-    _initFrontierSync()
-    {
-        this.frontierChannel = (typeof BroadcastChannel !== "undefined")
-            ? new BroadcastChannel("frontier-hmi-sync")
-            : null;
-        const applySync = msg => {
-            if (!msg || typeof msg !== "object" || msg.type !== "frontier-os-sync") return;
-            if (typeof msg.theme === "number" && msg.theme >= 0 && msg.theme <= 4)
-            {
-                const changed = (this.config.clusterTheme !== msg.theme);
-                this.config.clusterTheme = msg.theme;
-                if (changed && msg.bootAnim !== false) this.cluEncoder.beginBootSequence();
-            }
-            if (typeof msg.profile === "number" && msg.profile >= 0 && msg.profile <= 3)
-            {
-                this.config.driveProfile = msg.profile;
-            }
-            if (msg.bootReplay)
-            {
-                this.cluEncoder.beginBootSequence();
-            }
-            if (typeof msg.brightness === "number")
-            {
-                this.clusterBrightness = Math.max(0.2, Math.min(1.0, msg.brightness));
-            }
-            if (typeof msg.fuel === "number" && this.simulator?.reading)
-            {
-                this.simulator.reading.fuelLevel01 = Math.max(0.0, Math.min(1.0, msg.fuel));
-            }
-            this.syncUiButtons();
-        };
-        if (this.frontierChannel)
+        this.frontierOsEnabled = (urlParams.get("os") === "frontier" || urlParams.get("ui") === "2");
+        this.frontierOsConfig  = createDefaultFrontierOsConfig();
+        if (urlParams.has("screen"))
         {
-            this.frontierChannel.addEventListener("message", ev => applySync(ev.data));
+            const sIdx = Number(urlParams.get("screen"));
+            if (!Number.isNaN(sIdx) && sIdx >= 0 && sIdx < 19)
+                this.frontierOsConfig.activeScreen = sIdx;
         }
-        window.addEventListener("message", ev => applySync(ev.data));
-    }
-
-    _broadcastHostCommand(payload)
-    {
-        const packet = { type: "frontier-host-command", ...payload };
-        try { this.frontierChannel?.postMessage(packet); } catch (_) {}
-        const frame = document.getElementById("FrontierOsIframe");
-        try { frame?.contentWindow?.postMessage(packet, "*"); } catch (_) {}
-    }
-
-    _broadcastHostTelemetry(nowMs)
-    {
-        if ((nowMs - this._lastTelemetryPostMs) < 50) return;
-        this._lastTelemetryPostMs = nowMs;
-        const r = this.simulator?.reading;
-        if (!r) return;
-        const packet = {
-            type: "frontier-host-telemetry",
-            speedKph: r.speedKph || 0,
-            rpm: r.engineRpm || 0,
-            gear: r.activeGear ?? 0,
-            throttle: r.throttle01 || 0,
-            brake: r.brake01 || 0,
-            gLat: r.lateralG || 0,
-            gLong: r.longitudinalG || 0,
-            headingDeg: r.headingDegrees || 0,
-            fuel: r.fuelLevel01 ?? 0.64,
-        };
-        try { this.frontierChannel?.postMessage(packet); } catch (_) {}
+        this._lastBootSerial = this.frontierOsConfig.bootReplaySerial;
         if (this.frontierOsEnabled)
         {
-            const frame = document.getElementById("FrontierOsIframe");
-            try { frame?.contentWindow?.postMessage(packet, "*"); } catch (_) {}
+            this.config.frontierOsActive = true;
+            this.config.frontierOsConfig = this.frontierOsConfig;
+            FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
         }
     }
 
     toggleFrontierOs(forceState)
     {
-        this.frontierOsEnabled = (typeof forceState === "boolean") ? forceState : !this.frontierOsEnabled;
-        if (this.frontierOsEnabled && !this._frontierOsSrcLoaded)
+        const nextState = (typeof forceState === "boolean") ? forceState : !this.frontierOsEnabled;
+        if (nextState === this.frontierOsEnabled) return;
+        this.frontierOsEnabled = nextState;
+        if (this.frontierOsEnabled)
         {
-            const frame = document.getElementById("FrontierOsIframe");
-            if (frame)
-            {
-                frame.src = "./Experimental/OS/FrontierOS/index.html?nolock=1";
-                this._frontierOsSrcLoaded = true;
-            }
-        }
-        this.syncUiButtons();
-    }
-
-    updateFrontierOsOverlay(cam)
-    {
-        const mount = document.getElementById("FrontierOsCss3dMount");
-        const quad  = document.getElementById("FrontierOsCss3dQuad");
-        if (!mount || !quad) return;
-        if (!this.frontierOsEnabled)
-        {
-            mount.style.display = "none";
-            return;
-        }
-        if (!this._frontierOsSrcLoaded)
-        {
-            const frame = document.getElementById("FrontierOsIframe");
-            if (frame)
-            {
-                frame.src = "./Experimental/OS/FrontierOS/index.html?nolock=1";
-                this._frontierOsSrcLoaded = true;
-            }
-        }
-
-        const rect = this.canvas.getBoundingClientRect();
-        let matrixCss = null;
-
-        if (this.cameraMode === 4 || this.cameraMode === 6)
-        {
-            const box = (this.cameraMode === 4) ? this.studioHmiRect : this.tablet2DRect;
-            const x0 = rect.left + box.x0 * rect.width;
-            const x1 = rect.left + box.x1 * rect.width;
-            const y0 = rect.top  + box.y0 * rect.height;
-            const y1 = rect.top  + box.y1 * rect.height;
-            if ((x1 - x0) > 20 && (y1 - y0) > 20)
-            {
-                matrixCss = solveCssMatrix3d(1920, 1080, [x0, y0], [x1, y0], [x1, y1], [x0, y1]);
-            }
-        }
-        else if (cam && this.worldSurfaces[2])
-        {
-            const s = this.worldSurfaces[2];
-            const toCam = [cam.eye[0] - s.worldCenter[0], cam.eye[1] - s.worldCenter[1], cam.eye[2] - s.worldCenter[2]];
-            const facingDot = toCam[0] * s.worldNormal[0] + toCam[1] * s.worldNormal[1] + toCam[2] * s.worldNormal[2];
-            if (facingDot > 0.02)
-            {
-                const hw = s.halfSizeMeters[0], hh = s.halfSizeMeters[1];
-                const corner = (sx, sy) => [
-                    s.worldCenter[0] + s.worldRight[0] * (sx * hw) + s.worldUp[0] * (sy * hh),
-                    s.worldCenter[1] + s.worldRight[1] * (sx * hw) + s.worldUp[1] * (sy * hh),
-                    s.worldCenter[2] + s.worldRight[2] * (sx * hw) + s.worldUp[2] * (sy * hh),
-                ];
-                const proj = p => {
-                    const vp = cam.vp;
-                    const cx = vp[0] * p[0] + vp[4] * p[1] + vp[8]  * p[2] + vp[12];
-                    const cy = vp[1] * p[0] + vp[5] * p[1] + vp[9]  * p[2] + vp[13];
-                    const cw = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
-                    if (cw <= 0.05) return null;
-                    return [
-                        rect.left + ((cx / cw) * 0.5 + 0.5) * rect.width,
-                        rect.top  + (0.5 - (cy / cw) * 0.5) * rect.height,
-                    ];
-                };
-                const tl = proj(corner(-1,  1));
-                const tr = proj(corner( 1,  1));
-                const br = proj(corner( 1, -1));
-                const bl = proj(corner(-1, -1));
-                if (tl && tr && br && bl)
-                {
-                    matrixCss = solveCssMatrix3d(1920, 1080, tl, tr, br, bl);
-                }
-            }
-        }
-
-        if (matrixCss)
-        {
-            mount.style.display = "block";
-            quad.style.transform = matrixCss;
+            FrontierOsHmiEncoder.synchronizeFromVehicleConfig(this.config, this.frontierOsConfig);
+            this.config.frontierOsActive = true;
+            this.config.frontierOsConfig = this.frontierOsConfig;
         }
         else
         {
-            mount.style.display = "none";
+            FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+            this.config.frontierOsActive = false;
         }
+        this.syncUiButtons();
     }
 
     async initialize()
@@ -573,19 +416,26 @@ class CockpitGpuWorkbench
         this.syncTypefaceTexture();
 
         this.hmiTypefaceTex = gl.createTexture();
+        this.frontierOsTypefaceTex = gl.createTexture();
         await Promise.all([
             this.hmiTypeface.activatePreset("dm-sans-light"),
+            this.frontierOsTypeface.activatePreset("outfit-regular"),
+            this.frontierOsSheet.ensureLoaded("./Workbench/Images/FrontierOsVisualSheet.qoi"),
             this.vehicleStudio.initialize(),
         ]);
-        gl.bindTexture(gl.TEXTURE_2D, this.hmiTypefaceTex);
-        gl.texImage2D(
-            gl.TEXTURE_2D, 0, gl.RGBA8,
-            this.hmiTypeface.activeWidthPx, this.hmiTypeface.activeHeightPx,
-            0, gl.RGBA, gl.UNSIGNED_BYTE, this.hmiTypeface.rgba8Texels);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const uploadFontTex = (texObj, sheetObj) => {
+            gl.bindTexture(gl.TEXTURE_2D, texObj);
+            gl.texImage2D(
+                gl.TEXTURE_2D, 0, gl.RGBA8,
+                sheetObj.activeWidthPx, sheetObj.activeHeightPx,
+                0, gl.RGBA, gl.UNSIGNED_BYTE, sheetObj.rgba8Texels);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        };
+        uploadFontTex(this.hmiTypefaceTex, this.hmiTypeface);
+        uploadFontTex(this.frontierOsTypefaceTex, this.frontierOsTypeface);
 
         this.waveformTex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, this.waveformTex);
@@ -633,6 +483,10 @@ class CockpitGpuWorkbench
 
         // Run power-on OS initialization & ECU self-check sequence on the 3D instrument cluster binnacle on launch
         this.cluEncoder.beginBootSequence();
+
+        const bootDiag = document.getElementById("BootDiag");
+        if (bootDiag && !bootDiag.dataset.stickyError)
+            bootDiag.style.display = "none";
 
         requestAnimationFrame(ts => this.tick(ts));
     }
@@ -737,8 +591,8 @@ class CockpitGpuWorkbench
         document.querySelectorAll("[data-cluster]").forEach(btn => {
             btn.addEventListener("click", () => {
                 this.config.clusterTheme = Number(btn.dataset.cluster);
+                if (this.frontierOsEnabled) this.frontierOsConfig.clusterDesignIndex = this.config.clusterTheme;
                 this.cluEncoder.beginBootSequence();
-                this._broadcastHostCommand({ clusterTheme: this.config.clusterTheme, bootReplay: true });
                 this.syncUiButtons();
             });
         });
@@ -747,7 +601,6 @@ class CockpitGpuWorkbench
 
         document.getElementById("BtnClusterBootCheck")?.addEventListener("click", () => {
             this.cluEncoder.beginBootSequence();
-            this._broadcastHostCommand({ bootReplay: true });
             this.syncUiButtons();
         });
 
@@ -956,7 +809,7 @@ class CockpitGpuWorkbench
             if (e.code === "Digit4") { this.config.clusterTheme = 3; this.cluEncoder.beginBootSequence(); this.syncUiButtons(); }
             if (e.code === "Digit5") { this.config.clusterTheme = 4; this.cluEncoder.beginBootSequence(); this.syncUiButtons(); }
             if (e.code === "KeyI")   { this.cluEncoder.beginBootSequence(); this.syncUiButtons(); }
-            if (e.code === "KeyU")   { this.config.widgetLayout = (this.config.widgetLayout + 1) % 8; this.syncUiButtons(); }
+            if (e.code === "KeyU")   { if (e.shiftKey) this.toggleFrontierOs(); else this.config.widgetLayout = (this.config.widgetLayout + 1) % 8; this.syncUiButtons(); }
             if (e.code === "KeyF")   { this.config.fuelStationRouteActive = !this.config.fuelStationRouteActive; this.syncUiButtons(); }
             if (e.code === "KeyL")   { this.config.scenarioLeadCar = !this.config.scenarioLeadCar; this.syncUiButtons(); }
             if (e.code === "KeyO")   { this.config.scenarioOncoming = !this.config.scenarioOncoming; this.syncUiButtons(); }
@@ -1018,15 +871,32 @@ class CockpitGpuWorkbench
             }
             else if (surfHit?.slot === "centerConsoleHmi")
             {
-                const hit = this.hmiEncoder.resolveTouch(surfHit.u, surfHit.v);
-                if (hit.command !== HmiCommand.None)
+                if (this.frontierOsEnabled)
                 {
-                    const prevTheme = this.config.clusterTheme;
-                    CenterConsoleHmiEncoder.applyTouchResult(hit, this.config);
-                    if (this.config.clusterTheme !== prevTheme)
-                        this.cluEncoder.beginBootSequence();
-                    this.syncUiButtons();
-                    return;
+                    const hit = this.frontierOsEncoder.resolveTouch(surfHit.u, surfHit.v);
+                    if (hit.command !== FrontierOsCommand.None)
+                    {
+                        const prevSerial = this.frontierOsConfig.bootReplaySerial;
+                        FrontierOsHmiEncoder.applyTouchResult(hit, this.frontierOsConfig);
+                        FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+                        if (this.frontierOsConfig.bootReplaySerial !== prevSerial)
+                            this.cluEncoder.beginBootSequence();
+                        this.syncUiButtons();
+                        return;
+                    }
+                }
+                else
+                {
+                    const hit = this.hmiEncoder.resolveTouch(surfHit.u, surfHit.v);
+                    if (hit.command !== HmiCommand.None)
+                    {
+                        const prevTheme = this.config.clusterTheme;
+                        CenterConsoleHmiEncoder.applyTouchResult(hit, this.config);
+                        if (this.config.clusterTheme !== prevTheme)
+                            this.cluEncoder.beginBootSequence();
+                        this.syncUiButtons();
+                        return;
+                    }
                 }
             }
             else if (surfHit?.slot === "windshieldHud")
@@ -1047,6 +917,8 @@ class CockpitGpuWorkbench
             const surfHit = resolvePointerHit(e.clientX, e.clientY);
             this.config.hoveredCommand    = HmiCommand.None;
             this.config.hoveredHudCommand = HudTouchCommand.None;
+            this.frontierOsConfig.hoveredCommand = FrontierOsCommand.None;
+            this.frontierOsConfig.hoveredPayload = 0;
             let widgetInteractive = false;
 
             if (surfHit?.slot === "dashboardWidgets")
@@ -1056,20 +928,39 @@ class CockpitGpuWorkbench
             }
             else if (surfHit?.slot === "centerConsoleHmi")
             {
-                const hit = this.hmiEncoder.resolveTouch(surfHit.u, surfHit.v);
-                this.config.hoveredCommand = hit.command;
-                if ((e.buttons & 1) !== 0 && (
-                    hit.command === HmiCommand.SliderRideHeightScrub ||
-                    hit.command === HmiCommand.SliderDamperScrub ||
-                    hit.command === HmiCommand.SliderSeatReclineScrub ||
-                    hit.command === HmiCommand.SliderSeatSlideScrub ||
-                    hit.command === HmiCommand.SliderMediaProgressScrub ||
-                    hit.command === HmiCommand.SoundstagePadTouch ||
-                    hit.command === HmiCommand.MessengerChatScrollbarScrub ||
-                    hit.command === HmiCommand.MessengerThreadScrollbarScrub))
+                if (this.frontierOsEnabled)
                 {
-                    CenterConsoleHmiEncoder.applyTouchResult(hit, this.config);
-                    return;
+                    const hit = this.frontierOsEncoder.resolveTouch(surfHit.u, surfHit.v);
+                    this.frontierOsConfig.hoveredCommand = hit.command;
+                    this.frontierOsConfig.hoveredPayload = hit.payloadIndex;
+                    if ((e.buttons & 1) !== 0 && (
+                        hit.command === FrontierOsCommand.SetShadeBrightness ||
+                        hit.command === FrontierOsCommand.SetShadeVolume ||
+                        hit.command === FrontierOsCommand.SetLightingKelvin ||
+                        hit.command === FrontierOsCommand.SetClusterBrightness))
+                    {
+                        FrontierOsHmiEncoder.applyTouchResult(hit, this.frontierOsConfig);
+                        FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+                        return;
+                    }
+                }
+                else
+                {
+                    const hit = this.hmiEncoder.resolveTouch(surfHit.u, surfHit.v);
+                    this.config.hoveredCommand = hit.command;
+                    if ((e.buttons & 1) !== 0 && (
+                        hit.command === HmiCommand.SliderRideHeightScrub ||
+                        hit.command === HmiCommand.SliderDamperScrub ||
+                        hit.command === HmiCommand.SliderSeatReclineScrub ||
+                        hit.command === HmiCommand.SliderSeatSlideScrub ||
+                        hit.command === HmiCommand.SliderMediaProgressScrub ||
+                        hit.command === HmiCommand.SoundstagePadTouch ||
+                        hit.command === HmiCommand.MessengerChatScrollbarScrub ||
+                        hit.command === HmiCommand.MessengerThreadScrollbarScrub))
+                    {
+                        CenterConsoleHmiEncoder.applyTouchResult(hit, this.config);
+                        return;
+                    }
                 }
             }
             else if (surfHit?.slot === "windshieldHud")
@@ -1078,6 +969,7 @@ class CockpitGpuWorkbench
             }
 
             const interactive = (this.config.hoveredCommand !== HmiCommand.None) ||
+                                (this.frontierOsConfig.hoveredCommand !== FrontierOsCommand.None) ||
                                 (this.config.hoveredHudCommand !== HudTouchCommand.None) ||
                                 widgetInteractive;
             this.canvas.classList.toggle("interactive-touch", interactive);
@@ -1103,10 +995,12 @@ class CockpitGpuWorkbench
         window.addEventListener("pointerup", () => { this.dragging = false; });
         this.canvas.addEventListener("wheel", e => {
             const surfHit = resolvePointerHit(e.clientX, e.clientY);
-            if (surfHit?.slot === "centerConsoleHmi" &&
-                CenterConsoleHmiEncoder.applyScrollDelta(surfHit.u, surfHit.v, e.deltaY * 0.75, this.config))
+            if (surfHit?.slot === "centerConsoleHmi")
             {
-                e.preventDefault();
+                const handled = this.frontierOsEnabled
+                    ? FrontierOsHmiEncoder.applyScrollDelta(surfHit.u, surfHit.v, e.deltaY * 0.75, this.frontierOsConfig)
+                    : CenterConsoleHmiEncoder.applyScrollDelta(surfHit.u, surfHit.v, e.deltaY * 0.75, this.config);
+                if (handled) e.preventDefault();
             }
         }, { passive: false });
         this.syncUiButtons();
@@ -1131,7 +1025,7 @@ class CockpitGpuWorkbench
         const fosBtn   = document.getElementById("BtnToggleFrontierOs");
         const fosBadge = document.getElementById("FrontierOsStateBadge");
         fosBtn?.classList.toggle("active", this.frontierOsEnabled);
-        if (fosBadge) fosBadge.textContent = this.frontierOsEnabled ? "3D CSS" : "NATIVE";
+        if (fosBadge) fosBadge.textContent = this.frontierOsEnabled ? "UI #2 SDF" : "UI #1 SDF";
 
         const activePopupsEl = document.getElementById("ValActivePopups");
         if (activePopupsEl)
@@ -1161,7 +1055,7 @@ class CockpitGpuWorkbench
         }
     }
 
-    renderInstrumentFbo(targetFbo, primitiveBuffer, clearAlpha, useLockedHmiFont = false, auxTexOverride = null)
+    renderInstrumentFbo(targetFbo, primitiveBuffer, clearAlpha, lockedFontMode = null, auxTexOverride = null)
     {
         const gl = this.gl;
         gl.bindFramebuffer(gl.FRAMEBUFFER, targetFbo.fbo);
@@ -1175,12 +1069,22 @@ class CockpitGpuWorkbench
 
         if (primitiveBuffer.count > 0)
         {
-            if (!useLockedHmiFont)
+            let fontTex   = this.typefaceTex;
+            let distRange = this.typeface.activeDistRangePx || ProceduralTypefaceSheet.DistanceRangePx;
+            if (lockedFontMode === "frontierOs")
+            {
+                fontTex   = this.frontierOsTypefaceTex;
+                distRange = this.frontierOsTypeface.activeDistRangePx || ProceduralTypefaceSheet.DistanceRangePx;
+            }
+            else if (lockedFontMode === true || lockedFontMode === "hmi")
+            {
+                fontTex   = this.hmiTypefaceTex;
+                distRange = this.hmiTypeface.activeDistRangePx || ProceduralTypefaceSheet.DistanceRangePx;
+            }
+            else
+            {
                 this.syncTypefaceTexture();
-            const fontTex   = useLockedHmiFont ? this.hmiTypefaceTex : this.typefaceTex;
-            const distRange = useLockedHmiFont
-                ? (this.hmiTypeface.activeDistRangePx || ProceduralTypefaceSheet.DistanceRangePx)
-                : (this.typeface.activeDistRangePx || ProceduralTypefaceSheet.DistanceRangePx);
+            }
 
             gl.useProgram(this.primProg);
             gl.uniform2f(gl.getUniformLocation(this.primProg, "uSurfaceSizePx"), targetFbo.logicalWidth, targetFbo.logicalHeight);
@@ -1539,12 +1443,33 @@ class CockpitGpuWorkbench
         this.lastTimeMs = nowMs;
 
         this.simulator.advance(dt, this.config);
-        CenterConsoleHmiEncoder.advanceApplicationTimeline(dt, this.config);
+        if (this.frontierOsEnabled)
+        {
+            FrontierOsHmiEncoder.advanceTimeline(dt, this.frontierOsConfig);
+            FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+            this.config.frontierOsActive = true;
+            this.config.frontierOsConfig = this.frontierOsConfig;
+        }
+        else
+        {
+            this.config.frontierOsActive = false;
+            CenterConsoleHmiEncoder.advanceApplicationTimeline(dt, this.config);
+        }
         const sim = this.simulator;
         this.worldSurfaces = buildWorldSurfaceDescriptors([sim.posX, sim.posY, 0.0], sim.yaw);
 
         let hmiAuxTex = this.auxRearFbo.tex;
-        if (this.config.activePage === 3)
+        if (this.frontierOsEnabled)
+        {
+            if (FrontierOsHmiEncoder.requiresShowroomViewport(this.frontierOsConfig))
+            {
+                const studioTex = this.vehicleStudio.render(dt, sim.reading, this.config);
+                if (studioTex && this.vehicleStudio.resolveFbo)
+                    this.frontierOsSheet.blitDynamicViewportFromFbo(this.vehicleStudio.resolveFbo, 1024, 576);
+            }
+            hmiAuxTex = this.frontierOsSheet.texture;
+        }
+        else if (this.config.activePage === 3)
         {
             const gl = this.gl;
             gl.bindFramebuffer(gl.FRAMEBUFFER, this.auxRearFbo.fbo);
@@ -1563,34 +1488,37 @@ class CockpitGpuWorkbench
         }
 
         const t0 = performance.now();
-        if (this.hmiEncoder.advanceWaveformSamples(sim.reading))
+        const waveDirty = this.frontierOsEnabled
+            ? this.frontierOsEncoder.advanceWaveformSamples(sim.reading, this.frontierOsConfig)
+            : this.hmiEncoder.advanceWaveformSamples(sim.reading);
+        if (waveDirty)
         {
+            const waveBytes = this.frontierOsEnabled ? this.frontierOsEncoder.waveformRgba8 : this.hmiEncoder.waveformRgba8;
             this.gl.bindTexture(this.gl.TEXTURE_2D, this.waveformTex);
-            this.gl.texSubImage2D(this.gl.TEXTURE_2D, 0, 0, 0, 64, 4, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.hmiEncoder.waveformRgba8);
+            this.gl.texSubImage2D(this.gl.TEXTURE_2D, 0, 0, 0, 64, 4, this.gl.RGBA, this.gl.UNSIGNED_BYTE, waveBytes);
         }
         this.hudEncoder.encodeSurface(this.hudBuffer, this.typeface, sim.reading, this.config);
         this.cluEncoder.encodeSurface(this.cluBuffer, this.typeface, sim.reading, this.config);
-        this.hmiEncoder.encodeSurface(this.hmiBuffer, this.hmiTypeface, sim.reading, this.config);
+        if (this.frontierOsEnabled)
+            this.frontierOsEncoder.encodeSurface(this.hmiBuffer, this.frontierOsTypeface, sim.reading, this.frontierOsConfig);
+        else
+            this.hmiEncoder.encodeSurface(this.hmiBuffer, this.hmiTypeface, sim.reading, this.config);
         this.widgetEncoder.encodeSurface(this.widgetBuffer, this.typeface, sim.reading, this.config);
         const encodeUs = (performance.now() - t0) * 1000.0;
         this.cpuEncodeUs = this.cpuEncodeUs * 0.9 + encodeUs * 0.1;
 
-        this.renderInstrumentFbo(this.hudFbo, this.hudBuffer, 0.0, false);
-        this.renderInstrumentFbo(this.cluFbo, this.cluBuffer, 1.0, false);
-        this.renderInstrumentFbo(this.hmiFbo, this.hmiBuffer, 1.0, true, hmiAuxTex);
-        this.renderInstrumentFbo(this.widgetFbo, this.widgetBuffer, 1.0, false);
-
-        this._broadcastHostTelemetry(nowMs);
+        this.renderInstrumentFbo(this.hudFbo, this.hudBuffer, 0.0, null);
+        this.renderInstrumentFbo(this.cluFbo, this.cluBuffer, 1.0, null);
+        this.renderInstrumentFbo(this.hmiFbo, this.hmiBuffer, 1.0, this.frontierOsEnabled ? "frontierOs" : "hmi", hmiAuxTex);
+        this.renderInstrumentFbo(this.widgetFbo, this.widgetBuffer, 1.0, null);
 
         if (this.cameraMode === 4)
         {
             this.renderTriSurfaceStudioGrid();
-            this.updateFrontierOsOverlay(null);
         }
         else if (this.cameraMode === 6)
         {
             this.renderFullscreenTablet2D();
-            this.updateFrontierOsOverlay(null);
         }
         else
         {
@@ -1606,7 +1534,6 @@ class CockpitGpuWorkbench
 
             this.renderWorldScene(cam.vp, cam.eye, cam.interior);
             this.render3DCockpitDisplays(cam.vp, cam.eye);
-            this.updateFrontierOsOverlay(cam);
         }
 
         this.fpsAccum += 1.0 / dt;

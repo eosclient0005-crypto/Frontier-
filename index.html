@@ -9,13 +9,6 @@
 <body>
     <canvas id="GpuViewportCanvas"></canvas>
 
-    <!-- Optional Live Frontier OS CSS3D Projection Mount (aligns FrontierOS DOM onto Slot 2 Center Console quad) -->
-    <div id="FrontierOsCss3dMount" style="position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5;display:none;">
-        <div id="FrontierOsCss3dQuad" style="position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;pointer-events:auto;border-radius:18px;overflow:hidden;background:#000;box-shadow:0 0 0 1px rgba(255,255,255,0.12),0 18px 48px rgba(0,0,0,0.65);">
-            <iframe id="FrontierOsIframe" title="Frontier OS Tablet Surface" allow="fullscreen" style="width:1920px;height:1080px;border:0;display:block;background:#000;"></iframe>
-        </div>
-    </div>
-
     <!-- Boot diagnostics: the workbench app reports init failures only via
          console.error, which leaves a silent black canvas. Mirror boot state
          and errors into a visible overlay so a broken GPU path is obvious. -->
@@ -92,10 +85,10 @@
                 <span>Tablet HMI Apps</span>
                 <span class="state-pill">ANDROID</span>
             </a>
-            <button class="options-toggle-btn" id="BtnToggleFrontierOs" title="Project Live Frontier OS (3D CSS3D + BroadcastChannel Sync) onto Center Console Tablet">
+            <button class="options-toggle-btn" id="BtnToggleFrontierOs" title="Switch Slot 2 Center Console Tablet between Native UI #1 and Frontier OS UI #2 (Slang SDF)">
                 <i class="fa-solid fa-layer-group"></i>
                 <span>Frontier OS</span>
-                <span class="state-pill" id="FrontierOsStateBadge">NATIVE</span>
+                <span class="state-pill" id="FrontierOsStateBadge">UI #1 SDF</span>
             </button>
         </div>
 

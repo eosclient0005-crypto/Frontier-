@@ -345,6 +345,31 @@ std::filesystem::path ResolveWorkbenchFontFile(
     return {};
 }
 
+std::filesystem::path ResolveWorkbenchRelativeFile(
+    const std::filesystem::path& RepositoryRoot,
+    const char*                  RelativeSubpath)
+{
+    std::vector<std::filesystem::path> Candidates {};
+    if (!RepositoryRoot.empty())
+    {
+        Candidates.push_back(RepositoryRoot / RelativeSubpath);
+    }
+    Candidates.push_back(std::filesystem::path(RelativeSubpath));
+    Candidates.push_back(std::filesystem::path("..") / RelativeSubpath);
+    Candidates.push_back(std::filesystem::path("../..") / RelativeSubpath);
+    Candidates.push_back(std::filesystem::path("../../..") / RelativeSubpath);
+
+    for (const auto& Candidate : Candidates)
+    {
+        std::error_code Ec {};
+        if (std::filesystem::exists(Candidate, Ec) && !Ec)
+        {
+            return Candidate;
+        }
+    }
+    return {};
+}
+
 void FlipRgba8TopDownToBottomUp(
     const std::vector<uint8_t>& SrcTopDown,
     uint32_t                    WidthPx,
@@ -408,12 +433,15 @@ VehicleCockpitInstrumentation::VehicleCockpitInstrumentation()
     TotalTexels_   = OverlayOffset_ + OverlayWidthPx * OverlayHeightPx;
 
     HmiEncoder_.Initialize();
+    FrontierOsEncoder_.Initialize();
     ClusterEncoder_.Initialize();
     HmiPrimitives_.ConfigureSurface(HmiWidthPx, HmiHeightPx);
     ClusterPrimitives_.ConfigureSurface(ClusterWidthPx, ClusterHeightPx);
 
     HmiTypeface_.InitializeGeometricTypeface();
+    FrontierOsTypeface_.InitializeGeometricTypeface();
     ClusterTypeface_.InitializeGeometricTypeface();
+    FrontierOsSheet_.InitializeFallbackBlank();
 
     // Default to full Android 14 Material You Tablet Home + Sport Chrono G-Force Cluster
     HmiConfig_.ActivePage   = Frontier::Components::Instrumentation::HmiPageCategory::AppLauncherHome;
@@ -427,6 +455,7 @@ VehicleCockpitInstrumentation::VehicleCockpitInstrumentation()
             if (HmiTypeface_.LoadTrueTypeFile(FontPath, false)) break;
         }
     }
+    LoadFrontierOsResources();
     LoadClusterTypefaceByIndex(0u);
 
     // Seed initial Tablet HMI hit regions so touch hit-testing is ready on frame 0
@@ -444,9 +473,32 @@ void VehicleCockpitInstrumentation::ConfigureRepositoryRoot(const std::filesyste
             if (HmiTypeface_.LoadTrueTypeFile(FontPath, false)) break;
         }
     }
+    FrontierOsSheetLoaded_ = false;
+    LoadFrontierOsResources();
     LoadClusterTypefaceByIndex(ClusterFontIndex_);
     StudioLoadTried_ = false;
     InteractiveDirty_ = true;
+}
+
+void VehicleCockpitInstrumentation::LoadFrontierOsResources()
+{
+    if (const auto RegPath = ResolveWorkbenchFontFile(RepositoryRoot_, "Outfit-Regular.ttf"); !RegPath.empty())
+    {
+        if (FrontierOsTypeface_.LoadTrueTypeFile(RegPath, false))
+        {
+            if (const auto ThinPath = ResolveWorkbenchFontFile(RepositoryRoot_, "Outfit-Thin.ttf"); !ThinPath.empty())
+            {
+                (void)FrontierOsTypeface_.LoadThinDisplaySupplementFile(ThinPath);
+            }
+        }
+    }
+    if (!FrontierOsSheetLoaded_)
+    {
+        if (const auto SheetPath = ResolveWorkbenchRelativeFile(RepositoryRoot_, "Workbench/Images/FrontierOsVisualSheet.qoi"); !SheetPath.empty())
+        {
+            FrontierOsSheetLoaded_ = FrontierOsSheet_.LoadFromQoiFile(SheetPath);
+        }
+    }
 }
 
 void VehicleCockpitInstrumentation::LoadClusterTypefaceByIndex(uint32_t FontIndex)
@@ -736,10 +788,17 @@ HmiRayHitResult VehicleCockpitInstrumentation::EvaluateHmiRayHit(
     const float V = 1.0f - (DotVec(Rel, UpW) / std::max(1.0e-4f, Layout_.HmiHeightMeters));
     if (U < 0.0f || U > 1.0f || V < 0.0f || V > 1.0f) return Out;
 
-    Out.HitScreen    = true;
-    Out.U            = U;
-    Out.V            = V;
-    Out.TouchCommand = HmiEncoder_.ResolveTouchCommand(U, V);
+    Out.HitScreen = true;
+    Out.U         = U;
+    Out.V         = V;
+    if (UiDesignProfile_ == HmiUiDesignProfile::FrontierOsGraphite)
+    {
+        Out.FrontierOsTouch = FrontierOsEncoder_.ResolveTouchCommand(U, V);
+    }
+    else
+    {
+        Out.TouchCommand = HmiEncoder_.ResolveTouchCommand(U, V);
+    }
     return Out;
 }
 
@@ -751,6 +810,90 @@ void VehicleCockpitInstrumentation::SetHoveredTouchCommand(
         HmiConfig_.HoveredCommand = Command;
         InteractiveDirty_         = true;
     }
+}
+
+void VehicleCockpitInstrumentation::SetHoveredRayHit(const HmiRayHitResult& Hit) noexcept
+{
+    if (UiDesignProfile_ == HmiUiDesignProfile::FrontierOsGraphite)
+    {
+        if (FrontierOsConfiguration_.HoveredCommand != Hit.FrontierOsTouch.Command ||
+            FrontierOsConfiguration_.HoveredPayload != Hit.FrontierOsTouch.PayloadIndex)
+        {
+            FrontierOsConfiguration_.HoveredCommand = Hit.FrontierOsTouch.Command;
+            FrontierOsConfiguration_.HoveredPayload = Hit.FrontierOsTouch.PayloadIndex;
+            InteractiveDirty_ = true;
+        }
+    }
+    else
+    {
+        SetHoveredTouchCommand(Hit.TouchCommand);
+    }
+}
+
+HmiVehicleSyncDelta VehicleCockpitInstrumentation::ApplyHmiRayHitTouch(const HmiRayHitResult& Hit) noexcept
+{
+    using namespace Frontier::Components::Instrumentation;
+    if (UiDesignProfile_ != HmiUiDesignProfile::FrontierOsGraphite)
+    {
+        return ApplyHmiTouchCommand(Hit.TouchCommand, Hit.V);
+    }
+
+    HmiVehicleSyncDelta Delta {};
+    if (!Hit.HitScreen || Hit.FrontierOsTouch.Command == FrontierOsTouchCommand::None)
+    {
+        return Delta;
+    }
+
+    const ClusterDesignTheme  PrevTheme = HmiConfig_.ClusterTheme;
+    const VehicleDriveProfile PrevProf  = HmiConfig_.DriveProfile;
+    const uint32_t            PrevBoot  = FrontierOsConfiguration_.BootReplaySerial;
+
+    FrontierOsHmiEncoder::ApplyTouchCommand(Hit.FrontierOsTouch, FrontierOsConfiguration_);
+    FrontierOsHmiEncoder::SynchronizeToVehicleConfiguration(FrontierOsConfiguration_, HmiConfig_);
+
+    if (FrontierOsConfiguration_.BootReplaySerial != PrevBoot &&
+        HmiConfig_.ClusterTheme != PrevTheme &&
+        HmiConfig_.BootAnimationEnabled)
+    {
+        ClusterEncoder_.BeginBootSequence();
+    }
+    if (HmiConfig_.DriveProfile != PrevProf)
+    {
+        Delta.StabilityAssistChanged = true;
+        Delta.StabilityAssistEnabled = (HmiConfig_.DriveProfile != VehicleDriveProfile::Drift);
+    }
+    InteractiveDirty_ = true;
+    return Delta;
+}
+
+void VehicleCockpitInstrumentation::SetUiDesignProfile(HmiUiDesignProfile Profile) noexcept
+{
+    if (UiDesignProfile_ != Profile)
+    {
+        UiDesignProfile_ = Profile;
+        if (Profile == HmiUiDesignProfile::FrontierOsGraphite)
+        {
+            LoadFrontierOsResources();
+            Frontier::Components::Instrumentation::FrontierOsHmiEncoder::SynchronizeFromVehicleConfiguration(
+                HmiConfig_, FrontierOsConfiguration_);
+        }
+        InteractiveDirty_ = true;
+    }
+}
+
+void VehicleCockpitInstrumentation::ToggleUiDesignProfile() noexcept
+{
+    SetUiDesignProfile(UiDesignProfile_ == HmiUiDesignProfile::AndroidMaterialYou
+                           ? HmiUiDesignProfile::FrontierOsGraphite
+                           : HmiUiDesignProfile::AndroidMaterialYou);
+}
+
+void VehicleCockpitInstrumentation::SetFrontierOsScreen(
+    Frontier::Components::Instrumentation::FrontierOsScreenId ScreenId) noexcept
+{
+    FrontierOsConfiguration_.ActiveScreen = ScreenId;
+    SetUiDesignProfile(HmiUiDesignProfile::FrontierOsGraphite);
+    InteractiveDirty_ = true;
 }
 
 HmiVehicleSyncDelta VehicleCockpitInstrumentation::ApplyHmiTouchCommand(
@@ -795,6 +938,15 @@ HmiVehicleSyncDelta VehicleCockpitInstrumentation::ApplyHmiTouchCommand(
 
 void VehicleCockpitInstrumentation::ApplyHmiScroll(float NormalizedU, float NormalizedV, float DeltaYPx) noexcept
 {
+    if (UiDesignProfile_ == HmiUiDesignProfile::FrontierOsGraphite)
+    {
+        if (Frontier::Components::Instrumentation::FrontierOsHmiEncoder::ApplyScrollDelta(
+                NormalizedU, NormalizedV, DeltaYPx, FrontierOsConfiguration_))
+        {
+            InteractiveDirty_ = true;
+        }
+        return;
+    }
     if (HmiEncoder_.ApplyScrollDelta(NormalizedU, NormalizedV, DeltaYPx, HmiConfig_))
     {
         InteractiveDirty_ = true;
@@ -809,6 +961,8 @@ void VehicleCockpitInstrumentation::ApplyHmiStudioDrag(float DeltaU, float Delta
     }
     HmiConfig_.VehicleStudioYawRad   += DeltaU * 3.8f;
     HmiConfig_.VehicleStudioPitchRad  = std::clamp(HmiConfig_.VehicleStudioPitchRad + DeltaV * 2.2f, -0.35f, 0.55f);
+    FrontierOsConfiguration_.ShowroomYawRad   = HmiConfig_.VehicleStudioYawRad;
+    FrontierOsConfiguration_.ShowroomPitchRad = HmiConfig_.VehicleStudioPitchRad;
     InteractiveDirty_                 = true;
 }
 
@@ -1256,6 +1410,11 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
     const VehicleInstrumentReading Reading = BuildInstrumentReading(EnrichedTel);
     CenterConsoleHmiEncoder::AdvanceApplicationTimeline(Dt, HmiConfig_);
     HmiEncoder_.AdvanceWaveformSamples(Reading);
+    if (UiDesignProfile_ == HmiUiDesignProfile::FrontierOsGraphite)
+    {
+        FrontierOsHmiEncoder::AdvanceTimeline(Dt, FrontierOsConfiguration_);
+        FrontierOsEncoder_.AdvanceWaveformSamples(Reading, FrontierOsConfiguration_);
+    }
 
     const double NowSec = std::chrono::duration<double>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -1266,17 +1425,70 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
     bool GpuRasterizedSlots01 = false;
     if (IncludeInCarDisplays)
     {
-        HmiEncoder_.EncodeSurface(HmiPrimitives_, HmiTypeface_, Reading, HmiConfig_);
+        const bool FrontierOsActive = (UiDesignProfile_ == HmiUiDesignProfile::FrontierOsGraphite);
+        if (FrontierOsActive)
+        {
+            FrontierOsEncoder_.EncodeSurface(HmiPrimitives_, FrontierOsTypeface_, Reading, FrontierOsConfiguration_);
+        }
+        else
+        {
+            HmiEncoder_.EncodeSurface(HmiPrimitives_, HmiTypeface_, Reading, HmiConfig_);
+        }
         ClusterEncoder_.EncodeSurface(ClusterPrimitives_, ClusterTypeface_, Reading, HmiConfig_);
 
         // Prepare AuxiliaryCameraTexture (Category 10):
-        // - On CameraTelemetry page: live 2nd-engine Vulkan camera feed (flipped vertically for OpenGL/Slang UV convention)
-        // - On Home / Car Customizer / Arcade: live 3D ControlVehicle Studio Showcase / 3D Arcade renderer
+        // - UI #2 (Frontier OS): 1280x768 shared sheet with dynamic 640x432 3D showroom / screensaver viewport
+        // - UI #1 (Android Material You): live 2nd-engine camera feed or 3D ControlVehicle showroom
         std::span<const uint8_t> AuxBytes {};
         uint32_t AuxW = 0u;
         uint32_t AuxH = 0u;
 
-        if (HmiConfig_.ActivePage == HmiPageCategory::CameraTelemetry &&
+        if (FrontierOsActive)
+        {
+            LoadFrontierOsResources();
+            if (FrontierOsHmiEncoder::QueryShowroomViewportNeeded(FrontierOsConfiguration_))
+            {
+                if (FrontierOsConfiguration_.ScreensaverEnabled)
+                {
+                    using Frontier::ParticleSpace::ScreensaverParticleSimulation;
+                    ScreensaverParticleSimulation::RenderScreensaverRgba8(
+                        static_cast<uint32_t>(FrontierOsConfiguration_.ScreensaverSceneIndex),
+                        FrontierOsVisualSheet::DynamicViewportWidthPx,
+                        FrontierOsVisualSheet::DynamicViewportHeightPx,
+                        static_cast<float>(ElapsedSeconds_),
+                        FrontierOsShowroomRgba8_);
+                    FrontierOsSheet_.WriteDynamicViewportBottomUp(
+                        FrontierOsShowroomRgba8_,
+                        FrontierOsVisualSheet::DynamicViewportWidthPx,
+                        FrontierOsVisualSheet::DynamicViewportHeightPx);
+                }
+                else
+                {
+                    EnsureStudioAssetsLoaded();
+                    if (StudioAssets_.QueryLoaded())
+                    {
+                        HmiInteractiveConfiguration PreviewCfg = HmiConfig_;
+                        FrontierOsHmiEncoder::SynchronizeToVehicleConfiguration(FrontierOsConfiguration_, PreviewCfg);
+                        RenderControlVehicleStudioRgba8(
+                            StudioAssets_,
+                            Reading,
+                            PreviewCfg,
+                            FrontierOsVisualSheet::DynamicViewportWidthPx,
+                            FrontierOsVisualSheet::DynamicViewportHeightPx,
+                            FrontierOsShowroomRgba8_,
+                            false);
+                        FrontierOsSheet_.WriteDynamicViewportBottomUp(
+                            FrontierOsShowroomRgba8_,
+                            FrontierOsVisualSheet::DynamicViewportWidthPx,
+                            FrontierOsVisualSheet::DynamicViewportHeightPx);
+                    }
+                }
+            }
+            AuxBytes = FrontierOsSheet_.InspectCompositeRgba8();
+            AuxW     = FrontierOsSheet_.QuerySheetWidthPx();
+            AuxH     = FrontierOsSheet_.QuerySheetHeightPx();
+        }
+        else if (HmiConfig_.ActivePage == HmiPageCategory::CameraTelemetry &&
             !HmiFeedRgba8.empty() && HmiFeedW > 0u && HmiFeedH > 0u)
         {
             FlipRgba8TopDownToBottomUp(HmiFeedRgba8, HmiFeedW, HmiFeedH, FlippedFeedRgba8_);
@@ -1330,11 +1542,23 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
             }
         }
 
-        const RgbaColor TabletClear  { 0.020f, 0.024f, 0.030f, 1.0f };
+        const RgbaColor TabletClear = FrontierOsActive
+            ? RgbaColor{ 0.051f, 0.051f, 0.059f, 1.0f }
+            : RgbaColor{ 0.020f, 0.024f, 0.030f, 1.0f };
         const RgbaColor ClusterClear { 0.012f, 0.015f, 0.020f, 1.0f };
+        const ProceduralTypefaceSheet& ActiveHmiTypeface = FrontierOsActive ? FrontierOsTypeface_ : HmiTypeface_;
+        const std::span<const uint8_t> ActiveWaveformBytes = FrontierOsActive
+            ? FrontierOsEncoder_.InspectWaveformTexelsRgba8()
+            : HmiEncoder_.InspectWaveformTexelsRgba8();
+        const uint32_t ActiveWaveW = FrontierOsActive
+            ? FrontierOsHmiEncoder::WaveformSampleCount
+            : CenterConsoleHmiEncoder::WaveformSampleCount;
+        const uint32_t ActiveWaveH = FrontierOsActive
+            ? FrontierOsHmiEncoder::WaveformChannelCount
+            : CenterConsoleHmiEncoder::WaveformChannelCount;
 
-        const bool ExternalSlot0Active = WebSurfaceExchange_.QueryExternalSurfaceActive();
-        const bool ScreensaverSlot0Active = !ExternalSlot0Active && QueryHmiScreensaverActive();
+        const bool ExternalSlot0Active = !FrontierOsActive && WebSurfaceExchange_.QueryExternalSurfaceActive();
+        const bool ScreensaverSlot0Active = !FrontierOsActive && !ExternalSlot0Active && QueryHmiScreensaverActive();
 
         if (ExternalSlot0Active || ScreensaverSlot0Active)
         {
@@ -1433,10 +1657,10 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
             const bool HmiOk = OptionalGpuRenderer->RasterizeCockpitInstrumentSlotToAtlas(
                 0u,
                 HmiPrimitives_,
-                HmiTypeface_,
-                HmiEncoder_.InspectWaveformTexelsRgba8(),
-                CenterConsoleHmiEncoder::WaveformSampleCount,
-                CenterConsoleHmiEncoder::WaveformChannelCount,
+                ActiveHmiTypeface,
+                ActiveWaveformBytes,
+                ActiveWaveW,
+                ActiveWaveH,
                 AuxBytes,
                 AuxW,
                 AuxH,
@@ -1477,8 +1701,8 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
                 uint32_t* Base = Scene.CockpitDisplayAtlasRgba8.data();
                 RasterizePrimitiveStreamToPackedAtlas(
                     HmiPrimitives_,
-                    HmiTypeface_,
-                    HmiEncoder_.InspectWaveformTexelsRgba8(),
+                    ActiveHmiTypeface,
+                    ActiveWaveformBytes,
                     TabletClear,
                     Base + HmiOffset_,
                     AuxBytes,
@@ -1511,6 +1735,10 @@ void VehicleCockpitInstrumentation::PublishCockpitDisplaysToScene(
     InteractiveSig = MixHash(InteractiveSig, HmiPanel.OnScreenHudEnabled ? 1ull : 0ull);
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiPanel.FeedMode));
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiPanel.EngineMode));
+    InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(UiDesignProfile_));
+    InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(FrontierOsConfiguration_.ActiveScreen));
+    InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(FrontierOsConfiguration_.HoveredCommand));
+    InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(FrontierOsConfiguration_.HoveredPayload));
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiConfig_.ActivePage));
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiConfig_.ClusterTheme));
     InteractiveSig = MixHash(InteractiveSig, static_cast<uint64_t>(HmiConfig_.HoveredCommand));

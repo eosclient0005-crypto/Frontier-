@@ -337,6 +337,7 @@ function buildCharacterStrokes(rawChar)
 }
 
 export const CockpitFontPresets = [
+    { id: "outfit-regular",  label: "Outfit (Frontier OS)",        family: "Outfit",          weight: "400", url: "./Workbench/Fonts/Outfit-Regular.ttf", thinUrl: "./Workbench/Fonts/Outfit-Thin.ttf", thinFamily: "Outfit Thin", thinWeight: "200" },
     { id: "dm-sans-light",   label: "DM Sans Light (Flagship UI)", family: "DM Sans Light",   weight: "300", url: "./Workbench/Fonts/DMSans-Light.ttf" },
     { id: "dm-sans-regular", label: "DM Sans Regular (Clean UI)",  family: "DM Sans Regular", weight: "400", url: "./Workbench/Fonts/DMSans-Regular.ttf" },
     { id: "dm-sans",         label: "DM Sans Medium (Grotesque)",  family: "DM Sans",         weight: "500", url: "./Workbench/Fonts/dm-sans-latin-500-normal.woff2" },
@@ -554,7 +555,7 @@ export class ProceduralTypefaceSheet
         this.textureRevision++;
     }
 
-    bakeFromCanvasFont(fontFamily, fontWeight = "400", displayLabel = fontFamily, fontId = "custom")
+    bakeFromCanvasFont(fontFamily, fontWeight = "400", displayLabel = fontFamily, fontId = "custom", thinFontFamily = null, thinFontWeight = "200")
     {
         if (typeof document === "undefined") return false;
 
@@ -575,14 +576,18 @@ export class ProceduralTypefaceSheet
         const ctx = scratch.getContext("2d", { willReadFrequently: true });
         if (!ctx) return false;
 
-        const probePx = 220;
-        ctx.font = `${fontWeight} ${probePx}px "${fontFamily}", sans-serif`;
-        const hBox = ctx.measureText("H");
-        const measuredCap = (hBox.actualBoundingBoxAscent && hBox.actualBoundingBoxAscent > 12)
-            ? hBox.actualBoundingBoxAscent
-            : (probePx * 0.72);
-        const renderFontPx = probePx * (targetCapSubPx / measuredCap);
-        const fontSpec     = `${fontWeight} ${renderFontPx.toFixed(2)}px "${fontFamily}", sans-serif`;
+        const resolveFontSpec = (fam, wgt) => {
+            const probePx = 220;
+            ctx.font = `${wgt} ${probePx}px "${fam}", sans-serif`;
+            const hBox = ctx.measureText("H");
+            const measuredCap = (hBox.actualBoundingBoxAscent && hBox.actualBoundingBoxAscent > 12)
+                ? hBox.actualBoundingBoxAscent
+                : (probePx * 0.72);
+            const renderFontPx = probePx * (targetCapSubPx / measuredCap);
+            return `${wgt} ${renderFontPx.toFixed(2)}px "${fam}", sans-serif`;
+        };
+        const fontSpec     = resolveFontSpec(fontFamily, fontWeight);
+        const thinFontSpec = thinFontFamily ? resolveFontSpec(thinFontFamily, thinFontWeight) : null;
         const baselineY    = 0.5 * subCellPx + 0.5 * targetCapSubPx;
 
         const outRgba = new Uint8Array(W * W * 4);
@@ -602,7 +607,7 @@ export class ProceduralTypefaceSheet
             };
         }
 
-        const bakeSlot = (code, ord, renderChar) => {
+        const bakeSlot = (code, ord, renderChar, activeFontSpec = fontSpec) => {
             const col   = ord % gridCols;
             const row   = Math.floor(ord / gridCols);
             const baseX = 16 + col * cellPx;
@@ -610,7 +615,7 @@ export class ProceduralTypefaceSheet
 
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.clearRect(0, 0, subCellPx, subCellPx);
-            ctx.font         = fontSpec;
+            ctx.font         = activeFontSpec;
             ctx.textBaseline = "alphabetic";
             ctx.textAlign    = "left";
 
@@ -711,6 +716,20 @@ export class ProceduralTypefaceSheet
             const renderChar = (code === 94) ? "\u00B0" : String.fromCharCode(code);
             bakeSlot(code, code - 32, renderChar);
         }
+        bakeSlot(28, 123, "\u00B7");
+        bakeSlot(29, 124, "\u2013");
+        bakeSlot(30, 125, "\u00B0");
+        bakeSlot(31, 126, "\u00D7");
+
+        if (thinFontSpec)
+        {
+            const thinChars = ["0","1","2","3","4","5","6","7","8","9",":",".","%","-","/"];
+            for (let i = 0; i < thinChars.length; i++)
+            {
+                bakeSlot(1 + i, 108 + i, thinChars[i], thinFontSpec);
+            }
+        }
+
         for (let code = 16; code <= 27; code++)
         {
             let mapped = "0";
@@ -752,9 +771,29 @@ export class ProceduralTypefaceSheet
                 loadedPresetKeys.add(cacheKey);
             }
             await document.fonts.load(`${preset.weight} 48px "${preset.family}"`);
+
+            if (preset.thinUrl && preset.thinFamily)
+            {
+                const thinKey = `${preset.thinFamily}:${preset.thinWeight || "200"}:${preset.thinUrl}`;
+                if (!loadedPresetKeys.has(thinKey))
+                {
+                    const tFace = new FontFace(preset.thinFamily, `url("${preset.thinUrl}")`, { weight: preset.thinWeight || "200", style: "normal" });
+                    await tFace.load();
+                    document.fonts.add(tFace);
+                    loadedPresetKeys.add(thinKey);
+                }
+                await document.fonts.load(`${preset.thinWeight || "200"} 48px "${preset.thinFamily}"`);
+            }
         }
 
-        this.bakeFromCanvasFont(preset.family, preset.weight, preset.label, preset.id);
+        this.bakeFromCanvasFont(
+            preset.family,
+            preset.weight,
+            preset.label,
+            preset.id,
+            preset.thinFamily || null,
+            preset.thinWeight || "200"
+        );
         return { id: this.activeFontId, label: this.activeFontLabel, family: preset.family };
     }
 
@@ -798,10 +837,28 @@ export class ProceduralTypefaceSheet
         };
     }
 
-    metric(ch)
+    metric(ch, useThinDisplay = false)
     {
         let code = ch.charCodeAt(0);
-        if (code === 176) code = 94; // Map '°' (\u00B0) cleanly to degree slot '^'
+        if (code === 176) code = 94;       // '°'
+        else if (code === 183) code = 28;  // '·'
+        else if (code === 8211 || code === 8212) code = 29; // '–'/'—'
+        else if (code === 215) code = 31;  // '×'
+        else if (code === 8216 || code === 8217) code = 39; // '\''
+        else if (code === 8220 || code === 8221) code = 34; // '"'
+        else if (code === 8722) code = 45; // '-'
+
+        if (useThinDisplay)
+        {
+            let thin = 0;
+            if (code >= 48 && code <= 57) thin = 1 + (code - 48);
+            else if (code === 58) thin = 11;
+            else if (code === 46) thin = 12;
+            else if (code === 37) thin = 13;
+            else if (code === 45) thin = 14;
+            else if (code === 47) thin = 15;
+            if (thin > 0 && this.metrics[thin]?.populated) return this.metrics[thin];
+        }
         return (code >= 0 && code < 128) ? this.metrics[code] : this.metrics[32];
     }
 }

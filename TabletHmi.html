@@ -181,7 +181,7 @@
         <div class="glass-panel app-pill-bar">
             <select id="TabletFontSelect" class="cockpit-font-select" style="width: 158px;" aria-label="Tablet GPU Font"></select>
             <button class="seg-btn" id="TabletLoadFontBtn" title="Load custom .ttf/.otf/.woff font">Load Font…</button>
-            <button class="seg-btn" id="BtnFrontierOsTablet" title="Switch bezel between Native WebGL2 .slang and Frontier OS">Frontier OS</button>
+            <button class="seg-btn" id="BtnFrontierOsTablet" title="Switch tablet between UI #1 (Material You SDF) and UI #2 (Frontier OS Slang SDF)">Frontier OS UI #2</button>
             <input type="file" id="TabletFontFileInput" accept=".ttf,.otf,.woff,.woff2" hidden>
             <span class="metric-number accent" id="TabletMetricFps" style="padding: 0 8px; font-size: 12px;">60 FPS</span>
         </div>
@@ -190,7 +190,6 @@
     <main class="tablet-stage-wrap">
         <div class="tablet-bezel">
             <canvas id="TabletHmiCanvas"></canvas>
-            <iframe id="FrontierOsTabletFrame" title="Frontier OS" allow="fullscreen" style="display:none;position:absolute;inset:9px;width:calc(100% - 18px);height:calc(100% - 18px);border:0;border-radius:19px;background:#000;"></iframe>
         </div>
     </main>
 

@@ -6,6 +6,8 @@
 import { InstrumentPrimitiveVertexGlsl, InstrumentPrimitiveFragmentGlsl } from "../Shaders/InstrumentPrimitiveShaders.js";
 import { CockpitFontPresets, InstrumentPrimitiveBuffer, ProceduralTypefaceSheet } from "./ProceduralTypefaceBuilder.js";
 import { CenterConsoleHmiEncoder, HmiCommand, HmiPageId } from "../Units/CenterConsoleHmiEncoder.js";
+import { FrontierOsGpuSheet } from "./FrontierOsSheetLoader.js";
+import { FrontierOsHmiEncoder, FrontierOsCommand, createDefaultFrontierOsConfig } from "../Units/FrontierOsHmiEncoder.js";
 import { VehicleDynamicsSimulator } from "./VehicleDynamicsSimulator.js";
 import { VehicleStudioShowcase } from "./VehicleStudioShowcase.js";
 
@@ -38,19 +40,24 @@ class TabletHmiStandaloneApp
         this.gl = this.canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
         if (!this.gl) throw new Error("WebGL2 context required.");
 
-        this.typeface      = new ProceduralTypefaceSheet();
-        this.hmiEncoder    = new CenterConsoleHmiEncoder();
-        this.hmiBuffer     = new InstrumentPrimitiveBuffer(4096);
+        this.typeface          = new ProceduralTypefaceSheet();
+        this.frontierOsTypeface= new ProceduralTypefaceSheet();
+        this.hmiEncoder        = new CenterConsoleHmiEncoder();
+        this.frontierOsEncoder = new FrontierOsHmiEncoder();
+        this.frontierOsSheet   = new FrontierOsGpuSheet(this.gl);
+        this.hmiBuffer         = new InstrumentPrimitiveBuffer(4096);
         this.hmiBuffer.configureSurface(1280, 720);
-        this.simulator     = new VehicleDynamicsSimulator();
-        this.vehicleStudio = new VehicleStudioShowcase(this.gl, 1024, 576);
-        this.orbitDrag     = null;
+        this.simulator         = new VehicleDynamicsSimulator();
+        this.vehicleStudio     = new VehicleStudioShowcase(this.gl, 1024, 576);
+        this.orbitDrag         = null;
 
         this.uploadedFontRev    = -1;
         this.customFontRegistry = [];
         this.lastTimeMs         = performance.now();
         this.fpsAccum           = 0;
         this.frameCount         = 0;
+        this.frontierOsActive   = false;
+        this.frontierOsConfig   = createDefaultFrontierOsConfig();
 
         this.config = {
             clusterTheme: 4,
@@ -105,6 +112,19 @@ class TabletHmiStandaloneApp
         if (params.get("bounce") === "1")
         {
             this.config.suspensionBounceDemoActive = true;
+        }
+        if (params.get("os") === "frontier" || params.get("ui") === "2")
+        {
+            this.frontierOsActive = true;
+            this.config.frontierOsActive = true;
+            this.config.frontierOsConfig = this.frontierOsConfig;
+            FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+        }
+        if (params.has("screen"))
+        {
+            const sIdx = Number(params.get("screen"));
+            if (!Number.isNaN(sIdx) && sIdx >= 0 && sIdx < 19)
+                this.frontierOsConfig.activeScreen = sIdx;
         }
     }
 
@@ -162,10 +182,22 @@ class TabletHmiStandaloneApp
         }
         gl.bindVertexArray(null);
 
+        this.frontierOsTypefaceTex = gl.createTexture();
         await Promise.all([
             this.typeface.activatePreset("dm-sans-light"),
+            this.frontierOsTypeface.activatePreset("outfit-regular"),
+            this.frontierOsSheet.ensureLoaded("./Workbench/Images/FrontierOsVisualSheet.qoi"),
             this.vehicleStudio.initialize(),
         ]);
+        gl.bindTexture(gl.TEXTURE_2D, this.frontierOsTypefaceTex);
+        gl.texImage2D(
+            gl.TEXTURE_2D, 0, gl.RGBA8,
+            this.frontierOsTypeface.activeWidthPx, this.frontierOsTypeface.activeHeightPx,
+            0, gl.RGBA, gl.UNSIGNED_BYTE, this.frontierOsTypeface.rgba8Texels);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         this.syncFontTexture();
         this.syncFontDropdown();
         this.bindEvents();
@@ -237,6 +269,14 @@ class TabletHmiStandaloneApp
 
         const isInsideStudioStage = (u, v) => {
             const px = u * 1280.0, py = v * 720.0;
+            if (this.frontierOsActive)
+            {
+                const scr = this.frontierOsConfig.activeScreen;
+                if (scr === 4) return px > 22 && px < 770 && py > 133 && py < 499;
+                if (scr === 5) return px > 262 && px < 782 && py > 93 && py < 651;
+                if (scr === 6) return px > 22 && px < 682 && py > 93 && py < 651;
+                return false;
+            }
             if (this.config.activePage === HmiPageId.AppLauncherHome && !this.config.launcherAllAppsOpen)
                 return py > 54.0 && py < 476.0 && !(px > 1038.0 && py < 210.0);
             if (this.config.activePage === HmiPageId.VehicleCustomizerApp)
@@ -256,6 +296,13 @@ class TabletHmiStandaloneApp
             {
                 const du = u - this.orbitDrag.startU;
                 const dv = v - this.orbitDrag.startV;
+                if (this.frontierOsActive)
+                {
+                    this.frontierOsConfig.showroomYawRad   = this.orbitDrag.baseYaw - du * 4.2;
+                    this.frontierOsConfig.showroomPitchRad = Math.max(-0.45, Math.min(0.65, this.orbitDrag.basePitch + dv * 2.2));
+                    FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+                    return;
+                }
                 this.config.vehicleStudioYawRad = this.orbitDrag.baseYaw - du * 4.2;
                 if (this.config.activePage === HmiPageId.VehicleCustomizerApp && this.config.customizerSection === 1)
                 {
@@ -271,6 +318,24 @@ class TabletHmiStandaloneApp
                 return;
             }
             this.orbitDrag = null;
+
+            if (this.frontierOsActive)
+            {
+                const hit = this.frontierOsEncoder.resolveTouch(u, v);
+                this.frontierOsConfig.hoveredCommand = hit.command;
+                this.frontierOsConfig.hoveredPayload = hit.payloadIndex;
+                this.canvas.classList.toggle("interactive-touch", hit.command !== FrontierOsCommand.None || isInsideStudioStage(u, v));
+                if ((e.buttons & 1) !== 0 && (
+                    hit.command === FrontierOsCommand.SetShadeBrightness ||
+                    hit.command === FrontierOsCommand.SetShadeVolume ||
+                    hit.command === FrontierOsCommand.SetLightingKelvin ||
+                    hit.command === FrontierOsCommand.SetClusterBrightness))
+                {
+                    FrontierOsHmiEncoder.applyTouchResult(hit, this.frontierOsConfig);
+                    FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+                }
+                return;
+            }
 
             const hit = this.hmiEncoder.resolveTouch(u, v);
             this.config.hoveredCommand = hit.command;
@@ -310,6 +375,27 @@ class TabletHmiStandaloneApp
 
         this.canvas.addEventListener("pointerdown", e => {
             const { u, v } = uvFromEvent(e);
+            if (this.frontierOsActive)
+            {
+                const hit = this.frontierOsEncoder.resolveTouch(u, v);
+                if (hit.command !== FrontierOsCommand.None)
+                {
+                    FrontierOsHmiEncoder.applyTouchResult(hit, this.frontierOsConfig);
+                    FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+                }
+                else if (isInsideStudioStage(u, v))
+                {
+                    this.orbitDrag = {
+                        startU:       u,
+                        startV:       v,
+                        baseYaw:      this.frontierOsConfig.showroomYawRad ?? 0.78,
+                        basePitch:    this.frontierOsConfig.showroomPitchRad ?? 0.24,
+                        baseHeightMm: 0.0,
+                    };
+                    this.canvas.setPointerCapture?.(e.pointerId);
+                }
+                return;
+            }
             const hit = this.hmiEncoder.resolveTouch(u, v);
             const px = u * 1280.0, py = v * 720.0;
             const inMessengerScrollZone =
@@ -370,7 +456,10 @@ class TabletHmiStandaloneApp
 
         this.canvas.addEventListener("wheel", e => {
             const { u, v } = uvFromEvent(e);
-            if (CenterConsoleHmiEncoder.applyScrollDelta(u, v, e.deltaY * 0.75, this.config))
+            const handled = this.frontierOsActive
+                ? FrontierOsHmiEncoder.applyScrollDelta(u, v, e.deltaY * 0.75, this.frontierOsConfig)
+                : CenterConsoleHmiEncoder.applyScrollDelta(u, v, e.deltaY * 0.75, this.config);
+            if (handled)
             {
                 e.preventDefault();
             }
@@ -500,32 +589,24 @@ class TabletHmiStandaloneApp
             this.syncFontDropdown();
         });
 
-        this.frontierChannel = (typeof BroadcastChannel !== "undefined")
-            ? new BroadcastChannel("frontier-hmi-sync")
-            : null;
-        this._lastTelPostMs = 0;
         const fosBtn = document.getElementById("BtnFrontierOsTablet");
-        const fosFrame = document.getElementById("FrontierOsTabletFrame");
         const setFrontierMode = enabled => {
-            this.frontierOsActive = !!enabled;
+            this.frontierOsActive = Boolean(enabled);
             fosBtn?.classList.toggle("active", this.frontierOsActive);
-            if (this.frontierOsActive && fosFrame)
+            if (this.frontierOsActive)
             {
-                if (!fosFrame.src) fosFrame.src = "./Experimental/OS/FrontierOS/index.html?nolock=1";
-                fosFrame.style.display = "block";
-                this.canvas.style.display = "none";
+                FrontierOsHmiEncoder.synchronizeFromVehicleConfig(this.config, this.frontierOsConfig);
+                this.config.frontierOsActive = true;
+                this.config.frontierOsConfig = this.frontierOsConfig;
             }
-            else if (fosFrame)
+            else
             {
-                fosFrame.style.display = "none";
-                this.canvas.style.display = "block";
+                FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+                this.config.frontierOsActive = false;
             }
         };
+        fosBtn?.classList.toggle("active", this.frontierOsActive);
         fosBtn?.addEventListener("click", () => setFrontierMode(!this.frontierOsActive));
-        if (new URLSearchParams(window.location.search).get("os") === "frontier")
-        {
-            setFrontierMode(true);
-        }
     }
 
     tick(nowMs)
@@ -534,44 +615,54 @@ class TabletHmiStandaloneApp
         this.lastTimeMs = nowMs;
 
         this.simulator.advance(dt, this.config);
-        CenterConsoleHmiEncoder.advanceApplicationTimeline(dt, this.config);
-
-        if ((nowMs - (this._lastTelPostMs || 0)) >= 50)
-        {
-            this._lastTelPostMs = nowMs;
-            const r = this.simulator.reading;
-            const pkt = {
-                type: "frontier-host-telemetry",
-                speedKph: r.speedKph || 0,
-                rpm: r.engineRpm || 0,
-                gear: r.activeGear ?? 0,
-                throttle: r.throttle01 || 0,
-                brake: r.brake01 || 0,
-                gLat: r.lateralG || 0,
-                gLong: r.longitudinalG || 0,
-                headingDeg: r.headingDegrees || 0,
-                fuel: r.fuelLevel01 ?? 0.64,
-            };
-            try { this.frontierChannel?.postMessage(pkt); } catch (_) {}
-            const fosFrame = document.getElementById("FrontierOsTabletFrame");
-            try { if (this.frontierOsActive) fosFrame?.contentWindow?.postMessage(pkt, "*"); } catch (_) {}
-        }
-
         const gl = this.gl;
-        if (this.hmiEncoder.advanceWaveformSamples(this.simulator.reading))
-        {
-            gl.bindTexture(gl.TEXTURE_2D, this.waveformTex);
-            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 4, gl.RGBA, gl.UNSIGNED_BYTE, this.hmiEncoder.waveformRgba8);
-        }
-
         let activeAuxTex = this.auxCamTex;
-        if (VehicleStudioShowcase.requiresStudioViewport(this.config))
-        {
-            activeAuxTex = this.vehicleStudio.render(dt, this.simulator.reading, this.config) || this.auxCamTex;
-        }
+        let activeFontTex = this.typefaceTex;
+        let activeDistRange = this.typeface.activeDistRangePx || ProceduralTypefaceSheet.DistanceRangePx;
 
-        this.hmiEncoder.encodeSurface(this.hmiBuffer, this.typeface, this.simulator.reading, this.config);
-        this.syncFontTexture();
+        if (this.frontierOsActive)
+        {
+            FrontierOsHmiEncoder.advanceTimeline(dt, this.frontierOsConfig);
+            FrontierOsHmiEncoder.synchronizeToVehicleConfig(this.frontierOsConfig, this.config);
+            this.config.frontierOsActive = true;
+            this.config.frontierOsConfig = this.frontierOsConfig;
+
+            if (this.frontierOsEncoder.advanceWaveformSamples(this.simulator.reading, this.frontierOsConfig))
+            {
+                gl.bindTexture(gl.TEXTURE_2D, this.waveformTex);
+                gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 4, gl.RGBA, gl.UNSIGNED_BYTE, this.frontierOsEncoder.waveformRgba8);
+            }
+
+            if (FrontierOsHmiEncoder.requiresShowroomViewport(this.frontierOsConfig))
+            {
+                const studioTex = this.vehicleStudio.render(dt, this.simulator.reading, this.config);
+                if (studioTex && this.vehicleStudio.resolveFbo)
+                    this.frontierOsSheet.blitDynamicViewportFromFbo(this.vehicleStudio.resolveFbo, 1024, 576);
+            }
+            activeAuxTex    = this.frontierOsSheet.texture;
+            activeFontTex   = this.frontierOsTypefaceTex;
+            activeDistRange = this.frontierOsTypeface.activeDistRangePx || ProceduralTypefaceSheet.DistanceRangePx;
+            this.frontierOsEncoder.encodeSurface(this.hmiBuffer, this.frontierOsTypeface, this.simulator.reading, this.frontierOsConfig);
+        }
+        else
+        {
+            this.config.frontierOsActive = false;
+            CenterConsoleHmiEncoder.advanceApplicationTimeline(dt, this.config);
+
+            if (this.hmiEncoder.advanceWaveformSamples(this.simulator.reading))
+            {
+                gl.bindTexture(gl.TEXTURE_2D, this.waveformTex);
+                gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, 4, gl.RGBA, gl.UNSIGNED_BYTE, this.hmiEncoder.waveformRgba8);
+            }
+
+            if (VehicleStudioShowcase.requiresStudioViewport(this.config))
+            {
+                activeAuxTex = this.vehicleStudio.render(dt, this.simulator.reading, this.config) || this.auxCamTex;
+            }
+
+            this.hmiEncoder.encodeSurface(this.hmiBuffer, this.typeface, this.simulator.reading, this.config);
+            this.syncFontTexture();
+        }
 
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -584,10 +675,10 @@ class TabletHmiStandaloneApp
         gl.useProgram(this.prog);
         gl.uniform2f(gl.getUniformLocation(this.prog, "uSurfaceSizePx"), 1280.0, 720.0);
         gl.uniform1f(gl.getUniformLocation(this.prog, "uElapsedSeconds"), this.simulator.reading.elapsedSeconds);
-        gl.uniform1f(gl.getUniformLocation(this.prog, "uDistanceRangePx"), this.typeface.activeDistRangePx || ProceduralTypefaceSheet.DistanceRangePx);
+        gl.uniform1f(gl.getUniformLocation(this.prog, "uDistanceRangePx"), activeDistRange);
 
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, this.typefaceTex);
+        gl.bindTexture(gl.TEXTURE_2D, activeFontTex);
         gl.uniform1i(gl.getUniformLocation(this.prog, "uTypefaceSheet"), 0);
 
         gl.activeTexture(gl.TEXTURE1);

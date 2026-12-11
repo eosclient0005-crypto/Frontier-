@@ -217,22 +217,22 @@ export const GaugeComponents = {
         );
     },
 
-    measureTextWidth(typeface, text, capHeightPx, spacingPx = 0.0, horizontalScale = 1.0)
+    measureTextWidth(typeface, text, capHeightPx, spacingPx = 0.0, horizontalScale = 1.0, useThinDisplay = false)
     {
         if (!text || text.length === 0) return 0.0;
         let w = 0.0;
         for (let i = 0; i < text.length; i++)
         {
-            w += typeface.metric(text[i]).advanceRatio * capHeightPx * horizontalScale;
+            w += typeface.metric(text[i], useThinDisplay).advanceRatio * capHeightPx * horizontalScale;
             if (i + 1 < text.length) w += spacingPx;
         }
         return w;
     },
 
-    appendText(buf, typeface, text, anchorX, centerY, capHeightPx, primaryCol, align = "left", spacingPx = 0.0, weightBias = 0.0, haloStrength = 0.0, haloCol = [0, 0, 0, 0], horizontalScale = 1.0)
+    appendText(buf, typeface, text, anchorX, centerY, capHeightPx, primaryCol, align = "left", spacingPx = 0.0, weightBias = 0.0, haloStrength = 0.0, haloCol = [0, 0, 0, 0], horizontalScale = 1.0, useThinDisplay = false)
     {
         if (!text || text.length === 0) return;
-        const runW = this.measureTextWidth(typeface, text, capHeightPx, spacingPx, horizontalScale);
+        const runW = this.measureTextWidth(typeface, text, capHeightPx, spacingPx, horizontalScale, useThinDisplay);
         let curX = anchorX;
         if (align === "center") curX -= 0.5 * runW;
         else if (align === "right") curX -= runW;
@@ -243,7 +243,7 @@ export const GaugeComponents = {
 
         for (let i = 0; i < text.length; i++)
         {
-            const m         = typeface.metric(text[i]);
+            const m         = typeface.metric(text[i], useThinDisplay);
             const adv       = m.advanceRatio * capHeightPx * horizontalScale;
             const quadHalfY = 0.5 * capHeightPx * (m.quadHeightRatio ?? defaultRatio);
             const quadHalfX = 0.5 * capHeightPx * (m.quadWidthRatio ?? defaultRatio) * horizontalScale;
@@ -354,6 +354,17 @@ export const GaugeComponents = {
             tintCol[0], tintCol[1], tintCol[2], tintCol[3],
             PrimitiveCategory.AuxiliaryCameraRegion, 0.0, radiusPx, vignetteStrength,
             transparentStage ? 1.0 : 0.0, 1.0, 0.0, 0.0
+        );
+    },
+
+    appendAuxiliarySubrectRegion(buf, cx, cy, widthPx, heightPx, radiusPx, uvMinX, uvMinYTopDown, uvMaxX, uvMaxYTopDown, transparentOverlay = true, straightAlphaSource = true, vignetteStrength = 0.0, tintCol = [1, 1, 1, 1], rotRad = 0.0)
+    {
+        buf.appendRaw(
+            cx, cy, 0.5 * widthPx, 0.5 * heightPx,
+            tintCol[0], tintCol[1], tintCol[2], tintCol[3],
+            uvMinX, uvMinYTopDown, uvMaxX, uvMaxYTopDown,
+            PrimitiveCategory.AuxiliaryCameraRegion, rotRad, radiusPx, vignetteStrength,
+            transparentOverlay ? 1.0 : 0.0, 1.0, 1.0, straightAlphaSource ? 1.0 : 0.0
         );
     },
 

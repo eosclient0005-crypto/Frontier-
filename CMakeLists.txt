@@ -1244,6 +1244,8 @@ set(FRONTIER_ENGINE_SOURCES
     Engine/Components/Camera/CameraLagComponent.cpp
     Engine/Components/Instrumentation/CenterConsoleHmiEncoder.cpp
     Engine/Components/Instrumentation/DashboardWidgetOverlayEncoder.cpp
+    Engine/Components/Instrumentation/FrontierOsHmiEncoder.cpp
+    Engine/Components/Instrumentation/FrontierOsVisualSheet.cpp
     Engine/Components/Instrumentation/GraphicalInterfaceWidgets.cpp
     Engine/Components/Instrumentation/InstrumentClusterEncoder.cpp
     Engine/Components/Instrumentation/InstrumentPrimitiveBuffer.cpp

@@ -1242,24 +1242,36 @@ float4 FragmentEntry(InstrumentVertexOutput In) : SV_Target0
     }
     else if (CategoryCode == 10u)
     {
-        // 10: AuxiliaryCameraRegion (zero-readback GPU FBO surround camera or 3D ControlVehicle studio viewport)
+        // 10: AuxiliaryCameraRegion (zero-readback GPU FBO surround camera, 3D ControlVehicle showroom, or packed visual subrect)
         float CornerRadius     = Entry.ShapeParameters0.z;
         float VignetteGain     = Entry.ShapeParameters0.w;
         float TransparentStage = Entry.ShapeParameters1.x;
         float PreserveHorizUv  = Entry.ShapeParameters1.y;
+        float SubrectActive    = Entry.ShapeParameters1.z;
+        float StraightSource   = Entry.ShapeParameters1.w;
         float SignedDist       = EvaluateRoundedBoxDistance(LocalPos, HalfExtent, CornerRadius);
         float AaWidth          = max(fwidth(SignedDist), 0.75);
         float MaskOpacity      = saturate(0.5 - SignedDist / AaWidth);
 
         float2 FeedUv          = saturate((LocalPos + HalfExtent) / max(2.0 * HalfExtent, float2(1.0, 1.0)));
-        float  SampleU         = (PreserveHorizUv > 0.5) ? FeedUv.x : (1.0 - FeedUv.x);
-        float4 FeedTexel       = AuxiliaryCameraTexture.Sample(float2(SampleU, 1.0 - FeedUv.y));
+        float  OriU            = (PreserveHorizUv > 0.5) ? FeedUv.x : (1.0 - FeedUv.x);
+        float  QueryU          = (SubrectActive > 0.5)
+            ? lerp(Entry.SecondaryRgba.x, Entry.SecondaryRgba.z, OriU)
+            : OriU;
+        float  QueryV          = (SubrectActive > 0.5)
+            ? (1.0 - lerp(Entry.SecondaryRgba.y, Entry.SecondaryRgba.w, FeedUv.y))
+            : (1.0 - FeedUv.y);
+        float4 FeedTexel       = AuxiliaryCameraTexture.Sample(float2(QueryU, QueryV));
         if (TransparentStage > 0.5)
         {
             float2 EdgeUv      = abs(FeedUv - float2(0.5, 0.5)) * 2.0;
-            float  StageFeather= (1.0 - smoothstep(0.76, 0.99, EdgeUv.x)) * (1.0 - smoothstep(0.74, 0.99, EdgeUv.y));
-            float3 StraightRgb = (FeedTexel.a > 1.0e-3) ? min(FeedTexel.rgb / FeedTexel.a, float3(1.0, 1.0, 1.0)) : float3(0.0, 0.0, 0.0);
-            ResolvedRgba       = float4(StraightRgb * Entry.PrimaryRgba.rgb, MaskOpacity * Entry.PrimaryRgba.a * FeedTexel.a * StageFeather);
+            float  EdgeFeather = (SubrectActive > 0.5)
+                ? 1.0
+                : ((1.0 - smoothstep(0.76, 0.99, EdgeUv.x)) * (1.0 - smoothstep(0.74, 0.99, EdgeUv.y)));
+            float3 StraightRgb = (StraightSource > 0.5)
+                ? FeedTexel.rgb
+                : ((FeedTexel.a > 1.0e-3) ? min(FeedTexel.rgb / FeedTexel.a, float3(1.0, 1.0, 1.0)) : float3(0.0, 0.0, 0.0));
+            ResolvedRgba       = float4(StraightRgb * Entry.PrimaryRgba.rgb, MaskOpacity * Entry.PrimaryRgba.a * FeedTexel.a * EdgeFeather);
         }
         else
         {

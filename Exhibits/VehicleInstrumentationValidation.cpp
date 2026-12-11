@@ -5,6 +5,8 @@
 
 #include "Engine/Components/Instrumentation/CenterConsoleHmiEncoder.h"
 #include "Engine/Components/Instrumentation/DashboardWidgetOverlayEncoder.h"
+#include "Engine/Components/Instrumentation/FrontierOsHmiEncoder.h"
+#include "Engine/Components/Instrumentation/FrontierOsVisualSheet.h"
 #include "Engine/Components/Instrumentation/InstrumentClusterEncoder.h"
 #include "Engine/Components/Instrumentation/InstrumentPrimitiveSoftwareRasterizer.h"
 #include "Engine/Components/Instrumentation/ModularGaugeComponents.h"
@@ -1322,5 +1324,172 @@ int main()
     }
 
     std::cout << "[PASS] Emitted 16 deterministic PNG renders in " << OutDir.string() << "\n";
+
+    // 6. Verify UI #2 (Frontier OS 3.7.2 Graphite v3.1): QOI Sheet + Outfit-Thin/Regular + 19 Screens + Touch Sync
+    {
+        const std::filesystem::path FosOutDir("Exhibits/Images/FrontierOs");
+        std::filesystem::create_directories(FosOutDir);
+
+        FrontierOsVisualSheet Sheet {};
+        const std::filesystem::path SheetPath("Workbench/Images/FrontierOsVisualSheet.qoi");
+        if (!Sheet.LoadFromQoiFile(SheetPath) ||
+            Sheet.QuerySheetWidthPx() != FrontierOsVisualSheet::ExpectedSheetWidthPx ||
+            Sheet.QuerySheetHeightPx() != FrontierOsVisualSheet::ExpectedSheetHeightPx)
+        {
+            std::cerr << "[FAIL] Could not decode Workbench/Images/FrontierOsVisualSheet.qoi!\n";
+            return 1;
+        }
+
+        ProceduralTypefaceSheet FosTypeface {};
+        FosTypeface.InitializeGeometricTypeface();
+        if (!FosTypeface.LoadTrueTypeFile("Workbench/Fonts/Outfit-Regular.ttf", false))
+        {
+            std::cerr << "[FAIL] Could not load Workbench/Fonts/Outfit-Regular.ttf!\n";
+            return 1;
+        }
+        if (!FosTypeface.LoadThinDisplaySupplementFile("Workbench/Fonts/Outfit-Thin.ttf"))
+        {
+            std::cerr << "[FAIL] Could not load Workbench/Fonts/Outfit-Thin.ttf supplement!\n";
+            return 1;
+        }
+
+        VehicleStudioAssets FosVehicleGeometry {};
+        (void)FosVehicleGeometry.LoadFromDisk(std::filesystem::current_path());
+
+        FrontierOsHmiEncoder FosEncoder {};
+        FosEncoder.Initialize();
+        FrontierOsSurfaceConfiguration FosCfg {};
+        FosCfg.ElapsedSec = 1.25f;
+
+        VehicleInstrumentReading FosReading = Reading;
+        FosReading.SpeedKph            = 128.0f;
+        FosReading.EngineRpm           = 5420.0f;
+        FosReading.Throttle01          = 0.74f;
+        FosReading.Brake01             = 0.0f;
+        FosReading.LateralG            = 0.52f;
+        FosReading.LongitudinalG       = 0.36f;
+        FosReading.ChassisPitchDegrees = -2.4f;
+        FosReading.ChassisRollDegrees  = 3.8f;
+        FosReading.HeadingDegrees      = 42.0f;
+        FosReading.EstimatedRangeKm    = 376.0f;
+
+        InstrumentPrimitiveBuffer FosBuf {};
+        FosBuf.ConfigureSurface(1280u, 720u);
+
+        std::vector<uint8_t> Preview640x432 {};
+        if (FosVehicleGeometry.QueryLoaded())
+        {
+            HmiInteractiveConfiguration PreviewSync {};
+            FrontierOsHmiEncoder::SynchronizeToVehicleConfiguration(FosCfg, PreviewSync);
+            RenderControlVehicleStudioRgba8(
+                FosVehicleGeometry, FosReading, PreviewSync,
+                FrontierOsVisualSheet::DynamicViewportWidthPx,
+                FrontierOsVisualSheet::DynamicViewportHeightPx,
+                Preview640x432, false);
+            Sheet.WriteDynamicViewportBottomUp(
+                Preview640x432,
+                FrontierOsVisualSheet::DynamicViewportWidthPx,
+                FrontierOsVisualSheet::DynamicViewportHeightPx);
+        }
+
+        struct ScreenCaptureEntry { FrontierOsScreenId Id; const char* FileName; };
+        constexpr std::array<ScreenCaptureEntry, 19u> kCaptures {{
+            { FrontierOsScreenId::LockScreen,      "01_lock.png" },
+            { FrontierOsScreenId::HomeScreen,      "02_home.png" },
+            { FrontierOsScreenId::AppDrawer,       "03_drawer.png" },
+            { FrontierOsScreenId::QuickShade,      "04_shade.png" },
+            { FrontierOsScreenId::ConfiguratorApp, "app_configurator.png" },
+            { FrontierOsScreenId::PaintApp,        "app_paint.png" },
+            { FrontierOsScreenId::LightingApp,     "app_lighting.png" },
+            { FrontierOsScreenId::TelemetryApp,    "app_telemetry.png" },
+            { FrontierOsScreenId::EnergyApp,       "app_energy.png" },
+            { FrontierOsScreenId::CockpitApp,      "app_cockpit.png" },
+            { FrontierOsScreenId::ExchangeApp,     "app_exchange.png" },
+            { FrontierOsScreenId::MarketplaceApp,  "app_marketplace.png" },
+            { FrontierOsScreenId::MessagesApp,     "app_messaging.png" },
+            { FrontierOsScreenId::TeamRadioApp,    "app_radio.png" },
+            { FrontierOsScreenId::ConnectApp,      "app_online.png" },
+            { FrontierOsScreenId::WalletApp,       "app_finance.png" },
+            { FrontierOsScreenId::GalleryApp,      "app_gallery.png" },
+            { FrontierOsScreenId::SettingsApp,     "app_settings.png" },
+            { FrontierOsScreenId::MagazinesApp,    "app_newsstand.png" },
+        }};
+
+        std::vector<uint8_t> FosOutRgba8 {};
+        for (const auto& Capture : kCaptures)
+        {
+            FosCfg.ActiveScreen = Capture.Id;
+            if (Capture.Id == FrontierOsScreenId::TeamRadioApp)
+            {
+                FosCfg.RadioTransmitting = true;
+            }
+            FosEncoder.AdvanceWaveformSamples(FosReading, FosCfg);
+            FosEncoder.EncodeSurface(FosBuf, FosTypeface, FosReading, FosCfg);
+            if (FosBuf.QueryInstanceCount() < 12u)
+            {
+                std::cerr << "[FAIL] FrontierOS screen " << Capture.FileName << " emitted too few primitives!\n";
+                return 1;
+            }
+            RasterizePrimitiveStreamReference(
+                FosBuf, FosTypeface, FosEncoder.InspectWaveformTexelsRgba8(),
+                { 0.051f, 0.051f, 0.059f, 1.0f }, FosOutRgba8,
+                Sheet.InspectCompositeRgba8(), Sheet.QuerySheetWidthPx(), Sheet.QuerySheetHeightPx());
+            if (!WriteUncompressedRgbaPng(FosOutDir / Capture.FileName, FosBuf.QueryWidthPx(), FosBuf.QueryHeightPx(), FosOutRgba8))
+            {
+                return 1;
+            }
+        }
+
+        // Verify interactive touch sequence: Lock -> Home -> Drawer -> All 15 apps -> Drift sync back to HmiInteractiveConfiguration
+        FosCfg.ActiveScreen = FrontierOsScreenId::LockScreen;
+        FosEncoder.EncodeSurface(FosBuf, FosTypeface, FosReading, FosCfg);
+        FrontierOsHmiEncoder::ApplyTouchCommand(FosEncoder.ResolveTouchCommand(0.5f, 0.5f), FosCfg);
+        if (FosCfg.ActiveScreen != FrontierOsScreenId::HomeScreen)
+        {
+            std::cerr << "[FAIL] Tapping LockScreen did not unlock to HomeScreen!\n";
+            return 1;
+        }
+        FosEncoder.EncodeSurface(FosBuf, FosTypeface, FosReading, FosCfg);
+        FrontierOsHmiEncoder::ApplyTouchCommand(FosEncoder.ResolveTouchCommand(588.0f / 1280.0f, 682.0f / 720.0f), FosCfg);
+        if (FosCfg.ActiveScreen != FrontierOsScreenId::AppDrawer)
+        {
+            std::cerr << "[FAIL] Tapping Apps capsule on HomeScreen did not open AppDrawer!\n";
+            return 1;
+        }
+        constexpr std::array<FrontierOsScreenId, 15u> kExpectedDrawerTargets {{
+            FrontierOsScreenId::MarketplaceApp, FrontierOsScreenId::ConfiguratorApp, FrontierOsScreenId::PaintApp,
+            FrontierOsScreenId::TeamRadioApp,   FrontierOsScreenId::SettingsApp,     FrontierOsScreenId::GalleryApp,
+            FrontierOsScreenId::CockpitApp,     FrontierOsScreenId::MessagesApp,     FrontierOsScreenId::ExchangeApp,
+            FrontierOsScreenId::EnergyApp,      FrontierOsScreenId::ConnectApp,      FrontierOsScreenId::WalletApp,
+            FrontierOsScreenId::LightingApp,    FrontierOsScreenId::TelemetryApp,    FrontierOsScreenId::MagazinesApp,
+        }};
+        for (uint32_t Slot = 0u; Slot < kExpectedDrawerTargets.size(); ++Slot)
+        {
+            FosCfg.ActiveScreen = FrontierOsScreenId::AppDrawer;
+            FosEncoder.EncodeSurface(FosBuf, FosTypeface, FosReading, FosCfg);
+            const float Cx = 190.0f + static_cast<float>(Slot % 7u) * 150.0f;
+            const float Cy = 178.0f + static_cast<float>(Slot / 7u) * 148.0f;
+            FrontierOsHmiEncoder::ApplyTouchCommand(FosEncoder.ResolveTouchCommand(Cx / 1280.0f, Cy / 720.0f), FosCfg);
+            if (FosCfg.ActiveScreen != kExpectedDrawerTargets[Slot])
+            {
+                std::cerr << "[FAIL] Drawer slot " << Slot << " launched wrong screen!\n";
+                return 1;
+            }
+        }
+        FosCfg.ActiveScreen = FrontierOsScreenId::ConfiguratorApp;
+        // Switch Drive Profile to Drift (preset index 2 at x=656, y=474) and verify vehicle sync!
+        FosEncoder.EncodeSurface(FosBuf, FosTypeface, FosReading, FosCfg);
+        FrontierOsHmiEncoder::ApplyTouchCommand(FosEncoder.ResolveTouchCommand(656.0f / 1280.0f, 474.0f / 720.0f), FosCfg);
+        HmiInteractiveConfiguration SyncedVehicle {};
+        FrontierOsHmiEncoder::SynchronizeToVehicleConfiguration(FosCfg, SyncedVehicle);
+        if (SyncedVehicle.DriveProfile != VehicleDriveProfile::Drift)
+        {
+            std::cerr << "[FAIL] Selecting Drift profile in UI #2 did not synchronize to HmiInteractiveConfiguration!\n";
+            return 1;
+        }
+
+        std::cout << "[PASS] UI #2 Frontier OS 3.7.2 Graphite suite verified (QOI 1280x768 + Outfit-Thin/Regular + 19 PNGs in "
+                  << FosOutDir.string() << " + Interactive Touch Sync).\n";
+    }
     return 0;
 }
